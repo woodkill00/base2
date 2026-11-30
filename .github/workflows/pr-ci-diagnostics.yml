@@ -1,0 +1,54 @@
+name: PR CI failure diagnostics
+
+on:
+  workflow_run:
+    workflows:
+      - CI (backend)
+      - CI (contract)
+      - CI (e2e)
+      - CI (frontend)
+      - CI (perf-smoke)
+      - CI (repo guards)
+      - CI (smoke)
+      - Option1 Guard
+      - security
+      - Sync Environment Configuration
+      - CI (opt-in complete gate)
+      - CI (opt-in native visual review)
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  index:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout trusted default-branch observer
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Index original run and attempt
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scripts/bash/pr-ci-diagnostics.sh --repo "$GITHUB_REPOSITORY" \
+            --event "$GITHUB_EVENT_PATH" --artifact-dir "$RUNNER_TEMP/base2-pr-ci" \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload metadata-only diagnostics
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: pr-ci-${{ github.event.workflow_run.id }}-attempt-${{ github.event.workflow_run.run_attempt }}
+          path: |
+            ${{ runner.temp }}/base2-pr-ci/summary.md
+            ${{ runner.temp }}/base2-pr-ci/diagnostics.json
+          if-no-files-found: error
+          retention-days: 7

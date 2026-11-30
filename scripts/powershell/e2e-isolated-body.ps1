@@ -37,7 +37,7 @@ foreach ($directory in @('artifacts', 'test-results', 'playwright-report')) {
 }
 $artifacts = Join-Path $repoRoot "e2e/artifacts/$env:E2E_SITE_PROFILE"
 $env:PLAYWRIGHT_HTML_OUTPUT_DIR = Join-Path $repoRoot "e2e/playwright-report/$env:E2E_SITE_PROFILE"
-foreach ($name in @('profile.txt', 'source-commit.txt', 'playwright.json', 'compose-ps.txt', 'compose.log', 'cleanup.log', 'exit-code.txt')) {
+foreach ($name in @('profile.txt', 'source-commit.txt', 'playwright.json', 'compose-ps.txt', 'compose.log', 'compose-startup.log', 'cleanup.log', 'exit-code.txt')) {
     $member = Join-Path $artifacts $name
     if (Test-Path $member) {
         $item = Get-Item $member -Force
@@ -67,6 +67,9 @@ try {
 } finally {
     & docker @composeArgs ps -a *> (Join-Path $artifacts 'compose-ps.txt')
     & docker @composeArgs logs --no-color *> (Join-Path $artifacts 'compose.log')
+    if ($code -ne 0) {
+        & docker @composeArgs logs --no-color --tail=200 workspace-db-role api-migrate django-migrate workspace-fixture api test-support react-app *> (Join-Path $artifacts 'compose-startup.log')
+    }
     & docker @composeArgs down -v --remove-orphans *> (Join-Path $artifacts 'cleanup.log')
     if ($LASTEXITCODE -ne 0 -and $code -eq 0) { $code = 1 }
     $code | Set-Content (Join-Path $artifacts 'exit-code.txt')

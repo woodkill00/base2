@@ -19,7 +19,7 @@ BROWSER_SUITES = {
     "JOURNEYS": "journeys_acceptance",
     "MODULE_JOURNEYS": "module_journeys_acceptance",
 }
-PREREQUISITES = ("install", "build", "browsers", "fonts")
+PREREQUISITES = ("deps", "build", "browsers", "fonts")
 
 
 def frontend_steps():
@@ -79,7 +79,7 @@ def test_workspace_release_matrix_runs_and_retains_its_own_evidence():
     upload = next(
         item for item in steps if item.get("name") == "Upload workspace acceptance evidence"
     )
-    assert upload["if"] == "always() && steps.scope.outputs.mode == 'full'"
+    assert upload["if"] == "always() && !cancelled() && steps.scope.outputs.mode == 'full'"
     assert upload["with"]["path"] == ".artifacts/workspace-124"
     assert upload["with"]["name"] == "workspace-124"
     assert upload["with"]["retention-days"] == 7
@@ -101,7 +101,7 @@ def test_browser_diagnostics_are_independent_but_require_successful_setup():
     by_id = {step["id"]: step for step in steps if "id" in step}
     # An explicit status function prevents GitHub's implicit success() from
     # skipping independent diagnostics after an earlier browser assertion fails.
-    condition = "always() && steps.scope.outputs.mode == 'full'" + "".join(
+    condition = "always() && !cancelled() && steps.scope.outputs.mode == 'full'" + "".join(
         f" && steps.{name}.outcome == 'success'" for name in PREREQUISITES
     )
     for prerequisite in PREREQUISITES:
@@ -137,7 +137,7 @@ def test_browser_evidence_attempts_are_distinct_and_uploads_run_after_failure():
         "Upload layout evidence": ".artifacts/layout-109",
     }.items():
         upload = next(step for step in steps if step.get("name") == name)
-        assert upload["if"] == "always() && steps.scope.outputs.mode == 'full'"
+        assert upload["if"] == "always() && !cancelled() && steps.scope.outputs.mode == 'full'"
         assert upload["with"]["path"] == path
         assert upload["with"]["retention-days"] == 7
         assert "continue-on-error" not in upload
@@ -146,7 +146,7 @@ def test_browser_evidence_attempts_are_distinct_and_uploads_run_after_failure():
 def test_browser_aggregate_is_mandatory_and_checks_every_suite():
     steps = frontend_steps()
     gate = next(step for step in steps if step.get("id") == "browser_acceptance")
-    assert gate["if"] == "always() && steps.scope.outputs.mode == 'full'"
+    assert gate["if"] == "always() && !cancelled() && steps.scope.outputs.mode == 'full'"
     assert "continue-on-error" not in gate
     assert gate["env"] == {
         name: "${{ steps." + suite + ".outcome }}" for name, suite in BROWSER_SUITES.items()
@@ -210,7 +210,7 @@ def test_backend_lint_covers_both_fixed_service_matrix_entries():
     job = next(job for job in workflow['jobs'].values()
                if job.get('strategy', {}).get('matrix', {}).get('service') == ['api', 'django'])
     lint = next(step for step in job['steps'] if step.get('name') == 'Ruff (lint)')
-    assert 'if' not in lint
+    assert lint['if'] == "always() && !cancelled() && steps.python_deps.outcome == 'success'"
     assert lint['run'] == 'python -m ruff check "${{ matrix.service }}"'
 
 
@@ -274,7 +274,7 @@ def test_journey_evidence_uses_exact_current_run_directories_not_hidden_root_glo
     ]
     assert upload['with']['if-no-files-found'] == 'warn'
     assert upload['with'].get('include-hidden-files', False) is False
-    assert upload['if'] == "always() && steps.scope.outputs.mode == 'full'"
+    assert upload['if'] == "always() && !cancelled() && steps.scope.outputs.mode == 'full'"
     for name, suffix in [('Volcano user journey states', 'journeys'),
                          ('Enabled optional module journeys', 'modules')]:
         step = next(item for item in steps if item.get('name') == name)
@@ -506,15 +506,15 @@ def test_workspace_png_uploads_are_bounded_separate_and_keep_original_evidence()
     stage = next(item for item in steps if item.get('id') == 'workspace_png')
     assert stage['working-directory'] == '.'
     assert stage['run'] == 'python3 scripts/python/workspace_png_evidence.py'
-    assert stage['if'] == ("always() && steps.scope.outputs.mode == 'full' && "
+    assert stage['if'] == ("always() && !cancelled() && steps.scope.outputs.mode == 'full' && "
                            "(steps.workspace_acceptance.outcome == 'success' || steps.workspace_acceptance.outcome == 'failure')")
     assert stage['env']['WORKSPACE_OUTCOME'] == '${{ steps.workspace_acceptance.outcome }}'
     original = next(item for item in steps if item.get('name') == 'Upload workspace acceptance evidence')
     assert original['with']['path'] == '.artifacts/workspace-124'
-    assert original['if'] == "always() && steps.scope.outputs.mode == 'full'"
+    assert original['if'] == "always() && !cancelled() && steps.scope.outputs.mode == 'full'"
     for view in ('records', 'schema', 'imports', 'exports'):
         upload = next(item for item in steps if item.get('name') == f'Upload workspace HC {view} PNG evidence')
-        assert upload['if'] == "always() && steps.scope.outputs.mode == 'full' && steps.workspace_png.outcome == 'success'"
+        assert upload['if'] == "always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.workspace_png.outcome == 'success'"
         assert upload['uses'] == 'actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f'
         assert upload['with'] == {
             'name': f'workspace-hc-{view}-${{{{ github.run_id }}}}-${{{{ github.run_attempt }}}}',

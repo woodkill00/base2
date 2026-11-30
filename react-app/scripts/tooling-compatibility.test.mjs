@@ -56,7 +56,7 @@ test('fixed preprocessing bounds pattern amplification without changing ordinary
 });
 
 test('glob cancellation stops additional directory work with a bounded local fixture', async () => {
-  const { glob } = fromPackage('@joshwooding/vite-plugin-react-docgen-typescript')('glob');
+  const { glob } = fromPackage('rimraf')('glob');
   const directory = fixture();
   fs.mkdirSync(path.join(directory, 'child/grandchild'), { recursive: true });
   fs.writeFileSync(path.join(directory, 'child/grandchild/file.txt'), 'synthetic');
@@ -228,13 +228,14 @@ test('optional TypeScript docgen executes its real glob discovery and transform'
   const code =
     'interface Props { /** Synthetic label. */ label: string; } export const Fixture = (props: Props) => <button>{props.label}</button>;';
   fs.writeFileSync(source, code);
-  const plugin = require('@joshwooding/vite-plugin-react-docgen-typescript')({
+  const { default: docgen } = await import('@joshwooding/vite-plugin-react-docgen-typescript');
+  const plugin = docgen({
     include: [source],
     compilerOptions: { jsx: 4, skipLibCheck: true },
     exclude: [],
   });
-  await plugin.configResolved();
-  const transformed = await plugin.transform(code, source);
+  await plugin.configResolved({ root: directory, command: 'build' });
+  const transformed = await plugin.transform.handler.call({ addWatchFile() {}, warn() {} }, code, source);
   expect(typeof transformed === 'string' ? transformed : transformed.code).toContain(
     '__docgenInfo'
   );

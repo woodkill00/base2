@@ -177,7 +177,8 @@ def test_recovery_source_contracts_are_explicitly_collected_in_api_ci():
         if job.get('strategy', {}).get('matrix', {}).get('service') == ['api', 'django']
     )
     step = next(item for item in steps if item.get('name') == 'Recovery security and disposable harness contracts')
-    assert step['if'] == "matrix.service == 'api'"
+    assert step['if'] == ("always() && !cancelled() && steps.python_deps.outcome == 'success' "
+                          "&& matrix.service == 'api'")
     for name in ('test_production_backup.py', 'test_recovery_assurance.py',
                  'test_backup_security_manifest.py', 'test_workspace_policy_restore_contract.py'):
         assert 'scripts/tests/' + name in step['run']

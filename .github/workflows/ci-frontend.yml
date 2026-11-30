@@ -37,7 +37,10 @@ jobs:
           HEAD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
-          if [[ ! "$BASE_COMMIT" =~ ^[0-9a-f]{40}$ || ! "$HEAD_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            echo 'mode=full' >> "$GITHUB_OUTPUT"
+            echo 'Frontend scope: full (all pull requests).' >> "$GITHUB_STEP_SUMMARY"
+          elif [[ ! "$BASE_COMMIT" =~ ^[0-9a-f]{40}$ || ! "$HEAD_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
             echo 'mode=full' >> "$GITHUB_OUTPUT"
             echo 'Frontend scope: full (comparison unavailable).' >> "$GITHUB_STEP_SUMMARY"
           elif git cat-file -e "$BASE_COMMIT:scripts/python/frontend_ci_scope.py" 2>/dev/null; then
@@ -58,55 +61,49 @@ jobs:
           cache-dependency-path: react-app/package-lock.json
 
       - name: Install
-        id: install
+        id: deps
         if: steps.scope.outputs.mode == 'full'
         run: npm ci --legacy-peer-deps
 
       - name: Lint
-        if: steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm run lint
 
       - name: Typecheck
-        if: steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm exec tsc -- --noEmit
 
       - name: Live acceptance policy regressions (no provider or credentials)
-        if: steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: node --test e2e/live/acceptance-contract.test.mjs
 
       - name: Test
-        if: steps.scope.outputs.mode == 'full'
+        id: unit
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm run test:ci
 
       - name: Upload coverage artifact
-        if: steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure')
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: coverage-frontend
           path: react-app/coverage
-          if-no-files-found: error
+          if-no-files-found: ${{ steps.unit.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 7
 
       - name: Build
         id: build
-        if: steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm run build
-
-      - name: Build Storybook tooling compatibility
-        if: steps.scope.outputs.mode == 'full'
-        timeout-minutes: 10
-        env:
-          STORYBOOK_DISABLE_TELEMETRY: '1'
-        run: npm run build-storybook
 
       - name: Install layout browsers
         id: browsers
-        if: steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success' && steps.build.outcome == 'success'
         run: npm exec playwright -- install --with-deps chromium firefox webkit
 
       - name: Install approved-reference fonts
         id: fonts
-        if: steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success'
         run: |
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
           fc-cache -f
@@ -119,7 +116,7 @@ jobs:
       - name: Account, settings foundation and existing interaction contracts
         id: account_acceptance
         if: >-
-          always() && steps.scope.outputs.mode == 'full' && steps.install.outcome == 'success'
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         run: npm run test:account-e2e -- --output=../.artifacts/settings-121/account
@@ -127,13 +124,13 @@ jobs:
       - name: Settings responsive release matrix
         id: settings_acceptance
         if: >-
-          always() && steps.scope.outputs.mode == 'full' && steps.install.outcome == 'success'
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         run: npm run test:settings-release -- --output=../.artifacts/settings-121/release
 
       - name: Upload settings acceptance evidence
-        if: always() && steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: settings-121
@@ -144,13 +141,13 @@ jobs:
       - name: Workspace responsive release matrix
         id: workspace_acceptance
         if: >-
-          always() && steps.scope.outputs.mode == 'full' && steps.install.outcome == 'success'
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         run: npm run test:workspace-release -- --output=../.artifacts/workspace-124
 
       - name: Upload workspace acceptance evidence
-        if: always() && steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: workspace-124
@@ -160,7 +157,7 @@ jobs:
 
       - name: Stage bounded workspace HC PNG evidence
         id: workspace_png
-        if: always() && steps.scope.outputs.mode == 'full' && (steps.workspace_acceptance.outcome == 'success' || steps.workspace_acceptance.outcome == 'failure')
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && (steps.workspace_acceptance.outcome == 'success' || steps.workspace_acceptance.outcome == 'failure')
         working-directory: .
         env:
           WORKSPACE_REQUESTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -168,7 +165,7 @@ jobs:
         run: python3 scripts/python/workspace_png_evidence.py
 
       - name: Upload workspace HC records PNG evidence
-        if: always() && steps.scope.outputs.mode == 'full' && steps.workspace_png.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.workspace_png.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: workspace-hc-records-${{ github.run_id }}-${{ github.run_attempt }}
@@ -177,7 +174,7 @@ jobs:
           retention-days: 7
 
       - name: Upload workspace HC schema PNG evidence
-        if: always() && steps.scope.outputs.mode == 'full' && steps.workspace_png.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.workspace_png.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: workspace-hc-schema-${{ github.run_id }}-${{ github.run_attempt }}
@@ -186,7 +183,7 @@ jobs:
           retention-days: 7
 
       - name: Upload workspace HC imports PNG evidence
-        if: always() && steps.scope.outputs.mode == 'full' && steps.workspace_png.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.workspace_png.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: workspace-hc-imports-${{ github.run_id }}-${{ github.run_attempt }}
@@ -195,7 +192,7 @@ jobs:
           retention-days: 7
 
       - name: Upload workspace HC exports PNG evidence
-        if: always() && steps.scope.outputs.mode == 'full' && steps.workspace_png.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.workspace_png.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: workspace-hc-exports-${{ github.run_id }}-${{ github.run_attempt }}
@@ -206,7 +203,7 @@ jobs:
       - name: Genuine forced-color media diagnostics
         id: media_hc_acceptance
         if: >-
-          always() && steps.scope.outputs.mode == 'full' && steps.install.outcome == 'success'
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         run: npm run test:media-release -- --project=chromium-high-contrast --reporter=line --output=../.artifacts/forced-colors-ci-${{ github.run_id }}-${{ github.run_attempt }}-media
@@ -214,7 +211,7 @@ jobs:
       - name: Genuine forced-color operations diagnostics
         id: operations_hc_acceptance
         if: >-
-          always() && steps.scope.outputs.mode == 'full' && steps.install.outcome == 'success'
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         shell: bash
@@ -233,7 +230,7 @@ jobs:
           exit "$status"
 
       - name: Retain targeted forced-color diagnostics
-        if: always() && steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: forced-color-diagnostics
@@ -246,7 +243,7 @@ jobs:
       - name: Shared layout contracts and visual evidence
         id: layout_acceptance
         if: >-
-          always() && steps.scope.outputs.mode == 'full' && steps.install.outcome == 'success'
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
@@ -256,7 +253,7 @@ jobs:
       - name: Approved Volcano design preservation
         id: volcano_acceptance
         if: >-
-          always() && steps.scope.outputs.mode == 'full' && steps.install.outcome == 'success'
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
@@ -266,7 +263,7 @@ jobs:
       - name: Volcano user journey states
         id: journeys_acceptance
         if: >-
-          always() && steps.scope.outputs.mode == 'full' && steps.install.outcome == 'success'
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
@@ -276,7 +273,7 @@ jobs:
       - name: Enabled optional module journeys
         id: module_journeys_acceptance
         if: >-
-          always() && steps.scope.outputs.mode == 'full' && steps.install.outcome == 'success'
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
@@ -284,7 +281,7 @@ jobs:
         run: npm exec playwright -- test --config=playwright.modules-journeys.config.mjs
 
       - name: Upload user journey evidence
-        if: always() && steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: user-journeys-113
@@ -295,7 +292,7 @@ jobs:
           retention-days: 7
 
       - name: Upload layout evidence
-        if: always() && steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: layout-109
@@ -305,7 +302,7 @@ jobs:
 
       - name: Stage bounded synthetic shell PNG evidence
         id: shell_png
-        if: always() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success'
         working-directory: .
         env:
           SHELL_REQUESTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -319,15 +316,19 @@ jobs:
         run: python3 -m scripts.python.shell_png_evidence
 
       - name: Retain bounded shell PNG parts
-        if: always() && steps.scope.outputs.mode == 'full' && steps.shell_png.outputs.upload_ready == 'true'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.shell_png.outputs.upload_ready == 'true'
         uses: ./.artifacts/shell-upload-action
 
-      - name: Build Storybook
-        if: steps.scope.outputs.mode == 'full'
+      - name: Build Storybook tooling compatibility
+        id: storybook
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+        timeout-minutes: 10
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: '1'
         run: npm run build-storybook
 
       - name: Upload Storybook artifact
-        if: steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.storybook.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: storybook-static
@@ -337,7 +338,7 @@ jobs:
 
       - name: Require every browser acceptance suite
         id: browser_acceptance
-        if: always() && steps.scope.outputs.mode == 'full'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
         shell: bash
         env:
           ACCOUNT: ${{ steps.account_acceptance.outcome }}

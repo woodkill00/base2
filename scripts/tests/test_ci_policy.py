@@ -141,7 +141,7 @@ class CiPolicyTests(unittest.TestCase):
         bootstrap = workflow.index("/bin/sh postgres/bootstrap-workspace-role.sh")
         api_migrate = workflow.index("python -m api.scripts.migrate", bootstrap)
         django_migrate = workflow.index("python manage.py migrate --noinput", api_migrate)
-        integration = workflow.index("pytest -q -m integration", django_migrate)
+        integration = workflow.index("- name: Run API integration tests", django_migrate)
         self.assertLess(bootstrap, api_migrate)
         self.assertLess(api_migrate, django_migrate)
         self.assertLess(django_migrate, integration)
@@ -149,7 +149,7 @@ class CiPolicyTests(unittest.TestCase):
         self.assertIn('DB_USER="$API_RUNTIME_DB_USER"', workflow)
         self.assertIn("EMAIL_WORKER_DB_USER: ci_email_worker", workflow)
         self.assertIn(
-            "pytest -q -m integration tests/test_email_outbox.py -c pytest.ini",
+            "pytest -q --tb=short -ra -m integration tests/test_email_outbox.py -c pytest.ini",
             workflow,
         )
 
@@ -473,10 +473,10 @@ class CiPolicyTests(unittest.TestCase):
         repo_root = MODULE_PATH.parents[2]
         workflow = (repo_root / ".github/workflows/ci-backend.yml").read_text()
         self.assertIn("--ignore=tests/test_preview_media_fixture_integration.py", workflow)
-        invocation = workflow.split("# This job owns its disposable PostgreSQL service.", 1)[1]
+        invocation = workflow.split("- name: API integration (restricted preview media)", 1)[1]
         self.assertIn('DB_USER="$API_RUNTIME_DB_USER" DB_PASSWORD="$API_RUNTIME_DB_PASSWORD"', invocation)
         self.assertIn("SITE_PROFILE=base2-obsidian BASE2_DISPOSABLE_JOURNEY=1", invocation)
-        self.assertIn("pytest -q -m integration tests/test_preview_media_fixture_integration.py -c pytest.ini", invocation)
+        self.assertIn("pytest -q --tb=short -ra -m integration tests/test_preview_media_fixture_integration.py -c pytest.ini", invocation)
         test_source = (repo_root / "api/tests/test_preview_media_fixture_integration.py").read_text()
         self.assertIn("'disposable_database_required'", test_source)
 

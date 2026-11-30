@@ -56,7 +56,7 @@ for directory in artifacts test-results playwright-report; do
 done
 artifacts="$repo_root/e2e/artifacts/$E2E_SITE_PROFILE"
 export PLAYWRIGHT_HTML_OUTPUT_DIR="$repo_root/e2e/playwright-report/$E2E_SITE_PROFILE"
-for name in profile.txt source-commit.txt playwright.json compose-ps.txt compose.log cleanup.log exit-code.txt; do
+for name in profile.txt source-commit.txt playwright.json compose-ps.txt compose.log compose-startup.log cleanup.log exit-code.txt; do
   member="$artifacts/$name"
   [[ ! -L "$member" && ( ! -e "$member" || -f "$member" ) ]] || { printf 'ERROR: unsafe E2E artifact member\n' >&2; exit 2; }
   rm -f -- "$member"
@@ -71,6 +71,9 @@ cleanup() {
   trap - EXIT INT TERM
   "${compose[@]}" ps -a > "$artifacts/compose-ps.txt" 2>&1 || true
   "${compose[@]}" logs --no-color > "$artifacts/compose.log" 2>&1 || true
+  if ((rc != 0)); then
+    "${compose[@]}" logs --no-color --tail=200 workspace-db-role api-migrate django-migrate workspace-fixture api test-support react-app > "$artifacts/compose-startup.log" 2>&1 || true
+  fi
   "${compose[@]}" down -v --remove-orphans > "$artifacts/cleanup.log" 2>&1 || { ((rc != 0)) || rc=1; }
   printf '%s\n' "$rc" > "$artifacts/exit-code.txt"
   exit "$rc"
@@ -83,12 +86,24 @@ trap 'exit 143' TERM
 "${compose[@]}" up -d --build --wait --wait-timeout 240
 
 ready=false
-for _ in $(seq 1 90); do
-  if curl -fsS "http://127.0.0.1:$E2E_API_PORT/api/health" >/dev/null \
-    && curl -fsS "http://127.0.0.1:$E2E_TEST_SUPPORT_PORT/synthetic-health" >/dev/null \
-    && curl -fsS "http://127.0.0.1:$E2E_WEB_PORT/" >/dev/null; then
+probe() {
+  local status
+  if status=$(curl --silent --output /dev/null --write-out '%{http_code}' --connect-timeout 1 --max-time 2 "$1"); then
+    printf '%s' "$status"
+  else
+    printf '%s' '000'
+  fi
+}
+for attempt in $(seq 1 90); do
+  api=$(probe "http://127.0.0.1:$E2E_API_PORT/api/health")
+  support=$(probe "http://127.0.0.1:$E2E_TEST_SUPPORT_PORT/synthetic-health")
+  web=$(probe "http://127.0.0.1:$E2E_WEB_PORT/")
+  if [[ "$api" == 2?? && "$support" == 2?? && "$web" == 2?? ]]; then
     ready=true
     break
+  fi
+  if ((attempt == 1 || attempt % 15 == 0)); then
+    printf 'Health probe %s/90: API=%s test-support=%s frontend=%s\n' "$attempt" "$api" "$support" "$web"
   fi
   sleep 2
 done

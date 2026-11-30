@@ -66,12 +66,12 @@
     },
     {
       "name": "@typescript-eslint/typescript-estree",
-      "version": "8.68.0",
+      "version": "8.74.0",
       "files": []
     },
     {
       "name": "@joshwooding/vite-plugin-react-docgen-typescript",
-      "version": "0.5.0",
+      "version": "0.9.1",
       "files": []
     },
     {

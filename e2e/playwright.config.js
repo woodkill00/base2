@@ -33,7 +33,7 @@ module.exports = defineConfig({
   testDir: './tests',
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  retries: process.env.CI ? 1 : 0,
+  retries: 0, // Keep the original failure visible; diagnose before retrying.
   reporter: [['list']],
   use: {
     baseURL: process.env.E2E_BASE_URL || 'http://localhost:8080',

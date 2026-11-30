@@ -85,7 +85,7 @@ def test_runner_preserves_failed_test_status_and_captures_cleanup(tmp_path, monk
     binaries.mkdir()
     scripts = {
         'docker': '#!/bin/sh\nprintf "synthetic compose %s\\n" "$*"\nexit 0\n',
-        'curl': '#!/bin/sh\nexit 0\n',
+        'curl': '#!/bin/sh\nprintf 200\n',
         'git': '#!/bin/sh\nprintf "synthetic-source\\n"\n',
         'npm': '#!/bin/sh\nprintf "{\\"synthetic\\":true}\\n" > "$PLAYWRIGHT_JSON_OUTPUT_NAME"\nexit 7\n',
     }
@@ -102,6 +102,7 @@ def test_runner_preserves_failed_test_status_and_captures_cleanup(tmp_path, monk
     assert (evidence / 'profile.txt').read_text().strip() == profile
     assert 'down -v --remove-orphans' in (evidence / 'cleanup.log').read_text()
     assert 'logs --no-color' in (evidence / 'compose.log').read_text()
+    assert 'logs --no-color --tail=200 workspace-db-role api-migrate django-migrate' in (evidence / 'compose-startup.log').read_text()
     assert (evidence / 'playwright.json').is_file()
     for directory in ('artifacts', 'test-results', 'playwright-report'):
         assert (root / 'e2e' / directory / other_profile / 'retained.txt').read_text() == 'prior-success'
@@ -110,7 +111,7 @@ def test_runner_preserves_failed_test_status_and_captures_cleanup(tmp_path, monk
 def test_ci_exercises_both_shells_in_separate_jobs_without_failure_cancellation():
     workflow = yaml.safe_load((ROOT / '.github/workflows/ci-e2e.yml').read_text())
     job = workflow['jobs']['e2e']
-    assert job['runs-on'] == 'ubuntu-latest'
+    assert job['runs-on'] == 'ubuntu-24.04'
     assert job['strategy']['fail-fast'] is False
     assert job['strategy']['matrix']['include'] == [
         {'runner-shell': 'bash', 'site-profile': 'base2-obsidian'},
@@ -144,12 +145,12 @@ def test_fixture_and_journey_contracts_are_collected_in_api_ci_and_complete_gate
                  if job.get('strategy', {}).get('matrix', {}).get('service') == ['api', 'django'])
     regression = next(step for step in steps
                       if 'scripts/tests/test_frontend_ci_scope.py' in step.get('run', ''))
-    assert regression['if'] == "matrix.service == 'api'"
+    assert regression['if'] == ("always() && !cancelled() && steps.python_deps.outcome == 'success' ""&& matrix.service == 'api' && steps.acceptance_node.outcome == 'success'")
     command = shlex.split(regression['run'])
     assert command[:4] == ['python', '-m', 'pytest', '-q']
     assert all(path in command for path in paths)
     node = next(step for step in steps if step.get('uses', '').startswith('actions/setup-node@'))
-    assert node['if'] == "matrix.service == 'api'"
+    assert node['if'] == ("always() && !cancelled() && steps.python_deps.outcome == 'success' ""&& matrix.service == 'api'")
     assert node['uses'] == 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020'
     assert node['with']['node-version'] == '20'
     assert steps.index(node) < steps.index(regression)

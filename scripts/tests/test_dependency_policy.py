@@ -43,7 +43,7 @@ class DependencyPolicyTests(unittest.TestCase):
         self.assertTrue(versions)
         for version in versions:
             self.assertGreaterEqual(tuple(map(int, version.split('.'))), (7, 30, 1))
-        self.assertIn('opentelemetry-api==1.45.1', (root / 'api/requirements.txt').read_text())
+        self.assertIn('opentelemetry-api==1.45.2', (root / 'api/requirements.txt').read_text())
         dockerfile = (root / 'api/Dockerfile.media-inspector').read_text()
         self.assertIn('python@sha256:c6ecb2f3c3dc85a75350f36560e1f49d35d6a9f7ce11fd775bd6834a69a9a0e1', dockerfile)
         self.assertIn('cgr.dev/chainguard/wolfi-base@sha256:73f2cab0f11208427595d4bdd784046bc4116ef7cc52f0c1b48b6b7f820288d5', dockerfile)
@@ -68,7 +68,15 @@ class DependencyPolicyTests(unittest.TestCase):
         redirects = [entry['version'] for name, entry in lock['packages'].items()
                      if name.endswith('node_modules/follow-redirects')]
         self.assertTrue(redirects)
-        self.assertNotIn('1.16.0', redirects)
+        self.assertTrue(all(tuple(map(int, version.split('.'))) >= (1, 16, 2)
+                            for version in redirects))
+        self.assertIn('pyasn1==0.6.5', (root / 'api/requirements.txt').read_text())
+        storybook_docgen = lock['packages']['node_modules/@joshwooding/vite-plugin-react-docgen-typescript']
+        self.assertNotIn('glob', storybook_docgen['dependencies'])
+        estree = lock['packages']['node_modules/@typescript-eslint/typescript-estree']
+        self.assertTrue(tuple(map(int, estree['version'].split('.'))) >= (8, 74, 0))
+        self.assertRegex((root / 'api/requirements-media-inspector.txt').read_text(),
+                         r'pypdf==6\.21\.4\s+\\\s+--hash=sha256:[a-f0-9]{64}')
         inspector = (root / 'api/requirements-media-inspector.txt').read_text()
         self.assertRegex(inspector, r'pillow==13\.0\.0\s+\\\s+--hash=sha256:[a-f0-9]{64}')
 
