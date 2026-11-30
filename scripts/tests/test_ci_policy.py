@@ -87,7 +87,7 @@ class CiPolicyTests(unittest.TestCase):
         bootstrap = workflow.index("/bin/sh postgres/bootstrap-workspace-role.sh")
         api_migrate = workflow.index("python -m api.scripts.migrate", bootstrap)
         django_migrate = workflow.index("python manage.py migrate --noinput", api_migrate)
-        integration = workflow.index("pytest -q -m integration", django_migrate)
+        integration = workflow.index("- name: API integration (core)", django_migrate)
         self.assertLess(bootstrap, api_migrate)
         self.assertLess(api_migrate, django_migrate)
         self.assertLess(django_migrate, integration)
@@ -95,7 +95,7 @@ class CiPolicyTests(unittest.TestCase):
         self.assertIn('DB_USER="$API_RUNTIME_DB_USER"', workflow)
         self.assertIn("EMAIL_WORKER_DB_USER: ci_email_worker", workflow)
         self.assertIn(
-            "pytest -q -m integration tests/test_email_outbox.py -c pytest.ini",
+            "pytest -q --tb=short -ra -m integration tests/test_email_outbox.py -c pytest.ini",
             workflow,
         )
 
@@ -123,8 +123,9 @@ class CiPolicyTests(unittest.TestCase):
             "FROM --platform=linux/amd64 clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422 AS clamav-definitions",
             dockerfile,
         )
-        self.assertIn("cgr.dev/chainguard/python@sha256:ea666e12d8d5c985262f44b280ae7398d43e70156061b5657c040db835acd984", dockerfile)
-        self.assertIn("cgr.dev/chainguard/python@sha256:3e56a2973d429d5bf28d8dd99f929ea6344b0bf054c432f09cf579f747ee3114", dockerfile)
+        self.assertIn("cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS inspector-builder", dockerfile)
+        self.assertIn("cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS definition-verifier", dockerfile)
+        self.assertIn("cgr.dev/chainguard/python@sha256:97da0f50ad930867a77d63d1e72c54f961e8c39db001b6cd1748e408463c3609 AS media-inspector-production", dockerfile)
         self.assertIn("mwader/static-ffmpeg@sha256:54e55b0c", dockerfile)
         self.assertIn("clamav-1.5.4.linux.x86_64.deb", dockerfile)
         self.assertIn(
@@ -391,10 +392,10 @@ class CiPolicyTests(unittest.TestCase):
         repo_root = MODULE_PATH.parents[2]
         workflow = (repo_root / ".github/workflows/ci-backend.yml").read_text()
         self.assertIn("--ignore=tests/test_preview_media_fixture_integration.py", workflow)
-        invocation = workflow.split("# This job owns its disposable PostgreSQL service.", 1)[1]
+        invocation = workflow.split("- name: API integration (restricted preview media)", 1)[1]
         self.assertIn('DB_USER="$API_RUNTIME_DB_USER" DB_PASSWORD="$API_RUNTIME_DB_PASSWORD"', invocation)
         self.assertIn("SITE_PROFILE=base2-obsidian BASE2_DISPOSABLE_JOURNEY=1", invocation)
-        self.assertIn("pytest -q -m integration tests/test_preview_media_fixture_integration.py -c pytest.ini", invocation)
+        self.assertIn("pytest -q --tb=short -ra -m integration tests/test_preview_media_fixture_integration.py -c pytest.ini", invocation)
         test_source = (repo_root / "api/tests/test_preview_media_fixture_integration.py").read_text()
         self.assertIn("'disposable_database_required'", test_source)
 

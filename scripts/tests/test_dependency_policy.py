@@ -43,10 +43,10 @@ class DependencyPolicyTests(unittest.TestCase):
         self.assertTrue(versions)
         for version in versions:
             self.assertGreaterEqual(tuple(map(int, version.split('.'))), (7, 30, 1))
-        self.assertIn('opentelemetry-api==1.45.1', (root / 'api/requirements.txt').read_text())
+        self.assertIn('opentelemetry-api==1.45.2', (root / 'api/requirements.txt').read_text())
         dockerfile = (root / 'api/Dockerfile.media-inspector').read_text()
-        for digest in ('9ebf8de78b1cf497dfa5f82833900555d5632be933e494944f4a3ef3ea90863f',
-                       '54ad02f5ad9e7e62f216b8f856405cd949c5bb4d21ca1223ff0844641c00776e'):
+        for digest in ('b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46',
+                       '97da0f50ad930867a77d63d1e72c54f961e8c39db001b6cd1748e408463c3609'):
             self.assertIn('cgr.dev/chainguard/python@sha256:' + digest, dockerfile)
 
     def test_october_security_pins_cover_api_inspector_and_frontend(self):
@@ -54,7 +54,7 @@ class DependencyPolicyTests(unittest.TestCase):
         for path in ('api/requirements.in', 'api/requirements.txt',
                      'api/requirements-media-inspector.txt'):
             self.assertRegex((root / path).read_text(), r'(?im)^pillow==13\.0\.0(?:\s|$)')
-            self.assertIn('pypdf==6.21.2', (root / path).read_text())
+            self.assertIn('pypdf==6.21.4', (root / path).read_text())
         self.assertIn('certifi==2026.10.19', (root / 'api/requirements.txt').read_text())
         for path in ('digital_ocean/requirements.txt', 'digital_ocean/requirements.lock'):
             self.assertRegex((root / path).read_text(), r'(?im)^pillow==13\.0\.0(?:\s|$)')
@@ -68,7 +68,15 @@ class DependencyPolicyTests(unittest.TestCase):
         redirects = [entry['version'] for name, entry in lock['packages'].items()
                      if name.endswith('node_modules/follow-redirects')]
         self.assertTrue(redirects)
-        self.assertNotIn('1.16.0', redirects)
+        self.assertTrue(all(tuple(map(int, version.split('.'))) >= (1, 16, 2)
+                            for version in redirects))
+        self.assertIn('pyasn1==0.6.5', (root / 'api/requirements.txt').read_text())
+        storybook_docgen = lock['packages']['node_modules/@joshwooding/vite-plugin-react-docgen-typescript']
+        self.assertNotIn('glob', storybook_docgen['dependencies'])
+        estree = lock['packages']['node_modules/@typescript-eslint/typescript-estree']
+        self.assertTrue(tuple(map(int, estree['version'].split('.'))) >= (8, 74, 0))
+        self.assertRegex((root / 'api/requirements-media-inspector.txt').read_text(),
+                         r'pypdf==6\.21\.4\s+\\\s+--hash=sha256:[a-f0-9]{64}')
         inspector = (root / 'api/requirements-media-inspector.txt').read_text()
         self.assertRegex(inspector, r'pillow==13\.0\.0\s+\\\s+--hash=sha256:[a-f0-9]{64}')
 
