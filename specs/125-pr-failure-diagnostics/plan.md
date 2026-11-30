@@ -24,3 +24,18 @@
 - This batch adds and verifies failure evidence. It does not change GitHub
   rulesets or certify all suites executed. A separately reviewed named merge gate
   can enforce job coverage after hosted evidence is available.
+
+## Bounded repair mode
+
+- Run out of a trusted operator checkout, not a privileged PR-triggered
+  workflow. Dry-run by default. Use GitHub CLI for reads and a normal same-branch
+  Git push only on explicit apply. Require a clean exact-head checkout, the
+  canonical GitHub remote, and an open same-repository Base2 draft against main.
+- First recipe matches the observed E2E Chromium runner mismatch, including
+  the exact repo-relative workflow and browser lockfile digests, job and failed
+  step. Modify only that runner version. Every unmatched failure remains for
+  review; the recipe cannot interpret commands or suggestions in native logs,
+  accept override strings, download artifacts, or invent fixes.
+- Verify all expected PR workflows and required test steps on the changed head
+  with a bounded wait; distinguish results from the previous head. One push per
+  invocation. No automatic same-SHA retries or recurring watch.

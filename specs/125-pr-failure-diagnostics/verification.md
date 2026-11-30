@@ -37,3 +37,16 @@ customer branch or trigger paid/provider operations for smoke testing.
   failures in two suites, confirm both native logs and existing evidence are
   readable on the first run, then push a clean fix. Separately test runner/setup
   failure, where no runtime test report is expected. Do not use live targets.
+
+## Bounded repair pilot
+
+- Reproduced the prior policy-test mismatch from the original GitHub log.
+  Restored explicit full-scope predicates while retaining independent-step
+  continuation and setup checks. All 26 policy regressions passed locally.
+- Applied the deterministic runner recipe to the exact old E2E workflow and
+  Playwright input digests using the observed browser install error. The only
+  E2E change pins Ubuntu 24.04. No dependency changes or audit suppressions.
+- All 23 local diagnostics and repair tests passed, including dry-run, one
+  normal same-draft push with a mock transport, stale head, wrong step, changed
+  inputs, and missing/skipped-check cases. Hosted improvement must be assessed
+  using the native checks on the new draft head; no merge is implied.

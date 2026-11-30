@@ -88,3 +88,34 @@ created by that attempt. Files are not retrieved by this diagnostic process.
    confirm any required evidence unrelated to these workflows separately.
    Stop if there is possible secret exposure, destructive behavior, or a
    persistent infrastructure blocker. Don't automatically loop fixes and pushes.
+
+## Opt-in repair from a trusted checkout
+
+Run these commands in a trusted copy of the repair tool, with GitHub CLI
+authenticated for Actions reads. Preview is read-only and lists the failures,
+available log evidence, and any applicable reviewed repair:
+
+```sh
+bash scripts/bash/pr-ci-repair.sh --pr 91
+# Once you have reviewed the plan, use a clean checkout of the exact draft head:
+bash scripts/bash/pr-ci-repair.sh --pr 91 --apply
+# Continue verifying a published repair without pushing again:
+bash scripts/bash/pr-ci-repair.sh --pr 91 --verify <published-head>
+```
+
+On PowerShell use `./scripts/powershell/pr-ci-repair.ps1` with the same arguments.
+Apply also requires Git credentials for the canonical HTTPS origin. Do not
+invoke this script from unreviewed PR code or a credentialed PR event. It only
+accepts a same-repository Base2 feature draft targeting `main`; no forks or
+force push. The initial catalog covers one exact Playwright and runner
+mismatch. It is applied only when the failing job and step, error signature,
+workflow bytes, package manifest and lockfile all match. Unknown failures,
+including dependency audits, stay visible for review. Native failed job logs
+are consulted in memory (default cap: 12 jobs); raw logs are not written into
+reports or used as instructions. Remaining jobs still have their original links.
+
+A repair commit starts normal PR checks on the same branch; the old attempt is
+preserved. Verification waits up to 15 minutes by default and requires the
+expected workflows, jobs and designated test steps on the new head. A timeout
+or missing/skipped check is not a pass. Nothing starts another repair round,
+retries a same-commit run, or merges.

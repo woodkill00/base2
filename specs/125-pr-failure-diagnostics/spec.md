@@ -28,3 +28,11 @@
   from the initiating failure. Preserve existing test/coverage thresholds and
   keep evidence collected outside the application secrets/trust boundary.
 - No blind reruns. A retry after diagnosis does not erase the original result.
+
+## Bounded repair mode
+
+An operator can name a same-repository draft PR and request one repair round.
+The tool reads failures on the exact current head, proposes only versioned,
+known fixes, and stops on unknown evidence. With explicit apply, it can push one
+validated repair to that draft and verify the new commit. It never force-pushes,
+merges, deploys, or adjusts test/security thresholds.

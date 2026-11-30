@@ -11,3 +11,7 @@
   preserve targeted diagnostics and run the workflow structure regressions.
 - [x] T008 Verify deliberate failing and corrected fixtures through the CLI;
   record unverified hosted behavior and export the updated patch.
+- [x] T009 Implement and test dry-run, exact-head/local-tree guards, one
+  deterministic E2E recipe, single push, and bounded new-head verification.
+- [x] T010 Repair the hosted frontend guard mismatch without relaxing its policy
+  and pin the known-compatible E2E runner on the current draft.

@@ -66,24 +66,24 @@ jobs:
         run: npm ci --legacy-peer-deps
 
       - name: Lint
-        if: always() && !cancelled() && steps.deps.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm run lint
 
       - name: Typecheck
-        if: always() && !cancelled() && steps.deps.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm exec tsc -- --noEmit
 
       - name: Live acceptance policy regressions (no provider or credentials)
-        if: always() && !cancelled() && steps.deps.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: node --test e2e/live/acceptance-contract.test.mjs
 
       - name: Test
         id: unit
-        if: always() && !cancelled() && steps.deps.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm run test:ci
 
       - name: Upload coverage artifact
-        if: always() && !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure')
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure')
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: coverage-frontend
@@ -93,17 +93,17 @@ jobs:
 
       - name: Build
         id: build
-        if: always() && !cancelled() && steps.deps.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm run build
 
       - name: Install layout browsers
         id: browsers
-        if: always() && !cancelled() && steps.deps.outcome == 'success' && steps.build.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success' && steps.build.outcome == 'success'
         run: npm exec playwright -- install --with-deps chromium firefox webkit
 
       - name: Install approved-reference fonts
         id: fonts
-        if: always() && !cancelled() && steps.browsers.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success'
         run: |
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
           fc-cache -f
@@ -111,19 +111,19 @@ jobs:
           dpkg-query -W fonts-ubuntu
 
       - name: Shared layout contracts and visual evidence
-        if: always() && !cancelled() && steps.browsers.outcome == 'success' && steps.fonts.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success' && steps.fonts.outcome == 'success'
         run: npm exec playwright -- test --config=playwright.layout.config.mjs
 
       - name: Approved Volcano design preservation
-        if: always() && !cancelled() && steps.browsers.outcome == 'success' && steps.fonts.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success' && steps.fonts.outcome == 'success'
         run: npm exec playwright -- test --config=playwright.volcano.config.mjs
 
       - name: Volcano user journey states
-        if: always() && !cancelled() && steps.browsers.outcome == 'success' && steps.fonts.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success' && steps.fonts.outcome == 'success'
         run: npm exec playwright -- test --config=playwright.journeys.config.mjs
 
       - name: Enabled optional module journeys
-        if: always() && !cancelled() && steps.browsers.outcome == 'success' && steps.fonts.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success' && steps.fonts.outcome == 'success'
         run: npm exec playwright -- test --config=playwright.modules-journeys.config.mjs
 
       - name: Upload user journey evidence
@@ -146,11 +146,11 @@ jobs:
 
       - name: Build Storybook
         id: storybook
-        if: always() && !cancelled() && steps.deps.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm run build-storybook
 
       - name: Upload Storybook artifact
-        if: always() && !cancelled() && steps.storybook.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.storybook.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: storybook-static
