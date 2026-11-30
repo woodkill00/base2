@@ -67,6 +67,7 @@ jobs:
           cache: 'pip'
 
       - name: Install deps
+        id: python_deps
         run: |
           python -m pip install --upgrade pip
           if [ "${{ matrix.service }}" = "api" ]; then
@@ -77,14 +78,15 @@ jobs:
           python -m pip check
 
       - name: Ruff (lint)
-        if: matrix.service == 'api'
+        if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'api'
         run: python -m ruff check api
 
       - name: Frontend change-selection security regressions
-        if: matrix.service == 'api'
+        if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'api'
         run: python -m pytest -q scripts/tests/test_frontend_ci_scope.py scripts/tests/test_settings_foundation_ci.py
 
       - name: Mypy (typecheck)
+        if: always() && !cancelled() && steps.python_deps.outcome == 'success'
         run: |
           if [ "${{ matrix.service }}" = "api" ]; then
             python -m mypy api
@@ -93,6 +95,8 @@ jobs:
           fi
 
       - name: Pytest (unit only, with coverage)
+        if: always() && !cancelled() && steps.python_deps.outcome == 'success'
+        id: unit
         env:
           DJANGO_SETTINGS_MODULE: project.settings.test
           DB_HOST: localhost
@@ -102,20 +106,21 @@ jobs:
           DB_PASSWORD: mypassword
         run: |
           if [ "${{ matrix.service }}" = "api" ]; then
-            pytest -q -m "not integration" --cov=api --cov-report=xml:coverage.xml --cov-report=term --cov-fail-under=50 -c api/pytest.ini api
+            pytest -q --tb=short -ra -m "not integration" --cov=api --cov-report=xml:coverage.xml --cov-report=term --cov-fail-under=50 -c api/pytest.ini api
           else
             cd django
-            pytest -q -m "not integration" --cov=project --cov-report=xml:coverage.xml --cov-report=term --cov-fail-under=60 -c pytest.ini .
+            pytest -q --tb=short -ra -m "not integration" --cov=project --cov-report=xml:coverage.xml --cov-report=term --cov-fail-under=60 -c pytest.ini .
           fi
       - name: Upload coverage artifact
+        if: always() && !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure')
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: coverage-${{ matrix.service }}
           path: ${{ matrix.service == 'api' && 'coverage.xml' || 'django/coverage.xml' }}
-          if-no-files-found: error
+          if-no-files-found: ${{ steps.unit.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 7
       - name: Check Django migrations
-        if: matrix.service == 'django'
+        if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'django'
         working-directory: django
         run: |
           python manage.py makemigrations --check --dry-run
@@ -198,13 +203,17 @@ jobs:
           python manage.py migrate --noinput
 
       - name: Start Celery worker
+        id: worker
         env:
           CELERY_BROKER_URL: redis://localhost:6379/0
           CELERY_RESULT_BACKEND: redis://localhost:6379/1
         run: |
           nohup python -m celery -A api.tasks.app worker --loglevel=info &
           sleep 5
-      - name: Run API integration tests
+
+      - name: API integration (core)
+        if: always() && !cancelled() && steps.worker.outcome == 'success'
+        working-directory: api
         env:
           DB_HOST: localhost
           DB_PORT: 5432
@@ -218,13 +227,62 @@ jobs:
           EMAIL_WORKER_DB_USER: ci_email_worker
           EMAIL_WORKER_DB_PASSWORD: ci_email_worker_password_006
         run: |
-          cd api
-          pytest -q -m integration --ignore=tests/test_email_outbox.py --ignore=tests/test_preview_media_fixture_integration.py --ignore=tests/test_optional_modules_integration.py --cov=api --cov-append --cov-report=term -c pytest.ini
-          BASE2_DISPOSABLE_JOURNEY=1 pytest -q -m integration tests/test_optional_modules_integration.py -c pytest.ini
+          pytest -q --tb=short -ra -m integration --ignore=tests/test_email_outbox.py --ignore=tests/test_preview_media_fixture_integration.py --ignore=tests/test_optional_modules_integration.py --cov=api --cov-append --cov-report=term -c pytest.ini
+
+      - name: API integration (optional modules)
+        if: always() && !cancelled() && steps.worker.outcome == 'success'
+        working-directory: api
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: mydatabase
+          DB_USER: myuser
+          DB_PASSWORD: mypassword
+          CELERY_BROKER_URL: redis://localhost:6379/0
+          CELERY_RESULT_BACKEND: redis://localhost:6379/1
+          API_RUNTIME_DB_USER: ci_api_runtime
+          API_RUNTIME_DB_PASSWORD: ci_api_runtime_password_004
+          EMAIL_WORKER_DB_USER: ci_email_worker
+          EMAIL_WORKER_DB_PASSWORD: ci_email_worker_password_006
+        run: |
+          BASE2_DISPOSABLE_JOURNEY=1 pytest -q --tb=short -ra -m integration tests/test_optional_modules_integration.py -c pytest.ini
+
+      - name: API integration (email outbox)
+        if: always() && !cancelled() && steps.worker.outcome == 'success'
+        working-directory: api
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: mydatabase
+          DB_USER: myuser
+          DB_PASSWORD: mypassword
+          CELERY_BROKER_URL: redis://localhost:6379/0
+          CELERY_RESULT_BACKEND: redis://localhost:6379/1
+          API_RUNTIME_DB_USER: ci_api_runtime
+          API_RUNTIME_DB_PASSWORD: ci_api_runtime_password_004
+          EMAIL_WORKER_DB_USER: ci_email_worker
+          EMAIL_WORKER_DB_PASSWORD: ci_email_worker_password_006
+        run: |
           DB_USER="$API_RUNTIME_DB_USER" DB_PASSWORD="$API_RUNTIME_DB_PASSWORD" \
-            pytest -q -m integration tests/test_email_outbox.py -c pytest.ini
-          # This job owns its disposable PostgreSQL service. Run the preview
-          # fixture separately, under the actual restricted API role/profile.
+            pytest -q --tb=short -ra -m integration tests/test_email_outbox.py -c pytest.ini
+
+      - name: API integration (restricted preview media)
+        if: always() && !cancelled() && steps.worker.outcome == 'success'
+        working-directory: api
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: mydatabase
+          DB_USER: myuser
+          DB_PASSWORD: mypassword
+          CELERY_BROKER_URL: redis://localhost:6379/0
+          CELERY_RESULT_BACKEND: redis://localhost:6379/1
+          API_RUNTIME_DB_USER: ci_api_runtime
+          API_RUNTIME_DB_PASSWORD: ci_api_runtime_password_004
+          EMAIL_WORKER_DB_USER: ci_email_worker
+          EMAIL_WORKER_DB_PASSWORD: ci_email_worker_password_006
+        run: |
+          # Use the actual restricted role against this disposable database.
           DB_USER="$API_RUNTIME_DB_USER" DB_PASSWORD="$API_RUNTIME_DB_PASSWORD" \
             SITE_PROFILE=base2-obsidian BASE2_DISPOSABLE_JOURNEY=1 \
-            pytest -q -m integration tests/test_preview_media_fixture_integration.py -c pytest.ini
+            pytest -q --tb=short -ra -m integration tests/test_preview_media_fixture_integration.py -c pytest.ini

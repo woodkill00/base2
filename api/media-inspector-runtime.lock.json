@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "pythonVersion": "3.15.2",
   "platform": "linux/amd64",
-  "resolvedOn": "2026-10-30",
+  "resolvedOn": "2026-11-30",
   "images": {
     "downloads": {
       "reference": "python@sha256:c6ecb2f3c3dc85a75350f36560e1f49d35d6a9f7ce11fd775bd6834a69a9a0e1",
@@ -39,7 +39,7 @@
   "repository": {
     "url": "https://packages.wolfi.dev/os",
     "indexUrl": "https://packages.wolfi.dev/os/x86_64/APKINDEX.tar.gz",
-    "indexSha256": "dc58fb52f344f45b38155762476fa79c3053a98b94bd6fecefcbaeeb0dfbb00f",
+    "indexSha256": "f08d72143222d8d0ee4f252b5fd17073fef7dc71e7aa29fa7c5201da15867792",
     "indexPolicy": "Resolution snapshot hash; refreshable signed index must retain every exact locked control checksum. Actual build index hash is recorded.",
     "keySha256": "f0031424cf46f7db780ce63a45f0fd6aa6f85f601e6bb3b7a91fe3d4d5b7d2cc"
   },
@@ -125,16 +125,16 @@
     },
     {
       "name": "expat-dev",
-      "version": "2.9.0-r0",
-      "filename": "expat-dev-2.9.0-r0.apk",
-      "url": "https://packages.wolfi.dev/os/x86_64/expat-dev-2.9.0-r0.apk",
-      "sha256": "7e54215a6e7768a88eefa71d6ee0f5e0d348190deea906dc28426621c2d88e37",
+      "version": "2.11.0-r0",
+      "filename": "expat-dev-2.11.0-r0.apk",
+      "url": "https://packages.wolfi.dev/os/x86_64/expat-dev-2.11.0-r0.apk",
+      "sha256": "f75ab09968061ddf3d53602196054a464e5bc83c30e90c606b78639117983c51",
       "roles": [
         "build"
       ],
-      "bytes": 31936,
-      "indexChecksum": "Q1Li2IFL/y4xpN6v1xIwYeE3S+lTA=",
-      "dataSha256": "48e391d1a540aa4d1ed6d124e9f2fd1f7e67fe67b7f3e119510817dfe19ebdcd"
+      "bytes": 39465,
+      "indexChecksum": "Q1Qbl/BrD1eazCCfrTJZoKowvC6lQ=",
+      "dataSha256": "56ddf617f90f91418bcaccf7d750350fa2220e724a091b2d9794f39e87b57ab3"
     },
     {
       "name": "gcc",
@@ -151,44 +151,44 @@
     },
     {
       "name": "glibc-2.44",
-      "version": "2.44-r11",
-      "filename": "glibc-2.44-2.44-r11.apk",
-      "url": "https://packages.wolfi.dev/os/x86_64/glibc-2.44-2.44-r11.apk",
-      "sha256": "b3cf040553787b293a24fe1ea919050c78f94c859704718967743f88bb036a86",
+      "version": "2.44-r31",
+      "filename": "glibc-2.44-2.44-r31.apk",
+      "url": "https://packages.wolfi.dev/os/x86_64/glibc-2.44-2.44-r31.apk",
+      "sha256": "3390030a66c79859dea16e7f1dd2d3e9b396615a52840bc01e6838658747b31f",
       "roles": [
         "runtime",
         "build"
       ],
-      "bytes": 3168728,
-      "indexChecksum": "Q1ANYp0lxlNW/iQ+fuhEsDCJXYREk=",
-      "dataSha256": "20fd3031e82f70a8502fadc6b8e13f97bc0a6a8524bba23b7255d8632f089fa2"
+      "bytes": 3179860,
+      "indexChecksum": "Q1v3p6xevr11qTiy6SMBAWIdJ25lA=",
+      "dataSha256": "2bc97e9601ae3ef3703f117b3ca3490f4324d53933660baece6d679e53c4069b"
     },
     {
       "name": "glibc-2.44-dev",
-      "version": "2.44-r11",
-      "filename": "glibc-2.44-dev-2.44-r11.apk",
-      "url": "https://packages.wolfi.dev/os/x86_64/glibc-2.44-dev-2.44-r11.apk",
-      "sha256": "bcf3034e509dffa874b3c8ecb8860df4f20da0810d16e53188e548bb45f7a13e",
+      "version": "2.44-r31",
+      "filename": "glibc-2.44-dev-2.44-r31.apk",
+      "url": "https://packages.wolfi.dev/os/x86_64/glibc-2.44-dev-2.44-r31.apk",
+      "sha256": "2ea85afb92867fa110011ce2c0e28090ae4a32375984a72edc10b1467d8fd05c",
       "roles": [
         "build"
       ],
-      "bytes": 18078993,
-      "indexChecksum": "Q1TSei6b1Lkkxs8F3QCJJadLvI8ls=",
-      "dataSha256": "a71e4470f9cf706c9452e596620d49b76347cf683d49ecec2eaf2f82a743c369"
+      "bytes": 18092055,
+      "indexChecksum": "Q1rbnFhHWgd52OdrUs8eLdjVGVv80=",
+      "dataSha256": "b95ae95f5a7935bed84c663fe463871e754f8022378ec70b53eae6244a460dbd"
     },
     {
       "name": "glibc-2.44-locale-posix",
-      "version": "2.44-r11",
-      "filename": "glibc-2.44-locale-posix-2.44-r11.apk",
-      "url": "https://packages.wolfi.dev/os/x86_64/glibc-2.44-locale-posix-2.44-r11.apk",
-      "sha256": "0eacc873474d0f46e907b827732c11b5d47b4f80cb8b5ed9d81bdeb5b024a312",
+      "version": "2.44-r31",
+      "filename": "glibc-2.44-locale-posix-2.44-r31.apk",
+      "url": "https://packages.wolfi.dev/os/x86_64/glibc-2.44-locale-posix-2.44-r31.apk",
+      "sha256": "e3630f103ce10fd4d5780f40bf07702fa1f2f6266fe1fd2684eb906286f7fd43",
       "roles": [
         "runtime",
         "build"
       ],
-      "bytes": 99252,
-      "indexChecksum": "Q178/+Rrf+Tn1Uh+R0EpxmuQwWdrs=",
-      "dataSha256": "dce77af42eae927c5d8f21eb53c06ecdb228b1a57ae5feb6aa904f5250965468"
+      "bytes": 108903,
+      "indexChecksum": "Q1zrJFXE7fsQKnhWqhkzQI7pdFykM=",
+      "dataSha256": "33c40cdb7992437f6aa8fb1a526cd15bded4467f5d815b077e8084993e867247"
     },
     {
       "name": "gmp",
@@ -218,17 +218,17 @@
     },
     {
       "name": "ld-linux-2.44",
-      "version": "2.44-r11",
-      "filename": "ld-linux-2.44-2.44-r11.apk",
-      "url": "https://packages.wolfi.dev/os/x86_64/ld-linux-2.44-2.44-r11.apk",
-      "sha256": "826dd5bf1d6c36fc42e43d62e9c5c5aad6463ba984d2a44a60e94b4069413b57",
+      "version": "2.44-r31",
+      "filename": "ld-linux-2.44-2.44-r31.apk",
+      "url": "https://packages.wolfi.dev/os/x86_64/ld-linux-2.44-2.44-r31.apk",
+      "sha256": "90424d90739387dd43075459c61872a80540430af91345fa32c39fcaa037d594",
       "roles": [
         "runtime",
         "build"
       ],
-      "bytes": 163156,
-      "indexChecksum": "Q1uF4xI470TysfS518dXmkyYfwuIw=",
-      "dataSha256": "1238f90cb518055a4e8dadfa9e6031bb7f6370defd3074e14c9b42485a40660f"
+      "bytes": 172749,
+      "indexChecksum": "Q1YrE7ScoTCm9oIxEpR6IovpP6Wcc=",
+      "dataSha256": "e16b91cc6d1e3bf224af07dd788ff72e62fa9c0e7c0cb4dea55614486a382014"
     },
     {
       "name": "libatomic",
@@ -314,30 +314,30 @@
     },
     {
       "name": "libcrypt1-2.44",
-      "version": "2.44-r11",
-      "filename": "libcrypt1-2.44-2.44-r11.apk",
-      "url": "https://packages.wolfi.dev/os/x86_64/libcrypt1-2.44-2.44-r11.apk",
-      "sha256": "35c2c109474eda20eb839c6a4d784f04fc7c2a9231c81ef0659f3268cf6c9a67",
+      "version": "2.44-r31",
+      "filename": "libcrypt1-2.44-2.44-r31.apk",
+      "url": "https://packages.wolfi.dev/os/x86_64/libcrypt1-2.44-2.44-r31.apk",
+      "sha256": "3a8d165cd809c1fdd66d95455a8cd8506b4f42e5fe13106fe089a31cca547851",
       "roles": [
         "build"
       ],
-      "bytes": 24156,
-      "indexChecksum": "Q1qRFJsC7oucODb1IyQMq/XVCBPzQ=",
-      "dataSha256": "13452832200dca302118b8a911a11b13bdad0ef086493b68ac957548d3e1a9fd"
+      "bytes": 33818,
+      "indexChecksum": "Q1pxJ3B7bkhT+oQ41qNvFQXkX70N0=",
+      "dataSha256": "ae00a1e5828f14acf422f3076ed019c97662f6ef4f7af7a2b2c2acbc0dfcd327"
     },
     {
       "name": "libexpat1",
-      "version": "2.9.0-r0",
-      "filename": "libexpat1-2.9.0-r0.apk",
-      "url": "https://packages.wolfi.dev/os/x86_64/libexpat1-2.9.0-r0.apk",
-      "sha256": "49291dad97f2292a5796c2cdb766f6476b274332ae2bbd3c35447d7f305f81a8",
+      "version": "2.11.0-r0",
+      "filename": "libexpat1-2.11.0-r0.apk",
+      "url": "https://packages.wolfi.dev/os/x86_64/libexpat1-2.11.0-r0.apk",
+      "sha256": "0a87d75ca3924135a664ab40f7ef20e190c79bb776e8d0cc92dd5a90790f9a94",
       "roles": [
         "runtime",
         "build"
       ],
-      "bytes": 113449,
-      "indexChecksum": "Q1BC65V0Hv+gnJNyw/bhPXBGDFang=",
-      "dataSha256": "54665dd2de2bab64acfd0c7ee135d3f73d7f1b2fa5cb3aca36785c1bd3eca2ae"
+      "bytes": 128950,
+      "indexChecksum": "Q1YR60Aw/s1ECvDNZYjbEjGjqKKzY=",
+      "dataSha256": "fb78c4f28be073f583b6c0cee786a5d67b166ab585c45d7c712cd5d8054a64b3"
     },
     {
       "name": "libffi",

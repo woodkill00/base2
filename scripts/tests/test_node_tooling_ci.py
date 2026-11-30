@@ -11,7 +11,7 @@ class NodeToolingCiTests(unittest.TestCase):
         workflow = (ROOT / '.github/workflows/ci-frontend.yml').read_text()
         self.assertIn('name: Build Storybook tooling compatibility', workflow)
         step = workflow.split('name: Build Storybook tooling compatibility', 1)[1].split('      - name:', 1)[0]
-        self.assertIn("if: steps.scope.outputs.mode == 'full'", step)
+        self.assertIn("if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'", step)
         self.assertIn('timeout-minutes: 10', step)
         self.assertIn('run: npm run build-storybook', step)
         self.assertIn("STORYBOOK_DISABLE_TELEMETRY: '1'", step)

@@ -15,7 +15,7 @@ BROWSER_SUITES = {
     'JOURNEYS': 'journeys_acceptance',
     'MODULE_JOURNEYS': 'module_journeys_acceptance',
 }
-PREREQUISITES = ('install', 'build', 'browsers', 'fonts')
+PREREQUISITES = ('deps', 'build', 'browsers', 'fonts')
 
 
 def frontend_steps():
@@ -63,7 +63,7 @@ def test_browser_diagnostics_are_independent_but_require_successful_setup():
     by_id = {step['id']: step for step in steps if 'id' in step}
     # An explicit status function prevents GitHub's implicit success() from
     # skipping independent diagnostics after an earlier browser assertion fails.
-    condition = "always() && steps.scope.outputs.mode == 'full'" + ''.join(
+    condition = "always() && !cancelled() && steps.scope.outputs.mode == 'full'" + ''.join(
         f" && steps.{name}.outcome == 'success'" for name in PREREQUISITES
     )
     for prerequisite in PREREQUISITES:
@@ -94,7 +94,7 @@ def test_browser_evidence_attempts_are_distinct_and_uploads_run_after_failure():
         'Upload layout evidence': '.artifacts/layout-109',
     }.items():
         upload = next(step for step in steps if step.get('name') == name)
-        assert upload['if'] == "always() && steps.scope.outputs.mode == 'full'"
+        assert upload['if'] == "always() && !cancelled() && steps.scope.outputs.mode == 'full'"
         assert upload['with']['path'] == path
         assert upload['with']['retention-days'] == 7
         assert 'continue-on-error' not in upload
@@ -103,7 +103,7 @@ def test_browser_evidence_attempts_are_distinct_and_uploads_run_after_failure():
 def test_browser_aggregate_is_mandatory_and_checks_every_suite():
     steps = frontend_steps()
     gate = next(step for step in steps if step.get('id') == 'browser_acceptance')
-    assert gate['if'] == "always() && steps.scope.outputs.mode == 'full'"
+    assert gate['if'] == "always() && !cancelled() && steps.scope.outputs.mode == 'full'"
     assert 'continue-on-error' not in gate
     assert gate['env'] == {
         name: '${{ steps.' + suite + '.outcome }}' for name, suite in BROWSER_SUITES.items()

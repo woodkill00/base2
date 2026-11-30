@@ -5,6 +5,8 @@
 
 ## Tests
 
+- For failed checks, see [PR CI diagnostics](docs/pr-ci-diagnostics.md). Keep native run/attempt links with the repair notes.
+
 - [ ] Unit tests updated/added
 - [ ] Integration/E2E as applicable
 - [ ] OpenAPI contract unchanged or updated
