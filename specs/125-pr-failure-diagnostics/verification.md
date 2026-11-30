@@ -50,3 +50,22 @@ customer branch or trigger paid/provider operations for smoke testing.
   normal same-draft push with a mock transport, stale head, wrong step, changed
   inputs, and missing/skipped-check cases. Hosted improvement must be assessed
   using the native checks on the new draft head; no merge is implied.
+
+## First dependency-remediation batch
+
+Draft #91's initial repair head passed nine workflows. The npm, pip and
+Grype artifacts identified the dependency fixes. The frontend remains on
+Storybook 8: its scoped docgen update replaces the vulnerable glob stack,
+TypeScript ESLint selects the patched minimatch range, and Axios selects
+follow-redirects 1.16.2. The API lock uses the coordinated OpenTelemetry patch,
+pyasn1 0.6.5 and pypdf 6.21.4. The media inspector pins the same pypdf wheel
+with its verified SHA-256 hash.
+
+Local npm and API/Django Python audits found zero issues; validated the exact
+five hashed Linux x86-64 inspector wheels for CPython 3.15. The lint,
+type-check, production app build, Storybook build, focused API/media tests,
+and dependency/supply-chain/CI policy checks passed. The local Storybook
+build used a sandbox-only network-interface fixture and temporary home; no
+fixture or relaxation is committed. GitHub still needs to verify Grype and
+the container build, lifecycle checks, and image scan that were previously
+blocked. No severity thresholds, audit suppressions, or image digests changed.

@@ -15,3 +15,6 @@
   deterministic E2E recipe, single push, and bounded new-head verification.
 - [x] T010 Repair the hosted frontend guard mismatch without relaxing its policy
   and pin the known-compatible E2E runner on the current draft.
+- [x] T011 Remediate the dependency findings on draft #91 with narrow updates,
+  including the separately hash-pinned media inspector; verify audits, the
+  dependency policy, tests and frontend/Storybook builds without skipping gates.
