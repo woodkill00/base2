@@ -15,18 +15,35 @@ jobs:
 
     steps:
       - name: Checkout
+        id: checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           fetch-depth: 0
 
       - name: Validate compact assurance plan
-        if: github.event_name == 'pull_request'
+        if: always() && !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request'
         run: python3 scripts/python/assurance_orchestrator.py plan --tier standard --base '${{ github.event.pull_request.base.sha }}' --json
 
-      - name: Repo guard checks
+      - name: PR diagnostics contract and replay tests
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        run: python3 -m unittest discover -s scripts/python -p test_pr_ci_diagnostics.py
+
+      - name: Validate command matrix
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
         run: |
           node scripts/validate-command-matrix.js
+
+      - name: Validate shell parity
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        run: |
           node scripts/guard-shell-parity.js
-          pwsh -Command '$t=Measure-Command { node scripts/guard-shell-parity.js }; if ($t.TotalSeconds -gt 30) { throw "Guard exceeded 30s" }'
-          chmod +x scripts/bash/repo_guard.sh
+
+      - name: PowerShell parity timing guard
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        run: |
+          pwsh -Command '$t=Measure-Command { node scripts/guard-shell-parity.js }; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; if ($t.TotalSeconds -gt 30) { throw "Guard exceeded 30s" }'
+
+      - name: Repository file guards
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        run: |
           bash scripts/bash/repo_guard.sh
