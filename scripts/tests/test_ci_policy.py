@@ -123,8 +123,9 @@ class CiPolicyTests(unittest.TestCase):
             "FROM --platform=linux/amd64 clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422 AS clamav-definitions",
             dockerfile,
         )
-        self.assertIn("cgr.dev/chainguard/python@sha256:9ebf8de78b1cf497dfa5f82833900555d5632be933e494944f4a3ef3ea90863f", dockerfile)
-        self.assertIn("cgr.dev/chainguard/python@sha256:54ad02f5ad9e7e62f216b8f856405cd949c5bb4d21ca1223ff0844641c00776e", dockerfile)
+        self.assertIn("cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS inspector-builder", dockerfile)
+        self.assertIn("cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS definition-verifier", dockerfile)
+        self.assertIn("cgr.dev/chainguard/python@sha256:97da0f50ad930867a77d63d1e72c54f961e8c39db001b6cd1748e408463c3609 AS media-inspector-production", dockerfile)
         self.assertIn("mwader/static-ffmpeg@sha256:54e55b0c", dockerfile)
         self.assertIn("clamav-1.5.4.linux.x86_64.deb", dockerfile)
         self.assertIn(

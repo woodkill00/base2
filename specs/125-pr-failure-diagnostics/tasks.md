@@ -18,3 +18,5 @@
 - [x] T011 Remediate the dependency findings on draft #91 with narrow updates,
   including the separately hash-pinned media inspector; verify audits, the
   dependency policy, tests and frontend/Storybook builds without skipping gates.
+- [x] T012 Pin patched matching amd64 inspector builder/runtime images after
+  checking their registry package inventories; retain the hosted image gate.

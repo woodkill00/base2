@@ -45,8 +45,8 @@ class DependencyPolicyTests(unittest.TestCase):
             self.assertGreaterEqual(tuple(map(int, version.split('.'))), (7, 30, 1))
         self.assertIn('opentelemetry-api==1.45.2', (root / 'api/requirements.txt').read_text())
         dockerfile = (root / 'api/Dockerfile.media-inspector').read_text()
-        for digest in ('9ebf8de78b1cf497dfa5f82833900555d5632be933e494944f4a3ef3ea90863f',
-                       '54ad02f5ad9e7e62f216b8f856405cd949c5bb4d21ca1223ff0844641c00776e'):
+        for digest in ('b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46',
+                       '97da0f50ad930867a77d63d1e72c54f961e8c39db001b6cd1748e408463c3609'):
             self.assertIn('cgr.dev/chainguard/python@sha256:' + digest, dockerfile)
 
     def test_october_security_pins_cover_api_inspector_and_frontend(self):

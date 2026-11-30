@@ -69,3 +69,20 @@ build used a sandbox-only network-interface fixture and temporary home; no
 fixture or relaxation is committed. GitHub still needs to verify Grype and
 the container build, lifecycle checks, and image scan that were previously
 blocked. No severity thresholds, audit suppressions, or image digests changed.
+
+## Inspector base-image remediation
+
+The image scan on draft head `0399620` found high or critical issues in APKs
+from the Wolfi base image; repository scan and image behavior checks passed.
+Refreshed only the three Chainguard base references (builder, definition
+verifier, production) to immutable Linux AMD64 manifests from the public
+registry. Checked the manifests, config and package-database-bearing blobs
+against their digests. Both stages contain Python `3.15.2_git20261127-r0`,
+Expat `2.11.0-r0` and the glibc/loader family `2.44-r31`. These are above
+the report's fixed versions. Builder and runtime still match CPython 3.15,
+so the previously verified wheel pins and hashes are unchanged.
+
+No scanner configuration, severity threshold, privilege/security setting,
+fixture, or other package/image pin was changed. Local policy and isolation
+regressions check the immutable references and stage roles. The GitHub image
+build, lifecycle tests, and fresh image scan remain the authoritative check.
