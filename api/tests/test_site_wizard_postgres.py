@@ -116,3 +116,79 @@ def test_restricted_dispatch_claim_respects_membership_and_rechecks_before_finis
         with pytest.raises(DispatchError, match="no_longer_admitted"):
             run_one(worker, **params, generator=simulate_authority_change)
         assert repo.lookup(site_id=site, actor=person, attempt_id=target)["status"] == "expired"
+
+
+@pytest.mark.skipif(not all(os.getenv(k) for k in (
+    "BASE2_WIZARD_WORKER_TEST_DSN", "BASE2_WIZARD_NATIVE_SOURCE_COMMIT", "JWT_SECRET",
+)), reason="Requires exact source and dedicated role in a disposable local fixture")
+def test_local_bearer_request_dispatches_real_child_and_reports_receipt(tmp_path):
+    from contextlib import closing
+
+    from fastapi.testclient import TestClient
+
+    from api.auth.tokens import create_access_token
+    from api.db import db_conn
+    from api.site_owner_local_app import create_app
+    from scripts.python.site_wizard_dispatch import local_dsn, run_one
+
+    actor, organization = uuid4(), uuid4()
+    site = f"pilot-{uuid4().hex}"
+    email = f"{actor.hex}@example.test"
+    source_commit = os.environ["BASE2_WIZARD_NATIVE_SOURCE_COMMIT"]
+    with db_conn() as db, db.cursor() as cursor:
+        cursor.execute("INSERT INTO api_auth_users(id,email,password_hash) VALUES (%s,%s,'not-a-password')",
+                       (str(actor), email))
+        cursor.execute("INSERT INTO api_identity_organizations(id,tenant_id,name) VALUES (%s,%s,'Pilot')",
+                       (str(organization), site))
+        cursor.execute("INSERT INTO api_identity_memberships(organization_id,user_id,role) VALUES (%s,%s,'owner')",
+                       (str(organization), str(actor)))
+        db.commit()
+
+    token = create_access_token(subject=str(actor), email=email, ttl_minutes=5)
+    headers = {"Authorization": f"Bearer {token}", "X-Tenant-Id": site}
+    app = create_app(pilot_site=site, source_commit=source_commit)
+    client = TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 39000))
+    path = f"/site-owner/v1/{site}/wizard/attempts"
+    request = {"requestId": str(uuid4()), "name": "Native Pilot",
+               "description": "A local portfolio for the native test.",
+               "theme": "obsidian", "modules": ["forms", "gallery"]}
+    queued = client.post(path, json=request, headers=headers)
+    assert queued.status_code == 201 and queued.json()["status"] == "queued"
+    attempt_id = UUID(queued.json()["attemptId"])
+    state = tmp_path / "owned-attempts"
+    state.mkdir(mode=0o700)
+    with closing(psycopg2.connect(**local_dsn(os.environ["BASE2_WIZARD_WORKER_TEST_DSN"]))) as worker:
+        result = run_one(worker, site=site, attempt_id=attempt_id, source_commit=source_commit, state_root=state)
+    assert result == {"attemptId": str(attempt_id), "status": "generated", "previewReady": False}
+    saved = client.get(f"{path}/{attempt_id}", headers=headers).json()
+    assert saved["status"] == "generated" and saved["previewUrl"] is None
+    profile = state / str(attempt_id) / "site" / "site_profiles" / f"pilot-{attempt_id.hex}.json"
+    assert profile.is_file()
+    assert "Native Pilot" in profile.read_text(encoding="utf-8")
+
+
+def test_native_release_admission_reads_only_active_membership_in_bound_site():
+    from api.db import db_conn
+    from api.repositories.lifecycle_release import EVIDENCE, PUBLISH
+    from api.security.site_release_admission import authorize_transactional_actor
+
+    site = f"pilot-{uuid4().hex}"
+    actor, organization = uuid4(), uuid4()
+    with db_conn() as db, db.cursor() as cursor:
+        cursor.execute("INSERT INTO api_auth_users(id,email,password_hash) VALUES (%s,%s,'not-a-password')",
+                       (str(actor), f"{actor.hex}@example.test"))
+        cursor.execute("INSERT INTO api_identity_organizations(id,tenant_id,name) VALUES (%s,%s,'Pilot')",
+                       (str(organization), site))
+        cursor.execute("INSERT INTO api_identity_memberships(organization_id,user_id,role) VALUES (%s,%s,'owner')",
+                       (str(organization), str(actor)))
+        db.commit()
+
+    with workspace_db_conn(tenant_id=site) as db, db.cursor() as cursor:
+        assert authorize_transactional_actor(cursor, site, actor, PUBLISH)
+        assert not authorize_transactional_actor(cursor, site, actor, EVIDENCE)
+        assert not authorize_transactional_actor(cursor, "wrong-pilot", actor, PUBLISH)
+    with db_conn() as db, db.cursor() as cursor:
+        cursor.execute("UPDATE api_identity_memberships SET status='suspended' WHERE user_id=%s", (str(actor),))
+        db.commit()
+    with workspace_db_conn(tenant_id=site) as db, db.cursor() as cursor:
+        assert not authorize_transactional_actor(cursor, site, actor, PUBLISH)

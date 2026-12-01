@@ -65,7 +65,7 @@ def _bounded_json(value: object, remaining: list[int], depth: int = 0) -> None:
 
 def _release_payload(raw: object) -> bytes:
     keys = {'schemaVersion', 'pages', 'navigation', 'metadata', 'redirects', 'media'}
-    if not isinstance(raw, dict) or set(raw) != keys:
+    if not isinstance(raw, dict) or set(raw) not in (keys, keys | {'sourceRevisions'}):
         raise ReleaseError('site_release_manifest_invalid')
     if type(raw['schemaVersion']) is not int or raw['schemaVersion'] != 1:
         raise ReleaseError('site_release_manifest_version')
@@ -115,6 +115,8 @@ def _release_payload(raw: object) -> bytes:
             or route['statusCode'] not in (301, 302, 307, 308)
         ):
             raise ReleaseError('site_release_redirect_invalid')
+    if 'sourceRevisions' in raw:
+        _source_revisions(raw['sourceRevisions'], pages, media)
     for reference, exact_digest in media.items():
         try:
             if str(UUID(reference)) != reference:
@@ -123,6 +125,33 @@ def _release_payload(raw: object) -> bytes:
             raise ReleaseError('site_release_media_invalid') from None
         digest(exact_digest)
     return payload
+
+
+def _source_revisions(source, pages, media) -> None:
+    error = 'site_release_source_revisions_invalid'
+    if not isinstance(source, dict) or set(source) != {'site', 'seo', 'pages', 'media'}:
+        raise ReleaseError(error)
+    digest(source['site'])
+    digest(source['seo'])
+    sources, objects = source['pages'], source['media']
+    if not isinstance(sources, dict) or not isinstance(objects, dict):
+        raise ReleaseError(error)
+    if sources.keys() != pages.keys() or objects.keys() != media.keys():
+        raise ReleaseError(error)
+    for entry in sources.values():
+        if not isinstance(entry, dict) or set(entry) != {'recordId', 'revision'}:
+            raise ReleaseError(error)
+        try:
+            valid_id = (
+                isinstance(entry['recordId'], str)
+                and str(UUID(entry['recordId'])) == entry['recordId']
+            )
+        except ValueError:
+            valid_id = False
+        if not valid_id or not (type(entry['revision']) is int and 0 < entry['revision'] < 2**31):
+            raise ReleaseError(error)
+    if not all(type(version) is int and 0 < version < 2**31 for version in objects.values()):
+        raise ReleaseError(error)
 
 
 @dataclass(frozen=True, init=False)
@@ -154,7 +183,19 @@ class ReleaseManifest:
         changes = {}
         for name in ('pages', 'metadata', 'redirects', 'media'):
             a, b = before.get(name, {}), after[name]
-            changes[name] = sorted(key for key in a.keys() | b.keys() if a.get(key) != b.get(key))
+            a_refs = (
+                before.get('sourceRevisions', {}).get(name, {})
+                if name in ('pages', 'media')
+                else {}
+            )
+            b_refs = (
+                after.get('sourceRevisions', {}).get(name, {}) if name in ('pages', 'media') else {}
+            )
+            changes[name] = sorted(
+                key
+                for key in a.keys() | b.keys()
+                if a.get(key) != b.get(key) or a_refs.get(key) != b_refs.get(key)
+            )
         changes['navigation'] = (
             ['navigation'] if before.get('navigation', []) != after['navigation'] else []
         )

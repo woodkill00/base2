@@ -8,6 +8,13 @@ from uuid import UUID, uuid4
 
 from api.security.tenant_context import canonical_tenant_id
 from api.services.lifecycle_release import ActiveSiteRelease, ReleaseError, ReleaseManifest, digest
+from api.services.lifecycle_release_capture import (
+    CaptureSelection,
+    PublishedSiteSource,
+    VerifiedReleaseReport,
+    build_captured_manifest,
+    verified_health,
+)
 
 READ = 'content-workspace.read'
 WRITE = 'content-workspace.write'
@@ -121,44 +128,65 @@ class SiteReleaseRepository:
             if not cursor.fetchone():
                 raise ReleaseError('site_release_rollback_unavailable')
 
-    def prepare(
-        self, *, site_id: str, actor: UUID, expected_generation: int, manifest: ReleaseManifest
+    def capture_release(
+        self,
+        *,
+        site_id: str,
+        actor: UUID,
+        expected_generation: int,
+        selection: CaptureSelection,
+        source: Callable[[Any, str, CaptureSelection], PublishedSiteSource],
     ) -> UUID:
+        """Read authoritative current data and store the validated result atomically.
+
+        Source is an application-owned callback. It must obtain a single consistent
+        snapshot or lock selected revision rows on the supplied cursor; it must not
+        use another database session, expose drafts, or perform provider actions.
+        The selection comes from a trusted release builder, not a request body.
+        """
         site = canonical_tenant_id(site_id)
         proposed = uuid4()
         _require_types(proposed, expected_generation)
-        if not isinstance(manifest, ReleaseManifest):
-            raise ReleaseError('site_release_manifest_invalid')
         with self.connection(tenant_id=site) as conn, conn.cursor() as cursor:
             generation, _ = self._locked(cursor, site, actor, WRITE)
             if generation != expected_generation:
                 raise ReleaseError(CONFLICT)
+            if not isinstance(selection, CaptureSelection) or selection.site_id != site:
+                raise ReleaseError(AVAILABILITY)
+            report = source(cursor, site, selection)
+            manifest = build_captured_manifest(site_id=site, selection=selection, source=report)
+            self._allow(cursor, site, actor, WRITE)
+            release_id = self._store(cursor, site, actor, generation, proposed, manifest)
+            conn.commit()
+            return release_id
+
+    @staticmethod
+    def _store(cursor, site, actor, generation, proposed, manifest):
+        cursor.execute(
+            """INSERT INTO public.sitecontent_lcrelease
+              (release_id,site_id,base_generation,digest,manifest,created_by)
+              VALUES (%s,%s,%s,%s,%s::jsonb,%s)
+              ON CONFLICT (site_id,base_generation,digest) DO NOTHING RETURNING release_id""",
+            (
+                str(proposed),
+                site,
+                generation,
+                manifest.digest,
+                manifest.canonical.decode(),
+                str(actor),
+            ),
+        )
+        recorded = cursor.fetchone()
+        if not recorded:
             cursor.execute(
-                """INSERT INTO public.sitecontent_lcrelease
-                  (release_id,site_id,base_generation,digest,manifest,created_by)
-                  VALUES (%s,%s,%s,%s,%s::jsonb,%s)
-                  ON CONFLICT (site_id,base_generation,digest) DO NOTHING RETURNING release_id""",
-                (
-                    str(proposed),
-                    site,
-                    generation,
-                    manifest.digest,
-                    manifest.canonical.decode(),
-                    str(actor),
-                ),
+                'SELECT release_id FROM public.sitecontent_lcrelease WHERE site_id=%s '
+                'AND base_generation=%s AND digest=%s',
+                (site, generation, manifest.digest),
             )
             recorded = cursor.fetchone()
-            if not recorded:
-                cursor.execute(
-                    'SELECT release_id FROM public.sitecontent_lcrelease WHERE site_id=%s '
-                    'AND base_generation=%s AND digest=%s',
-                    (site, generation, manifest.digest),
-                )
-                recorded = cursor.fetchone()
-            if not recorded:
-                raise ReleaseError(CONFLICT)
-            conn.commit()
-            return UUID(str(recorded[0]))
+        if not recorded:
+            raise ReleaseError(CONFLICT)
+        return UUID(str(recorded[0]))
 
     def review(self, *, site_id: str, actor: UUID, release_id: UUID) -> dict:
         site = canonical_tenant_id(site_id)
@@ -204,7 +232,7 @@ class SiteReleaseRepository:
                 'evidence': evidence,
             }
 
-    def attest(
+    def accept_evidence(
         self,
         *,
         site_id: str,
@@ -212,46 +240,84 @@ class SiteReleaseRepository:
         release_id: UUID,
         manifest_digest: str,
         artifact_digest: str,
-        healthy: bool,
+        resolve: Callable[[Any, str, UUID, str, str], VerifiedReleaseReport],
     ) -> UUID:
+        """Ingest only an artifact independently admitted by a trusted resolver.
+
+        Resolve from a known authority already authenticated and explicitly bound
+        to the verified candidate and artifact bytes. A health flag or raw report
+        from the request is not accepted.
+        """
         site = canonical_tenant_id(site_id)
         _require_types(release_id, 0)
-        if type(healthy) is not bool:
-            raise ReleaseError('site_release_input_invalid')
-        digest(artifact_digest)
         digest(manifest_digest)
+        digest(artifact_digest)
         with self.connection(tenant_id=site) as conn, conn.cursor() as cursor:
             self._locked(cursor, site, verifier, EVIDENCE)
             self._candidate(cursor, site, release_id, manifest_digest)
-            cursor.execute(
-                'SELECT evidence_id, healthy FROM public.sitecontent_lcreleaseevidence '
-                'WHERE site_id=%s AND release_id=%s AND artifact_digest=%s',
-                (site, str(release_id), artifact_digest),
+            report = resolve(cursor, site, release_id, manifest_digest, artifact_digest)
+            healthy = verified_health(
+                report,
+                site_id=site,
+                release_id=release_id,
+                manifest_digest=manifest_digest,
+                artifact_digest=artifact_digest,
             )
-            prior = cursor.fetchone()
-            if prior:
-                if prior[1] is not healthy:
-                    raise ReleaseError(CONFLICT)
-                return UUID(str(prior[0]))
-            evidence_id = uuid4()
-            cursor.execute(
-                """INSERT INTO public.sitecontent_lcreleaseevidence
-                   (evidence_id,site_id,release_id,artifact_digest,sequence,healthy)
-                   SELECT %s,%s,%s,%s,COALESCE(MAX(sequence),0)+1,%s
-                   FROM public.sitecontent_lcreleaseevidence
-                   WHERE site_id=%s AND release_id=%s""",
-                (
-                    str(evidence_id),
-                    site,
-                    str(release_id),
-                    artifact_digest,
-                    healthy,
-                    site,
-                    str(release_id),
-                ),
+            self._allow(cursor, site, verifier, EVIDENCE)
+            evidence_id = self._record_evidence(
+                cursor, site, release_id, artifact_digest, healthy, report.completed_at
             )
             conn.commit()
             return evidence_id
+
+    @staticmethod
+    def _record_evidence(cursor, site, release_id, artifact_digest, healthy, completed_at):
+        cursor.execute(
+            'SELECT evidence_id, healthy, observed_at FROM public.sitecontent_lcreleaseevidence '
+            'WHERE site_id=%s AND release_id=%s AND artifact_digest=%s',
+            (site, str(release_id), artifact_digest),
+        )
+        prior = cursor.fetchone()
+        if prior:
+            if prior[1] is not healthy or prior[2] != completed_at:
+                raise ReleaseError(CONFLICT)
+            return UUID(str(prior[0]))
+        cursor.execute(
+            """SELECT %s::timestamptz BETWEEN greatest(created_at, clock_timestamp()-interval '24 hours')
+                                               AND clock_timestamp()
+               FROM public.sitecontent_lcrelease WHERE site_id=%s AND release_id=%s""",
+            (completed_at, site, str(release_id)),
+        )
+        timely = cursor.fetchone()
+        if not timely or timely[0] is not True:
+            raise ReleaseError('site_release_evidence_invalid')
+        cursor.execute(
+            """SELECT observed_at FROM public.sitecontent_lcreleaseevidence
+               WHERE site_id=%s AND release_id=%s ORDER BY sequence DESC LIMIT 1""",
+            (site, str(release_id)),
+        )
+        last = cursor.fetchone()
+        if last and completed_at <= last[0]:
+            raise ReleaseError('site_release_evidence_stale')
+        evidence_id = uuid4()
+        cursor.execute(
+            """INSERT INTO public.sitecontent_lcreleaseevidence
+               (evidence_id,site_id,release_id,artifact_digest,sequence,healthy,observed_at)
+               SELECT %s,%s,%s,%s,COALESCE(MAX(sequence),0)+1,%s,%s
+               FROM public.sitecontent_lcreleaseevidence
+               WHERE site_id=%s AND release_id=%s""",
+            (
+                str(evidence_id),
+                site,
+                str(release_id),
+                artifact_digest,
+                healthy,
+                completed_at,
+                site,
+                str(release_id),
+            ),
+        )
+        return evidence_id
 
     def approve(
         self,

@@ -18,6 +18,7 @@ from api.repositories.page_composer import (
 )
 from api.security.request_auth import require_authenticated_principal
 from api.services.page_composer import ComposerDraftInput, StagedComposerRevision
+from api.security.site_owner_pilot import is_owner_pilot_site
 from api.settings import SITE_MANIFEST, settings
 
 
@@ -31,9 +32,13 @@ def _error(status: int, code: str):
 
 
 def enabled() -> bool:
-    return any(
-        row.get('id') == 'site-owner-composer' and row.get('enabled') is True
-        for row in SITE_MANIFEST.get('modules', [])
+    profile_id = SITE_MANIFEST.get('siteId')
+    enabled_modules = {row.get('id') for row in SITE_MANIFEST.get('modules', [])
+                       if row.get('enabled') is True}
+    return (
+        'site-owner-composer' in enabled_modules
+        or ('content-workspace' in enabled_modules
+            and is_owner_pilot_site(profile_id, profile_id=profile_id))
     )
 
 

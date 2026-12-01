@@ -59,3 +59,30 @@ one while the second stays usable; explicit port-conflict recovery; approved
 mobile/desktop visuals; and timed guided pilot runs. No Docker daemon is
 available in the verification workspace, so the native Compose stack and
 these browser/DB outcomes remain unverified.
+
+## Local request ledger path (separate from the preview)
+
+The local operator may explicitly start the request service with the paired
+site-wizard-local-api scripts. It binds only to literal 127.0.0.1 and rejects
+other Host values, forwarded proxy identity, unbounded JSON, and non-owner
+sessions. Set BASE2_WIZARD_PILOT_SITE and BASE2_WIZARD_SOURCE_COMMIT (full Git
+SHA). Use a recent existing Base2 test owner/admin bearer session and the
+matching X-Tenant-Id. This service is deliberately not a route of the shared
+public FastAPI app. Do not put a bearer token in a URL or Browser storage.
+
+Use the documented Base2 PostgreSQL role bootstrap and Django migrations. To
+enable dispatch in that disposable fixture, separately provision
+SITE_WIZARD_WORKER_DB_USER as a restricted NOINHERIT role before migration
+0041; do not reuse the schema owner or any service runtime role. Set the
+local operator's BASE2_WIZARD_WORKER_DSN to that role via the usual approved
+secret channel, plus BASE2_WIZARD_STATE_ROOT. The paired site-wizard-dispatch
+scripts admit exactly one queued attempt ID. PostgreSQL checks active membership
+and account status at claim and before recording the result. Do not deploy that
+dedicated worker role to production. If authority is revoked mid-run, a private
+artifact is not admitted or linked. The operator must remove only that
+attempt's retained private output under the existing local retention rules.
+
+Native PostgreSQL acceptance exercised a real authenticated request, a dedicated
+worker claim, source export of a real child, generated profile and receipt.
+The request UI and preview launcher are still separate; no browser integration
+or native Compose receipts are claimed here.

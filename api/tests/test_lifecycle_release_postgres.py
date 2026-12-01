@@ -6,12 +6,24 @@ import importlib.util
 import os
 from pathlib import Path
 from threading import Barrier
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
 from api.repositories.lifecycle_release import EVIDENCE, SiteReleaseRepository
-from api.services.lifecycle_release import ReleaseError, ReleaseManifest
+from api.services.lifecycle_release import ReleaseError
+from api.services.lifecycle_release_capture import (
+    RELEASE_CHECKS,
+    CaptureSelection,
+    NavigationLink,
+    PageReference,
+    PublicPageRevision,
+    PublicRedirect,
+    PublishedSiteSource,
+    SeoPage,
+    VerifiedReleaseReport,
+    build_captured_manifest,
+)
 
 DSN = os.environ.get('BASE2_RELEASE_TEST_DSN')
 pytestmark = pytest.mark.skipif(not DSN, reason='requires isolated PostgreSQL test server')
@@ -19,17 +31,24 @@ TENANT = 'pilot-a'
 OTHER_TENANT = 'pilot-b'
 
 
-def payload(title):
-    return ReleaseManifest(
-        {
-            'schemaVersion': 1,
-            'pages': {'/': {'title': title}, '/about': {'title': 'About'}},
-            'navigation': [{'label': title, 'path': '/about'}],
-            'metadata': {'/': {'title': title}},
-            'redirects': {'/old': {'targetPath': '/about', 'statusCode': 301}},
-            'media': {},
-        }
+def payload(title, *, site=TENANT):
+    home = PageReference('/', UUID(int=1), 1)
+    about = PageReference('/about', UUID(int=2), 1)
+    selection = CaptureSelection(site, 'a' * 64, 'b' * 64, (home, about), ())
+    source = PublishedSiteSource(
+        site,
+        selection.site_revision,
+        selection.seo_revision,
+        (
+            PublicPageRevision(site, home, 'published', False, title, '', ''),
+            PublicPageRevision(site, about, 'published', False, 'About', '', ''),
+        ),
+        (NavigationLink(title, '/about'),),
+        (SeoPage('/', title, '', '/', True),),
+        (PublicRedirect('/old', '/about', 301),),
+        (),
     )
+    return selection, source
 
 
 @pytest.fixture(scope='module')
@@ -110,19 +129,47 @@ def test_native_release_rollback_race_and_tenant_isolation(pg):
 
     repo = SiteReleaseRepository(authorize=authorize, connection=connection)
 
+    def capture_source(selection, source):
+        def read(cursor, site, expected):
+            assert expected == selection
+            cursor.execute("SELECT current_setting('app.tenant_id')")
+            assert cursor.fetchone() == (site,)
+            return source
+
+        return read
+
     def prepare(title, generation):
-        manifest = payload(title)
-        candidate = repo.prepare(
-            site_id=TENANT, actor=operator, expected_generation=generation, manifest=manifest
+        selection, source = payload(title)
+        candidate = repo.capture_release(
+            site_id=TENANT,
+            actor=operator,
+            expected_generation=generation,
+            selection=selection,
+            source=capture_source(selection, source),
         )
+        manifest = build_captured_manifest(site_id=TENANT, selection=selection, source=source)
         return dict(release_id=candidate, manifest_digest=manifest.digest)
 
+    def resolver(healthy, completed=None):
+        def resolve(cursor, site, release_id, manifest_digest, artifact_digest):
+            cursor.execute("SELECT current_setting('app.tenant_id'), clock_timestamp()")
+            actual_site, now = cursor.fetchone()
+            assert actual_site == site
+            checks = tuple(
+                (key, 'passed' if healthy else 'failed') for key in sorted(RELEASE_CHECKS)
+            )
+            return VerifiedReleaseReport(
+                site, release_id, manifest_digest, artifact_digest, completed or now, checks
+            )
+
+        return resolve
+
     def checks(candidate, healthy):
-        return repo.attest(
+        return repo.accept_evidence(
             site_id=TENANT,
             verifier=verifier,
             artifact_digest=uuid4().hex * 2,
-            healthy=healthy,
+            resolve=resolver(healthy),
             **candidate,
         )
 
@@ -143,17 +190,43 @@ def test_native_release_rollback_race_and_tenant_isolation(pg):
 
     assert repo.active(site_id=TENANT) is None
     assert repo.active(site_id=OTHER_TENANT) is None
+    candidate_selection, candidate_source = payload('No', site=OTHER_TENANT)
     with pytest.raises(ReleaseError, match='not_found'):
-        repo.prepare(
-            site_id=OTHER_TENANT, actor=operator, expected_generation=0, manifest=payload('No')
+        repo.capture_release(
+            site_id=OTHER_TENANT,
+            actor=operator,
+            expected_generation=0,
+            selection=candidate_selection,
+            source=capture_source(candidate_selection, candidate_source),
         )
     first = prepare('A', 0)
     assert prepare('A', 0) == first
     with pytest.raises(ReleaseError, match='not_found'):
         repo.review(site_id=TENANT, actor=stranger, release_id=first['release_id'])
     with pytest.raises(ReleaseError, match='not_found'):
-        repo.attest(
-            site_id=TENANT, verifier=operator, healthy=True, artifact_digest='a' * 64, **first
+        repo.accept_evidence(
+            site_id=TENANT,
+            verifier=operator,
+            resolve=resolver(True),
+            artifact_digest='a' * 64,
+            **first,
+        )
+    with pytest.raises(ReleaseError, match='evidence_invalid'):
+        repo.accept_evidence(
+            site_id=TENANT,
+            verifier=verifier,
+            resolve=lambda *_: {'healthy': True},
+            artifact_digest='a' * 64,
+            **first,
+        )
+    local_selection, _ = payload('Foreign source')
+    with pytest.raises(ReleaseError, match='source_unavailable'):
+        repo.capture_release(
+            site_id=TENANT,
+            actor=operator,
+            expected_generation=0,
+            selection=local_selection,
+            source=capture_source(local_selection, candidate_source),
         )
     assert (
         repo.review(site_id=TENANT, actor=operator, release_id=first['release_id'])['evidence'][
@@ -161,7 +234,18 @@ def test_native_release_rollback_race_and_tenant_isolation(pg):
         ]
         == 'pending'
     )
+    with owner() as conn, conn.cursor() as cursor:
+        cursor.execute('SELECT clock_timestamp()')
+        prior_check_timestamp = cursor.fetchone()[0]
     checks(first, False)
+    with pytest.raises(ReleaseError, match='evidence_stale'):
+        repo.accept_evidence(
+            site_id=TENANT,
+            verifier=verifier,
+            resolve=resolver(True, prior_check_timestamp),
+            artifact_digest='f' * 64,
+            **first,
+        )
     with pytest.raises(ReleaseError, match='evidence_required'):
         approve(first, 0)
     checks(first, True)
