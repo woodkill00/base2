@@ -18,6 +18,6 @@ The last verified [draft #89](https://github.com/woodkill00/base2/pull/89) candi
 
 ## PR #90 work in parallel
 
-- [ ] Apply the prepared PostgreSQL repair and verify migration, restore, tenant isolation, and concurrency on real PostgreSQL. The client repair passed 154 focused local tests; [the updated draft’s backend checks](https://github.com/woodkill00/base2/actions/runs/46645394982) are running.
+- [x] Apply the PostgreSQL repair and verify migration, restore, tenant auditing, and concurrent settings saves on real PostgreSQL. The client repair passed 154 focused local tests. [The updated draft’s backend checks](https://github.com/woodkill00/base2/actions/runs/46645394982) passed, including the PostgreSQL 16 restore into a separate database. Reverify on the final merge candidate.
 - [ ] Fix and run native browser checks. Independently compare new screenshots against the approved design before changing any references or reviewing new evidence.
 - [ ] Keep [#90](https://github.com/woodkill00/base2/pull/90) stacked while it depends on the #89 settings foundation. Once #89 is verified on main, update #90 without rewriting history, retarget to main, run all applicable checks, merge with review history intact, and verify the resulting main commit.
