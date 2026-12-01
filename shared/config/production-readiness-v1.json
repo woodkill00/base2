@@ -80,6 +80,7 @@
     "ci-repo-guards.yml",
     "ci-smoke.yml",
     "option1-guard.yml",
+    "pr-ci-diagnostics.yml",
     "security.yml",
     "sync-config.yml"
   ],

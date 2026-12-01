@@ -10,21 +10,22 @@ const { findPowerShell } = require('./helpers/powershell');
 
 const powershell = findPowerShell();
 
-test('add-ssh-key.ps1 dry-run does not create files', { skip: !powershell }, () => {
+test('add-ssh-key.ps1 dry-run does not create files', { skip: !powershell }, (t) => {
   const repoRoot = path.resolve(__dirname, '..', '..');
   const sshDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ssh-key-test-'));
+  t.after(() => fs.rmSync(sshDir, { recursive: true, force: true }));
   const keyName = 'testkey';
 
   const scriptPath = path.join(
     repoRoot,
     'digital_ocean',
     'scripts',
-    powershell,
+    'powershell',
     'add-ssh-key.ps1'
   );
 
   const result = spawnSync(
-    'powershell',
+    powershell,
     [
       '-NoProfile',
       '-ExecutionPolicy',
@@ -39,9 +40,15 @@ test('add-ssh-key.ps1 dry-run does not create files', { skip: !powershell }, () 
       '-PythonExe',
       'python',
     ],
-    { cwd: repoRoot, encoding: 'utf8' }
+    {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      env: { ...process.env, TEMP: sshDir },
+      timeout: 15000,
+    }
   );
 
+  assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr || result.stdout || 'script failed');
 
   const privateKey = path.join(sshDir, keyName);
