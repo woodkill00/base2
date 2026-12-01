@@ -129,6 +129,52 @@ def _image_refs(images: dict[str, Any], project: str) -> dict[str, str]:
     return refs
 
 
+# Only the checked-in runtime catalogs and contract previously mounted in the
+# API are staged. Keep them separate from secrets and all other child files.
+API_INPUTS = (
+    ("shared/config", "api-config", "/app/shared/config", (
+        "archetypes-v1.json", "assurance-orchestrator-v1.json",
+        "content-workspace-presets.generated.json", "credential-inventory-v1.json",
+        "data-readiness-v1.json", "design-system-v1.json", "edge-readiness-v1.json",
+        "identity-realms.json", "migration-compatibility-v1.json", "module-catalog.json",
+        "operations-probes-v1.json", "optional-search-v1.json", "production-assurance-v1.json",
+        "production-readiness-v1.json", "production-workflows-v1.json", "tenant-security.json",
+    )),
+    ("specs/001-django-fastapi-react/contracts", "api-contracts",
+     "/app/specs/001-django-fastapi-react/contracts", ("openapi.yaml",)),
+)
+API_INPUT_LIMIT = 1024 * 1024
+
+
+def _stage_api_inputs(site: Path, launch: Path) -> None:
+    for relative, staged, _, names in API_INPUTS:
+        source = site / relative
+        if source.resolve() != source or not source.is_dir():
+            raise PreviewError("preview_api_inputs_invalid")
+        target = launch / staged
+        target.mkdir(mode=0o700)
+        for name in names:
+            path = source / name
+            try:
+                # Refuse nonregular files before reading; nonblocking open also
+                # prevents waiting on a FIFO while checking the actual handle.
+                with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+                    info = os.fstat(file.fileno())
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > API_INPUT_LIMIT:
+                        raise PreviewError("preview_api_inputs_invalid")
+                    content = file.read(API_INPUT_LIMIT + 1)
+                if len(content) > API_INPUT_LIMIT:
+                    raise PreviewError("preview_api_inputs_invalid")
+            except OSError as exc:
+                raise PreviewError("preview_api_inputs_invalid") from exc
+            with (target / name).open("xb") as output:
+                output.write(content)
+                os.fchmod(output.fileno(), 0o644)
+        # Docker mounts this directory, not the private launch parent. The API
+        # runs as a different UID and needs traversal; the host parent stays 0700.
+        target.chmod(0o755)
+
+
 def render_compose(attempt: str, site_profile: str, images: dict[str, Any], *,
                    launch: Path) -> dict[str, Any]:
     """Pure fixed topology, with no host-control mounts or host-facing app API."""
@@ -192,8 +238,7 @@ def render_compose(attempt: str, site_profile: str, images: dict[str, Any], *,
         "api": {**bounded, "image": images["api"], "environment": private_api,
                 "depends_on": {"django": {"condition": "service_healthy"}, **schema_ready,
                                "redis": {"condition": "service_started"}},
-                "volumes": ["../site/shared/config:/app/shared/config:ro",
-                            "../site/specs/001-django-fastapi-react/contracts:/app/specs/001-django-fastapi-react/contracts:ro",
+                "volumes": [*(f"./{staged}:{target}:ro" for _, staged, target, _ in API_INPUTS),
                             "workspace:/var/lib/base2/content-workspace"]},
         "web": {**local, "image": images["web"], "depends_on": {"api": {"condition": "service_started"}}},
         "edge": {**local, "image": images["edge"], "networks": ["private", "ingress"],
@@ -242,7 +287,7 @@ def render_edge(site_profile: str) -> str:
     location = /api/health {{ proxy_pass http://api:5001; }}
     location = /api/forms/contact {{ proxy_pass http://api:5001; }}
     location = /api/content {{ proxy_pass http://api:5001; }}
-    location ~ ^/api/content/[a-z][a-z0-9-]{{0,159}}/[a-z][a-z0-9-]{{0,159}}$ {{
+    location ~ "^/api/content/[a-z][a-z0-9-]{{0,159}}/[a-z][a-z0-9-]{{0,159}}$" {{
         proxy_pass http://api:5001;
     }}
     location /api/ {{ return 404; }}
@@ -386,8 +431,11 @@ def _validate_images(engine: LocalEngine, images: dict[str, Any], *, commit: str
 
 
 def _private_write(path: Path, content: str, mode: int = 0o600) -> None:
-    with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, mode), "w", encoding="utf8") as f:
+    with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w", encoding="utf8") as f:
         f.write(content)
+        # The launch directory stays private. Only explicit configurations
+        # such as the mounted htpasswd hash need a readable in-container mode.
+        os.fchmod(f.fileno(), mode)
 
 
 def _tls_and_auth(launch: Path, password: str) -> None:
@@ -458,6 +506,7 @@ def start(*, state: Path, attempt: str, source_commit: str, images: dict[str, An
         _private_write(launch / "compose.json", json.dumps(topology, sort_keys=True))
         _private_write(launch / "edge.conf", render_edge(profile), 0o644)
         _tls_and_auth(launch, password)
+        _stage_api_inputs(root / "site", launch)
         engine.run([*command, "config", "--quiet"])
     except (PreviewError, OSError, KeyboardInterrupt):
         # No docker resources have been created; discard only the new reservation.

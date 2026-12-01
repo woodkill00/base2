@@ -8,13 +8,14 @@ const { sites } = JSON.parse(value.value);
 if (
   sites.length !== 2 ||
   sites.some(
-    ({ url, spki, profile }) =>
+    ({ url, spki, profile_id: profile }) =>
       !/^https:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/$/.test(url) ||
       !/^[A-Za-z0-9+/]{43}=$/.test(spki) ||
       !/^pilot-[ab]-[a-f0-9]{12}$/.test(profile)
   ) ||
   sites[0].url === sites[1].url ||
-  sites[0].spki === sites[1].spki
+  sites[0].spki === sites[1].spki ||
+  sites[0].profile_id === sites[1].profile_id
 ) {
   throw new Error('invalid_native_wizard_test_scope');
 }

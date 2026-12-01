@@ -107,7 +107,18 @@ def _image_context(child: Path, workspace: Path, role: str, base: str) -> Path:
     else:
         source = child / role / "site_profiles"
     target = APP_ROLES[role]
-    shutil.copytree(source, context / "generated")
+    generated = context / "generated"
+    shutil.copytree(source, generated)
+    if role == "web":
+        # Vite inherits the harness's private umask. Docker COPY preserves mode
+        # but installs as root; the nginx worker must traverse/read these assets.
+        # Keep the build context and fixtures private, and only normalize the
+        # copied web assets that the generated image is intended to serve.
+        for folder, _, files in os.walk(generated):
+            directory = Path(folder)
+            directory.chmod(0o755)
+            for name in files:
+                (directory / name).chmod(0o644)
     (context / "Dockerfile").write_text(f"FROM {base}\nCOPY generated/ {target}/\n")
     return context
 

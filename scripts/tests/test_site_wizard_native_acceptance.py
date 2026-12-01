@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -76,6 +77,65 @@ class WizardNativeHarnessPortableTests(unittest.TestCase):
             self.assertEqual(sorted(path.iterdir()), [path / "Dockerfile", path / "generated"])
             self.assertEqual(list((path / "generated").iterdir()), [path / "generated/index.json"])
             self.assertIn("COPY generated/ /app/api/site_profiles/", (path / "Dockerfile").read_text())
+
+    def test_web_image_context_allows_nginx_to_read_restrictive_host_build(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            child = root / "child"
+            assets = child / "react-app" / "build" / "assets"
+            original = os.umask(0o077)
+            try:
+                assets.mkdir(parents=True)
+                (assets / "site.js").write_text("/* synthetic */")
+                (assets.parent / "index.html").write_text("<main>synthetic</main>")
+                rendered = root / "context"
+                rendered.mkdir()
+                context = subject._image_context(
+                    child, rendered, "web", "example.test/web@sha256:" + "a" * 64,
+                )
+            finally:
+                os.umask(original)
+            self.assertEqual(assets.stat().st_mode & 0o777, 0o700)
+            self.assertEqual((assets.parent / "index.html").stat().st_mode & 0o777, 0o600)
+            self.assertEqual(context.stat().st_mode & 0o777, 0o700)
+            self.assertEqual((context / "generated").stat().st_mode & 0o777, 0o755)
+            self.assertEqual((context / "generated/assets").stat().st_mode & 0o777, 0o755)
+            self.assertEqual((context / "generated/assets/site.js").stat().st_mode & 0o777, 0o644)
+            self.assertEqual((context / "generated/index.html").stat().st_mode & 0o777, 0o644)
+
+    @unittest.skipUnless(shutil.which("node"), "Node absent")
+    def test_native_browser_accepts_actual_python_site_fixture_schema(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            original = subject.ROOT / "react-app/e2e/journeys/site-wizard-native.mjs"
+            browser = root / original.name
+            shutil.copyfile(original, browser)
+            fake = root / "node_modules/@playwright/test"
+            fake.mkdir(parents=True)
+            (fake / "package.json").write_text(
+                '{"type":"module","exports":"./stub.mjs"}', encoding="utf8",
+            )
+            (fake / "stub.mjs").write_text(
+                'export const expect = {}; export const chromium = { launch() {'
+                'throw new Error("synthetic_browser_launch_reached"); }};', encoding="utf8",
+            )
+            sites = [
+                {**subject.case(letter), "url": f"https://127.0.0.1:{42001 + i}/",
+                 "spki": ("A" if i == 0 else "B") * 43 + "="}
+                for i, letter in enumerate(("a", "b"))
+            ]
+
+            def stderr(fixtures):
+                result = subprocess.run(
+                    ["node", str(browser)], input=json.dumps({"sites": fixtures}) + "\n",
+                    capture_output=True, text=True, timeout=5,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                return result.stderr
+
+            self.assertIn("synthetic_browser_launch_reached", stderr(sites))
+            sites[1]["profile_id"] = sites[0]["profile_id"]
+            self.assertIn("invalid_native_wizard_test_scope", stderr(sites))
 
     @unittest.skipUnless(shutil.which("openssl"), "OpenSSL absent")
     def test_real_openssl_distinct_pinned_preview_keys(self):

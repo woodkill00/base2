@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -112,6 +113,24 @@ class PreviewTopologyTests(unittest.TestCase):
         self.assertIn('proxy_set_header Authorization ""', edge)
         self.assertNotIn("/api/auth/", edge)
 
+    def test_bounded_edge_content_regex_is_one_quoted_nginx_argument(self):
+        edge = subject.render_edge(self.profile)
+        self.assertIn('location ~ "^/api/content/[a-z][a-z0-9-]{0,159}/[a-z][a-z0-9-]{0,159}$" {', edge)
+        self.assertIn("location /api/ { return 404; }", edge)
+
+    def test_edge_auth_hash_is_worker_readable_inside_private_launch_directory(self):
+        launch = self.root / "preview-fixture"
+        launch.mkdir(mode=0o700)
+        old = os.umask(0o077)
+        try:
+            subject._private_write(launch / "edge.auth", "owner:synthetic-hash", mode=0o644)
+            subject._private_write(launch / "owner-password.txt", "synthetic-secret")
+        finally:
+            os.umask(old)
+        self.assertEqual(launch.stat().st_mode & 0o777, 0o700)
+        self.assertEqual((launch / "edge.auth").stat().st_mode & 0o777, 0o644)
+        self.assertEqual((launch / "owner-password.txt").stat().st_mode & 0o777, 0o600)
+
     def test_no_engine_start_for_unverified_image_metadata(self):
         self.generate()
         engine = FakeEngine(commit="b" * 40, profile=self.profile, attempt=self.attempt)
@@ -136,6 +155,44 @@ class PreviewTopologyTests(unittest.TestCase):
                 self.start(engine)
             check.assert_not_called()
         self.assertFalse(engine.running)
+        self.assertFalse((self.root / self.attempt / "preview").exists())
+
+    def test_api_reads_only_staged_catalogs_through_read_only_mounts(self):
+        original = os.umask(0o077)
+        try:
+            self.generate()
+            child = self.root / self.attempt / "site"
+            (child / "shared/config/unlisted.json").write_text("not approved")
+            engine = FakeEngine(commit=self.commit, profile=self.profile, attempt=self.attempt)
+            with patch.object(subject, "_tls_and_auth"), patch.object(subject, "_check_edge"):
+                self.start(engine)
+        finally:
+            os.umask(original)
+        launch = self.root / self.attempt / "preview"
+        api = json.loads((launch / "compose.json").read_text())["services"]["api"]
+        self.assertEqual(launch.stat().st_mode & 0o777, 0o700)
+        for relative, staged, target, names in subject.API_INPUTS:
+            self.assertIn(f"./{staged}:{target}:ro", api["volumes"])
+            self.assertEqual((child / relative).stat().st_mode & 0o777, 0o700)
+            self.assertEqual((launch / staged).stat().st_mode & 0o777, 0o755)
+            self.assertEqual({item.name for item in (launch / staged).iterdir()}, set(names))
+            for name in names:
+                item = launch / staged / name
+                self.assertEqual(item.stat().st_mode & 0o777, 0o644)
+                self.assertEqual(item.read_bytes(), (child / relative / name).read_bytes())
+
+    def test_api_catalog_symlink_stops_before_docker_start(self):
+        self.generate()
+        child = self.root / self.attempt / "site"
+        public = child / "shared/config/module-catalog.json"
+        public.unlink()
+        public.symlink_to(self.root / self.attempt / "reservation.json")
+        engine = FakeEngine(commit=self.commit, profile=self.profile, attempt=self.attempt)
+        with patch.object(subject, "_tls_and_auth"), self.assertRaisesRegex(
+            subject.PreviewError, "preview_api_inputs_invalid",
+        ):
+            self.start(engine)
+        self.assertFalse(any("up" in args for args, _ in engine.commands))
         self.assertFalse((self.root / self.attempt / "preview").exists())
 
     def test_early_io_failure_releases_attempt_without_docker_cleanup(self):
