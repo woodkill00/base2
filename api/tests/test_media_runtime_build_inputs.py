@@ -37,22 +37,22 @@ def scanner_fixture(tmp_path):
         evidence[name] = hashlib.sha256(payload).hexdigest()
     provenance = tmp_path / 'usr/local/share/base2/clamav'
     provenance.mkdir(parents=True)
-    (provenance / 'control').write_text('Package: clamav\nVersion: 1.5.4-1\n')
+    (provenance / 'control').write_text('Package: clamav\nVersion: 1.5.5-1\n')
     (provenance / 'files.json').write_text(json.dumps(evidence))
-    return {'clamav': {'version': '1.5.4', 'packageVersion': '1.5.4-1',
-                       'url': 'https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/clamav-1.5.4.linux.x86_64.deb',
+    return {'clamav': {'version': '1.5.5', 'packageVersion': '1.5.5-1',
+                       'url': 'https://www.clamav.net/downloads/production/clamav-1.5.5.linux.x86_64.deb',
                        'sha256': 'a' * 64}}, provenance
 
 
 def test_scanner_bom_keeps_upstream_identity_original_control_and_file_hashes(tmp_path):
     lock, provenance = scanner_fixture(tmp_path)
-    with patch.object(build.subprocess, 'check_output', return_value=b'ClamAV 1.5.4/28111/test\n'):
+    with patch.object(build.subprocess, 'check_output', return_value=b'ClamAV 1.5.5/28111/test\n'):
         bom = build.scanner_bom(lock, root=tmp_path)
     upstream, archive = bom['components']
-    assert upstream['purl'] == 'pkg:generic/clamav@1.5.4'
-    assert upstream['cpe'] == 'cpe:2.3:a:clamav:clamav:1.5.4:*:*:*:*:*:*:*'
+    assert upstream['purl'] == 'pkg:generic/clamav@1.5.5'
+    assert upstream['cpe'] == 'cpe:2.3:a:clamav:clamav:1.5.5:*:*:*:*:*:*:*'
     assert archive['hashes'] == [{'alg': 'SHA-256', 'content': 'a' * 64}]
-    assert archive['version'] == '1.5.4-1'
+    assert archive['version'] == '1.5.5-1'
     properties = {item['name']: item['value'] for item in upstream['properties']}
     for name, digest in json.loads((provenance / 'files.json').read_text()).items():
         assert properties[f'base2:file:sha256:{name}'] == digest
@@ -62,7 +62,7 @@ def test_scanner_bom_keeps_upstream_identity_original_control_and_file_hashes(tm
 @pytest.mark.parametrize('defect', ('binary', 'version', 'control'))
 def test_scanner_bom_rejects_unbound_payload_or_false_version(tmp_path, defect):
     lock, provenance = scanner_fixture(tmp_path)
-    version = b'ClamAV 1.5.4\n'
+    version = b'ClamAV 1.5.5\n'
     if defect == 'binary':
         (tmp_path / 'usr/bin/clamscan').write_bytes(b'changed')
     elif defect == 'version':

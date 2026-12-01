@@ -33,8 +33,8 @@ def complete_inventory():
                   'base2:source:controlSha256': 'b' * 64,
                   **{f'base2:file:sha256:{name}': 'a' * 64 for name in SCANNER_FILES}}
     imported = [
-        {'name': 'clamav', 'version': '1.5.4', 'purl': 'pkg:generic/clamav@1.5.4',
-         'cpe': 'cpe:2.3:a:clamav:clamav:1.5.4:*:*:*:*:*:*:*',
+        {'name': 'clamav', 'version': '1.5.5', 'purl': 'pkg:generic/clamav@1.5.5',
+         'cpe': 'cpe:2.3:a:clamav:clamav:1.5.5:*:*:*:*:*:*:*',
          'properties': [{'name': name, 'value': value} for name, value in properties.items()]},
         {'name': scanner['url'].rsplit('/', 1)[-1], 'version': scanner['packageVersion'],
          'hashes': [{'alg': 'SHA-256', 'content': scanner['sha256']}]},

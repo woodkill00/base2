@@ -1088,8 +1088,8 @@ def test_main_worker_has_no_decoder_import_and_manifests_isolate_service():
 
 def test_inspector_image_ships_fixed_scanner_and_ffprobe():
     dockerfile = (Path(__file__).resolve().parents[1] / 'Dockerfile.media-inspector').read_text()
-    assert 'clamav-1.5.4.linux.x86_64.deb' in dockerfile
-    assert '28d6efc5b4423e7830c3559339552eb53870a9eac51ac4efb37d60530d329886' in dockerfile
+    assert 'clamav-1.5.5.linux.x86_64.deb' in dockerfile
+    assert 'fff17fb1f8917d1ea1308c9736dabe376077458aba000a5dadcce7193a8c538c' in dockerfile
     assert 'mwader/static-ffmpeg@sha256:54e55b0c' in dockerfile
     assert 'USER root' in dockerfile
     assert 'ENTRYPOINT ["/usr/bin/python"]' in dockerfile
