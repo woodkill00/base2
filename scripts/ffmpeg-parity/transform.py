@@ -35,7 +35,7 @@ patch(rustflags + bs + '  cargo cinstall --locked --release', bs.join((
     '  cp Cargo.lock /tmp/rav1e.lock &&',
     '  cargo fetch --locked &&',
     rustflags,
-    '  cargo cinstall --frozen --release &&',
+    '  cargo cinstall --frozen --release --library-type staticlib &&',
     '  cmp Cargo.lock /tmp/rav1e.lock'
 )))
 rsvg = '  tar $TAR_OPTS librsvg.tar.xz && cd librsvg-* &&'
