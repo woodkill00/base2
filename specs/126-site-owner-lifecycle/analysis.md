@@ -14,6 +14,10 @@
 | A06 | Medium | “Stale” and partial link-check behavior could vary across the UI, API and diagnostics. | FR-019 and plan specify a 45-minute expiry, bounded run defaults and separate partial/unknown status; use a test clock (T021–T023). |
 | A07 | High | Turning off a milestone did not say what happens to an already-running mutation or active release. | FR-021 and plan now require blocking new work, safe cancel/drain, an explicit tested fallback and no draft activation or data deletion (T002, T024). |
 
+## Follow-up isolation check
+
+A08 (high planning gap): distinct loopback ports isolate listeners, not browser cookies on a shared hostname. Verified against RFC 6265 §8.5 and Base2’s existing project-derived session/CSRF settings. FR-003/FR-020 acceptance now includes two previews in one browser, independent site-scoped session/CSRF/lease checks, selective revocation, and verified loopback binding. Added the fixture to T004/T007 and the quickstart. This is a specification refinement, not an observed runtime regression or completed test.
+
 ## Final review
 
 - 6 user stories align with 6 implementation milestones. 22 functional requirements, 4 quality requirements, and 4 measurable acceptance criteria map to 24 uniquely ordered tasks. No missing or unknown references in the trace check.

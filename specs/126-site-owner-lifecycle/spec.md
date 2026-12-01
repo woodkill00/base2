@@ -12,7 +12,7 @@ Base2 can already generate a child repository from a validated profile, publish 
 
 ### US1 — New Site Wizard (P1, first milestone)
 
-An authorized local operator chooses the existing portfolio starter, enters branding, selects Gallery and Contact, and opens an isolated preview. A valid attempt reaches the gallery and accepts a synthetic contact submission locally. An invalid dependency explains what to change before any output is written. A second site gets a different identity; the first still opens with its own content. A failed, canceled or interrupted run identifies its stage, cleans only its own temporary resources, and can be retried. Revoking the operator’s access also invalidates a private preview; repeated cancellation cannot affect a different attempt.
+An authorized local operator chooses the existing portfolio starter, enters branding, selects Gallery and Contact, and opens an isolated preview. A valid attempt reaches the gallery and accepts a synthetic contact submission locally. An invalid dependency explains what to change before any output is written. A second site gets a different identity; both open with their own content in one browser session. A session or preview lease belonging only to the first site does not authorize the second. Revoking the first leaves the second usable. A failed, canceled or interrupted run identifies its stage, cleans only its own temporary resources, and can be retried. Revoking the operator’s access also invalidates a private preview; repeated cancellation cannot affect a different attempt.
 
 ### US2 — Publish and Rollback (P1)
 

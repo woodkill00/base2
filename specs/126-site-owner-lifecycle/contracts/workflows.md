@@ -4,7 +4,7 @@ These are proposed versioned operation contracts, not implemented API endpoints.
 
 | Surface | Input and prerequisites | Observable result |
 |---|---|---|
-| Wizard | Typed profile choices, bounded inputs, operation key and authorized local scope | Validated plan and, after owner starts generation, attempt ID, stage and local preview reference; conflict on reused ID with different request; unauthorized or canceled private preview no longer loads; cancel/retry targets only the owning attempt. |
+| Wizard | Typed profile choices, bounded inputs, operation key and authorized local scope | Validated plan and, after owner starts generation, attempt ID, stage and local preview reference; conflict on reused ID with different request; unauthorized or canceled private preview no longer loads; cancel/retry targets only the owning attempt. Two same-host previews must maintain separate authorization and CSRF state in a single browser context. Revocation of one scope must not sign out the other. |
 | Site release | Site, expected active revision, candidate digest and current explicit approval | Stable release ID, resulting active revision or retryable failure/conflict; no partially visible manifest. Public route and cache use one revision for page, metadata, navigation and redirect. |
 | Lead action | Site, submission, expected version and typed assignment/note/status change | Updated version or conflict, authorized redacted history; revoked assignees lose access immediately and the item returns to the unassigned queue. |
 | Composer | Site, draft version and ordered references to registered blocks | New draft version or validation/conflict; no public mutation. |

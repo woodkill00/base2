@@ -10,10 +10,10 @@ Unchecked boxes are future implementation/QA work. Each milestone ships behind e
 
 ## M1 · US1: New Site Wizard
 
-- [ ] T004 Add contract tests for exact input/source (including a different working-tree catalogue), incompatible dependency messages, repeat keys, same-starter distinct profile IDs and isolated Compose resources, owned cleanup, revoked access, operator access, and no external network/secret side effects using a synthetic pilot. (FR-001 FR-002 FR-003 FR-004 FR-020 NFR-002 NFR-004)
+- [ ] T004 Add contract tests for exact input/source (including a different working-tree catalogue), incompatible dependency messages, repeat keys, same-starter distinct profile IDs and isolated Compose resources, same-browser session and CSRF separation on distinct loopback ports, owned cleanup, revoked access, operator access, and no external network/secret side effects using a synthetic pilot. (FR-001 FR-002 FR-003 FR-004 FR-020 NFR-002 NFR-004)
 - [ ] T005 Add generation-attempt schema and constraints in `django/common/`; then implement fixed local runner handoff around `scripts/python/create_base2_site.py` and typed API under `api/routes/`, including exact-commit manifest binding, reserved factory IDs and private output, idempotency, lease/port revocation and owned retry/cleanup. (FR-001 FR-002 FR-003 FR-004 FR-020 NFR-003)
 - [ ] T006 Build wizard screens under `react-app/src/pages/` with brand tokens, dependency explanation, local preview link, progress and safe retry/cancel states. (FR-001 FR-003 FR-004 FR-022 NFR-001)
-- [ ] T007 Run three timed guided owner journeys plus approved desktop/phone reference tests; create two isolated children from the same starter; exercise simultaneous generation, isolated cleanup and one forced port conflict; revoke preview authority and verify non-opted existing site. Capture native logs. (FR-001 FR-002 FR-003 FR-004 FR-020 FR-021 FR-022 NFR-001 NFR-002 NFR-003 NFR-004 SC-001 SC-002 SC-004)
+- [ ] T007 Run three timed guided owner journeys plus approved desktop/phone reference tests; create two isolated children from the same starter; exercise simultaneous generation, isolated cleanup and one forced port conflict; revoke A’s preview while verifying B still works in the same browser, assert loopback-only binding and equivalent guards on all local entry points, and verify non-opted existing site. Capture native logs. (FR-001 FR-002 FR-003 FR-004 FR-020 FR-021 FR-022 NFR-001 NFR-002 NFR-003 NFR-004 SC-001 SC-002 SC-004)
 
 ## M2 · US2: Site Publish and Rollback (after M1)
 
