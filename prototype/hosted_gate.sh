@@ -48,7 +48,15 @@ install -d -m 700 "$home"
 guarded_env=(env -i "PATH=$PATH" "HOME=$home" "LANG=C.UTF-8" "LC_ALL=C.UTF-8" "CI=true" "ENV=test")
 private_phase() {
   local name="$1"; shift
-  if ! "${guarded_env[@]}" "$@" >"$run/$name.private.log" 2>&1; then
+  local log="$run/$name.private.log"
+  if ! "${guarded_env[@]}" "$@" >"$log" 2>&1; then
+    case "$name" in
+      root_node|react_node)
+        local category
+        category="$(python3 "$proto/npm_failure_code.py" "$name" "$log")" || fail "$name"
+        fail "$category"
+        ;;
+    esac
     fail "$name"
   fi
 }
@@ -58,7 +66,7 @@ private_phase() {
 exclude="$(git rev-parse --git-path info/exclude)"
 printf '\n/.venv-api/\n/.venv-django/\n' >> "$exclude"
 private_phase python_dependencies scripts/bash/install-python-deps.sh --skip-pip-upgrade
-private_phase root_node npm ci
+private_phase root_node npm ci --legacy-peer-deps
 private_phase react_node npm --prefix react-app ci --legacy-peer-deps
 private_phase browser_install bash -c 'cd react-app && npm exec playwright -- install --with-deps chromium firefox webkit'
 private_phase approved_font bash -c 'dpkg-query -W -f "\${Version}" fonts-ubuntu | grep -Fx "0.869+git20240321-0ubuntu1" && test "$(fc-match -f "%{family}" Ubuntu)" = Ubuntu'
