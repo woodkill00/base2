@@ -1,0 +1,86 @@
+name: Base2 networkless email acceptance rehearsal
+on:
+  push:
+    branches: [ci/base2-email-proof-pilot]
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/ci/base2-email-proof-pilot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 66db8bcd92b349e259a505674655146ab351115f
+          persist-credentials: false
+          path: baseline
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 8dd0c7b70643bdcc56127abb9a998ed6804c248a
+          persist-credentials: false
+          path: candidate
+      - name: Build and identify the identical local API image
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C baseline rev-parse HEAD)" = "66db8bcd92b349e259a505674655146ab351115f"
+          test "$(git -C candidate rev-parse HEAD)" = "8dd0c7b70643bdcc56127abb9a998ed6804c248a"
+          git -C candidate diff --quiet
+          umask 077
+          out="$RUNNER_TEMP/email-build"
+          mkdir -p "$out"
+          if ! docker build --iidfile "$out/image-id" candidate/api >"$out/build.private" 2>&1; then
+            echo '{"diagnostic":"api_image_build_failed"}'
+            exit 1
+          fi
+          img="$(cat "$out/image-id")"
+          [[ "$img" =~ ^sha256:[a-f0-9]{64}$ ]]
+          owner="$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint id "$img" -u)"
+          [[ "$owner" =~ ^[0-9]{1,8}$ ]]
+          if [[ "$owner" == "$(id -u)" ]]; then
+            echo '{"diagnostic":"hosted_uid_matches_image_uid"}'
+            exit 2
+          fi
+      - name: Compare the unmodified networkless harness and candidate fix
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          out="$RUNNER_TEMP/email-build"
+          img="$(cat "$out/image-id")"
+          [[ "$img" =~ ^sha256:[a-f0-9]{64}$ ]]
+          for label in baseline candidate; do
+            code=0
+            (cd "$label" && env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 CI=true ENV=test timeout 5m python3 scripts/python/run_email_container_checks.py --image "$img") >"$out/$label.private" 2>&1 || code=$?
+            python3 - "$label" "$out/$label.private" "$code" <<'PY'
+          from pathlib import Path
+          import json
+          import sys
+          label, path, code = sys.argv[1:]
+          lines = Path(path).read_text(errors='replace').splitlines()
+          phases = ('first','restart','second','exhausted','expired','corrupt','public-key','public-budget','hardlink-key','hardlink-budget')
+          state = {'case': label, 'exitCode': int(code), 'phase': None, 'kind': None,
+                   'externalRequests': None, 'phasesVerified': 0}
+          allowed = {(f'RuntimeError: email_container_check_{kind}_{phase}'): (kind, phase)
+                     for phase in phases for kind in ('failed','timeout')}
+          for raw in lines:
+              if raw in allowed:
+                  state['kind'], state['phase'] = allowed[raw]
+              if raw in ('RuntimeError: email_container_receipt_invalid','RuntimeError: email_container_cleanup_failed'):
+                  state['kind'] = raw.split(' ')[-1]
+          for raw in lines:
+              if not raw.startswith('{'):
+                  continue
+              try:
+                  row=json.loads(raw)
+              except ValueError:
+                  continue
+              if row == {'ok': True, 'phases': list(phases), 'externalRequests': 0,
+                         'scope': 'synthetic_transport_not_full_stack'} and int(code) == 0:
+                  state.update(externalRequests=0, phasesVerified=len(phases))
+          print(json.dumps(state,sort_keys=True))
+          if label == 'candidate' and (int(code) != 0 or state['phasesVerified'] != 10):
+              sys.exit(1)
+          PY
+          done
