@@ -20,10 +20,12 @@ def complete_inventory():
     lock = json.loads((Path(__file__).resolve().parents[1] / 'media-inspector-runtime.lock.json').read_text())
     components = [{'name': 'python', 'version': '3.15.2',
                    'properties': [{'name': 'syft:package:type', 'value': 'binary'}]}]
-    for item in lock['apks']:
+    for item in lock['debs']:
         if 'runtime' in item['roles']:
             components.append({'name': item['name'], 'version': item['version'],
-                               'purl': f'pkg:apk/wolfi/{item["name"]}@{item["version"]}'})
+                               'purl': f'pkg:deb/ubuntu/{item["name"]}@{item["version"]}',
+                               'properties': [{'name': 'syft:package:foundBy', 'value': 'dpkg-db-cataloger'},
+                                              {'name': 'syft:location:0:path', 'value': '/var/lib/dpkg/status'}]})
     for name, version in WHEELS.items():
         components.append({'name': name, 'version': version, 'purl': f'pkg:pypi/{name}@{version}'})
     raw = {'components': copy.deepcopy(components)}
@@ -33,8 +35,8 @@ def complete_inventory():
                   'base2:source:controlSha256': 'b' * 64,
                   **{f'base2:file:sha256:{name}': 'a' * 64 for name in SCANNER_FILES}}
     imported = [
-        {'name': 'clamav', 'version': '1.5.4', 'purl': 'pkg:generic/clamav@1.5.4',
-         'cpe': 'cpe:2.3:a:clamav:clamav:1.5.4:*:*:*:*:*:*:*',
+        {'name': 'clamav', 'version': '1.5.5', 'purl': 'pkg:generic/clamav@1.5.5',
+         'cpe': 'cpe:2.3:a:clamav:clamav:1.5.5:*:*:*:*:*:*:*',
          'properties': [{'name': name, 'value': value} for name, value in properties.items()]},
         {'name': scanner['url'].rsplit('/', 1)[-1], 'version': scanner['packageVersion'],
          'hashes': [{'alg': 'SHA-256', 'content': scanner['sha256']}]},
@@ -94,7 +96,7 @@ def test_sbom_rejects_incomplete_or_misleading_inventory(change):
     elif change == 'empty-raw':
         raw['components'] = []
     else:
-        omitted = {'missing-libc': 'glibc-2.44', 'missing-clamav': 'clamav',
+        omitted = {'missing-libc': 'libc6', 'missing-clamav': 'clamav',
                    'missing-wheel': 'cryptography',
                    'missing-archive': lock['clamav']['url'].rsplit('/', 1)[-1]}[change]
         candidate['components'] = [item for item in items if item['name'] != omitted]
@@ -257,3 +259,19 @@ def test_sbom_cli_accepts_four_documents_and_binds_exact_source_bytes(tmp_path):
     failure = subprocess.run(command, check=False, capture_output=True, text=True, timeout=20)
     assert failure.returncode != 0
     assert 'Consumed source BOM digest missing/changed' in failure.stderr
+
+
+def test_acceptance_copy_modes_keep_parent_traversable_without_dac_capabilities():
+    from pathlib import Path
+
+    dockerfile = Path(__file__).resolve().parents[1] / 'Dockerfile.media-inspector'
+    before, acceptance = dockerfile.read_text().split(
+        'FROM media-inspector-production AS media-inspector-acceptance', 1
+    )
+    acceptance, final = acceptance.split('FROM media-inspector-production AS media-inspector-final')
+    assert "p.mkdir(mode=0o755); p.chmod(0o755)" in acceptance
+    assert acceptance.index("p.chmod(0o755)") < acceptance.index('COPY --chown')
+    assert acceptance.count('COPY --chown=65532:65532 --chmod=0644') == 3
+    assert 'd.stat().st_mode & 0o001' in acceptance
+    assert "S_IMODE(f.stat().st_mode) == 0o644" in acceptance
+    assert 'p.mkdir(mode=0o755)' not in before + final

@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 import re
 import subprocess
-import tarfile
 import urllib.request
 
 
@@ -33,43 +32,6 @@ def download_verified(url: str, digest: str, destination: Path) -> None:
         raise ValueError(f'Input digest mismatch: {destination.name}')
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_bytes(payload)
-
-
-def prepare(lock: dict, destination: Path) -> None:
-    repository = destination / 'repository/x86_64'
-    repository.mkdir(parents=True, exist_ok=True)
-    index = repository / 'APKINDEX.tar.gz'
-    # The index is signed, refreshable trust metadata, not a version resolver.
-    # Native apk verifies its signature BEFORE installing anything. Exact package
-    # versions/control digests/full-file hashes and the entire closure are locked.
-    with urllib.request.urlopen(lock['repository']['indexUrl'], timeout=120) as response:
-        index.write_bytes(response.read())
-    with tarfile.open(index) as archive:
-        index_file = archive.extractfile('APKINDEX')
-        if index_file is None:
-            raise ValueError('Repository index missing APKINDEX')
-        entries = {}
-        for stanza in index_file.read().decode().split('\n\n'):
-            fields = dict(line.split(':', 1) for line in stanza.splitlines() if ':' in line)
-            if 'P' in fields:
-                entries[fields['P'], fields['V']] = fields
-    for package in lock['apks']:
-        indexed = entries.get((package['name'], package['version']), {})
-        if indexed.get('C') != package['indexChecksum']:
-            raise ValueError(f'Locked package absent/changed in signed index: {package["name"]}')
-        download_verified(package['url'], package['sha256'], repository / package['filename'])
-    (destination / 'key.sha256').write_text(lock['repository']['keySha256'] + '  /locked-keys/wolfi-signing.rsa.pub\n')
-    for role in ('build', 'runtime'):
-        pins = [f'{item["name"]}={item["version"]}' for item in lock['apks'] if role in item['roles']]
-        (destination / f'{role}-pins.txt').write_text('\n'.join(pins) + '\n')
-    for item in lock['patches']:
-        download_verified(item['url'], item['sha256'], destination / 'patches' / item['filename'])
-    (destination / 'repository-evidence.json').write_text(json.dumps({
-        'indexUrl': lock['repository']['indexUrl'], 'indexSha256': sha256(index),
-        'keySha256': lock['repository']['keySha256'],
-        'packageCount': len(lock['apks']),
-        'trust': 'native apk verifies signed index; immutable package hashes and control digests',
-    }, sort_keys=True) + '\n')
 
 
 def record_scanner_files(source: Path, destination: Path) -> None:
@@ -136,7 +98,7 @@ def record_python_files(lock: dict, root: Path, destination: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument('mode', choices=('prepare', 'scanner-files', 'scanner-bom', 'python-files'))
+    parser.add_argument('mode', choices=('scanner-files', 'scanner-bom', 'python-files'))
     parser.add_argument('--lock', default='/usr/local/share/base2/media-inspector-runtime.lock.json')
     parser.add_argument('--destination', required=True)
     parser.add_argument('--source')
@@ -146,9 +108,7 @@ def main() -> None:
         record_scanner_files(Path(args.source), destination)
     else:
         lock = json.loads(Path(args.lock).read_text())
-        if args.mode == 'prepare':
-            prepare(lock, destination)
-        elif args.mode == 'python-files':
+        if args.mode == 'python-files':
             record_python_files(lock, Path(args.source), destination)
         else:
             destination.write_text(json.dumps(scanner_bom(lock), sort_keys=True) + '\n')

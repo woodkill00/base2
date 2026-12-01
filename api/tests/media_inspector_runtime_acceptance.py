@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import importlib.metadata
 import importlib.util
@@ -20,7 +21,6 @@ import unittest
 SSL_TESTS = (
     'test.test_ssl.SSLObjectTests.test_distrusted_spki',
     'test.test_ssl.SSLObjectTests.test_unwrap',
-    'test.test_ssl.BasicSocketTests.test_protocol_tlsv1_constants',
 )
 
 
@@ -51,16 +51,25 @@ def verify_runtime() -> dict[str, str]:
     assert Path(sys.executable).resolve() == Path('/usr/local/bin/python3.15').resolve()
     assert Path('/usr/bin/python').resolve() == Path(sys.executable).resolve()
     installed = {}
-    for stanza in Path('/lib/apk/db/installed').read_text().split('\n\n'):
-        fields = dict(line.split(':', 1) for line in stanza.splitlines() if ':' in line)
-        if 'P' in fields:
-            installed[fields['P']] = fields['V']
-    expected_apks = {item['name']: item['version'] for item in lock['apks'] if 'runtime' in item['roles']}
-    assert installed == expected_apks, 'Runtime APK inventory differs from the exact native closure'
-    assert not any(name.startswith('python') for name in installed), 'A vendor Python APK remains'
-    assert not Path('/var/lib/dpkg/status').exists(), 'Foreign OS package database remains'
-    for tool in ('/bin/sh', '/usr/bin/apk', '/usr/bin/gcc', '/usr/bin/make'):
-        assert not Path(tool).exists(), f'Build/installer tool leaked: {tool}'
+    for stanza in Path('/var/lib/dpkg/status').read_text().strip().split('\n\n'):
+        fields = dict(line.split(': ', 1) for line in stanza.splitlines()
+                      if ': ' in line and not line[:1].isspace())
+        assert fields.get('Status') == 'install ok installed'
+        assert fields['Package'] not in installed, 'Duplicate native package record'
+        installed[fields['Package']] = fields['Version']
+    expected = {item['name']: item['version'] for item in lock['debs'] if 'runtime' in item['roles']}
+    assert installed == expected, 'Runtime dpkg inventory differs from the pinned Noble closure'
+    assert not any(name.startswith('python') for name in installed), 'Vendor Python package remains'
+    assert not Path('/lib/apk/db/installed').exists(), 'Foreign OS package database remains'
+    slices = json.loads(Path('/usr/local/share/base2/native-slices.json').read_text())
+    expected_slices = {path: item['name'] for item in lock['debs'] for path in item.get('files', [])}
+    assert set(slices) == set(expected_slices), 'Missing or extra native slice payload'
+    for name, source in expected_slices.items():
+        assert slices[name]['package'] == source
+        assert hashlib.sha256(Path('/', name).read_bytes()).hexdigest() == slices[name]['sha256']
+    for tool in ('/bin/sh', '/usr/bin/apt-get', '/usr/bin/dpkg', '/usr/bin/apk',
+                 '/usr/bin/gcc', '/usr/bin/make', '/usr/bin/getopt'):
+        assert not Path(tool).exists(), f'Unexpected runtime executable: {tool}'
     assert importlib.util.find_spec('pip') is None, 'Production must not ship pip'
     assert importlib.util.find_spec('ensurepip') is None, 'Production must not bootstrap pip'
     assert not list(Path('/usr/local').rglob('pip-*.whl')), 'Bundled pip wheel remains'
@@ -116,14 +125,29 @@ class TLS12MemoryBIOAcceptance(unittest.TestCase):
         self.assertEqual(server.version(), 'TLSv1.2')
 
 
+class TLSVersionConstantAcceptance(unittest.TestCase):
+    def runTest(self) -> None:
+        # Ubuntu OpenSSL 3 uses the original distinct, version-specific methods.
+        self.assertLess(ssl.OPENSSL_VERSION_INFO, (4,))
+        for name, supported in (('PROTOCOL_TLSv1', ssl.HAS_TLSv1),
+                                ('PROTOCOL_TLSv1_1', ssl.HAS_TLSv1_1),
+                                ('PROTOCOL_TLSv1_2', ssl.HAS_TLSv1_2)):
+            with self.subTest(name=name):
+                self.assertTrue(supported)
+                method = getattr(ssl, name)
+                self.assertIsInstance(method, ssl._SSLMethod)
+                self.assertIsNot(method, ssl.PROTOCOL_TLS)
+
+
 def verify_ssl(cpython_tests: str) -> None:
     # Only the upstream test package is mounted: stdlib and _ssl stay native to
     # the final native runtime. The compromised-chain regression requires code 28.
     sys.path.insert(0, cpython_tests)
     suite = unittest.defaultTestLoader.loadTestsFromNames(SSL_TESTS)
+    suite.addTest(TLSVersionConstantAcceptance())
     suite.addTest(TLS12MemoryBIOAcceptance())
     result = unittest.TextTestRunner(verbosity=2).run(suite)
-    assert result.testsRun == len(SSL_TESTS) + 1
+    assert result.testsRun == len(SSL_TESTS) + 2
     assert result.wasSuccessful() and not result.skipped, 'SSL regression did not pass completely'
 
 

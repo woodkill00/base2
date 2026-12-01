@@ -32,11 +32,37 @@ def validate_inventory(sbom: dict, raw: dict, provenance: dict, lock: dict, prov
     for item in interpreters:
         assert item.get('version') == lock['pythonVersion'] == '3.15.2', 'Unexpected interpreter version'
         assert identity(item)[3] == 'binary', 'CPython must be identified from its binary'
-    assert not any(item.get('purl', '').startswith('pkg:deb/') for item in components), 'Foreign OS package identity'
-    native = [item for item in components if item.get('purl', '').startswith('pkg:apk/')]
-    expected = {(item['name'], item['version']) for item in lock['apks'] if 'runtime' in item['roles']}
-    assert {(item['name'], item['version']) for item in native} == expected, 'APK closure differs from lock'
-    assert not any(item['name'].startswith('python') for item in native), 'Vendor Python APK remains'
+    expected = {(item['name'], item['version']) for item in lock['debs'] if 'runtime' in item['roles']}
+    native = []
+    for item in components:
+        purl = item.get('purl', '')
+        if not purl.startswith(('pkg:apk/', 'pkg:rpm/', 'pkg:deb/')):
+            continue
+        properties = {entry['name']: entry['value'] for entry in item.get('properties', [])}
+        cataloger = properties.get('syft:package:foundBy')
+        locations = {value for name, value in properties.items()
+                     if name.startswith('syft:location:') and name.endswith(':path')}
+        # The locked wheel embeds an upstream build SBOM (not an installed RPM).
+        # Keep it in the original inventory and let Grype scan it normally.
+        if cataloger == 'sbom-cataloger' and locations == {
+                f'/app/vendor/pillow-{WHEELS["pillow"]}.dist-info/sboms/auditwheel.cdx.json'}:
+            continue
+        # Keep Ubuntu's duplicate ELF package note alongside the dpkg record.
+        if cataloger == 'elf-binary-package-cataloger':
+            assert purl.lower().startswith('pkg:deb/ubuntu/'), 'Foreign ELF package identity'
+            source_identities = {'libzstd': ('libzstd1', 'libzstd.so.'),
+                                 'gcc-14': ('libgcc-s1', 'libgcc_s.so.')}
+            assert item['name'] in source_identities, 'Unexpected ELF package note'
+            owner, library = source_identities[item['name']]
+            assert (owner, item['version']) in expected, 'ELF package note does not match native lock'
+            assert locations and all(path.startswith('/usr/lib/x86_64-linux-gnu/' + library)
+                                     for path in locations)
+            continue
+        assert purl.startswith('pkg:deb/ubuntu/'), 'Foreign OS package identity'
+        assert cataloger == 'dpkg-db-cataloger' and '/var/lib/dpkg/status' in locations, 'Unbound native package'
+        native.append(item)
+    assert {(item['name'], item['version']) for item in native} == expected, 'Ubuntu package closure differs from lock'
+    assert not any(item['name'].startswith('python') for item in native), 'Vendor Python package remains'
     for name, version in WHEELS.items():
         matches = [item for item in components if item.get('name', '').lower() == name
                    and item.get('purl', '').startswith('pkg:pypi/')]
@@ -81,4 +107,4 @@ if __name__ == '__main__':
     validate_inventory(json.loads(payloads[0]), json.loads(payloads[1]),
                        json.loads(payloads[2]), json.loads(payloads[3]),
                        hashlib.sha256(payloads[2]).hexdigest())
-    print('Verified raw inventory preservation, CPython 3.15.2, native APK closure, upstream ClamAV and locked wheels')
+    print('Verified raw inventory preservation, CPython 3.15.2, native Ubuntu closure, upstream ClamAV and locked wheels')

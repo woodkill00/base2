@@ -100,3 +100,13 @@ diff checks pass. Regression tests exercise clean/elevated inventories, root/non
 preconditions, propagation of exact Permission-denied failure, exclusive required
 CLI contexts, wrong-identity rejection and nonroot SSL dispatch. Source-published
 CI must now rerun the changed candidate; no image-security clearance is inferred.
+
+## Hosted setup repair (2026-12-01, run 46608196249)
+
+The pinned Noble runtime passed archive authentication and the production-stage
+build checks. The derived acceptance image then failed its first command because
+scratch could not resolve the inherited named `USER root`. Use the same root
+supervisor identity as numeric `0:0` in the parent. This changes neither runtime
+UIDs nor capabilities; deployed inspector and spool-init already use numeric IDs.
+The static isolation contract requires the numeric identity. The hosted updater,
+two-UID acceptance and final-image security scan must still run and pass.

@@ -112,7 +112,7 @@ jobs:
 
       - name: Export executed scanner and native build provenance
         run: |
-          for name in clamav.bom python-provenance repository-evidence; do
+          for name in clamav.bom python-provenance repository-evidence native-slices; do
             docker run --rm --user 65534:65534 --network none --read-only --cap-drop ALL \
               --security-opt no-new-privileges --entrypoint /usr/bin/python \
               base2-media-inspector:security -c \
@@ -183,6 +183,7 @@ jobs:
             media-inspector-clamav.bom.json
             media-inspector-python-provenance.json
             media-inspector-repository-evidence.json
+            media-inspector-native-slices.json
             ${{ steps.inspector-grype.outputs.sarif }}
             media-inspector-grype.normalized.json
             media-inspector-grype.json

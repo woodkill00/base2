@@ -28,7 +28,7 @@ test('the locked tool graph contains only genuinely fixed globbing packages', ()
   expect(globbing.length).toBeGreaterThan(0);
   for (const [name, entry] of globbing) {
     const packageName = name.endsWith('/minimatch') ? 'minimatch' : 'glob';
-    const minimum = packageName === 'minimatch' ? '11.0.1' : '14.0.2';
+    const minimum = packageName === 'minimatch' ? '11.0.10' : '14.0.6';
     expect(semver.gte(entry.version, minimum), `${name}@${entry.version}`).toBe(true);
     expect(entry.resolved).toBe(
       `https://registry.npmjs.org/${packageName}/-/${packageName}-${entry.version}.tgz`
@@ -46,11 +46,10 @@ test('the locked tool graph contains only genuinely fixed globbing packages', ()
 
 test('fixed preprocessing bounds pattern amplification without changing ordinary matching', () => {
   const { Minimatch, minimatch } = fromPackage('@typescript-eslint/typescript-estree')('minimatch');
-  const matcher = new Minimatch('a/**/../b/**/../c/**/../d/**/../e', {
+  expect(() => new Minimatch('a/**/../b/**/../c/**/../d/**/../e', {
     optimizationLevel: 2,
     braceExpandMax: 4,
-  });
-  expect(matcher.globParts.length).toBeLessThanOrEqual(4);
+  })).toThrow(RangeError);
   expect(minimatch('src/Button.tsx', 'src/**/*.{ts,tsx}')).toBe(true);
   expect(minimatch('other/Button.tsx', 'src/**/*.{ts,tsx}')).toBe(false);
 });

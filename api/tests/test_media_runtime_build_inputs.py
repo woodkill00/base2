@@ -9,6 +9,7 @@ from unittest.mock import patch
 import pytest
 
 from api.tests import media_inspector_build_inputs as build
+from api.tests import media_inspector_noble_inputs as noble
 
 
 def test_download_rejects_hash_mismatch(tmp_path):
@@ -37,22 +38,22 @@ def scanner_fixture(tmp_path):
         evidence[name] = hashlib.sha256(payload).hexdigest()
     provenance = tmp_path / 'usr/local/share/base2/clamav'
     provenance.mkdir(parents=True)
-    (provenance / 'control').write_text('Package: clamav\nVersion: 1.5.4-1\n')
+    (provenance / 'control').write_text('Package: clamav\nVersion: 1.5.5-1\n')
     (provenance / 'files.json').write_text(json.dumps(evidence))
-    return {'clamav': {'version': '1.5.4', 'packageVersion': '1.5.4-1',
-                       'url': 'https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/clamav-1.5.4.linux.x86_64.deb',
+    return {'clamav': {'version': '1.5.5', 'packageVersion': '1.5.5-1',
+                       'url': 'https://www.clamav.net/downloads/production/clamav-1.5.5.linux.x86_64.deb',
                        'sha256': 'a' * 64}}, provenance
 
 
 def test_scanner_bom_keeps_upstream_identity_original_control_and_file_hashes(tmp_path):
     lock, provenance = scanner_fixture(tmp_path)
-    with patch.object(build.subprocess, 'check_output', return_value=b'ClamAV 1.5.4/28111/test\n'):
+    with patch.object(build.subprocess, 'check_output', return_value=b'ClamAV 1.5.5/28111/test\n'):
         bom = build.scanner_bom(lock, root=tmp_path)
     upstream, archive = bom['components']
-    assert upstream['purl'] == 'pkg:generic/clamav@1.5.4'
-    assert upstream['cpe'] == 'cpe:2.3:a:clamav:clamav:1.5.4:*:*:*:*:*:*:*'
+    assert upstream['purl'] == 'pkg:generic/clamav@1.5.5'
+    assert upstream['cpe'] == 'cpe:2.3:a:clamav:clamav:1.5.5:*:*:*:*:*:*:*'
     assert archive['hashes'] == [{'alg': 'SHA-256', 'content': 'a' * 64}]
-    assert archive['version'] == '1.5.4-1'
+    assert archive['version'] == '1.5.5-1'
     properties = {item['name']: item['value'] for item in upstream['properties']}
     for name, digest in json.loads((provenance / 'files.json').read_text()).items():
         assert properties[f'base2:file:sha256:{name}'] == digest
@@ -62,7 +63,7 @@ def test_scanner_bom_keeps_upstream_identity_original_control_and_file_hashes(tm
 @pytest.mark.parametrize('defect', ('binary', 'version', 'control'))
 def test_scanner_bom_rejects_unbound_payload_or_false_version(tmp_path, defect):
     lock, provenance = scanner_fixture(tmp_path)
-    version = b'ClamAV 1.5.4\n'
+    version = b'ClamAV 1.5.5\n'
     if defect == 'binary':
         (tmp_path / 'usr/bin/clamscan').write_bytes(b'changed')
     elif defect == 'version':
@@ -73,15 +74,14 @@ def test_scanner_bom_rejects_unbound_payload_or_false_version(tmp_path, defect):
         build.scanner_bom(lock, root=tmp_path)
 
 
-def test_runtime_lock_has_no_python_apk_or_build_tools():
+def test_runtime_lock_uses_verified_noble_and_no_build_tool_payloads():
     root = Path(__file__).resolve().parents[1]
     lock = json.loads((root / 'media-inspector-runtime.lock.json').read_text())
-    runtime = [item for item in lock['apks'] if 'runtime' in item['roles']]
-    assert len(runtime) == 21
-    assert not any(item['name'].startswith(('python', 'gcc', 'apk-tools', 'busybox', 'build-base')) for item in runtime)
-    assert all(len(item['sha256']) == 64 and item['indexChecksum'].startswith('Q1') for item in lock['apks'])
-    assert lock['repository']['indexSha256']
-    assert lock['patches'][0]['sha256'] and len(lock['patches']) == 2
+    runtime = [item for item in noble.check(lock) if 'runtime' in item['roles']]
+    assert not any(item['name'].startswith(('python', 'apt', 'dpkg', 'busybox')) for item in runtime)
+    assert next(item for item in runtime if item['name'] == 'libexpat1')['version'] == '2.6.1-2ubuntu0.8'
+    assert next(item for item in runtime if item['name'] == 'util-linux')['files'] == noble.SET_PRIV_SLICE
+    assert lock['patches'] == []
 
 
 def test_python_file_manifest_binds_source_patches_and_actual_interpreter(tmp_path):
@@ -101,33 +101,40 @@ def test_python_file_manifest_rejects_missing_interpreter(tmp_path):
         build.record_python_files({}, tmp_path, tmp_path / 'manifest.json')
 
 
-@pytest.mark.parametrize('changed', (False, True))
-def test_prepare_requires_locked_index_entry_and_records_actual_trust_metadata(tmp_path, changed):
-    import io
-    import tarfile
-    payload = b'P:fixture\nV:1-r0\nC:Q1verified\n\n'
-    stream = io.BytesIO()
-    with tarfile.open(fileobj=stream, mode='w:gz') as archive:
-        info = tarfile.TarInfo('APKINDEX')
-        info.size = len(payload)
-        archive.addfile(info, io.BytesIO(payload))
-    index = stream.getvalue()
-    lock = {'repository': {'indexUrl': 'https://example.invalid/index', 'keySha256': 'a' * 64},
-            'apks': [{'name': 'fixture', 'version': '1-r0', 'indexChecksum': 'Q1changed' if changed else 'Q1verified',
-                      'url': 'https://example.invalid/fixture.apk', 'sha256': 'b' * 64,
-                      'filename': 'fixture.apk', 'roles': ['build', 'runtime']}],
-            'patches': [{'url': 'https://example.invalid/patch', 'sha256': 'c' * 64, 'filename': 'patch'}]}
-    with patch.object(build.urllib.request, 'urlopen') as request, patch.object(build, 'download_verified') as download:
-        request.return_value.__enter__.return_value.read.return_value = index
-        if changed:
-            with pytest.raises(ValueError, match='absent/changed'):
-                build.prepare(lock, tmp_path)
-            download.assert_not_called()
-            return
-        build.prepare(lock, tmp_path)
-    assert download.call_count == 2
-    evidence = json.loads((tmp_path / 'repository-evidence.json').read_text())
-    assert evidence['indexSha256'] == hashlib.sha256(index).hexdigest()
-    assert evidence['keySha256'] == 'a' * 64
-    assert (tmp_path / 'runtime-pins.txt').read_text() == 'fixture=1-r0\n'
-    assert (tmp_path / 'build-pins.txt').read_text() == 'fixture=1-r0\n'
+@pytest.mark.parametrize('defect', ('missing-record', 'wrong-index-hash', 'wrong-bytes', None))
+def test_noble_package_preparation_requires_exact_signed_record(tmp_path, defect):
+    blob = b'fixture package'
+    digest = hashlib.sha256(blob).hexdigest()
+    entry = {'name': 'fixture', 'version': '1.0', 'architecture': 'amd64',
+             'suite': 'noble-security', 'archivePath': 'pool/main/f/fixture/fixture_1.0_amd64.deb',
+             'sha256': digest, 'roles': ['runtime']}
+    lock = {'platform': 'linux/amd64', 'repository': {'suite': 'noble', 'signer': noble.ARCHIVE_KEY},
+            'debs': [entry]}
+    records = {('fixture', '1.0', 'amd64'): {'Filename': entry['archivePath'],
+               'SHA256': digest if defect != 'wrong-index-hash' else 'a' * 64}}
+    if defect == 'missing-record':
+        records = {}
+    def get(_url, path):
+        path.write_bytes(blob if defect != 'wrong-bytes' else b'other')
+    with patch.object(noble, 'signed_records', return_value=(records, {'inReleaseSha256': 'b' * 64})), \
+            patch.object(noble, 'get', side_effect=get) as download:
+        if defect:
+            with pytest.raises(ValueError, match='missing from signed|Invalid .deb'):
+                noble.prepare(lock, tmp_path)
+            if defect != 'wrong-bytes':
+                download.assert_not_called()
+        else:
+            noble.prepare(lock, tmp_path)
+            assert (tmp_path / 'fixture.deb').read_bytes() == blob
+            assert json.loads((tmp_path / 'repository-evidence.json').read_text())['archiveSigner'] == noble.ARCHIVE_KEY
+
+
+def test_native_package_transfer_uses_only_official_mirror_on_http_failure(tmp_path):
+    path = 'pool/main/g/glibc/libc6-dev_fixture_amd64.deb'
+    destination = tmp_path / 'package.deb'
+    with patch.object(noble, 'get', side_effect=[OSError('unavailable'), None]) as transfer:
+        noble.get_package('noble-security', path, destination)
+    assert [call.args for call in transfer.call_args_list] == [
+        (f'https://security.ubuntu.com/ubuntu/{path}', destination),
+        (f'https://archive.ubuntu.com/ubuntu/{path}', destination),
+    ]
