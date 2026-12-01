@@ -70,9 +70,9 @@ test "$(git -C recipe rev-parse HEAD:LICENSE)" = "$expected_license"
 cp recipe/LICENSE "$evidence/LICENSE.upstream-static-ffmpeg"
 cp Dockerfile.supported "$evidence/"
 cp Dockerfile.candidate context/Dockerfile
-cp recipe/checkelf recipe/checkdupsym "$scripts/check-cargo-lock.py" "$scripts/patch-xavs2.py" context/
+cp recipe/checkelf recipe/checkdupsym "$scripts/check-cargo-lock.py" "$scripts/patch-xavs2.py" "$scripts/project_configure_failure.py" context/
 cp context/Dockerfile "$evidence/Dockerfile.candidate"
-(cd context && sha256sum Dockerfile checkelf checkdupsym check-cargo-lock.py patch-xavs2.py) > "$evidence/build-context.sha256"
+(cd context && sha256sum Dockerfile checkelf checkdupsym check-cargo-lock.py patch-xavs2.py project_configure_failure.py) > "$evidence/build-context.sha256"
 if [[ $# == 3 ]]; then
   cat "$evidence/recipe-check.log"
   exit 0

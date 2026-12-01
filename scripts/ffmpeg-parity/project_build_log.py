@@ -5,6 +5,8 @@ import argparse
 import json
 import re
 
+from project_configure_failure import DEPENDENCIES, EARLY, LABEL
+
 RUN = 46754124517
 JOB = 143024923406
 HEAD = 'f7e1cf0640255ee51962a65a946dae8a3174dca0'
@@ -62,6 +64,12 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
     failed = deque(maxlen=8)
     location = deque(maxlen=4)
     exits = {}
+    configure_fatal = {}
+    configure_ok = set()
+    allowed_reasons = {*EARLY.values(), 'pkg_config_dependency_missing',
+                       'required_dependency_missing', 'unclassified', 'console_too_large'}
+    marker = re.compile(rb'^[0-9.]+ ' + LABEL.encode() +
+                        rb' reason=([a-z_]{1,40}) dependency=([a-z0-9_.-]{1,48})$')
     for raw in lines:
         if len(raw) > 65536:
             continue
@@ -72,6 +80,12 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
                 location.append(int(p[1]))
             continue
         step, body = int(m[1]), m[2]
+        if note := marker.fullmatch(body):
+            reason, dep = (part.decode('ascii') for part in note.groups())
+            if reason in allowed_reasons and (dep in DEPENDENCIES or dep == 'none'):
+                configure_fatal[step] = {'reason': reason, 'requiredDependency': dep}
+        if re.fullmatch(rb'[0-9.]+ BASE2_FFMPEG_CONFIGURE_OK', body):
+            configure_ok.add(step)
         if (body.startswith(b'[') and b'] RUN ' in body) or body.startswith(b'ERROR: process '):
             command[step] = set(command.get(step, ())) | {
                 label for label, needles in COMPONENTS.items() if any(n in body for n in needles)
@@ -90,6 +104,8 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
             'candidateComponents': sorted(command.get(step, ())),
             'diagnosticHints': sorted(hints.get(step, ())),
             'exitCode': exits.get(step),
+            **({'configure': configure_fatal[step]} if step in configure_fatal else {}),
+            **({'configurePassed': True} if step in configure_ok else {}),
         })
     return {'run': run, 'job': job, 'sourceCommit': head, 'exitCode': result, 'failedVertices': steps,
             'dockerfileLineNumbers': sorted(set(location)), 'status': 'classified' if steps else 'compiler_vertex_unavailable'}

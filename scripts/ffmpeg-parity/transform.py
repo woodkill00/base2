@@ -79,6 +79,19 @@ patch(xavs2_run, 'COPY patch-xavs2.py /base2-patch-xavs2.py\n' + xavs2_run)
 # Xvid 1.3.7 uses bool as an identifier; keep pre-C23 GNU C only here.
 patch('CFLAGS="$CFLAGS -fstrength-reduce -ffast-math" ./configure',
       'CFLAGS="$CFLAGS -fstrength-reduce -ffast-math -std=gnu17" ./configure')
+# Alpine splits static FFTW out of fftw-dev. Rubber Band's static .pc
+# requires fftw3 explicitly; use the signature-verified matching package.
+patch('  fftw-dev' + bs, '  fftw-dev=3.3.11-r0 fftw-static=3.3.11-r0' + bs)
+# Distinguish FFmpeg configure's own fatal predicate from benign config.log probes.
+configure_tee = '  || (cat ffbuild/config.log ; false)' + bs + '  && make -j$(nproc) install'
+patch(configure_tee, bs.join((
+    '  > /tmp/base2-ffmpeg-configure.out 2>&1',
+    '  || (cat ffbuild/config.log > /tmp/base2-ffmpeg-configure.private 2>/dev/null; '
+    'python3 /base2-project-ffmpeg-configure.py /tmp/base2-ffmpeg-configure.out; false)',
+    '  && echo BASE2_FFMPEG_CONFIGURE_OK && make -j$(nproc) install'
+)))
+configure_start = 'ARG FFMPEG_VERSION=9.0.3'
+patch(configure_start, 'COPY project_configure_failure.py /base2-project-ffmpeg-configure.py\n' + configure_start)
 # Limit process fan-out for upstream commands that use nproc.
 text = text.replace('$(nproc)', '4').replace('cmake --build build/release-static -j &&', 'cmake --build build/release-static -j4 &&')
 patch('ENTRYPOINT ["/ffmpeg"]', '''ENTRYPOINT ["/ffmpeg"]
