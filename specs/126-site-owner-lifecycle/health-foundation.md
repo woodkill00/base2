@@ -39,3 +39,37 @@ The release query passed a native two-site PostgreSQL 17.12 test against the exa
 Draft migration `0044_owner_health_release_binding` adds generation/digest stamps to the existing latest receipt. It has no data backfill. Runtime requests use the current active history identity to select a matching stamped receipt; absent, old-generation, digest-mismatched or historical unstamped rows remain unknown. A rollback that selects the same bytes but advances generation does not reuse its old link result. Link expiry/retention and dedicated DB privileges are unchanged. The isolated lane links 0044 from 0040; the integrated branch must link it after 0043. The actual typed operator relies on integrated M2 `public_state`; no fallback implements it on the original standalone planning base.
 
 Native validation ran on a synthetic isolated PostgreSQL 17.12 copy of the integrated schema, including 0043 → 0044, model parity, pointer-update locking, the minimum cadence, bound receipt reads, and release-generation change. This does not mount or enable UI, create a scheduled job, enable delivery, or accept browser/visual behavior.
+
+## One-shot operator entry point
+
+Use only after the synthetic/local database is migrated through 0044 and the
+dedicated local writer role was admitted at migration. Set `ENV=development`
+(or `test`), an explicit generated `SITE_PROFILE`, and the exact matching
+`BASE2_SITE_OWNER_PILOT_SITE`. Provide the locally assigned
+`BASE2_SITE_HEALTH_OPERATOR_ID` (the active owner's UUID), loopback
+`BASE2_SITE_HEALTH_DB_PORT` / `BASE2_SITE_HEALTH_DB_NAME`, the existing
+`WORKSPACE_DB_USER` / `WORKSPACE_DB_PASSWORD`, and independent
+`BASE2_LOCAL_HEALTH_WRITER_ROLE` / `BASE2_LOCAL_HEALTH_WRITER_PASSWORD` via the
+operator's private environment. Credentials are not CLI arguments. Use
+restricted local DB roles only. The user UUID is verified against current
+membership/active account and locked during each action; a role or UUID in the
+environment alone does not prove ownership.
+
+```bash
+./scripts/site-health-local.sh --observe --confirm-local
+./scripts/site-health-local.sh --prune-expired --confirm-local
+```
+
+```powershell
+.\scripts\site-health-local.ps1 --observe --confirm-local
+.\scripts\site-health-local.ps1 --prune-expired --confirm-local
+```
+
+The wrappers call the same Python entry point. No flags is a no-op, and an
+action without confirmation fails without opening PostgreSQL. Observation
+derives the profile digest from the hash-index-verified generated manifest and
+the active release identity from native DB state under locks; neither identity,
+a URL nor any other site may be supplied by flags. Prune may delete only
+expired receipts for the selected site. Results contain bounded statuses/counts
+only, with no site payload, raw driver output or credentials. Nothing schedules
+the tool or enables providers.

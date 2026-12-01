@@ -67,6 +67,13 @@ class LocalDatabaseRole:
             )
         ) as connection:
             with connection.cursor() as cur:
+                cur.execute(
+                    'SELECT NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls) '
+                    'FROM pg_catalog.pg_roles WHERE rolname=current_user AND rolname=%s',
+                    (self.user,),
+                )
+                if cur.fetchone() != (True,):
+                    raise OperatorHealthError('site_health_restricted_role_required')
                 cur.execute("SELECT set_config('app.tenant_id',%s,true)", (tenant_id,))
             yield connection
 
@@ -170,18 +177,15 @@ class LocalHealthOperator:
             and self.allow_site(site) is True
         )
 
-    def observe(
-        self,
-        expected: ExpectedHealthRelease,
-        *,
-        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-    ) -> bool:
-        site = expected.site_id
+    @contextmanager
+    def _locked_site(self, site: str, authorize=None):
         if not self._admitted(site):
             raise OperatorHealthError('site_health_operator_not_admitted')
         with self.read_role.connect(tenant_id=site) as connection:
+            if authorize is not None and not authorize(connection, site):
+                raise OperatorHealthError('site_health_operator_not_admitted')
             with connection.cursor() as cur:
-                # M2 mutations lock the pointer then serving state in this order.
+                # Match M2 lock order: member, pointer, serving state.
                 cur.execute(
                     'SELECT site_id FROM public.sitecontent_lcreleasepointer '
                     'WHERE site_id=%s FOR SHARE',
@@ -196,15 +200,55 @@ class LocalHealthOperator:
                 )
                 if cur.fetchone() != (site,):
                     raise OperatorHealthError('site_health_release_not_active')
-            catalog = active_catalog(_read_bound_release(connection, site), expected)
-            return record_local_catalog(
-                site,
-                catalog,
-                opted_in=self._admitted,
-                writer_connection=self.writer_role.connect,
-                release=ReleaseIdentity(expected.generation, expected.manifest_digest),
-                clock=clock,
+            yield _read_bound_release(connection, site)
+
+    def _record(self, expected, state, clock):
+        return record_local_catalog(
+            expected.site_id,
+            active_catalog(state, expected),
+            opted_in=self._admitted,
+            writer_connection=self.writer_role.connect,
+            release=ReleaseIdentity(expected.generation, expected.manifest_digest),
+            clock=clock,
+        )
+
+    def observe(
+        self,
+        expected: ExpectedHealthRelease,
+        *,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> bool:
+        with self._locked_site(expected.site_id) as state:
+            return self._record(expected, state, clock)
+
+    def observe_current(
+        self,
+        site: str,
+        *,
+        profile_digest: str,
+        authorize: Callable[..., bool],
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> bool:
+        """Derive expected identity inside the scoped transaction, not from the caller."""
+        tenant = canonical_tenant_id(site)
+        with self._locked_site(tenant, authorize=authorize) as state:
+            if state.site_id != tenant or state.mode != 'active' or state.snapshot is None:
+                raise OperatorHealthError('site_health_release_not_active')
+            snap = state.snapshot
+            expected = ExpectedHealthRelease(
+                tenant, snap.generation, snap.release_id, snap.digest, profile_digest
             )
+            return self._record(expected, state, clock)
+
+    def prune_authorized(self, site: str, *, authorize: Callable[..., bool]) -> int:
+        tenant = canonical_tenant_id(site)
+        if not self._admitted(tenant):
+            raise OperatorHealthError('site_health_operator_not_admitted')
+        with self.read_role.connect(tenant_id=tenant) as connection:
+            if not authorize(connection, tenant):
+                raise OperatorHealthError('site_health_operator_not_admitted')
+            # The authoritative membership row stays locked until scoped prune ends.
+            return self.prune(tenant)
 
     def prune(self, site: str, *, clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> int:
         tenant = canonical_tenant_id(site)
