@@ -84,8 +84,16 @@ python3 "$proto/project_receipt.py" --repo "$repo" --expected-sha "$sha" >/dev/n
 private_phase repetitions .venv/bin/python digital_ocean/scripts/python/feature_106_repetitions.py
 private_phase repetitions_verification .venv/bin/python digital_ocean/scripts/python/feature_106_repetitions.py --validate-existing
 
+# The canonical manifest uses bare python3 for contract checks. Bind those
+# checks to the same hash-locked interpreter used by the gate runner.
+locked_path="$repo/.venv/bin:$PATH"
+gate_env=(env -i "PATH=$locked_path" "HOME=$home" "LANG=C.UTF-8" "LC_ALL=C.UTF-8" "CI=true" "ENV=test")
+if ! "${gate_env[@]}" python3 -c 'import jsonschema, yaml; from pathlib import Path; import sys; assert Path(sys.prefix).resolve() == (Path.cwd() / ".venv").resolve()' >"$run/gate_python.private.log" 2>&1; then
+  fail locked_gate_python
+fi
+
 set +e
-"${guarded_env[@]}" timeout 330m scripts/bash/complete-gate.sh >"$run/gate.private.log" 2>&1
+"${gate_env[@]}" timeout 330m scripts/bash/complete-gate.sh >"$run/gate.private.log" 2>&1
 code=$?
 set -e
 if (( code > 2 )); then fail gate_interrupted; fi
@@ -93,3 +101,4 @@ shopt -s nullglob
 receipts=(.artifacts/complete-gate/*/result.json)
 if (( ${#receipts[@]} != 1 )); then fail receipt_unavailable; fi
 python3 "$proto/project_receipt.py" --repo "$repo" --expected-sha "$sha" --receipt "$repo/${receipts[0]}" --gate-exit "$code"
+

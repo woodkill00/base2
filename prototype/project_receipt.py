@@ -122,6 +122,80 @@ def verify_passing_transcript(directory_fd: int, item: dict) -> None:
     )
 
 
+# Error hints are one-way projections onto reviewed constants. Even output
+# from an untrusted test cannot place its strings into a public PR summary.
+ALLOWED_HINTS = {
+    'env-tools': (
+        (b'coverage for functions does not meet threshold', b'', 'root_function_coverage_below_floor'),
+        (b'add-ssh-key.ps1 dry-run does not create files', b'failing tests:', 'root_powershell_test_failure'),
+    ),
+    'feature-110-reference': (
+        (b'test_python_security_repairs_cover_all_deployment_consumers', b'AssertionError:', 'security_reference_assertion'),
+    ),
+    'production-readiness-contract': (
+        (b'workflows inventory drift:', b'AssertionError:', 'workflow_inventory_mismatch'),
+        (b'test_repository_baseline_is_an_ancestor', b'AssertionError:', 'planning_baseline_ancestry'),
+    ),
+    'service-health-contract': (
+        (b"ModuleNotFoundError: No module named 'yaml'\n", b'', 'locked_yaml_not_importable'),
+    ),
+    'visual-contract': (
+        (b"ModuleNotFoundError: No module named 'jsonschema'\n", b'', 'locked_jsonschema_not_importable'),
+    ),
+}
+
+
+def safe_check_hints(evidence_fd: int, row: dict) -> list[str]:
+    signatures = ALLOWED_HINTS.get(row['id'], ())
+    size = row['artifactSize']
+    if not signatures or size > 262_144:
+        return []
+    fd = os.open(
+        row['artifact'], os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK,
+        dir_fd=evidence_fd,
+    )
+    with os.fdopen(fd, 'rb') as source:
+        details = os.fstat(source.fileno())
+        require(
+            stat.S_ISREG(details.st_mode) and details.st_nlink == 1
+            and details.st_uid == os.geteuid() and stat.S_IMODE(details.st_mode) == 0o600,
+            'check_artifact_invalid',
+        )
+        sample = source.read(size + 1)
+    require(
+        len(sample) == size and hashlib.sha256(sample).hexdigest() == row['artifactSha256'],
+        'check_artifact_invalid',
+    )
+    return sorted(code for first, second, code in signatures if first in sample and second in sample)
+
+
+def protect_dependency_outcomes(entries: list[dict], inventory: dict, statuses: dict, *, hints=None) -> dict:
+    # Derive all names from the reviewed inventory. Never emit process output,
+    # exception text, source file names, runner paths, or environment values.
+    failed_details = []
+    blocked_details = []
+    for row in entries:
+        name = row['id']
+        blockers = sorted(dep for dep in inventory[name]['dependsOn'] if statuses[dep] != 'passed')
+        require(bool(blockers) == (statuses[name] == 'not_run'), 'dependency_outcome_invalid')
+        if blockers:
+            blocked_details.append({'id': name, 'blockedBy': blockers})
+        if statuses[name] == 'failed':
+            rc = row['exitCode']
+            failed_details.append({
+                'id': name,
+                **({'hints': hints(row)} if hints is not None else {}),
+                'attempts': row['attempts'],
+                'reason': 'timeout' if rc is None else 'nonzero_exit',
+                'exitCode': rc,
+                'timeoutSeconds': inventory[name]['timeoutSeconds'],
+            })
+    return {
+        'failedCheckDetails': sorted(failed_details, key=lambda row: row['id']),
+        'blockedCheckDetails': sorted(blocked_details, key=lambda row: row['id']),
+    }
+
+
 def project(repo: Path, receipt: Path, *, expected_sha: str, gate_exit: int) -> dict:
     checks, tree = admission(repo, expected_sha)
     require(type(gate_exit) is int and gate_exit in {0, 1, 2}, 'gate_exit_invalid')
@@ -180,6 +254,9 @@ def project(repo: Path, receipt: Path, *, expected_sha: str, gate_exit: int) -> 
         for item in entries:
             if item['status'] == 'passed':
                 verify_passing_transcript(evidence_fd, item)
+        diagnostics = protect_dependency_outcomes(
+            entries, checks, results, hints=lambda row: safe_check_hints(evidence_fd, row)
+        )
     finally:
         os.close(evidence_fd)
     failed = sum(v == 'failed' for v in results.values())
@@ -189,6 +266,7 @@ def project(repo: Path, receipt: Path, *, expected_sha: str, gate_exit: int) -> 
     require(row.get('overallStatus') == outcome, 'receipt_outcome_invalid')
     require(gate_exit == {'passed': 0, 'failed': 1, 'incomplete': 2}[outcome], 'receipt_exit_mismatch')
     return {
+        **diagnostics,
         'schemaVersion': 1,
         'sourceCommit': expected_sha,
         'sourceTree': tree,
@@ -235,3 +313,4 @@ def main() -> int:
 
 if __name__ == '__main__':
     sys.exit(main())
+
