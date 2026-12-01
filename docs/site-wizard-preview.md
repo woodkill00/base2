@@ -86,3 +86,43 @@ Native PostgreSQL acceptance exercised a real authenticated request, a dedicated
 worker claim, source export of a real child, generated profile and receipt.
 The request UI and preview launcher are still separate; no browser integration
 or native Compose receipts are claimed here.
+
+
+## Native synthetic acceptance runner
+
+Use the opt-in runner on an **authorized Linux Docker host** with the prerequisites
+above, Node and Playwright Chromium already installed, and the root checkout at
+the clean exact commit being tested. Running without `--run` only returns the plan
+status and creates no resources:
+
+```sh
+./scripts/site-wizard-native-acceptance.sh
+./scripts/site-wizard-native-acceptance.sh --run \
+  --source-commit "$(git rev-parse HEAD)" \
+  --node-modules /path/to/lock-matched/react-app/node_modules \
+  --pinned-base-images /path/to/preloaded-images.json
+```
+
+The base image JSON contains the six role-to-repository-digest references named
+above. For this harness, all six input references are pinned digests; the
+preloaded API, Django and web base images must carry the exact source revision
+label. The harness compiles each generated web child with its own profile and
+cookie selection using dependencies whose adjacent lockfile matches byte for
+byte. It builds small derivative layers with networking and pulling disabled,
+copying only compiled child profile or build output. It never prepares or
+downloads the base images or the browser itself.
+
+The run verifies a real synthetic Gallery list/detail and Contact submission
+for each child, one browser context with an intentionally shared cookie jar,
+pairwise TLS-guard denial for the other child, exact child-scoped CSRF on both
+Contact requests, the persisted disabled/unsent outbox row, and that stopping
+the first leaves the second usable. Chromium trusts only the two generated
+test certificate keys. All browser requests are kept inside the selected
+localhost origin. Resource cleanup is scoped to the two attempts and their
+labeled derivative images. A cleanup failure keeps private recovery metadata
+locally for the operator; respect the emitted attempt IDs.
+
+This harness does not claim transitive source lock verification of a locally
+preloaded base image beyond its repository digest and revision label. Record
+that provenance separately. It also does not replace the timed guided runs
+or native visual approval required by the spec.
