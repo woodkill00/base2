@@ -29,7 +29,7 @@ def release(row):
             assert 'LIMIT 1' in sql and 'manifest' not in sql and 'activated_by' not in sql
 
         def fetchone(self):
-            return row
+            return (*row, 'a' * 64) if row else None
 
     class Conn:
         @contextmanager
@@ -124,7 +124,34 @@ def test_native_m2_schema_returns_redacted_current_and_stale_states():
     if not (dsn := os.environ.get('BASE2_HEALTH_RELEASE_TEST_DSN')):
         pytest.skip('requires the isolated PostgreSQL fixture with M2 migration 0037')
     import psycopg2
+    from psycopg2.extensions import parse_dsn
+    from uuid import UUID
 
+    from api.repositories.owner_site_health import read_latest
+    from api.services.lifecycle_release import ReleaseManifest
+    from api.services.owner_site_health_operator import (
+        ExpectedHealthRelease,
+        LocalDatabaseRole,
+        LocalHealthOperator,
+    )
+
+    staged = ReleaseManifest(
+        {
+            'schemaVersion': 1,
+            'pages': {'/': {'title': 'Fixture'}},
+            'navigation': [{'path': '/', 'label': 'Home'}],
+            'metadata': {},
+            'redirects': {},
+            'media': {},
+            'sourceRevisions': {
+                'site': 'a' * 64,
+                'seo': 'b' * 64,
+                'media': {},
+                'pages': {'/': {'recordId': str(UUID(int=1)), 'revision': 1}},
+            },
+        }
+    )
+    release_ids = {}
     with psycopg2.connect(dsn) as root, root.cursor() as cursor:
         for site, age in [('health-release-a', 1), ('health-release-b', 25)]:
             cursor.execute(
@@ -138,11 +165,12 @@ def test_native_m2_schema_returns_redacted_current_and_stale_states():
             cursor.execute(
                 """INSERT INTO sitecontent_lcrelease
                    (release_id,site_id,base_generation,digest,manifest,created_by)
-                   VALUES (gen_random_uuid(),%s,0,repeat('1',64),'{}',gen_random_uuid())
+                   VALUES (gen_random_uuid(),%s,0,%s,%s,gen_random_uuid())
                    RETURNING release_id""",
-                (site,),
+                (site, staged.digest, staged.canonical.decode()),
             )
             release_id = cursor.fetchone()[0]
+            release_ids[site] = UUID(str(release_id))
             cursor.execute(
                 """INSERT INTO sitecontent_lcreleaseevidence
                    (evidence_id,site_id,release_id,artifact_digest,sequence,healthy,observed_at)
@@ -189,3 +217,68 @@ def test_native_m2_schema_returns_redacted_current_and_stale_states():
             yield conn
 
     assert read_release_signal('health-release-a', connect=confused_connection).value is None
+
+    params = parse_dsn(dsn)
+    reader = LocalDatabaseRole(int(params['port']), params['dbname'], 'health_workspace', '')
+    writer = LocalDatabaseRole(int(params['port']), params['dbname'], 'health_writer', '')
+    operator = LocalHealthOperator(reader, writer, lambda site: site == 'health-release-a')
+
+    # A separate connection cannot advance the M2 pointer while the source is locked.
+    def checked_now():
+        with psycopg2.connect(dsn) as peer, peer.cursor() as cursor:
+            cursor.execute("SET LOCAL lock_timeout='100ms'")
+            with pytest.raises(psycopg2.errors.LockNotAvailable):
+                cursor.execute(
+                    'UPDATE sitecontent_lcreleasepointer SET generation=2 WHERE site_id=%s',
+                    ('health-release-a',),
+                )
+        return datetime.now(UTC)
+
+    expected = ExpectedHealthRelease(
+        'health-release-a', 1, release_ids['health-release-a'], staged.digest, 'a' * 64
+    )
+    assert operator.observe(expected, clock=checked_now)
+    assert not operator.observe(expected)
+    assert operator.prune('health-release-a') == 0
+    health_reader = LocalDatabaseRole(int(params['port']), params['dbname'], 'health_api', '')
+    receipt = read_latest(
+        'health-release-a', expected_release=ready.identity, connect=health_reader.connect
+    )
+    assert receipt.result == 'healthy'
+    assert (
+        read_latest(
+            'health-release-b', expected_release=old.identity, connect=health_reader.connect
+        )
+        is None
+    )
+
+    # The same manifest may be activated again at a new generation. Its old receipt
+    # must not be mistaken for the new active revision even with an equal digest.
+    with psycopg2.connect(dsn) as root, root.cursor() as cursor:
+        cursor.execute(
+            """INSERT INTO sitecontent_lcreleaseapproval
+               (approval_id,site_id,release_id,expected_generation,evidence_id,mode,approved_by)
+               SELECT gen_random_uuid(),site_id,release_id,1,evidence_id,'rollback',gen_random_uuid()
+               FROM sitecontent_lcreleaseevidence WHERE site_id=%s RETURNING approval_id""",
+            ('health-release-a',),
+        )
+        next_approval = cursor.fetchone()[0]
+        cursor.execute(
+            """INSERT INTO sitecontent_lcreleasetransition
+               (site_id,generation,release_id,approval_id,mode,activated_by)
+               VALUES (%s,2,%s,%s,'rollback',gen_random_uuid())""",
+            ('health-release-a', str(expected.release_id), next_approval),
+        )
+        cursor.execute(
+            'UPDATE sitecontent_lcreleasepointer SET generation=2 WHERE site_id=%s',
+            ('health-release-a',),
+        )
+    new_active = read_release_signal('health-release-a', connect=connect)
+    assert new_active.identity.generation == 2
+    assert new_active.identity.manifest_digest == expected.manifest_digest
+    assert (
+        read_latest(
+            'health-release-a', expected_release=new_active.identity, connect=health_reader.connect
+        )
+        is None
+    )

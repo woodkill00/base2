@@ -4,7 +4,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Callable, Literal
 
-from api.repositories.owner_site_health import DeliverySignal, ReleaseSignal, build_read_adapter
+from api.repositories.owner_site_health import (
+    DeliverySignal,
+    ReleaseIdentity,
+    ReleaseSignal,
+    build_read_adapter,
+)
 from api.security.tenant_context import canonical_tenant_id
 from api.services.owner_site_health import RETAIN, Observation
 
@@ -16,9 +21,10 @@ DELIVERY_SAMPLE_LIMIT = 200
 RELEASE_SUMMARY = """
 SELECT p.site_id, p.enabled, ts.state='active', p.generation,
        t.generation=p.generation AND t.release_id=p.release_id AS history_consistent,
-       e.healthy, e.observed_at
+       e.healthy, e.observed_at, r.digest
 FROM public.sitecontent_lcreleasepointer p
 LEFT JOIN public.sitecontent_tenantlifecyclestate ts ON ts.site_id=p.site_id
+LEFT JOIN public.sitecontent_lcrelease r ON r.site_id=p.site_id AND r.release_id=p.release_id
 LEFT JOIN LATERAL (
     SELECT generation, release_id
     FROM public.sitecontent_lcreleasetransition t
@@ -60,7 +66,16 @@ def read_release_signal(
         row = cursor.fetchone()
     if not row:
         return ReleaseSignal(tenant, None)
-    actual_site, enabled, active_site, generation, consistent, healthy, observed_at = row
+    (
+        actual_site,
+        enabled,
+        active_site,
+        generation,
+        consistent,
+        healthy,
+        observed_at,
+        manifest_digest,
+    ) = row
     if actual_site != tenant:
         raise ValueError('site_health_source_mismatch')
     if enabled is not True:
@@ -71,16 +86,22 @@ def read_release_signal(
         return ReleaseSignal(tenant, None)
     if consistent is not True:
         return ReleaseSignal(tenant, Observation(now, 'failed', 1))
+    try:
+        identity = ReleaseIdentity(generation, manifest_digest)
+    except ValueError:
+        return ReleaseSignal(tenant, None)
     if (
         type(healthy) is not bool
         or not _valid_time(observed_at, now=now)
         or now - observed_at > RETAIN
     ):
-        return ReleaseSignal(tenant, None)
+        return ReleaseSignal(tenant, None, identity)
     if now - observed_at > RELEASE_EVIDENCE_FRESHNESS:
-        return ReleaseSignal(tenant, Observation(observed_at, 'stale'))
+        return ReleaseSignal(tenant, Observation(observed_at, 'stale'), identity)
     return ReleaseSignal(
-        tenant, Observation(observed_at, 'healthy' if healthy else 'failed', 0 if healthy else 1)
+        tenant,
+        Observation(observed_at, 'healthy' if healthy else 'failed', 0 if healthy else 1),
+        identity,
     )
 
 

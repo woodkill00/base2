@@ -43,3 +43,14 @@ M1 has a portable-tested opt-in two-preview acceptance harness, still awaiting
 a native Docker host. M2 has an unmounted active-release HTML/SEO projection
 with no legacy fallback after opt-in. M5 now has a trusted local inventory and
 SEO capture adapter; it does not claim a verified public media bytes route.
+
+## Release-bound link checks
+
+The local Site Health operator now derives its link catalog from the verified
+active release, holds that release stable during the scoped database write,
+and stamps the observation with the exact generation and manifest digest.
+The dashboard ignores old unstamped observations and observations from a
+different generation, including a rollback that restores identical bytes.
+The migration and row-security behavior passed in PostgreSQL on the
+integrated branch. The operator remains explicit and local: no URL fetching,
+provider calls, automatic collection, or unverified delivery claims.
