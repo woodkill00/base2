@@ -1,0 +1,96 @@
+name: Base2 unchanged-reference visual rehearsal
+on:
+  push:
+    branches: [ci/base2-visual-proof-pilot]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/ci/base2-visual-proof-pilot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [media, operations]
+    env:
+      TESTED_SOURCE: 66db8bcd92b349e259a505674655146ab351115f
+      TESTED_TREE: 442ea69188b5b6ce91cf7297c31637337fc7f625
+      PROOF_SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 66db8bcd92b349e259a505674655146ab351115f
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '20'
+      - name: Verify exact reviewed-source prerequisite
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$TESTED_SOURCE" ]]
+          [[ "$(git rev-parse 'HEAD^{tree}')" == "$TESTED_TREE" ]]
+          [[ -z "$(git status --porcelain)" ]]
+      - name: Install locked native browser and font prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get -q -o Acquire::Retries=2 update
+          sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          npm --prefix react-app ci --legacy-peer-deps
+          (cd react-app && npm exec -- playwright install --with-deps chromium firefox webkit)
+          [[ -z "$(git status --porcelain)" ]]
+      - name: Compare existing approved references without updating images
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          private="$(mktemp -d "$RUNNER_TEMP/visual-private.XXXXXX")"
+          out="$RUNNER_TEMP/visual-proof-$PROOF_SUITE"
+          mkdir -p "$out"
+          trap 'rm -rf -- "$private"' EXIT
+          git diff --exit-code --quiet
+          case "$PROOF_SUITE" in
+            media)
+              case "$TESTED_SOURCE" in 66db8bcd92b349e259a505674655146ab351115f) ;; *) exit 2;; esac
+              if ! env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 CI=true bash scripts/bash/renew-media-visual-review.sh --confirm-reviewed-no-design-change >"$private/browser.log" 2>&1; then
+                printf '%s\n' '{"suite":"media","status":"existing_reference_comparison_failed"}'
+                exit 1
+              fi
+              grep -Fxq media_review_renewed:24_passed:12_intentional_exclusions:unchanged_references "$private/browser.log"
+              file=specs/105-universal-media-library/visual-review.json
+              [[ "$(git diff --name-only)" == "$file" ]]
+              cp -- "$file" "$out/visual-review.json"
+              ;;
+            operations)
+              if ! (cd react-app && env -i PATH="$PATH" HOME="$HOME" LANG=C.UTF-8 CI=true npm exec -- playwright test --config=playwright.operations-release.config.mjs --update-snapshots=none) >"$private/browser.log" 2>&1; then
+                printf '%s\n' '{"suite":"operations","status":"existing_reference_comparison_failed"}'
+                exit 1
+              fi
+              python3 scripts/python/operations_visual_evidence.py --write
+              python3 scripts/python/operations_visual_evidence.py
+              manifest=specs/106-production-readiness-program/operations-visual-review.json
+              receipt=specs/106-production-readiness-program/operations-visual-runner.json
+              while IFS= read -r file; do
+                case "$file" in "$manifest"|"$receipt") ;; *) exit 2 ;; esac
+              done < <(git diff --name-only)
+              cp -- "$manifest" "$receipt" "$out/"
+              ;;
+            *) exit 2 ;;
+          esac
+          git diff --exit-code --quiet -- react-app/e2e/media react-app/e2e/operations
+          test -z "$(git ls-files --others --exclude-standard -- react-app/e2e/media react-app/e2e/operations)"
+          [[ "$(git rev-parse HEAD)" == "$TESTED_SOURCE" ]]
+          (cd "$out" && sha256sum -- *.json) | tee "$out/proof.sha256"
+          printf '%s\n' "$TESTED_SOURCE" > "$out/source.sha"
+          printf 'Suite %s passed on unchanged existing references.\n' "$PROOF_SUITE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Export only reviewed proof metadata
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-visual-proof-${{ matrix.suite }}
+          path: ${{ runner.temp }}/visual-proof-${{ matrix.suite }}/
+          if-no-files-found: error
+          retention-days: 3
