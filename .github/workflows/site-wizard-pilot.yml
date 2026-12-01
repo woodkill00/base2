@@ -1,0 +1,70 @@
+name: Site Wizard disposable pilot
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, converted_to_draft]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-wizard-pilot-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  wizard-pilot:
+    if: >-
+      github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == '126-site-owner-lifecycle'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out exact pilot head
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Set up Python for the pilot scripts
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+
+      - name: Verify the checkout-local Python entrypoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .venv
+          ./scripts/site-wizard-native-preload.sh --help
+          ./scripts/site-wizard-native-acceptance.sh --help
+
+      - name: Set up Node with the application lockfile
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: react-app/package-lock.json
+
+      - name: Prepare locked browser dependencies
+        working-directory: react-app
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          node node_modules/playwright/cli.js install --with-deps chromium
+
+      - name: Verify two isolated Docker previews
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          umask 077
+          inputs="$(mktemp)"
+          trap 'rm -f -- "$inputs"' EXIT
+          ./scripts/site-wizard-native-preload.sh --run > "$inputs"
+          ./scripts/site-wizard-native-acceptance.sh --run \
+            --source-commit "$EXPECTED_HEAD" \
+            --node-modules "$GITHUB_WORKSPACE/react-app/node_modules" \
+            --pinned-base-images "$inputs"

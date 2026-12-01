@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; font: 100%/1.5 system-ui, sans-serif; }
+body { margin: 0; }
+main { box-sizing: border-box; width: min(100%, 42rem); margin-inline: auto; padding: 1rem; }
+fieldset { min-inline-size: 0; border: 1px solid currentColor; border-radius: 0.4rem; }
+label { display: block; font-weight: 650; }
+input, textarea, select, button { font: inherit; min-height: 2.75rem; }
+input, textarea, select { box-sizing: border-box; width: 100%; margin-block: .25rem .75rem; }
+textarea { min-height: 6rem; }
+button { padding: .25rem .75rem; margin: .25rem .5rem .25rem 0; }
+:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }

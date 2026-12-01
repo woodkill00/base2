@@ -26,6 +26,22 @@ from common.models import (
     validate_operations_dimensions,
 )
 
+from common.composer_models import PageComposerRevision as PageComposerRevision
+from common.lifecycle_release_models import (
+    LifecycleReleaseApproval as LifecycleReleaseApproval,
+    LifecycleReleaseEvidence as LifecycleReleaseEvidence,
+    LifecycleReleasePointer as LifecycleReleasePointer,
+    LifecycleReleaseRevocation as LifecycleReleaseRevocation,
+    LifecycleReleaseTransition as LifecycleReleaseTransition,
+    LifecycleSiteRelease as LifecycleSiteRelease,
+)
+
+from sitecontent.lead_inbox_models import (
+    LeadInboxNote as LeadInboxNote,
+    LeadInboxState as LeadInboxState,
+)
+from sitecontent.site_wizard_models import SiteWizardAttempt as SiteWizardAttempt
+
 SITE_ID_PATTERN = r"^[a-z][a-z0-9-]{2,62}$"
 SHA256_PATTERN = r"^[a-f0-9]{64}$"
 site_id_validator = RegexValidator(SITE_ID_PATTERN, "Enter a canonical site identifier.")
@@ -2985,3 +3001,54 @@ class TenantNotification(SiteOwnedModel):
                 name="tenant_notification_replay_uq",
             )
         ]
+
+
+class OwnerSiteHealthObservation(models.Model):
+    """Only the latest redacted internal-link receipt for each opted-in site."""
+
+    site_id = models.CharField(primary_key=True, max_length=63, validators=[site_id_validator])
+    observed_at = models.DateTimeField()
+    status = models.CharField(
+        max_length=8,
+        choices=[(s, s.title()) for s in ("unknown", "healthy", "failed", "partial")],
+    )
+    failure_count = models.PositiveIntegerField()
+    affected_routes = models.JSONField(default=list)
+    release_generation = models.PositiveBigIntegerField(null=True)
+    release_manifest_digest = models.CharField(max_length=64, null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=("unknown", "healthy", "failed", "partial"))
+                & models.Q(failure_count__lte=10_000),
+                name="owner_health_receipt_bounds",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(release_generation__isnull=True, release_manifest_digest__isnull=True)
+                    | (
+                        models.Q(release_generation__isnull=False, release_generation__gt=0)
+                        & models.Q(
+                            release_manifest_digest__isnull=False,
+                            release_manifest_digest__regex=r"^[0-9a-f]{64}$",
+                        )
+                    )
+                ),
+                name="owner_health_release_binding",
+            ),
+        ]
+
+
+class SiteSeoDraft(SiteOwnedModel):
+    """Owner-editable SEO draft, separate from immutable release artifacts."""
+
+    site_id = models.CharField(max_length=63, primary_key=True, validators=[site_id_validator])
+    enabled = models.BooleanField(default=False)
+    version = models.UUIDField(default=uuid.uuid4, editable=False)
+    # Trusted per-site inventory; API role cannot change these columns.
+    route_catalog = models.JSONField(default=list)
+    approved_share_image_paths = models.JSONField(default=list)
+    reserved_paths = models.JSONField(default=list)
+    metadata = models.JSONField(default=dict)
+    redirects = models.JSONField(default=dict)

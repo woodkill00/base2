@@ -47,6 +47,30 @@ describe('manifest public experience contract', () => {
     expect(screen.getByText(`${title} body`)).toBeInTheDocument();
   });
 
+  it('does not query Gallery for an existing profile without that module', async () => {
+    renderRoute('/gallery');
+    expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument();
+    expect(siteContentAPI.listContent).not.toHaveBeenCalled();
+  });
+
+  it('opens the opted-in Gallery and renders a published item using the existing shell', async () => {
+    siteManifest.modules.push({ id: 'gallery', enabled: true, version: '1.0.0' });
+    try {
+      siteContentAPI.listContent.mockResolvedValueOnce({
+        items: [{ id: 'art-1', slug: 'field-study', title: 'Field Study', excerpt: 'A study' }],
+      });
+      renderRoute('/gallery');
+      expect(await screen.findByRole('heading', { name: 'Gallery' })).toBeInTheDocument();
+      expect(await screen.findByRole('link', { name: 'Read Field Study' })).toHaveAttribute(
+        'href',
+        '/gallery/field-study'
+      );
+      expect(siteContentAPI.listContent).toHaveBeenCalledWith(undefined, 'gallery-item');
+    } finally {
+      siteManifest.modules.pop();
+    }
+  });
+
   it('loads localized content first and falls back to the base publication', async () => {
     siteContentAPI.getPage.mockResolvedValueOnce(null).mockResolvedValueOnce({
       title: 'Datenschutz',

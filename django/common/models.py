@@ -527,3 +527,31 @@ class Url(models.Model):
 
     def __str__(self):
         return self.address
+
+
+class SiteWizardAttemptRecord(models.Model):
+    """Durable intent for a local-only generation attempt, not a preview lease."""
+
+    class State(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        GENERATING = "generating", "Generating"
+        GENERATED = "generated", "Generated"
+        FAILED = "failed", "Failed"
+        CANCELED = "canceled", "Canceled"
+        EXPIRED = "expired", "Expired"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    request_id = models.UUIDField()
+    actor_id = models.UUIDField()
+    profile_id = models.CharField(max_length=63, unique=True)
+    request_digest = models.CharField(max_length=64)
+    source_commit = models.CharField(max_length=40)
+    runner_input = models.JSONField()
+    status = models.CharField(max_length=16, choices=State, default=State.QUEUED)
+    revision = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField()
+    updated_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        abstract = True

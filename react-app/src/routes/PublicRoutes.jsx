@@ -10,6 +10,8 @@ import PermissionRoute from '../components/PermissionRoute';
 import LocalizedExperience from './LocalizedExperience';
 import { useAuth } from '../contexts/AuthContext';
 import { siteManifest } from '../config/siteRuntime';
+import { siteOwnerSeoAPI } from '../services/siteOwnerSeo';
+import apiClient from '../lib/apiClient';
 
 const Home = lazy(() => import('../pages/Home'));
 const Login = lazy(() => import('../pages/Login'));
@@ -25,6 +27,10 @@ const EventsPage = lazy(() => import('../pages/public/EventsPage'));
 const ContentWorkspace = lazy(() => import('../pages/ContentWorkspace'));
 const MediaLibrary = lazy(() => import('../pages/MediaLibrary'));
 const OperationsCenter = lazy(() => import('../pages/OperationsCenter'));
+const LeadInbox = lazy(() => import('../pages/LeadInbox'));
+const PageComposer = lazy(() => import('../pages/PageComposer'));
+const OwnerSiteHealth = lazy(() => import('../pages/OwnerSiteHealth'));
+const SeoRedirectEditor = lazy(() => import('../components/site-lifecycle/SeoRedirectEditor'));
 
 const accountsEnabled = siteManifest.modules.some(
   (module) => module.id === 'accounts' && module.enabled
@@ -89,6 +95,61 @@ const OperationsRoute = () => {
   );
 };
 
+const leadInboxOptedIn = import.meta.env.VITE_BASE2_LEAD_INBOX === 'true' &&
+  accountsEnabled && moduleEnabled('forms');
+
+const LeadInboxRoute = () => {
+  const { user } = useAuth();
+  if (!user?.id) return <NotFoundPage />;
+  return (
+    <PermissionRoute user={user} permission="operations.manage">
+      <LeadInbox enabled siteId={siteManifest.siteId} actorId={user.id} />
+    </PermissionRoute>
+  );
+};
+
+const ownerPilotOptedIn = import.meta.env.VITE_BASE2_SITE_OWNER_UI === 'true' && accountsEnabled;
+const pageIdentity = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+
+const PrivatePageComposerRoute = () => {
+  const { user } = useAuth();
+  const { pageId } = useParams();
+  if (!pageId || !pageIdentity.test(pageId) || !moduleEnabled('content-workspace')) return <NotFoundPage />;
+  return (
+    <PermissionRoute user={user} permission="content-workspace.write">
+      <PageComposer pageId={pageId} key={[siteManifest.siteId, user?.id, pageId].join(':')} canEdit />
+    </PermissionRoute>
+  );
+};
+
+const PrivateSeoRoute = () => {
+  const { user } = useAuth();
+  return (
+    <PermissionRoute user={user} permission="tenant.manage">
+      <SeoRedirectEditor
+        key={[siteManifest.siteId, user?.id].join(':')}
+        siteId={siteManifest.siteId}
+        loadDraft={siteOwnerSeoAPI.loadDraft}
+        saveDraft={siteOwnerSeoAPI.saveDraft}
+      />
+    </PermissionRoute>
+  );
+};
+
+async function loadOwnerHealth({ signal }) {
+  const { data } = await apiClient.get('/site-health/v1/summary', { signal });
+  return data;
+}
+
+const PrivateSiteHealthRoute = () => {
+  const { user } = useAuth();
+  return (
+    <PermissionRoute user={user} permission="tenant.manage">
+      <OwnerSiteHealth siteKey={[siteManifest.siteId, user?.id].join(':')} loadSummary={loadOwnerHealth} />
+    </PermissionRoute>
+  );
+};
+
 const PublicRoutes = () => (
   <Routes>
     <Route path="/" element={<Home />} />
@@ -124,6 +185,21 @@ const PublicRoutes = () => (
       element={
         <PackDetailRoute moduleId="portfolio" title="Portfolio" contentType="portfolio-item" />
       }
+    />
+    <Route
+      path="/gallery"
+      element={
+        <PackCollectionRoute
+          moduleId="gallery"
+          title="Gallery"
+          contentType="gallery-item"
+          basePath="/gallery"
+        />
+      }
+    />
+    <Route
+      path="/gallery/:slug"
+      element={<PackDetailRoute moduleId="gallery" title="Gallery" contentType="gallery-item" />}
     />
     <Route
       path="/blog"
@@ -178,6 +254,24 @@ const PublicRoutes = () => (
         </ProtectedRoute>
       }
     />
+    {ownerPilotOptedIn && (
+      <>
+        <Route path="/workspace/seo" element={<ProtectedRoute><PrivateSeoRoute /></ProtectedRoute>} />
+        <Route path="/workspace/health" element={<ProtectedRoute><PrivateSiteHealthRoute /></ProtectedRoute>} />
+        <Route path="/workspace/pages/:pageId/layout"
+          element={<ProtectedRoute><PrivatePageComposerRoute /></ProtectedRoute>} />
+      </>
+    )}
+    {leadInboxOptedIn && (
+      <Route
+        path="/workspace/leads"
+        element={
+          <ProtectedRoute>
+            <LeadInboxRoute />
+          </ProtectedRoute>
+        }
+      />
+    )}
     <Route
       path="/media"
       element={

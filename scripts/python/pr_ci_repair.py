@@ -9,7 +9,9 @@ import sys
 import time
 from pathlib import Path
 
-from pr_ci_diagnostics import EvidenceUnavailable, WORKFLOWS, api, pr_report, status
+from pr_ci_diagnostics import (
+    EvidenceUnavailable, PILOT_BRANCH, PILOT_NAME, WORKFLOWS, api, pr_report, required_workflows, status,
+)
 
 REPO = "woodkill00/base2"
 E2E_PATH = ".github/workflows/ci-e2e.yml"
@@ -25,6 +27,7 @@ SIGNATURE = re.compile(
     r"(?m)^(?:.*?\s)?(?:Error: )?ERROR: Playwright does not support chromium on ubuntu26\.04-x64\s*$"
 )
 EXPECTED_STEPS = {
+    PILOT_NAME: {"wizard-pilot": {"Verify two isolated Docker previews"}},
     "CI (contract)": {"contract": {"Check contract vs runtime"}},
     "CI (perf-smoke)": {"perf": {"Test live-target policy"}},
     "CI (smoke)": {"smoke": {"Smoke checks"}},
@@ -132,6 +135,10 @@ def verify_once(report, sha):
     if report["state"] != "all_observed_workflows_succeeded":
         return "not_green"
     for name, required in EXPECTED_STEPS.items():
+        if name == PILOT_NAME and not report.get("pilot_required"):
+            continue
+        if name not in report["workflows"]:
+            return "required_job_not_verified"
         jobs = jobs_for(report["workflows"][name])
         for job_name, wanted in required.items():
             matched = [j for j in jobs if j["name"] == job_name and status(j) == "success"]
@@ -160,13 +167,14 @@ def terminal_inventory(sha, branch):
     records = api(REPO, f"actions/runs?event=pull_request&head_sha={sha}&per_page=100",
                   "workflow_runs")
     newest = {}
+    scope = required_workflows(branch == PILOT_BRANCH)
     for run in records:
         path = run["path"].split("@", 1)[0]
-        if (path in WORKFLOWS and run["head_sha"] == sha and run["head_branch"] == branch
+        if (path in scope and run["head_sha"] == sha and run["head_branch"] == branch
                 and (run.get("head_repository") or {}).get("full_name") == REPO
                 and (path not in newest or run["id"] > newest[path]["id"])):
             newest[path] = run
-    return len(newest) == len(WORKFLOWS) and all(r["status"] == "completed" for r in newest.values())
+    return len(newest) == len(scope) and all(r["status"] == "completed" for r in newest.values())
 
 
 def wait_for_new_head(number, new_sha, budget):
