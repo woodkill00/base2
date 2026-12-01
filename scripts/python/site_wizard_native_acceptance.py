@@ -8,6 +8,7 @@ import hashlib
 import http.client
 import json
 import os
+import re
 import selectors
 import shutil
 import ssl
@@ -69,14 +70,27 @@ def _inspect(engine: preview.LocalEngine, image: str) -> dict:
     return obj
 
 
+def _base_ref(role: str, value: object, commit: str) -> str:
+    if isinstance(value, str) and preview.IMAGE.fullmatch(value):
+        return value
+    if (role in APP_ROLES and isinstance(value, dict) and set(value) == {"ref", "id"}
+            and value["ref"] == f"base2-wizard-native-base-{role}:{commit}"
+            and isinstance(value["id"], str)
+            and re.fullmatch(r"sha256:[a-f0-9]{64}", value["id"])):
+        return value["ref"]
+    raise AcceptanceError("expected_six_pinned_base_images")
+
+
 def validate_bases(engine: preview.LocalEngine, bases: dict, commit: str) -> None:
-    if (not isinstance(bases, dict) or set(bases) != preview.IMAGE_ROLES
-            or any(not isinstance(value, str) or not preview.IMAGE.fullmatch(value)
-                   for value in bases.values())):
+    if not isinstance(bases, dict) or set(bases) != preview.IMAGE_ROLES:
         raise AcceptanceError("expected_six_pinned_base_images")
-    for role, image in bases.items():
+    resolved = {role: _base_ref(role, value, commit) for role, value in bases.items()}
+    for role, image in resolved.items():
         info = _inspect(engine, image)
-        if image not in (info.get("RepoDigests") or []):
+        value = bases[role]
+        pinned = (preview._matches_repo_digest(info, image) if isinstance(value, str)
+                  else info.get("Id") == value["id"] and image in (info.get("RepoTags") or []))
+        if not pinned:
             raise AcceptanceError("missing_pinned_local_base_digest")
         labels = info["Config"].get("Labels") or {}
         if role in APP_ROLES and labels.get("org.opencontainers.image.revision") != commit:
@@ -119,7 +133,7 @@ def build_child(engine: preview.LocalEngine, state: Path, child: Path, cfg: dict
             raise AcceptanceError("generated_web_identity_mismatch")
         with tempfile.TemporaryDirectory(prefix="image-contexts-", dir=state) as temporary:
             for role in sorted(APP_ROLES):
-                path = _image_context(child, Path(temporary), role, bases[role])
+                path = _image_context(child, Path(temporary), role, _base_ref(role, bases[role], commit))
                 suffix = cfg["project"].removeprefix("base2w-")
                 name = f"base2-wizard-{role}:{suffix}"
                 if engine.run(["image", "ls", "--quiet", "--filter", f"reference={name}"]):

@@ -63,3 +63,20 @@ PostgreSQL ledger, check its state, cancel it, and end the session. The test
 verified no browser storage or cookies were written. The standalone React build
 is opt-in and not part of the shared public app. The two-site Compose preview
 and cross-profile isolation test remain separate gates.
+
+## Native release rollback and pending Docker pilot
+
+A default-off loopback release edge now selects the exact compiled site
+profile and canonical local Host, rejects forwarding and related aliases, and
+serves one release or fails closed. An actual Uvicorn HTTP and PostgreSQL
+row-security test passed publishing A → B → A: restored bytes and a new
+cache identity. Suspension returned 503. See
+[local edge acceptance](release-local-edge.md).
+This does not enable production routing or connect deployed asset/form routes.
+
+The disposable native wizard job ties its image inputs and test run to the
+exact feature branch commit. It is limited to an explicitly opened,
+same-repository draft PR, has read permissions only, and does not deploy or
+merge. The preloader and acceptance harness passed their portable tests; the
+current development computer has no Docker daemon, so the hosted test has
+not run and no two-preview result is claimed.

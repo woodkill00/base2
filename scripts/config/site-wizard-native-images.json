@@ -1,0 +1,13 @@
+{
+  "images": {
+    "edge": "nginx@sha256:679a5fd058f6ca754a561846fe27927e408074431d63556e8fc588fc38be6901",
+    "nginx": "nginx@sha256:679a5fd058f6ca754a561846fe27927e408074431d63556e8fc588fc38be6901",
+    "node": "node@sha256:4caaaf42195bcd6f6f3559a413b20cb8f8ad089e231ee874cf7701643966689f",
+    "postgres": "postgres@sha256:9d9e487c1bd6413c52ccb3c02f46c8e37fa1e1d1a32a84519eb4e68d0ad1da30",
+    "python_api": "python@sha256:1475c4f5b6bcb7d35e57661d6f5d7429ec4041275633c15f2b49350ac898276d",
+    "python_django": "python@sha256:4a68d3169325c47e1bafbb86425220f03fbdff6f079a419e8d39407183288217",
+    "redis": "redis@sha256:a2c8f9d7c49c74ebd2945e3798c71606545c5f0d90d03e9ec4a2bb8d4f56df36"
+  },
+  "platform": "linux/amd64",
+  "schema_version": 1
+}

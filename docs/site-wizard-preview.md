@@ -104,9 +104,10 @@ status and creates no resources:
 ```
 
 The base image JSON contains the six role-to-repository-digest references named
-above. For this harness, all six input references are pinned digests; the
-preloaded API, Django and web base images must carry the exact source revision
-label. The harness compiles each generated web child with its own profile and
+above. Helper references must be pinned repository digests. For the three
+Base2 application roles, the harness accepts either pinned repository digests
+or exact local tag-and-image-ID records created by the preloader described
+below. API, Django and web images must carry the exact source revision label. The harness compiles each generated web child with its own profile and
 cookie selection using dependencies whose adjacent lockfile matches byte for
 byte. It builds small derivative layers with networking and pulling disabled,
 copying only compiled child profile or build output. It never prepares or
@@ -153,3 +154,68 @@ start Docker or claim an artifact is a running preview. The native Chromium
 test uses a synthetic owner and the disposable PostgreSQL ledger, disables
 traces/screenshots, and can be run from the Playwright wizard portal config.
 Do not paste a production token into the local test service.
+
+
+### Preparing the six images without a registry push
+
+On the same **disposable** Linux Docker host, use the OCI locks in
+[`scripts/config/site-wizard-native-images.json`](../scripts/config/site-wizard-native-images.json).
+These lock official Docker Hub linux/amd64 manifest leaves, checked against the
+registry’s reported platform and each leaf’s SHA-256. The starting tag context
+is Python 3.12 Slim Bookworm (API), Python 3.12 Slim (Django), Node 24.20.0 Alpine,
+Nginx 1.27.3 Alpine (web and edge), PostgreSQL 16 Alpine and Redis 7.2 Alpine.
+Tag movement does not resolve or change these pins at run time.
+
+```sh
+# Plan only: no image or Docker calls.
+./scripts/site-wizard-native-preload.sh
+
+# Disposable authorized native host only:
+inputs="$(mktemp)"
+trap 'rm -f "$inputs"' EXIT
+./scripts/site-wizard-native-preload.sh --run > "$inputs"
+./scripts/site-wizard-native-acceptance.sh --run \
+  --source-commit "$(git rev-parse HEAD)" \
+  --node-modules /path/to/lock-matched/react-app/node_modules \
+  --pinned-base-images "$inputs"
+```
+
+The preloader extracts an archive of only the three tracked build contexts at
+the exact clean checkout revision, pins every existing Dockerfile `FROM` in
+temporary copies, and anonymously acquires approved images with a new empty
+Docker config and no build tokens. It captures each locally built image ID
+and validates its source label. It emits exactly six inputs for the native
+harness without retagging helper images or pushing a registry. The native
+derivative build then uses the same engine's local image store; use Docker's
+default local engine builder, not a remote or isolated Buildx driver. The
+normal checked-in Dockerfiles may need public package-mirror egress for apt,
+apk, pip and npm during **preload**; a base-image digest is not proof of the full
+fresh build's immutable private dependency inventory. The actual generated
+child's derivative layers stay network-disabled. No production data,
+credentials, secrets, images, or provider sessions are needed. Release-grade
+security and reproducibility checks are separate.
+
+These scripts are intended for a disposable runner. Preload refuses to
+overwrite an existing exact app base tag and does not delete preloaded
+official images; destroy the disposable runner after verification. Observe
+build completion, exact source SHA, verified previews count of two and
+external deliveries of zero, plus successful resource cleanup. Never
+interpret an infrastructure failure or unexecuted native run as a pass.
+
+### Hosted verification option
+
+Existing pull-request jobs do not invoke this dedicated harness, and rerunning
+a compile/smoke workflow is not equivalent. The smallest hosted verification
+is a temporary, same-repository, owner-controlled **draft** pull request with
+a dedicated opt-in `pull_request` job and a bounded Ubuntu hosted runner.
+Restrict the job to the intended same-repository test head and draft state;
+use only read access, check out the exact **head SHA** with credentials not
+persisted, add no secrets or environment deployments, and do not use
+`pull_request_target`, which would load elevated base context. For review,
+compare the run trigger/head SHA and the acceptance summary against the
+intended checkout; retain only sanitized test evidence. Case-specific
+creation and dispatch are separate from this entrypoint. A brand-new
+`workflow_dispatch` only on the test branch cannot be invoked directly:
+GitHub requires the workflow on the default branch for that event.
+[GitHub workflow events](https://docs.github.com/en/actions/reference/events-that-trigger-workflows#pull_request) ·
+[Manual run requirements](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).

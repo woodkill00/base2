@@ -268,6 +268,15 @@ def _objects(engine: LocalEngine, project: str, attempt: str, *, empty: bool = F
             raise PreviewError("preview_project_collision")
 
 
+def _matches_repo_digest(info: dict, ref: str) -> bool:
+    names = info.get("RepoDigests") or []
+    if ref in names:
+        return True
+    # Docker may render official Docker Hub image names in either form.
+    return bool(re.fullmatch(r"[a-z][a-z0-9_-]*@sha256:[a-f0-9]{64}", ref)
+                and "docker.io/library/" + ref in names)
+
+
 def _validate_images(engine: LocalEngine, images: dict[str, Any], *, commit: str,
                      profile: str, project: str) -> None:
     for role, image in sorted(_image_refs(images, project).items()):
@@ -278,7 +287,7 @@ def _validate_images(engine: LocalEngine, images: dict[str, Any], *, commit: str
             raise PreviewError("local_image_identity_invalid") from exc
         requested = images[role]
         if isinstance(requested, str):
-            matches = image in (obj.get("RepoDigests") or [])
+            matches = _matches_repo_digest(obj, image)
         else:
             matches = requested["id"] == obj.get("Id") and image in (obj.get("RepoTags") or [])
         if not matches:
