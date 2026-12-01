@@ -1,6 +1,6 @@
-# Isolated rehearsal on a pinned main revision; not a merge requirement.
+# Isolated rehearsal on a pinned repair candidate; not a merge requirement.
 # Trigger only the dedicated rehearsal branch, not a pull request nor a shared main check.
-name: Complete gate isolated exact-main rehearsal
+name: Complete gate isolated repair rehearsal
 on:
   push:
     branches: [ci/base2-complete-gate-pilot]
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  exact-main-rehearsal:
+  exact-repair-rehearsal:
     if: github.repository == 'woodkill00/base2'
     runs-on: ubuntu-24.04
     timeout-minutes: 355
@@ -32,18 +32,18 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C pilot-definition rev-parse HEAD)" = "$GITHUB_SHA"
-          git -C pilot-definition merge-base --is-ancestor b099a80bdb1b71206f37f3bc3b05d850bcf9969e "$GITHUB_SHA"
-      - name: Exact committed main baseline under test
+          git -C pilot-definition merge-base --is-ancestor 9ee96da4c6f280085d0878a563c094f981351077 "$GITHUB_SHA"
+      - name: Exact committed repair candidate under test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 67b0b2d53478feb5b7f62b034025de9e1e258f4d
+          ref: 7f5a87d4ffc666b856c976adea05d27fc7a6aba9
           fetch-depth: 0
           persist-credentials: false
           path: candidate
       - name: Immutable independently reviewed tool commit
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: b099a80bdb1b71206f37f3bc3b05d850bcf9969e
+          ref: 9ee96da4c6f280085d0878a563c094f981351077
           persist-credentials: false
           path: gate-control
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -52,6 +52,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.20.0'
+      - name: Verify repair identity and exercise public diagnostics controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = "7f5a87d4ffc666b856c976adea05d27fc7a6aba9"
+          test "$(git -C candidate rev-parse HEAD^)" = "67b0b2d53478feb5b7f62b034025de9e1e258f4d"
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = "cc37663ca342b62b014d9ed9d9c3e1d2f384a407"
+          (cd gate-control/prototype && python3 -m unittest test_diagnostics test_hints)
       - name: Prepare the host font under review
         shell: bash
         run: |
@@ -59,11 +67,11 @@ jobs:
           sudo apt-get -q -o Acquire::Retries=2 update
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
           fc-cache -f
-      - name: Run unchanged gate on exact pinned main
+      - name: Run unchanged gate on exact pinned repair
         shell: bash
         run: |
           set -euo pipefail
-          readonly tested=67b0b2d53478feb5b7f62b034025de9e1e258f4d
-          printf 'Exceptionally isolated rehearsal, not a required branch or release check.\nTested main SHA: %s\n' \
+          readonly tested=7f5a87d4ffc666b856c976adea05d27fc7a6aba9
+          printf 'Exceptionally isolated rehearsal, not a required branch or release check.\nTested repair SHA: %s\n' \
             "$tested" >> "$GITHUB_STEP_SUMMARY"
           gate-control/prototype/hosted_gate.sh --full "$GITHUB_WORKSPACE/candidate" "$tested" | tee -a "$GITHUB_STEP_SUMMARY"
