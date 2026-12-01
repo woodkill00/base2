@@ -2,7 +2,9 @@
 
 import importlib.util
 import json
+import os
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -34,6 +36,23 @@ class ContainerRunnerTests(unittest.TestCase):
                 "base2-local-api:latest",
             ],
         )
+
+    def test_container_uses_image_python_dependencies_with_fixture_owner(self):
+        with (
+            patch.object(sys, "argv", ["check"]),
+            patch.object(runner, "run_phase") as phase,
+        ):
+            runner.main()
+
+        self.assertEqual([call.args[2] for call in phase.call_args_list], list(runner.PHASES))
+        for call in phase.call_args_list:
+            command = call.args[0]
+            self.assertEqual(command[command.index("--user") + 1], f"{os.getuid()}:{os.getgid()}")
+            self.assertEqual(
+                command[command.index("--env") + 1], "PYTHONUSERBASE=/home/appuser/.local"
+            )
+            self.assertEqual(command[command.index("--network") + 1], "none")
+            self.assertIn("--read-only", command)
 
     def invoke(self, first, cleanup=None):
         with patch.object(

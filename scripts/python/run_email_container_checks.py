@@ -190,6 +190,8 @@ def main():
                 "no-new-privileges",
                 "--user",
                 f"{os.getuid()}:{os.getgid()}",
+                "--env",
+                "PYTHONUSERBASE=/home/appuser/.local",
                 "--tmpfs",
                 "/tmp:size=32m",
                 "--mount",
