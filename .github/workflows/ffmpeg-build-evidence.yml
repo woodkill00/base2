@@ -1,0 +1,83 @@
+# Build-only verification; no images, binaries, or releases are published.
+name: Base2 FFmpeg build evidence
+
+on:
+  push:
+    branches:
+      - build/pr89-ffmpeg-verify
+
+permissions:
+  contents: read
+
+concurrency:
+  group: base2-ffmpeg-build-only
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/build/pr89-ffmpeg-verify'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    steps:
+      - name: Check out the exact build source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify source and resource prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -f ./scripts/ffmpeg-parity/build.sh
+          test -S /var/run/docker.sock
+          test "$(uname -m)" = x86_64
+          for tool in bash python3 docker curl gpg git readelf strings openssl timeout; do command -v "$tool" >/dev/null; done
+          printf '%s\n' "CPU count: $(nproc)"
+          df -h -- "$RUNNER_TEMP"
+          mkdir -m 0700 "$RUNNER_TEMP/base2-ffmpeg-receipts"
+
+      - name: Install independent fixture encoder
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! test -x /usr/bin/ffmpeg; then
+            sudo apt-get -q -o Acquire::Retries=2 -o Acquire::http::Timeout=30 update
+            sudo apt-get -q -y --no-install-recommends install ffmpeg
+          fi
+          test -x /usr/bin/ffmpeg
+          /usr/bin/ffmpeg -version | sed -n '1p'
+
+      - name: Build the full supported Alpine codec set
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout --signal=TERM --kill-after=20s 82m bash ./scripts/ffmpeg-parity/build.sh \
+            "$RUNNER_TEMP/base2-ffmpeg-receipts" "$RUNNER_TEMP/base2-ffmpeg-bin"
+
+      - name: Verify codec parity, ELF hardening, and loopback media
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/ffmpeg-parity/parity_validator.py --self-test
+          python3 scripts/ffmpeg-parity/parity_validator.py \
+            --bin-dir "$RUNNER_TEMP/base2-ffmpeg-bin" \
+            --recipe "$RUNNER_TEMP/base2-ffmpeg-receipts/Dockerfile.candidate" \
+            --evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
+          cat "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
+
+      - name: Preserve bounded sanitized evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-ffmpeg-build-evidence
+          path: |
+            ${{ runner.temp }}/base2-ffmpeg-receipts/upstream-commit.txt
+            ${{ runner.temp }}/base2-ffmpeg-receipts/signed-sources.sha256
+            ${{ runner.temp }}/base2-ffmpeg-receipts/build-context.sha256
+            ${{ runner.temp }}/base2-ffmpeg-receipts/output.sha256
+            ${{ runner.temp }}/base2-ffmpeg-receipts/codec-parity.json
+            ${{ runner.temp }}/base2-ffmpeg-receipts/versions.json
+          if-no-files-found: warn
+          retention-days: 3
