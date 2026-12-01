@@ -47,3 +47,22 @@ publish the draft candidate. Reassess each material CI failure before retrying.
 - https://www.python.org/downloads/release/python-3152/
 - https://github.com/python/cpython/pull/160568
 - https://github.com/docker-library/python/tree/f4c67ece208dead594e43628d22e3c6027dd97ab/3.15
+
+## Security follow-up: Noble native closure
+
+The original builder and runtime above describe the historical migration.
+The follow-up uses a pinned Ubuntu 24.04 builder with the same official
+CPython 3.15.2 source, against Ubuntu's OpenSSL 3 and system Expat. No OpenSSL 4
+compatibility patch is necessary; the runtime checks still exercise the two
+upstream SSL regressions, version-specific constants and a real TLS 1.2
+handshake. Canonical USN-9276-1 identifies the fixed Noble Expat package.
+
+The final stage is scratch. Require Canonical's pinned archive signer,
+authenticated amd64 package-index hashes, and exact package archive hashes.
+Keep every native package identity for Syft, including the original util-linux
+package/version and two explicitly retained files (setpriv and its license).
+Record the retained utility paths and hashes alongside the native inventory.
+The rest of util-linux is not installed: in particular, the service does not
+need getopt, PAM, mounts, login tools or a shell. The production high-severity
+gate, source scanner inventory, updater checks, and two-UID acceptance remain
+mandatory and unchanged.

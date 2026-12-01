@@ -1098,8 +1098,10 @@ def test_inspector_image_ships_fixed_scanner_and_ffprobe():
     assert 'ln -s /usr/local/bin/python3.15 /runtime-root/usr/bin/python' in dockerfile
     assert 'FROM --platform=linux/amd64 clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422 AS clamav-definitions' in dockerfile
     assert 'python@sha256:c6ecb2f3c3dc85a75350f36560e1f49d35d6a9f7ce11fd775bd6834a69a9a0e1' in dockerfile
-    assert 'cgr.dev/chainguard/wolfi-base@sha256:73f2cab0f11208427595d4bdd784046bc4116ef7cc52f0c1b48b6b7f820288d5' in dockerfile
-    assert 'apk add' not in dockerfile and 'apt-get' not in dockerfile
+    assert 'ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a' in dockerfile
+    production = dockerfile.split('FROM scratch AS media-inspector-production', 1)[1]
+    assert 'apk add' not in dockerfile and 'apt-get' not in production
+    assert 'media_inspector_noble_inputs.py compose' in dockerfile
     assert 'COPY --from=inspector-builder /tmp/clamav/usr/local/bin/clamscan /usr/bin/clamscan' in dockerfile
     assert '/usr/local/etc/certs/clamav.crt' in dockerfile
     assert '/var/lib/clamav/main.cvd' in dockerfile

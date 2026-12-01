@@ -20,10 +20,12 @@ def complete_inventory():
     lock = json.loads((Path(__file__).resolve().parents[1] / 'media-inspector-runtime.lock.json').read_text())
     components = [{'name': 'python', 'version': '3.15.2',
                    'properties': [{'name': 'syft:package:type', 'value': 'binary'}]}]
-    for item in lock['apks']:
+    for item in lock['debs']:
         if 'runtime' in item['roles']:
             components.append({'name': item['name'], 'version': item['version'],
-                               'purl': f'pkg:apk/wolfi/{item["name"]}@{item["version"]}'})
+                               'purl': f'pkg:deb/ubuntu/{item["name"]}@{item["version"]}',
+                               'properties': [{'name': 'syft:package:foundBy', 'value': 'dpkg-db-cataloger'},
+                                              {'name': 'syft:location:0:path', 'value': '/var/lib/dpkg/status'}]})
     for name, version in WHEELS.items():
         components.append({'name': name, 'version': version, 'purl': f'pkg:pypi/{name}@{version}'})
     raw = {'components': copy.deepcopy(components)}
@@ -94,7 +96,7 @@ def test_sbom_rejects_incomplete_or_misleading_inventory(change):
     elif change == 'empty-raw':
         raw['components'] = []
     else:
-        omitted = {'missing-libc': 'glibc-2.44', 'missing-clamav': 'clamav',
+        omitted = {'missing-libc': 'libc6', 'missing-clamav': 'clamav',
                    'missing-wheel': 'cryptography',
                    'missing-archive': lock['clamav']['url'].rsplit('/', 1)[-1]}[change]
         candidate['components'] = [item for item in items if item['name'] != omitted]
