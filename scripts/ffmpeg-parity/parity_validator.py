@@ -17,7 +17,7 @@ import tempfile
 import threading
 import time
 
-RECIPE_SHA256 = "34383ada51d13fde77c48174b4819c105e7c4a8a4acb685cc2d6387475836a0f"
+RECIPE_SHA256 = "8d0bfc1f464abb1dfe6d1898eee6309ef40a09bdf3ccdb2d48fbd2ae94df073f"
 OPENSSL_VERSION = "OpenSSL 3.5.10 1 Dec 2026"
 REQUIRED_PROTOCOLS = {"srt", "sftp", "rtmp", "amqp", "https"}
 FEATURE = re.compile(r"--(?:enable|disable)-[a-zA-Z0-9_-]+")
