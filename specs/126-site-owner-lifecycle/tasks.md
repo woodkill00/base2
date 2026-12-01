@@ -46,6 +46,11 @@ Unchecked boxes are future implementation/QA work. Each milestone ships behind e
 - [ ] T022 Define canonical health projection storage where required, then implement FastAPI projection of bounded internal links on approved origins (15-minute cadence, 200 routes/60 seconds), recorded delivery attempts and release state; finally build owner-only UI with dates, filters and next actions. (FR-018 FR-019 FR-020 FR-022)
 - [ ] T023 Exercise bounded scanning, missing and partial signals, stale timestamps, missed runs, authorization and redaction in the actual pilot and existing profile. Keep delivery disabled unless separately enabled. (FR-018 FR-019 FR-020 FR-021 FR-022 NFR-001 NFR-002 NFR-003 NFR-004 SC-002 SC-004)
 
+## Draft PR #92 repair batch
+
+- [ ] T025 Preserve the first Docker failure and separate cleanup evidence using only fixed operation, stage, service, status and exit values. Regress ownership, redaction and TCP readiness before Docker rerun; close only after the exact native evidence is available. (NFR-002 NFR-003 NFR-004)
+- [ ] T026 Repair check discovery, API runtime typing and test fixture isolation, and cover new owner routes in the existing UI policies. Keep all required checks and approved visual references unchanged. (FR-020 FR-021 FR-022 NFR-002 NFR-004)
+
 ## Final cross-milestone integration
 
 - [ ] T024 Verify exact-source complete CI with no baseline/threshold changes. Run integrated pilot and non-opted fixtures against supported desktop/mobile browsers, zoom/forced-colors, migration/restore, retention, warmed-cache release rollback, safe opt-out/drain, and redaction. Publish evidence and implementation notes, not a live site. (FR-020 FR-021 FR-022 NFR-001 NFR-002 NFR-003 NFR-004 SC-001 SC-002 SC-003 SC-004)

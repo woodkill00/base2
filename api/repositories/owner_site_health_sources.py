@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Callable, Literal
+from typing import Callable, Literal, TypeGuard
 
 from api.repositories.owner_site_health import (
     DeliverySignal,
@@ -51,7 +51,7 @@ def _workspace_connection(*, tenant_id):
     return workspace_db_conn(tenant_id=tenant_id)
 
 
-def _valid_time(value: datetime | None, *, now: datetime) -> bool:
+def _valid_time(value: datetime | None, *, now: datetime) -> TypeGuard[datetime]:
     return isinstance(value, datetime) and value.utcoffset() is not None and value <= now
 
 
@@ -177,9 +177,9 @@ def read_delivery_signal(
 
     if partial:
         result = Observation(last or now, 'partial', failed)
-    elif failed:
+    elif failed and last is not None:
         result = Observation(last, 'failed', failed)
-    elif good:
+    elif good and last is not None:
         result = Observation(last, 'healthy')
     else:
         result = None

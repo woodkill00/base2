@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tarfile
 import tempfile
 from pathlib import Path
@@ -147,8 +148,12 @@ def _run(lock: dict, engine: preview.LocalEngine | None = None) -> dict:
             if runner.run(["image", "ls", "--quiet", "--filter", f"reference={tag}"]):
                 raise PreloadError("existing_native_base_tag")
             flattened = [item for key, value in labels.items() for item in ("--label", f"{key}={value}")]
-            runner.run(["build", "--platform", "linux/amd64", "--pull=false", "--file", str(transaction),
-                        "--tag", tag, *flattened, str(context)], timeout=STAGE_LIMIT_SECONDS)
+            try:
+                runner.run(["build", "--platform", "linux/amd64", "--pull=false", "--file", str(transaction),
+                            "--tag", tag, *flattened, str(context)], timeout=STAGE_LIMIT_SECONDS)
+            except preview.EngineError as exc:
+                exc.diagnostic["stage"] = f"preload_{role}_base_image"
+                raise
             info = _image(runner, tag, dockerhub=False)
             metadata = info["Config"].get("Labels") or {}
             if not all(metadata.get(key) == value for key, value in labels.items()):
@@ -173,11 +178,16 @@ def main() -> int:
             return 0
         print(json.dumps(_run(lock), sort_keys=True))
         return 0
+    except preview.EngineError as exc:
+        print(json.dumps({"status": "failed", "error_code": str(exc),
+                          "docker": exc.diagnostic}, sort_keys=True), file=sys.stderr)
+        return 2
     except (PreloadError, acceptance.AcceptanceError, preview.PreviewError) as exc:
-        print(json.dumps({"status": "failed", "error_code": str(exc)}, sort_keys=True))
+        print(json.dumps({"status": "failed", "error_code": str(exc)}, sort_keys=True), file=sys.stderr)
         return 2
     except (OSError, ValueError, KeyError, subprocess.SubprocessError, tarfile.TarError):
-        print(json.dumps({"status": "failed", "error_code": "native_preload_unavailable"}, sort_keys=True))
+        print(json.dumps({"status": "failed", "error_code": "native_preload_unavailable"}, sort_keys=True),
+              file=sys.stderr)
         return 2
 
 

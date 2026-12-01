@@ -99,7 +99,10 @@ def compose_profile_inventory(
     ]
     if len(hosts) != 1 or not isinstance(hosts[0], str) or seo.get("indexing") not in {"allow", "deny"}:
         raise SeoInventoryUnavailable("seo_inventory_profile_invalid")
-    defaults = SeoDefaults(hosts[0], seo.get("titleTemplate"), seo.get("description"), seo["indexing"] == "allow")
+    title_template, description = seo.get("titleTemplate"), seo.get("description")
+    if not isinstance(title_template, str) or not isinstance(description, str):
+        raise SeoInventoryUnavailable("seo_inventory_profile_invalid")
+    defaults = SeoDefaults(hosts[0], title_template, description, seo["indexing"] == "allow")
 
     pages = {"/": ReleasePage("/", _title(profile.get("name")), True, True)}
     for path, (label, required) in _COLLECTIONS.items():

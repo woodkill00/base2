@@ -112,6 +112,23 @@ class DiagnosticsTest(unittest.TestCase):
             self.assertEqual(workflow["attempts"][0]["jobs"][1]["result"], "failure")
             self.assertEqual(len(workflow["attempts"][1]["jobs"]), 1)
 
+    def test_pilot_required_only_for_its_same_repo_draft_into_main(self):
+        pilot = {**PR, "draft": True, "base": {"ref": "main"},
+                 "head": {**PR["head"], "ref": d.PILOT_BRANCH, "repo": {"full_name": REPO}}}
+        for candidate, expected in (
+            (pilot, True), (PR, False), ({**pilot, "draft": False}, False),
+            ({**pilot, "base": {"ref": "release"}}, False),
+            ({**pilot, "head": {**pilot["head"], "repo": {"full_name": "fork/base2"}}}, False),
+        ):
+            with self.subTest(expected=expected), patch.object(d, "api", side_effect=[candidate, [], candidate]):
+                result = d.pr_report(REPO, 4)
+                self.assertIs(result["pilot_required"], expected)
+                self.assertEqual(d.PILOT_NAME in result["workflows"], expected)
+                if expected:
+                    self.assertEqual(result["workflows"][d.PILOT_NAME]["state"], "not_observed")
+        with patch.object(d, "api", side_effect=[pilot, [], {**pilot, "draft": False}]):
+            self.assertTrue(d.pr_report(REPO, 4)["stale_head"])
+
     def test_event_writes_only_safe_evidence(self):
         with tempfile.TemporaryDirectory() as folder:
             target = Path(folder)

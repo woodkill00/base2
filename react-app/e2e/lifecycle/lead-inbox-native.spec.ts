@@ -1,9 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { promisify } from 'node:util';
 import { expect, test, type Page, type Response } from '@playwright/test';
 
-const exec = promisify(execFile);
 const SITE = /^lead-e2e-[a-z0-9-]{1,24}$/;
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const DATABASE = /^base2_e2e_leads(?:_[a-z0-9]+)?$/;
@@ -82,28 +80,79 @@ function configuration() {
   };
 }
 
-async function sql(database: URL, statement: string): Promise<string> {
-  // Database verification cannot change data and never puts credentials on the command line.
+type LeadQuery =
+  | { kind: 'preflight'; site: string; otherSite: string }
+  | { kind: 'delivery'; submissionId: string }
+  | { kind: 'emailCount'; contactEmail: string };
+
+function querySpec(query: LeadQuery): { statement: string; variables: string[] } {
+  switch (query.kind) {
+    case 'preflight':
+      return {
+        statement: `
+          SELECT current_database() || ':' ||
+            (SELECT count(*) FROM api_identity_organizations
+             WHERE tenant_id IN (:'site', :'other_site')) || ':' ||
+            (SELECT count(*) FROM sitecontent_formdeliveryoutbox
+             WHERE adapter <> 'disabled' OR attempts <> 0 OR delivered_at IS NOT NULL);
+        `,
+        variables: ['-v', `site=${query.site}`, '-v', `other_site=${query.otherSite}`],
+      };
+    case 'delivery':
+      return {
+        statement: `
+          SELECT adapter || ':' || status || ':' || attempts || ':' || (delivered_at IS NULL)::text
+          FROM sitecontent_formdeliveryoutbox WHERE submission_id=:'submission_id'::uuid;
+        `,
+        variables: ['-v', `submission_id=${query.submissionId}`],
+      };
+    case 'emailCount':
+      return {
+        statement: `
+          SELECT count(*) FROM api_email_outbox WHERE lower(to_email)=lower(:'contact_email');
+        `,
+        variables: ['-v', `contact_email=${query.contactEmail}`],
+      };
+  }
+}
+
+function sql(database: URL, query: LeadQuery): Promise<string> {
+  // Bounded read-only process, no shell or SQL interpolation, no credentials in argv.
+  const { statement, variables } = querySpec(query);
   const host = database.hostname.replace(/^\[|\]$/g, '');
-  const { stdout } = await exec(
-    process.env.BASE2_M3_E2E_PSQL || 'psql',
-    ['-X', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-c', statement],
-    {
-      env: {
-        PATH: process.env.PATH,
-        PGHOST: host,
-        PGPORT: database.port || '5432',
-        PGDATABASE: database.pathname.slice(1),
-        PGUSER: decodeURIComponent(database.username),
-        PGPASSWORD: decodeURIComponent(database.password),
-        PGCONNECT_TIMEOUT: '4',
-        PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=3000',
+  return new Promise((resolve, reject) => {
+    const failed = () => reject(new Error('Read-only lead fixture database verification failed.'));
+    const child = execFile(
+      process.env.BASE2_M3_E2E_PSQL || 'psql',
+      ['-X', '-A', '-t', '-v', 'ON_ERROR_STOP=1', ...variables, '-f', '-'],
+      {
+        shell: false,
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          PGHOST: host,
+          PGPORT: database.port || '5432',
+          PGDATABASE: database.pathname.slice(1),
+          PGUSER: decodeURIComponent(database.username),
+          PGPASSWORD: decodeURIComponent(database.password),
+          PGCONNECT_TIMEOUT: '4',
+          PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=3000',
+        },
+        timeout: 8_000,
+        maxBuffer: 4096,
       },
-      timeout: 8_000,
-      maxBuffer: 4096,
+      (error, stdout) => {
+        if (error) failed();
+        else resolve(stdout.trim());
+      }
+    );
+    if (!child.stdin) {
+      failed();
+      return;
     }
-  );
-  return stdout.trim();
+    child.stdin.once('error', failed);
+    child.stdin.end(statement);
+  });
 }
 
 function responseIs(origin: URL, pathname: string, method: string) {
@@ -157,16 +206,11 @@ test('native contact intake, private owner triage, stale review and no outbound 
   const pendingNote = `Synthetic stale draft ${marker}`;
   const contactEmail = `lead-${marker}@example.invalid`;
   // Refuse to exercise a database without these dedicated markers and a quiet form outbox.
-  const preflight = await sql(
-    config.database,
-    `
-    SELECT current_database() || ':' ||
-      (SELECT count(*) FROM api_identity_organizations
-       WHERE tenant_id IN ('${config.site}','${config.otherSite}')) || ':' ||
-      (SELECT count(*) FROM sitecontent_formdeliveryoutbox
-       WHERE adapter <> 'disabled' OR attempts <> 0 OR delivered_at IS NOT NULL);
-  `
-  );
+  const preflight = await sql(config.database, {
+    kind: 'preflight',
+    site: config.site,
+    otherSite: config.otherSite,
+  });
   expect(preflight).toBe(`${config.database.pathname.slice(1)}:2:0`);
 
   await context.route('**/*', async (route) => {
@@ -267,20 +311,7 @@ test('native contact intake, private owner triage, stale review and no outbound 
     await other.dispose();
   }
 
-  const delivery = await sql(
-    config.database,
-    `
-    SELECT adapter || ':' || status || ':' || attempts || ':' || (delivered_at IS NULL)::text
-    FROM sitecontent_formdeliveryoutbox WHERE submission_id='${id}'::uuid;
-  `
-  );
+  const delivery = await sql(config.database, { kind: 'delivery', submissionId: id });
   expect(delivery).toBe('disabled:queued:0:true');
-  expect(
-    await sql(
-      config.database,
-      `
-    SELECT count(*) FROM api_email_outbox WHERE lower(to_email)=lower('${contactEmail}');
-  `
-    )
-  ).toBe('0');
+  expect(await sql(config.database, { kind: 'emailCount', contactEmail })).toBe('0');
 });

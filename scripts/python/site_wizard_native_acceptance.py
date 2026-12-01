@@ -13,6 +13,7 @@ import selectors
 import shutil
 import ssl
 import subprocess
+import sys
 import tempfile
 import uuid
 from pathlib import Path
@@ -34,10 +35,11 @@ class AcceptanceError(ValueError):
 class CleanupPending(AcceptanceError):
     """Keep owner-private launch files available for manual recovery."""
 
-    def __init__(self, directory: Path, attempts: list[str]):
+    def __init__(self, directory: Path, attempts: list[str], startup: BaseException | None):
         super().__init__("native_cleanup_pending")
         self.directory = directory
         self.attempts = attempts
+        self.startup = preview.safe_failure(startup) if startup else None
 
 
 def case(name: str) -> dict[str, str]:
@@ -145,8 +147,12 @@ def build_child(engine: preview.LocalEngine, state: Path, child: Path, cfg: dict
                 ]
                 if role == "web":
                     labels += ["--label", f"dev.base2.preview.csrf={cfg['project']}_csrf"]
-                engine.run(["build", "--network", "none", "--pull=false", "--tag", name,
-                            *labels, str(path)], timeout=150)
+                try:
+                    engine.run(["build", "--network", "none", "--pull=false", "--tag", name,
+                                *labels, str(path)], timeout=150)
+                except preview.EngineError as exc:
+                    exc.diagnostic["stage"] = f"build_{role}_child_image"
+                    raise
                 owned_tags.append(name)
                 result[role] = {"ref": name, "id": _inspect(engine, name)["Id"]}
     finally:
@@ -292,8 +298,12 @@ def run(commit: str, deps: Path, bases: dict) -> dict:
             if validate(child)["baseCommit"] != commit:
                 raise AcceptanceError("native_fixture_provenance_mismatch")
             images = build_child(engine, state, child, cfg, bases, commit, deps, tags)
-            result = preview.start(state=state, attempt=cfg["attempt_id"], source_commit=commit,
-                                   images=images, engine=engine)
+            try:
+                result = preview.start(state=state, attempt=cfg["attempt_id"], source_commit=commit,
+                                       images=images, engine=engine)
+            except preview.EngineError as exc:
+                exc.diagnostic["stage"] = f"start_synthetic_preview_{name}"
+                raise
             active.append(cfg["attempt_id"])
             certificate = attempt_root / "preview/edge.crt"
             cfg.update(url=result["url"], spki=_spki(certificate), certificate=str(certificate),
@@ -304,6 +314,7 @@ def run(commit: str, deps: Path, bases: dict) -> dict:
         _reject_peer(cases[1], cases[0]["password"])
         _browser(engine, state, cases, commit, deps, active)
     finally:
+        startup_failure = sys.exc_info()[1]
         pending = []
         for attempt in candidates:
             if not (state / attempt / "preview").exists():
@@ -313,7 +324,7 @@ def run(commit: str, deps: Path, bases: dict) -> dict:
             except (OSError, ValueError):
                 pending.append(attempt)
         if pending:
-            raise CleanupPending(state, pending)
+            raise CleanupPending(state, pending, startup_failure)
         try:
             for tag in tags:
                 info = _inspect(engine, tag)
@@ -348,7 +359,10 @@ def main() -> int:
     except CleanupPending as exc:
         print(json.dumps({"status": "failed", "error_code": str(exc),
                           "owner_private_recovery_directory": str(exc.directory),
-                          "attempt_ids": exc.attempts}))
+                          "attempt_ids": exc.attempts, "first_failure": exc.startup}))
+        return 2
+    except (preview.EngineError, preview.PreviewCleanupError) as exc:
+        print(json.dumps({"status": "failed", **preview.safe_failure(exc)}, sort_keys=True))
         return 2
     except (AcceptanceError, preview.PreviewError) as exc:
         print(json.dumps({"status": "failed", "error_code": str(exc)}))

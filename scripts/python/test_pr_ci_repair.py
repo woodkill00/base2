@@ -87,6 +87,11 @@ class RepairTest(unittest.TestCase):
         with patch.object(r, "jobs_for", side_effect=lambda w: ids[w["name"]]):
             self.assertEqual(r.verify_once(candidate, OLD), "passed")
             self.assertEqual(r.verify_once(candidate, NEW), "head_changed")
+            ids[r.PILOT_NAME][0]["steps"][0]["conclusion"] = "skipped"
+            self.assertEqual(r.verify_once(candidate, OLD), "passed")
+            candidate["pilot_required"] = True
+            self.assertEqual(r.verify_once(candidate, OLD), "required_step_not_verified")
+            ids[r.PILOT_NAME][0]["steps"][0]["conclusion"] = "success"
             ids[r.E2E][0]["steps"][0]["conclusion"] = "skipped"
             self.assertEqual(r.verify_once(candidate, OLD), "required_step_not_verified")
 

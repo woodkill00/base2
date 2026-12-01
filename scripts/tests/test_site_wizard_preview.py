@@ -81,6 +81,12 @@ class PreviewTopologyTests(unittest.TestCase):
             self.assertNotIn("docker.sock", json.dumps(service))
         self.assertTrue(all(volume["labels"][subject.OWNER_LABEL] == self.attempt for volume in output["volumes"].values()))
 
+    def test_database_readiness_requires_tcp_before_role_bootstrap(self):
+        services = self.compose()["services"]
+        probe = services["postgres"]["healthcheck"]["test"]
+        self.assertEqual(probe[probe.index("-h") + 1], "127.0.0.1")
+        self.assertEqual(services["roles"]["depends_on"], {"postgres": {"condition": "service_healthy"}})
+
     def test_children_have_different_names_storage_credentials_and_cookies(self):
         a, b = self.compose(), self.compose(str(uuid.uuid4()))
         self.assertNotEqual(a["name"], b["name"])
@@ -140,6 +146,19 @@ class PreviewTopologyTests(unittest.TestCase):
                 self.start(engine)
         self.assertFalse(any("up" in args or "down" in args for args, _ in engine.commands))
         self.assertFalse((self.root / self.attempt / "preview").exists())
+
+    def test_start_failure_and_cleanup_failure_preserved_separately(self):
+        self.generate()
+        engine = FakeEngine(commit=self.commit, profile=self.profile, attempt=self.attempt,
+                            port="0.0.0.0:43210")
+        with patch.object(subject, "_tls_and_auth"), patch.object(subject, "_down", side_effect=OSError("secret")):
+            with self.assertRaises(subject.PreviewCleanupError) as error:
+                self.start(engine)
+        self.assertEqual(error.exception.diagnostic, {
+            "startup": {"error_code": "preview_binding_unverified"},
+            "cleanup": {"error_code": "local_preview_io_failed"},
+        })
+        self.assertTrue((self.root / self.attempt / "preview" / "compose.json").is_file())
 
     def test_up_requires_preloaded_images_and_explicit_successful_edge_acceptance(self):
         self.generate()

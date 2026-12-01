@@ -1,4 +1,5 @@
 from dataclasses import replace
+from typing import Literal, cast
 from uuid import UUID
 
 import pytest
@@ -74,7 +75,7 @@ def test_default_off_does_not_load_profile_or_read_database(monkeypatch):
         (replace(CONFIG, profile_id='not-found'), 'test'),
         (replace(CONFIG, profile_id='journey-reference '), 'test'),
         (replace(CONFIG, port=80), 'test'),
-        (replace(CONFIG, mode='automatic'), 'test'),
+        (replace(CONFIG, mode=cast(Literal['managed', 'legacy'], 'automatic')), 'test'),
         (CONFIG, 'production'),
     ],
 )

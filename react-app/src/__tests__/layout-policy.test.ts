@@ -13,6 +13,19 @@ test('every declared route has exactly one reviewed layout policy', () => {
   for (const pattern of actual) expect(layoutPolicyFor(pattern).rails).toBe('both');
 });
 
+test.each([
+  ['/workspace/seo', '/workspace/seo'],
+  ['/workspace/health', '/workspace/health'],
+  [
+    '/workspace/pages/01930532-85d0-7000-8000-000000000001/layout',
+    '/workspace/pages/:pageId/layout',
+  ],
+  ['/workspace/leads', '/workspace/leads'],
+])('resolves private lifecycle path %s before the wider locale fallback', (path, pattern) => {
+  expect(layoutPatternForPath(path)).toBe(pattern);
+  expect(layoutPolicyFor(pattern).rails).toBe('both');
+});
+
 test('unknown routes cannot silently omit required rails', () => {
   expect(() => layoutPolicyFor('/new-unreviewed-route')).toThrow('layout_policy_missing');
 });

@@ -45,6 +45,56 @@ class PreviewError(ValueError):
     """Stable preview failure reason safe for the operator receipt."""
 
 
+class PreviewCleanupError(PreviewError):
+    """Startup failed and the private launch directory must be retained."""
+
+    def __init__(self, startup: Exception, cleanup: Exception):
+        super().__init__("local_preview_cleanup_pending")
+        self.diagnostic = {"startup": safe_failure(startup), "cleanup": safe_failure(cleanup)}
+
+
+def safe_failure(exc: BaseException) -> dict[str, Any]:
+    if isinstance(exc, (EngineError, PreviewCleanupError)):
+        return {"error_code": str(exc), "detail": exc.diagnostic}
+    if isinstance(exc, PreviewError):
+        return {"error_code": str(exc)}
+    if isinstance(exc, OSError):
+        return {"error_code": "local_preview_io_failed"}
+    return {"error_code": "local_preview_unavailable"}
+
+
+class EngineError(PreviewError):
+    """Fixed operation, reason and optional service state; never raw process output."""
+
+    def __init__(self, args: list[str], exc: Exception):
+        super().__init__("local_compose_operation_failed")
+        operation = "other"
+        if args[:1] == ["compose"] and len(args) > 7 and args[7] in {"up", "down", "config", "port", "ps", "exec"}:
+            operation = "compose_" + args[7]
+        elif args[:1] and args[0] in {"version", "build", "pull", "ps", "network", "volume", "image"}:
+            operation = args[0]
+        reason = "process_error"
+        self.diagnostic: dict[str, Any] = {"operation": operation, "reason": reason}
+        if isinstance(exc, subprocess.TimeoutExpired):
+            reason = "timeout"
+        elif isinstance(exc, OSError):
+            reason = "execution_unavailable"
+        elif isinstance(exc, subprocess.CalledProcessError):
+            message = (exc.stderr or "")[-16384:].lower()
+            if "unhealthy" in message:
+                reason = "unhealthy"
+            elif "didn't complete successfully" in message or "exited (" in message:
+                reason = "service_exit"
+            elif "address already in use" in message or "port is already allocated" in message:
+                reason = "port_collision"
+            elif "no space left on device" in message:
+                reason = "no_space"
+            elif "no such image" in message or "not found" in message and "manifest" in message:
+                reason = "missing_image"
+            self.diagnostic["exit_code"] = exc.returncode
+        self.diagnostic["reason"] = reason
+
+
 def project_name(attempt: str) -> str:
     try:
         parsed = uuid.UUID(attempt)
@@ -116,8 +166,9 @@ def render_compose(attempt: str, site_profile: str, images: dict[str, Any], *,
     services = {
         "postgres": {**local, "image": images["postgres"], "environment": db,
                      "volumes": ["pgdata:/var/lib/postgresql/data"],
-                     "healthcheck": {"test": ["CMD", "pg_isready", "-U", db["POSTGRES_USER"],
-                                              "-d", db["POSTGRES_DB"]],
+                     # The image initializes a temporary socket-only server; callers require TCP.
+                     "healthcheck": {"test": ["CMD", "pg_isready", "-h", "127.0.0.1",
+                                              "-U", db["POSTGRES_USER"], "-d", db["POSTGRES_DB"]],
                                      "interval": "3s", "timeout": "2s", "retries": 20}},
         "roles": {**bounded, "image": images["postgres"], "depends_on": postgres_ready,
                   "environment": {**db, **roles, "DB_HOST": "postgres"},
@@ -250,7 +301,7 @@ class LocalEngine:
             )
             return result.stdout.strip()
         except (OSError, subprocess.SubprocessError) as exc:
-            raise PreviewError("local_compose_operation_failed") from exc
+            raise EngineError(args, exc) from exc
 
 
 def _compose(launch: Path, project: str) -> list[str]:
@@ -266,6 +317,36 @@ def _objects(engine: LocalEngine, project: str, attempt: str, *, empty: bool = F
         owned = engine.run([*args, "--filter", selection, "--filter", f"label={OWNER_LABEL}={attempt}"])
         if set(paths.splitlines()) != set(owned.splitlines()) or (empty and paths):
             raise PreviewError("preview_project_collision")
+
+
+def _service_states(engine: LocalEngine, launch: Path, project: str, attempt: str) -> list[dict]:
+    """Best-effort snapshot of only the trusted fixed topology, before teardown."""
+    services = {"postgres", "roles", "api-schema", "django", "redis", "api", "web", "edge"}
+    states = {"created", "running", "exited", "restarting", "paused", "dead", "removing"}
+    health_values = {"starting", "healthy", "unhealthy"}
+    try:
+        _objects(engine, project, attempt)
+        raw = engine.run([*_compose(launch, project), "ps", "--all", "--format", "json"])
+        if len(raw) > 64 * 1024 or not raw.strip():
+            return []
+        rows = json.loads(raw) if raw.lstrip().startswith("[") else [json.loads(line) for line in raw.splitlines()]
+        safe = {}
+        for row in rows[:32]:
+            if not isinstance(row, dict):
+                continue
+            service, state = row.get("Service"), row.get("State")
+            if not isinstance(service, str) or service not in services or not isinstance(state, str) or state not in states:
+                continue
+            item: dict[str, Any] = {"service": service, "state": state}
+            health, code = row.get("Health"), row.get("ExitCode")
+            if isinstance(health, str) and health in health_values:
+                item["health"] = health
+            if type(code) is int and 0 <= code <= 255:
+                item["exit_code"] = code
+            safe[service] = item
+        return [safe[key] for key in sorted(safe)]
+    except (OSError, ValueError):
+        return []
 
 
 def _matches_repo_digest(info: dict, ref: str) -> bool:
@@ -392,9 +473,16 @@ def start(*, state: Path, attempt: str, source_commit: str, images: dict[str, An
         if port > 65535:
             raise PreviewError("preview_binding_unverified")
         _check_edge(port, launch, password, profile)
-    except (PreviewError, OSError, KeyboardInterrupt):
-        _down(engine, launch, project, attempt)
-        shutil.rmtree(launch)
+    except (PreviewError, OSError, KeyboardInterrupt) as exc:
+        if isinstance(exc, EngineError):
+            exc.diagnostic["services"] = _service_states(engine, launch, project, attempt)
+        try:
+            _down(engine, launch, project, attempt)
+            shutil.rmtree(launch)
+        except (PreviewError, OSError) as cleanup:
+            if isinstance(exc, KeyboardInterrupt):
+                raise exc from cleanup
+            raise PreviewCleanupError(exc, cleanup) from exc
         raise
     return {"status": "started_unverified_pilot", "attempt_id": attempt,
             "profile_id": profile, "url": f"https://127.0.0.1:{port}/"}

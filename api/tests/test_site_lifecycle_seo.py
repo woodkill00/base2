@@ -69,7 +69,7 @@ class ProjectionTests(unittest.TestCase):
             [loc.text for loc in xml.iter(ns + "loc")], ["https://example.com/", "https://example.com/about"]
         )
         with self.assertRaises(TypeError):
-            result.pages["/"] = result.pages["/about"]  # type: ignore[index]
+            result.pages["/"] = result.pages["/about"]
 
     def test_metadata_override_canonical_and_approved_share_image(self):
         pages = PUBLIC + (

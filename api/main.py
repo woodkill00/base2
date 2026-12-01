@@ -281,7 +281,7 @@ def _include_external_routes() -> None:
     from api.security.site_owner_pilot import is_owner_pilot_site, require_current_owner_pilot
 
     profile_id = SITE_MANIFEST.get('siteId')
-    if is_owner_pilot_site(profile_id, profile_id=profile_id):
+    if isinstance(profile_id, str) and is_owner_pilot_site(profile_id, profile_id=profile_id):
         for owner_module in ('site_lifecycle_seo', 'page_composer'):
             module = importlib.import_module(f'api.routes.{owner_module}')
             app.include_router(module.router, prefix='/api',

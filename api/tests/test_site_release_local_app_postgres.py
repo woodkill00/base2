@@ -19,13 +19,15 @@ from api.services.lifecycle_release_capture import (
 from api.site_manifest import load_runtime_manifest
 from api.site_release_local_app import LocalReleaseConfig, build_local_release_app
 from api.tests.test_lifecycle_release_postgres import payload
-from api.tests.test_lifecycle_release_postgres import pg as pg
+from api.tests.test_lifecycle_release_postgres import pg as _release_pg
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get('BASE2_RELEASE_TEST_DSN'),
     reason='requires a dedicated local PostgreSQL test server',
 )
 SITE = 'journey-reference'
+# Expose the existing decorated fixture locally without a shadowed import name.
+pg = _release_pg
 
 
 def test_native_loopback_admission_activate_and_rollback(pg):

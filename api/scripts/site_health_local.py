@@ -58,7 +58,7 @@ def run(action: str) -> dict:
     def eligible(selected):
         return is_owner_pilot_site(selected, profile_id=site)
 
-    if not eligible(site):
+    if not isinstance(site, str) or not eligible(site):
         raise OperatorHealthError('site_health_operator_not_admitted')
     actor = UUID(os.environ['BASE2_SITE_HEALTH_OPERATOR_ID'])
     reader, writer = _roles()

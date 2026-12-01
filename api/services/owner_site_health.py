@@ -138,7 +138,7 @@ _ACTIONS = {
 def _check(kind: _KIND, enabled: bool, receipt: Observation | None, now: datetime) -> Check:
     state: CheckState = 'disabled' if not enabled else 'unknown'
     when, count = None, None
-    affected = ()
+    affected: tuple[str, ...] = ()
     if enabled and receipt is not None and receipt.observed_at.tzinfo is not None:
         timestamp = receipt.observed_at.astimezone(UTC)
         if now - RETAIN <= timestamp <= now and receipt.result in _ACTIONS:

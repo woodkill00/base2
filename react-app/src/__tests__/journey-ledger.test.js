@@ -19,8 +19,8 @@ describe('user journey coverage inventory', () => {
   });
   it('accounts for every route without claiming execution evidence', () => {
     expect(validateJourneyLedger(ledger, routes, exists)).toEqual({
-      routes: 30,
-      families: 13,
+      routes: 36,
+      families: 17,
       acceptance: 'not-evaluated',
     });
   });

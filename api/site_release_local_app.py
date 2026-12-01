@@ -135,12 +135,13 @@ def build_local_release_app(
     The canonical synthetic Host on the wired listener is checked separately.
     """
     site = _admit(config, environment=environment) if config is not None else None
+    port = config.port if config is not None else None
     reader = (read_state or _live_reader()) if site is not None else None
-    authority = f'{site.canonical_host}:{config.port}'.encode('ascii') if site is not None else None
+    authority = f'{site.canonical_host}:{port}'.encode('ascii') if site is not None else None
 
     def handle(request: Request) -> Response:
         head = request.method == 'HEAD'
-        if site is None:
+        if site is None or port is None or reader is None:
             return _deny(404, head=head, tag='disabled')
         peer = request.scope.get('client')
         listener = request.scope.get('server')
@@ -149,7 +150,7 @@ def build_local_release_app(
             or len(peer) != 2
             or peer[0] != _LOCAL
             or not isinstance(listener, (tuple, list))
-            or tuple(listener) != (_LOCAL, config.port)
+            or tuple(listener) != (_LOCAL, port)
             or request.scope.get('root_path', '') != ''
             or request.scope.get('scheme') != 'http'
         ):
@@ -226,12 +227,16 @@ def main() -> None:
     args = parser.parse_args()
     if os.environ.get('BASE2_LOCAL_RELEASE_EDGE_ENABLED', '') != 'true':
         parser.error('Set BASE2_LOCAL_RELEASE_EDGE_ENABLED=true for this isolated pilot')
+    mode = os.environ.get('BASE2_LOCAL_RELEASE_EDGE_MODE', 'managed')
+    if mode != 'managed' and mode != 'legacy':
+        parser.error('Use managed or legacy mode for this isolated pilot')
+    admitted_mode: Literal['managed', 'legacy'] = 'managed' if mode == 'managed' else 'legacy'
     config = LocalReleaseConfig(
         os.environ.get('BASE2_LOCAL_RELEASE_EDGE_PROFILE', ''),
         os.environ.get('BASE2_LOCAL_RELEASE_EDGE_PROFILE_DIGEST', ''),
         args.port,
         enabled=True,
-        mode=os.environ.get('BASE2_LOCAL_RELEASE_EDGE_MODE', 'managed'),
+        mode=admitted_mode,
     )
     try:
         app = build_local_release_app(
