@@ -70,6 +70,15 @@ patch(shine + bs, bs.join((shine, "  python3 -c 'from pathlib import Path; p=Pat
 uavs_marker = '  mkdir build/linux && cd build/linux &&'
 patch(uavs_marker + bs + '  cmake' + bs,
       bs.join((uavs_marker, '  cmake', '    -DCMAKE_POLICY_VERSION_MINIMUM=3.5', '')))
+# Keep the signed source pin and apply only the privately typed xavs2 shim.
+xavs2_root = '  tar $TAR_OPTS xavs2.tar.gz && cd xavs2-*/build/linux &&'
+patch(xavs2_root + bs,
+      bs.join((xavs2_root, '  python3 /base2-patch-xavs2.py &&', '')))
+xavs2_run = '# TODO: seems to be issues with asm on musl\nRUN' + bs + '  wget $WGET_OPTS -O xavs2.tar.gz'
+patch(xavs2_run, 'COPY patch-xavs2.py /base2-patch-xavs2.py\n' + xavs2_run)
+# Xvid 1.3.7 uses bool as an identifier; keep pre-C23 GNU C only here.
+patch('CFLAGS="$CFLAGS -fstrength-reduce -ffast-math" ./configure',
+      'CFLAGS="$CFLAGS -fstrength-reduce -ffast-math -std=gnu17" ./configure')
 # Limit process fan-out for upstream commands that use nproc.
 text = text.replace('$(nproc)', '4').replace('cmake --build build/release-static -j &&', 'cmake --build build/release-static -j4 &&')
 patch('ENTRYPOINT ["/ffmpeg"]', '''ENTRYPOINT ["/ffmpeg"]
