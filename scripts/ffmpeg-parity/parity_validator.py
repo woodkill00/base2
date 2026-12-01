@@ -17,7 +17,7 @@ import tempfile
 import threading
 import time
 
-RECIPE_SHA256 = "8d0bfc1f464abb1dfe6d1898eee6309ef40a09bdf3ccdb2d48fbd2ae94df073f"
+RECIPE_SHA256 = "eb2c1568330e6f0c7122d5726acc270490a89213de3b5ba759943fdc61b1e658"
 OPENSSL_VERSION = "OpenSSL 3.5.10 1 Dec 2026"
 REQUIRED_PROTOCOLS = {"srt", "sftp", "rtmp", "amqp", "https"}
 FEATURE = re.compile(r"--(?:enable|disable)-[a-zA-Z0-9_-]+")
@@ -126,6 +126,52 @@ def local_media(ffmpeg, ffprobe, stock, target):
         command([ffmpeg, "-v", "error", "-nostdin", "-xerror", "-i", path, "-f", "null", "-"],
                 "decode-" + name)
     return [item[1] for item in choices]
+
+
+def encoder_output(ffmpeg, stock, target):
+    """Exercise the repaired codec wrappers with finite, generated media."""
+    stock_probe = stock.with_name("ffprobe")
+    common = [ffmpeg, "-nostdin", "-v", "error", "-y", "-filter_threads", "1"]
+    fixtures = [
+        ("shine.mp3", ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=0.35",
+                       "-ac", "1", "-c:a", "libshine", "-b:a", "64k"],
+         {"codec_name": "mp3", "sample_rate": "44100", "channels": 1}, None),
+        ("rav1e.ivf", ["-f", "lavfi", "-i", "testsrc2=size=64x64:rate=4", "-frames:v", "4",
+                        "-pix_fmt", "yuv420p", "-threads", "2", "-c:v", "librav1e", "-speed", "10",
+                        "-f", "ivf"],
+         {"codec_name": "av1", "width": 64, "height": 64, "pix_fmt": "yuv420p"}, 4),
+    ]
+
+    def clean(argv, stage):
+        # No remote URLs, passphrases, or user input in these controlled fixtures.
+        try:
+            finished = subprocess.run(argv, timeout=35, capture_output=True, env=ENV)
+        except (OSError, subprocess.TimeoutExpired):
+            raise ValueError(stage + ": command unavailable or timed out") from None
+        diagnostics = finished.stderr.decode("utf-8", "replace").strip()
+        require(finished.returncode == 0 and not diagnostics,
+                f"{stage}: exit={finished.returncode}; {diagnostics[:1200]}")
+        return finished.stdout.decode("utf-8", "replace")
+
+    proof = {}
+    for filename, options, expected, frames in fixtures:
+        path = target / filename
+        clean(common + options + [path], filename + "-candidate-encode")
+        report = json.loads(clean(
+            [stock_probe, "-v", "error", "-count_frames", "-show_entries",
+             "stream=codec_name,sample_rate,channels,width,height,pix_fmt,nb_read_frames",
+             "-of", "json", path], filename + "-independent-probe"))
+        streams = report.get("streams", [])
+        require(len(streams) == 1, filename + ": expected a single media stream")
+        info = streams[0]
+        require(all(info.get(k) == val for k, val in expected.items()),
+                filename + ": wrong output codec or media parameters")
+        n = int(info.get("nb_read_frames", "0"))
+        require(n == frames if frames is not None else n >= 2, filename + ": bad frame count")
+        clean([stock, "-nostdin", "-v", "error", "-xerror", "-i", path, "-f", "null", "-"],
+              filename + "-independent-decode")
+        proof[filename] = {**expected, "decodedFrames": n, "decodeDiagnostics": "none"}
+    return proof
 
 
 def https_smoke(ffprobe, target):
@@ -257,6 +303,7 @@ def main():
                 "binaries": {p.name: validate_binary(p, flags) for p in (ffmpeg, ffprobe)}}
     with tempfile.TemporaryDirectory(prefix="base2-parity-") as scratch:
         evidence["mediaCodecs"] = local_media(ffmpeg, ffprobe, stock, Path(scratch))
+        evidence["encoderOutputs"] = encoder_output(ffmpeg, stock, Path(scratch))
         https_smoke(ffprobe, Path(scratch))
         srt_smoke(ffmpeg, ffprobe)
     evidence.update(loopbackHTTPS="ca_verified", loopbackSRT="aes128_20_frames")

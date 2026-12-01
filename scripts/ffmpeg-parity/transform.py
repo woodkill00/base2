@@ -67,6 +67,9 @@ patch(aom_check, aom_check + ' && test "$(git archive --format=tar HEAD | sha256
       '476a8ec991ae9fc73edb22722c25e3c45c255eee59a4b642d4a019f8fd7a0858')
 shine = '  tar $TAR_OPTS libshine.tar.gz && cd shine* &&'
 patch(shine + bs, bs.join((shine, "  python3 -c 'from pathlib import Path; p=Path(\"src/lib/l3mdct.h\"); old=b\"void shine_mdct_initialise();\\r\\n\"; new=b\"void shine_mdct_initialise(shine_global_config *config);\\r\\n\"; s=p.read_bytes(); assert s.count(old)==1 and b\"void shine_mdct_initialise(shine_global_config *config)\" in p.with_suffix(\".c\").read_bytes(); p.write_bytes(s.replace(old,new))' &&", '')))
+uavs_marker = '  mkdir build/linux && cd build/linux &&'
+patch(uavs_marker + bs + '  cmake' + bs,
+      bs.join((uavs_marker, '  cmake', '    -DCMAKE_POLICY_VERSION_MINIMUM=3.5', '')))
 # Limit process fan-out for upstream commands that use nproc.
 text = text.replace('$(nproc)', '4').replace('cmake --build build/release-static -j &&', 'cmake --build build/release-static -j4 &&')
 patch('ENTRYPOINT ["/ffmpeg"]', '''ENTRYPOINT ["/ffmpeg"]
