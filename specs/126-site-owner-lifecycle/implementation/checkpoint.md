@@ -25,3 +25,21 @@ The API schema ledger and Django migrations 0036–0041 ran on isolated PostgreS
 - Set BASE2_SITE_OWNER_PILOT_SITE to the exact built siteId and BASE2_SITE_OWNER_UI=true only in a disposable development/test pilot. This enables protected /workspace/seo, /workspace/health, and /workspace/pages/{pageId}/layout with role checks and the exact current site's scoped API, without changing existing pages for unopted sites. SEO additionally requires a pre-provisioned, operator-curated enabled draft row. No new public HTML, sitemap, or redirects are activated from those drafts.
 - The release review API is attached only to the selected local pilot. Its repository rechecks active membership within each PostgreSQL transaction, and this app cannot attest test outcomes. A separate trusted adapter must capture exact source revisions and resolve native release-gate evidence; no such source is synthesized by a browser. The accepted composer renderer is available but not used by the current public routes yet.
 - The pilot health summary uses redacted active-release metadata and persisted link receipts. Local pilot delivery is disabled. The dashboard has no permission to read inbox notes, send a message, or register a provider check. Collector scheduling and integrated browser verification remain pending.
+
+## Native browser verification: Lead Inbox
+
+The opt-in lead journey passed in pinned Chromium 145.0.7632.6 with a real
+React frontend, two explicitly distinct exact-profile local TLS API origins,
+and PostgreSQL 17.12 using restricted roles. It exercised Contact acceptance,
+owner sign-in and triage, assignment with a private note, and a 409 for a
+stale editor while keeping the unsaved text. The second owner could open
+their own inbox but received 404 for both foreign read/write attempts.
+The database showed no delivery attempt and no email outbox entry.
+The only infrastructure stand-in was the Redis rate-limit dependency. See
+[the reproducible pilot](../lead-inbox-integration/browser-pilot.md).
+This is not full Compose ingress, cross-browser visual approval, or a merge.
+
+M1 has a portable-tested opt-in two-preview acceptance harness, still awaiting
+a native Docker host. M2 has an unmounted active-release HTML/SEO projection
+with no legacy fallback after opt-in. M5 now has a trusted local inventory and
+SEO capture adapter; it does not claim a verified public media bytes route.
