@@ -116,6 +116,12 @@ def test_ci_dedicated_restore_requires_real_execution_and_preserves_normal_slice
     assert '--verify-report "$WORKSPACE_RESTORE_REPORT"' in dedicated['run']
     assert 'continue-on-error' not in dedicated
     assert dedicated['timeout-minutes'] == 6
+    assert 'export PATH="/usr/lib/postgresql/16/bin:$PATH"' in dedicated['run']
+    clients = next(step for step in steps if step.get('id') == 'restore_clients')
+    assert 'postgresql-client-16' in clients['run']
+    assert '/usr/lib/postgresql/16/bin/$client' in clients['run']
+    assert 'continue-on-error' not in clients
+    assert steps.index(clients) < steps.index(dedicated)
 
 
 def test_docker_runner_explicit_restore_mode_cannot_fake_pass(monkeypatch):
@@ -309,7 +315,7 @@ def test_restore_diagnostic_is_independent_but_never_masks_core_failure():
     assert core['id'] == 'integration_core'
     assert not core.get('continue-on-error', False)
     assert restore['id'] == 'workspace_restore'
-    assert restore['if'] == "${{ !cancelled() && (steps.integration_core.outcome == 'success' || steps.integration_core.outcome == 'failure') }}"
+    assert restore['if'] == "${{ !cancelled() && (steps.integration_core.outcome == 'success' || steps.integration_core.outcome == 'failure') && steps.restore_clients.outcome == 'success' }}"
     assert not restore.get('continue-on-error', False)
     assert receipt['if'] == "${{ !cancelled() && steps.workspace_restore.outcome == 'success' }}"
 

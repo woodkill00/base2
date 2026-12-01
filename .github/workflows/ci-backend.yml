@@ -148,7 +148,7 @@ jobs:
 
   backend-integration:
     name: backend-integration
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: mirror.gcr.io/library/postgres@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571
@@ -345,9 +345,20 @@ jobs:
             SITE_PROFILE=base2-obsidian BASE2_DISPOSABLE_JOURNEY=1 \
             pytest -q --tb=short -ra -m integration tests/test_preview_media_fixture_integration.py -c pytest.ini
 
+      - name: Install PostgreSQL 16 restore clients
+        id: restore_clients
+        if: ${{ !cancelled() && steps.worker.outcome == 'success' }}
+        timeout-minutes: 3
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends postgresql-client-16
+          for client in psql pg_dump pg_restore; do
+            "/usr/lib/postgresql/16/bin/$client" --version
+          done
+
       - name: Restore Feature124 into separate owned database
         id: workspace_restore
-        if: ${{ !cancelled() && (steps.integration_core.outcome == 'success' || steps.integration_core.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.integration_core.outcome == 'success' || steps.integration_core.outcome == 'failure') && steps.restore_clients.outcome == 'success' }}
         timeout-minutes: 6
         env:
           DB_HOST: localhost
@@ -370,10 +381,10 @@ jobs:
           EMAIL_WORKER_DB_USER: ci_email_worker
           EMAIL_WORKER_DB_PASSWORD: ci_email_worker_password_006
         run: |
-          # Prefer only existing trusted clients for the pinned PostgreSQL 16 service.
-          if [ -x /usr/lib/postgresql/16/bin/psql ] && [ -x /usr/lib/postgresql/16/bin/pg_dump ] && [ -x /usr/lib/postgresql/16/bin/pg_restore ]; then
-            export PATH="/usr/lib/postgresql/16/bin:$PATH"
-          fi
+          [ -x /usr/lib/postgresql/16/bin/psql ]
+          [ -x /usr/lib/postgresql/16/bin/pg_dump ]
+          [ -x /usr/lib/postgresql/16/bin/pg_restore ]
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
           export WORKSPACE_RESTORE_RUN_ID="$(python -c 'import uuid; print(uuid.uuid4().hex)')"
           export WORKSPACE_RESTORE_REPORT="$RUNNER_TEMP/workspace-policy-restore-$WORKSPACE_RESTORE_RUN_ID.json"
           export WORKSPACE_RESTORE_DIAGNOSTIC="$RUNNER_TEMP/workspace-policy-failure-$WORKSPACE_RESTORE_RUN_ID.json"

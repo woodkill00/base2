@@ -261,7 +261,7 @@ def test_workflow_preserves_original_suites_artifacts_and_failure_status():
     assert stage['run'] == 'python3 -m scripts.python.shell_png_evidence'
     assert set(stage['env']) == {'SHELL_REQUESTED_HEAD', *(f'SHELL_{suite.upper()}_OUTCOME' for suite in collector.SUITES)}
     upload = next(s for s in steps if s.get('name') == 'Retain bounded shell PNG parts')
-    assert upload['if'] == "always() && steps.scope.outputs.mode == 'full' && steps.shell_png.outputs.upload_ready == 'true'"
+    assert upload['if'] == "always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.shell_png.outputs.upload_ready == 'true'"
     assert upload['uses'] == './.artifacts/shell-upload-action'
     for identity in ['layout_acceptance', 'volcano_acceptance', 'settings_acceptance', 'workspace_acceptance', 'journeys_acceptance']:
         step = next(s for s in steps if s.get('id') == identity)

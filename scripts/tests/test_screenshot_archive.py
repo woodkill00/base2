@@ -391,7 +391,8 @@ def test_retained_data_ci_has_history_no_persistent_credentials_or_network_fetch
         for step in steps
         if step.get("name") == "Validate retained screenshot archive integrity"
     )
-    assert verify["if"] == "matrix.service == 'api'"
+    assert verify["if"] == ("always() && !cancelled() && steps.python_deps.outcome == 'success' "
+                            "&& matrix.service == 'api'")
     assert verify["run"] == "python -m scripts.python.screenshot_archive --repo . --require-runs"
     assert "continue-on-error" not in verify
     assert steps.index(verify) > next(

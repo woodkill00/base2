@@ -227,7 +227,8 @@ def test_direct_contract_is_executed_by_standard_api_ci():
     backend = yaml.safe_load((ROOT / '.github/workflows/ci-backend.yml').read_text())
     step = next(step for step in backend['jobs']['backend']['steps'] if step.get('name') == 'Frontend/E2E acceptance contracts')
     assert 'scripts/tests/test_visual_matrix_ci.py' in step['run']
-    assert step['if'] == "matrix.service == 'api'"
+    assert step['if'] == ("always() && !cancelled() && steps.python_deps.outcome == 'success' "
+                          "&& matrix.service == 'api' && steps.acceptance_node.outcome == 'success'")
 
 
 def test_nominal_supported_inventory_without_actual_captures_is_rejected(tmp_path):
