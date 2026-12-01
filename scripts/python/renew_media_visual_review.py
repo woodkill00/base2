@@ -46,7 +46,7 @@ def renew() -> None:
         raise ValueError("media_reference_inventory_changed")
     result = subprocess.run(
         ["npm", "exec", "--", "playwright", "test",
-         "--config=playwright.media-release.config.mjs", "--reporter=json"],
+         "--config=playwright.media-release.config.mjs", "--update-snapshots=none", "--reporter=json"],
         cwd=ROOT / "react-app", text=True, capture_output=True, timeout=300,
     )
     evidence = ROOT / ".artifacts" / "media-review-renewal" / uuid.uuid4().hex

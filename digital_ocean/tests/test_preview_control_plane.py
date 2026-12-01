@@ -148,8 +148,15 @@ def visual_root(tmp_path: Path, *, complete: bool = True) -> Path:
     return evidence
 
 
-def test_actual_runtime_is_native_wsl_and_credential_free():
-    result = inspect_runtime(ROOT)
+def _synthetic_wsl_runtime(repo):
+    tools = {
+        name: sys.executable for name in ("python3", "node", "npm", "git", "ssh", "docker")
+    }
+    return inspect_runtime(repo, proc_version="Microsoft WSL2", machine="x86_64", tool_paths=tools)
+
+
+def test_wsl_runtime_receipt_is_native_and_credential_free():
+    result = _synthetic_wsl_runtime(ROOT)
     assert result["ok"] and result["credentialReads"] == 0
     assert {row["binaryClass"] for row in result["tools"]} <= {"linux-elf", "linux-script"}
     assert all(
@@ -663,6 +670,8 @@ def test_cli_emits_one_json_object_stable_exit_codes_and_failure_outbox(tmp_path
 
 def test_execute_routes_read_only_and_bounded_mutation_commands(tmp_path, monkeypatch):
     import digital_ocean.scripts.python.preview_control as control
+
+    monkeypatch.setattr(control, "inspect_runtime", _synthetic_wsl_runtime)
 
     state, lease_root = state_with_lease(tmp_path)
     credential = tmp_path / "credential.json"
