@@ -277,6 +277,10 @@ def _include_external_routes() -> None:
     ):
         module = importlib.import_module(f'api.routes.{module_name}')
         app.include_router(module.router, prefix='/api')
+    if os.environ.get('BASE2_LEAD_INBOX_SITES', '').strip():
+        module = importlib.import_module('api.routes.lead_inbox')
+        if module.lead_inbox_enabled(SITE_MANIFEST.get('siteId', '')):
+            app.include_router(module.router, prefix='/api')
     if any(
         item.get('id') == 'media' and item.get('enabled') is True
         for item in SITE_MANIFEST.get('modules', [])

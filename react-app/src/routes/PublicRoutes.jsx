@@ -25,6 +25,7 @@ const EventsPage = lazy(() => import('../pages/public/EventsPage'));
 const ContentWorkspace = lazy(() => import('../pages/ContentWorkspace'));
 const MediaLibrary = lazy(() => import('../pages/MediaLibrary'));
 const OperationsCenter = lazy(() => import('../pages/OperationsCenter'));
+const LeadInbox = lazy(() => import('../pages/LeadInbox'));
 
 const accountsEnabled = siteManifest.modules.some(
   (module) => module.id === 'accounts' && module.enabled
@@ -89,6 +90,19 @@ const OperationsRoute = () => {
   );
 };
 
+const leadInboxOptedIn = import.meta.env.VITE_BASE2_LEAD_INBOX === 'true' &&
+  accountsEnabled && moduleEnabled('forms');
+
+const LeadInboxRoute = () => {
+  const { user } = useAuth();
+  if (!user?.id) return <NotFoundPage />;
+  return (
+    <PermissionRoute user={user} permission="operations.manage">
+      <LeadInbox enabled siteId={siteManifest.siteId} actorId={user.id} />
+    </PermissionRoute>
+  );
+};
+
 const PublicRoutes = () => (
   <Routes>
     <Route path="/" element={<Home />} />
@@ -124,6 +138,21 @@ const PublicRoutes = () => (
       element={
         <PackDetailRoute moduleId="portfolio" title="Portfolio" contentType="portfolio-item" />
       }
+    />
+    <Route
+      path="/gallery"
+      element={
+        <PackCollectionRoute
+          moduleId="gallery"
+          title="Gallery"
+          contentType="gallery-item"
+          basePath="/gallery"
+        />
+      }
+    />
+    <Route
+      path="/gallery/:slug"
+      element={<PackDetailRoute moduleId="gallery" title="Gallery" contentType="gallery-item" />}
     />
     <Route
       path="/blog"
@@ -178,6 +207,16 @@ const PublicRoutes = () => (
         </ProtectedRoute>
       }
     />
+    {leadInboxOptedIn && (
+      <Route
+        path="/workspace/leads"
+        element={
+          <ProtectedRoute>
+            <LeadInboxRoute />
+          </ProtectedRoute>
+        }
+      />
+    )}
     <Route
       path="/media"
       element={

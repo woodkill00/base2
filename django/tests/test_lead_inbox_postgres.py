@@ -1,0 +1,174 @@
+"""Native, migrated-PostgreSQL acceptance for the lead inbox database contract."""
+
+import json
+import os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from uuid import uuid4
+
+import pytest
+from django.db import connection, connections
+from django.utils import timezone
+
+from sitecontent.models import FormSubmission
+
+pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
+
+
+def _member(site, user, role):
+    with connection.cursor() as cur:
+        cur.execute("SELECT id FROM api_identity_organizations WHERE tenant_id=%s", (site,))
+        org = cur.fetchone()
+        if org is None:
+            org = (uuid4(),)
+            cur.execute(
+                "INSERT INTO api_identity_organizations(id,tenant_id,name) VALUES (%s,%s,%s)",
+                (str(org[0]), site, "Synthetic fixture"),
+            )
+        cur.execute(
+            "INSERT INTO api_auth_users(id,email,password_hash) VALUES (%s,%s,%s)",
+            (str(user), f"{user}@example.invalid", "unusable-fixture"),
+        )
+        cur.execute(
+            "INSERT INTO api_identity_memberships(organization_id,user_id,role) VALUES (%s,%s,%s)",
+            (str(org[0]), str(user), role),
+        )
+
+
+def _submission(site):
+    return FormSubmission.objects.create(
+        site_id=site,
+        form_key="contact",
+        replay_key=str(uuid4()),
+        request_digest="a" * 64,
+        status="queued",
+        payload={"message": "synthetic contact"},
+        retained_until=timezone.now() + timedelta(hours=1),
+    )
+
+
+def _run(site, sql, params):
+    with connection.cursor() as cur:
+        cur.execute("SELECT set_config('app.tenant_id',%s,false)", (site,))
+        try:
+            cur.execute(sql, params)
+            value = cur.fetchone()[0]
+            return json.loads(value) if isinstance(value, str) else value
+        finally:
+            cur.execute("RESET app.tenant_id")
+
+
+def _find(site, actor, lead=None, assignment="any"):
+    return _run(
+        site,
+        """
+        SELECT public.base2_lead_inbox_find(%s::uuid,%s::uuid,NULL,%s,NULL,25,NULL,NULL)
+    """,
+        (str(actor), str(lead) if lead else None, assignment),
+    )
+
+
+def _patch(site, actor, lead, revision=1, status=None, assignment="keep", assignee=None, note=None):
+    return _run(
+        site,
+        """
+        SELECT public.base2_lead_inbox_patch(%s::uuid,%s::uuid,%s,%s,%s,%s::uuid,%s)
+    """,
+        (
+            str(actor),
+            str(lead),
+            revision,
+            status,
+            assignment,
+            str(assignee) if assignee else None,
+            note,
+        ),
+    )
+
+
+def test_native_inbox_privacy_revocation_revision_and_parent_retention():
+    if connection.vendor != "postgresql":
+        pytest.skip("requires the migrated PostgreSQL test stack")
+    site, other = "lead-a", "lead-b"
+    actor, assignee, viewer = uuid4(), uuid4(), uuid4()
+    _member(site, actor, "owner")
+    _member(site, assignee, "admin")
+    _member(site, viewer, "viewer")
+    lead, foreign = _submission(site), _submission(other)
+    assert _find(site, viewer) is None
+    assert _find(site, actor, foreign.pk) is None
+    assert "fields" not in _find(site, actor)[0]
+    assert _find(site, actor, lead.pk)["fields"]["message"] == "synthetic contact"
+    assert _patch(site, actor, lead.pk, status="handled") == {"error": "invalid_transition"}
+    assert _patch(site, actor, lead.pk, assignment="set", assignee=viewer) == {
+        "error": "invalid_assignee"
+    }
+    assert _patch(
+        site,
+        actor,
+        lead.pk,
+        status="in_progress",
+        assignment="set",
+        assignee=assignee,
+        note="synthetic private note",
+    ) == {"revision": 2}
+    assert _patch(site, actor, lead.pk, note="outdated") == {"error": "revision_conflict"}
+
+    with connection.cursor() as cur:
+        cur.execute(
+            "UPDATE api_identity_memberships SET status='suspended' WHERE user_id=%s",
+            (str(assignee),),
+        )
+    assert _find(site, assignee, lead.pk) is None
+    assert _find(site, actor, assignment="unassigned")[0]["assigneeId"] is None
+    assert _find(site, actor, lead.pk)["notes"][0]["body"] == "synthetic private note"
+
+    def concurrent_update(note):
+        try:
+            return _patch(site, actor, lead.pk, revision=3, note=note)
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        result = list(pool.map(concurrent_update, ["first", "second"]))
+    assert {"revision": 4} in result
+    assert {"error": "revision_conflict"} in result
+
+    FormSubmission.objects.filter(pk=lead.pk).update(
+        retained_until=timezone.now() - timedelta(minutes=1)
+    )
+    assert _find(site, actor, lead.pk) is None
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT count(*) FROM sitecontent_leadinboxnote WHERE state_id=%s", (str(lead.pk),)
+        )
+        assert cur.fetchone()[0] == 0
+        cur.execute(
+            """
+            SELECT count(*), max(metadata::text)
+            FROM sitecontent_workspaceauditevent
+            WHERE site_id=%s AND object_type='lead_inbox'
+        """,
+            (site,),
+        )
+        assert cur.fetchone() == (2, "{}")
+    assert FormSubmission.objects.get(pk=foreign.pk).payload["message"] == "synthetic contact"
+
+
+def test_native_inbox_functions_not_granted_to_public_api_role():
+    if connection.vendor != "postgresql":
+        pytest.skip("requires the migrated PostgreSQL test stack")
+    signature = "public.base2_lead_inbox_find(uuid,uuid,text,text,uuid,integer,timestamptz,uuid)"
+    public_role = os.environ["API_RUNTIME_DB_USER"]
+    workspace_role = os.environ["WORKSPACE_DB_USER"]
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT has_function_privilege(%s,%s,%s), has_function_privilege(%s,%s,%s)",
+            (public_role, signature, "EXECUTE", workspace_role, signature, "EXECUTE"),
+        )
+        assert cur.fetchone() == (False, True)
+        cur.execute(
+            "SELECT has_table_privilege(%s,%s,%s)",
+            (workspace_role, "public.sitecontent_leadinboxnote", "SELECT"),
+        )
+        assert cur.fetchone() == (False,)

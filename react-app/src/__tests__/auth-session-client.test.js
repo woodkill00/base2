@@ -42,6 +42,19 @@ test('restores with cookie/CSRF, tenant header, empty body and no JSON refresh f
   expect(localStorage.getItem('refresh_token')).toBeNull();
   expect(request({ headers: {} }).headers.Authorization).toBe('Bearer synthetic-access');
 });
+test('opt-in preview builds only use their exact child CSRF cookie without a peer fallback', () => {
+  vi.stubEnv('VITE_SITE_CSRF_COOKIE', 'base2w_childa_csrf');
+  document.cookie = 'base2w_childb_csrf=second-child; path=/';
+  try {
+    expect(request({ headers: {} }).headers['X-CSRF-Token']).toBeUndefined();
+    document.cookie = 'base2w_childa_csrf=first-child; path=/';
+    expect(request({ headers: {} }).headers['X-CSRF-Token']).toBe('first-child');
+  } finally {
+    vi.unstubAllEnvs();
+    document.cookie = 'base2w_childa_csrf=; Max-Age=0; path=/';
+    document.cookie = 'base2w_childb_csrf=; Max-Age=0; path=/';
+  }
+});
 test('overlapping restores share one request and cross-tab lock', async () => {
   axios.post.mockResolvedValue({ data: payload });
   await Promise.all([restoreSession(), restoreSession()]);

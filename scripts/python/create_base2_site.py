@@ -46,7 +46,7 @@ def _run(args: list[str], *, cwd: Path = ROOT) -> str:
     return completed.stdout.strip()
 
 
-def load_profile(path: Path) -> dict[str, Any]:
+def load_profile(path: Path, *, module_root: Path | None = None) -> dict[str, Any]:
     if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
         raise FactoryError('profile:unsafe_path')
     try: value=json.loads(path.read_text(encoding='utf-8'))
@@ -63,7 +63,7 @@ def load_profile(path: Path) -> dict[str, Any]:
     if not isinstance(refs,list) or len(refs)!=len(set(refs)) or any(not isinstance(x,str) or not SECRET_REF.fullmatch(x) for x in refs):
         raise FactoryError('profile:secret_refs_invalid')
     for module in modules:
-        if not (ROOT/'modules'/module/'module.json').is_file(): raise FactoryError(f'profile:module_unknown:{module}')
+        if not ((module_root or ROOT/'modules')/module/'module.json').is_file(): raise FactoryError(f'profile:module_unknown:{module}')
     return value
 
 
@@ -72,10 +72,10 @@ def _safe_member(name: str) -> bool:
     return not path.is_absolute() and '..' not in path.parts and not set(path.parts)&EXCLUDED_PARTS and not name.endswith(('.log','.pyc')) and 'receipt' not in name.lower()
 
 
-def _resolve_module_closure(requested: list[str]) -> list[str]:
+def _resolve_module_closure(requested: list[str], *, module_root: Path) -> list[str]:
     manifests = {
         payload['id']: payload
-        for path in sorted((ROOT / 'modules').glob('*/module.json'))
+        for path in sorted(module_root.glob('*/module.json'))
         for payload in [json.loads(path.read_text(encoding='utf-8'))]
     }
     selected = set(requested)
@@ -111,8 +111,6 @@ def _archive(commit: str, target: Path) -> None:
 
 
 def generate(*, profile_path: Path, output: Path, commit: str = 'HEAD') -> dict[str, Any]:
-    profile=load_profile(profile_path)
-    profile={**profile, 'modules': _resolve_module_closure(profile['modules'])}
     exact=_run(['git','rev-parse','--verify',f'{commit}^{{commit}}'])
     if not re.fullmatch(r'[0-9a-f]{40}',exact): raise FactoryError('factory:commit_invalid')
     tree=_run(['git','show','-s','--format=%T',exact])
@@ -121,6 +119,11 @@ def generate(*, profile_path: Path, output: Path, commit: str = 'HEAD') -> dict[
     temporary=Path(tempfile.mkdtemp(prefix=f'.{output.name}.',dir=output.parent))
     try:
         _archive(exact,temporary)
+        # Validate existence and dependencies using the same committed manifests that
+        # will actually ship, never files in the mutable runner working tree.
+        module_root = temporary/'modules'
+        profile = load_profile(profile_path, module_root=module_root)
+        profile = {**profile, 'modules': _resolve_module_closure(profile['modules'], module_root=module_root)}
         for module_dir in (temporary/'modules').iterdir():
             if module_dir.is_dir() and module_dir.name not in profile['modules']: shutil.rmtree(module_dir)
         if any(not (temporary/'modules'/module/'module.json').is_file() for module in profile['modules']):
@@ -150,9 +153,11 @@ def generate(*, profile_path: Path, output: Path, commit: str = 'HEAD') -> dict[
         for path in generated_paths:
             if SECRET.search(path.read_text(encoding='utf-8')):
                 raise FactoryError(f'factory:secret_detected:{path.relative_to(temporary)}')
+        if output.exists() or output.is_symlink(): raise FactoryError('factory:output_must_be_absent')
         os.replace(temporary,output)
-    except Exception:
-        shutil.rmtree(temporary,ignore_errors=True); shutil.rmtree(output,ignore_errors=True); raise
+    except BaseException:
+        # An unexpected occupant may have appeared at output; only temporary is ours.
+        shutil.rmtree(temporary,ignore_errors=True); raise
     return provenance
 
 
