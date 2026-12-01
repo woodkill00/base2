@@ -1,0 +1,105 @@
+"""Project a closed diagnostic receipt from a private BuildKit plain trace."""
+from collections import defaultdict, deque
+from pathlib import Path
+import json
+import re
+import sys
+
+RUN = 46754124517
+JOB = 143024923406
+HEAD = 'f7e1cf0640255ee51962a65a946dae8a3174dca0'
+STAMP = re.compile(rb'^20\d{2}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+Z ')
+EVENT = re.compile(rb'^#([0-9]{1,4}) (.*)')
+FILE = re.compile(rb'^Dockerfile:([1-9][0-9]{0,3})\s*$')
+EXIT = re.compile(rb'(?:exit code|exit status):? ([0-9]{1,3})(?!\d)')
+COMPONENTS = {
+    'uavs3d': (b'$UAVS3D_URL', b'/uavs3d'),
+    'xeve': (b'$XEVE_URL', b'xeve.tar'),
+    'xevd': (b'$XEVD_URL', b'xevd.tar'),
+    'libvpl': (b'$LIBVPL_URL', b'libvpl.tar', b'$VPL_URL'),
+    'libjxl': (b'$LIBJXL_URL', b'libjxl.tar'),
+    'x265': (b'$X265_URL', b'x265.tar'),
+    'vvenc': (b'$VVENC_URL', b'vvenc.tar', b'$LIBVVENC_URL'),
+    'mpp': (b'$ROCKCHIP_MPP_URL', b'$MPP_URL', b'mpp.tar'),
+    'dav1d': (b'$DAV1D_URL', b'dav1d.tar'),
+    'libvmaf': (b'$VMAF_URL', b'vmaf.tar'),
+    'rav1e': (b'$RAV1E_URL', b'rav1e.tar'),
+    'libshine': (b'$LIBSHINE_URL', b'libshine.tar'),
+    'liblc3': (b'$LIBLC3_URL', b'liblc3.tar'),
+    'libgme': (b'$LIBGME_URL', b'libgme.tar'),
+    'libssh': (b'$LIBSSH_URL', b'libssh.tar'),
+    'zimg': (b'$ZIMG_URL', b'zimg.tar'),
+    'ffmpeg': (b'ffmpeg-9.0.3.tar.xz', b'./configure --toolchain=hardened'),
+    'hardening': (b'RUN /checkelf', b'RUN /checkdupsym'),
+}
+SIGNATURES = {
+    'cmake_legacy_minimum_removed': rb'Compatibility with CMake < 3\.5 has been removed',
+    'cmake_configuration': rb'CMake Error',
+    'duplicate_symbol': rb'(?i)multiple definition of|duplicate symbol',
+    'static_link_symbol_not_found': rb'(?i)undefined reference to|unresolved external symbol',
+    'no_disk_space': rb'(?i)No space left on device|ENOSPC',
+    'compiler_killed': rb'(?i)fatal error: killed|Killed signal terminated program|out of memory',
+    'missing_header': rb'(?i)fatal error:.*No such file or directory',
+    'missing_pkg_config_dependency': rb'(?i)not found using pkg.config|Package requirements .* were not met|No package .* found',
+    'compiler_error': rb'(?i)(?:fatal )?error: (?:conflicting types|implicit declaration|incompatible|too many arguments|too few arguments|invalid conversion|static declaration|undeclared)',
+    'known_configure_error': rb'(?i)(?:ERROR: .* (?:not found|version .* required)|C compiler test failed|No C compiler found)',
+    'warnings_as_errors': rb'(?i)all warnings being treated as errors|\[-Werror[=\]]',
+    'hash_check_failed': rb'(?i)checksum does not match|computed checksum did NOT match|FAILED open or read',
+    'tls_or_network_transfer': rb'(?i)could not resolve host|failed to connect|connection timed out|certificate verification failed|unexpected EOF',
+    'forbidden_elf_header': rb'(?i)ELF executable|unexpected interpreter|execstack|GNU_STACK',
+    'failed_write': rb'(?i)failed to (?:copy|write|export)|write error',
+}
+PATTERNS = {label: re.compile(pattern) for label, pattern in SIGNATURES.items()}
+
+
+def project(lines):
+    command = {}
+    hints = defaultdict(set)
+    failed = deque(maxlen=8)
+    location = deque(maxlen=4)
+    exits = {}
+    for raw in lines:
+        if len(raw) > 65536:
+            continue
+        line = STAMP.sub(b'', raw, count=1).strip()
+        m = EVENT.fullmatch(line)
+        if not m:
+            if p := FILE.fullmatch(line):
+                location.append(int(p[1]))
+            continue
+        step, body = int(m[1]), m[2]
+        if (body.startswith(b'[') and b'] RUN ' in body) or body.startswith(b'ERROR: process '):
+            command[step] = set(command.get(step, ())) | {
+                label for label, needles in COMPONENTS.items() if any(n in body for n in needles)
+            }
+        if body.startswith(b'ERROR: ') and b'CANCELED' not in body:
+            failed.append(step)
+            hit = EXIT.search(body)
+            if hit:
+                exits[step] = int(hit[1])
+        else:
+            hints[step].update(label for label, p in PATTERNS.items() if p.search(body))
+    steps = []
+    for step in dict.fromkeys(failed):
+        steps.append({
+            'vertex': step,
+            'candidateComponents': sorted(command.get(step, ())),
+            'diagnosticHints': sorted(hints.get(step, ())),
+            'exitCode': exits.get(step),
+        })
+    return {'run': RUN, 'job': JOB, 'sourceCommit': HEAD, 'failedVertices': steps,
+            'dockerfileLineNumbers': sorted(set(location)), 'status': 'classified' if steps else 'compiler_vertex_unavailable'}
+
+
+def bounded_lines(path):
+    with Path(path).open('rb') as source:
+        while chunk := source.readline(65537):
+            if len(chunk) > 65536:
+                while not chunk.endswith(b'\n') and (chunk := source.readline(65537)):
+                    pass
+                continue
+            yield chunk
+
+
+if __name__ == '__main__':
+    print(json.dumps(project(bounded_lines(sys.argv[1])), sort_keys=True))
