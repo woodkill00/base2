@@ -126,3 +126,30 @@ This harness does not claim transitive source lock verification of a locally
 preloaded base image beyond its repository digest and revision label. Record
 that provenance separately. It also does not replace the timed guided runs
 or native visual approval required by the spec.
+
+## Standalone browser pilot
+
+Build the standalone operator UI from the locked React dependencies:
+
+```sh
+cd react-app
+node node_modules/vite/bin/vite.js build --config vite.wizard.config.mjs
+cd ..
+./scripts/site-wizard-local-api.sh --serve-portal --port 58426
+```
+
+With the disposable pilot ledger and site ID configured as above, open
+http://127.0.0.1:58426. Use a recent authorized **local test** owner/admin
+session from the same Base2 installation. The portal accepts the access token
+only in the local password field and holds it in tab memory until End local
+session or reload. It does not set cookies or use Web Storage. The server
+listens only on IPv4 loopback, rejects requests from other browser origins and
+serves only the three named build assets with a restrictive content policy.
+The portal is not part of the main app or normal site build.
+
+The browser pilot submits a site request and checks or cancels it. The trusted
+operator still runs the separate worker and preview commands; the UI does not
+start Docker or claim an artifact is a running preview. The native Chromium
+test uses a synthetic owner and the disposable PostgreSQL ledger, disables
+traces/screenshots, and can be run from the Playwright wizard portal config.
+Do not paste a production token into the local test service.

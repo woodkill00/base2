@@ -54,3 +54,12 @@ different generation, including a rollback that restores identical bytes.
 The migration and row-security behavior passed in PostgreSQL on the
 integrated branch. The operator remains explicit and local: no URL fetching,
 provider calls, automatic collection, or unverified delivery claims.
+
+## Standalone wizard browser verification
+
+Pinned native Chromium passed the real loopback browser workflow: authenticate
+using a synthetic recent owner session, submit a new local site request to the
+PostgreSQL ledger, check its state, cancel it, and end the session. The test
+verified no browser storage or cookies were written. The standalone React build
+is opt-in and not part of the shared public app. The two-site Compose preview
+and cross-profile isolation test remain separate gates.
