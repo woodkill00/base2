@@ -103,3 +103,51 @@ capture rather than silently skipping it. Never use the mutable row to
 render public pages, serve an active release or roll back. Root integration
 must mount the separately scoped draft router under `/api` and wire editor
 callbacks behind the capability, not expose this store as a public route.
+
+## Trusted local pilot catalogue and M2 bridge
+
+The explicit host-side operator command is:
+
+```console
+python -m api.scripts.provision_seo_pilot --site <pilot-site> --actor <owner-uuid> --create
+```
+
+Run from the existing repository environment with a migrated local database,
+`ENV=development` or `test`, matching explicit `SITE_PROFILE` and
+`BASE2_SITE_OWNER_PILOT_SITE`, and a locally held operator credential in
+`BASE2_SEO_PROVISION_DATABASE_URL`. The database must be explicitly reached via
+`127.0.0.1` TCP; URL options, remote database addresses, defaults and redirects
+are not accepted. The actor must hold an active owner membership for that
+exact site. Use `--expected-version <current-draft-uuid>` instead of `--create`
+to refresh the catalogue. These modes never translate into HTTP commands.
+A stale version or a conflict between retained edits and refreshed inventory
+fails closed without replacing edits. Receipts omit draft data and credentials.
+
+The command reads the generated profile through the existing digest-verifying
+loader, combines the bounded allowlist of named frontend routes and enabled
+modules with tenant-scoped `sitecontent_contentrecord` rows, and locks the
+chosen rows in the same transaction. Account, workspace, media administration,
+auth and API routes remain reserved even when named in profile navigation.
+Draft content is retained as a collision guard, not counted as an approved
+public target. This is a deliberately limited pilot catalogue rather than a
+claim of completeness for every possible custom/locale route.
+
+M2 may use `capture_profile_seo` on its same transaction and cursor after an
+application-owned M2 source has loaded actual published records/media. The
+selection site revision must be the verified generated profile digest for this
+pilot. Set both selection and source SEO revisions with `seo_revision_digest`
+from the expected opaque draft UUID. The bridge accepts those exact typed
+M2 source objects, projects only included published paths, rejects incompatible
+redirects and merges into the M2 immutable capture structures; M2 must still
+independently validate the source against its page/media references and obtain
+trusted release evidence. The bridge does not fetch arbitrary URLs or confer
+release approval.
+
+**Share images remain unavailable in the pilot.** The public
+`GET /api/media/{assetId}` returns metadata; byte reads require an authenticated
+download grant. A validated database asset does not prove a public image delivery
+route for a crawler, so the operator catalogue supplies no share-image path and
+the bridge refuses a path claim. A future reviewed adapter needs exact image
+variant, tenant, canonical public byte delivery path, and source revision
+evidence. Do not use private bearer/grant URLs, asset metadata endpoints, or
+guessed filenames in share tags.

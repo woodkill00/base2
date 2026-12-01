@@ -190,6 +190,9 @@ def test_native_release_rollback_race_and_tenant_isolation(pg):
 
     assert repo.active(site_id=TENANT) is None
     assert repo.active(site_id=OTHER_TENANT) is None
+    assert repo.public_state(site_id=TENANT).mode == 'unavailable'
+    assert repo.public_state(site_id=OTHER_TENANT).mode == 'legacy'
+
     candidate_selection, candidate_source = payload('No', site=OTHER_TENANT)
     with pytest.raises(ReleaseError, match='not_found'):
         repo.capture_release(
@@ -305,6 +308,18 @@ def test_native_release_rollback_race_and_tenant_isolation(pg):
     assert restored.generation == 3
     assert restored.manifest.payload() == warmed[p1]
     assert restored.cache_key('public', '/') not in warmed
+    assert repo.public_state(site_id=TENANT).snapshot == restored
+    with owner() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE sitecontent_tenantlifecyclestate SET state='suspended' WHERE site_id=%s",
+            (TENANT,),
+        )
+    assert repo.public_state(site_id=TENANT).mode == 'unavailable'
+    with owner() as conn, conn.cursor() as cursor:
+        cursor.execute(
+            "UPDATE sitecontent_tenantlifecyclestate SET state='active' WHERE site_id=%s", (TENANT,)
+        )
+
     assert [item['generation'] for item in repo.history(site_id=TENANT, actor=operator)] == [
         3,
         2,

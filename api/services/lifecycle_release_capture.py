@@ -28,6 +28,21 @@ class MediaReference:
 
 
 @dataclass(frozen=True)
+class ComposerReference:
+    path: str
+    page_id: UUID
+    revision: int
+
+
+@dataclass(frozen=True)
+class PublicComposerRevision:
+    site_id: str
+    reference: ComposerReference
+    # Must come from the current site-bound, approved staging adapter.
+    staged: object
+
+
+@dataclass(frozen=True)
 class CaptureSelection:
     """Expected current revisions from trusted selection; never an arbitrary request body."""
 
@@ -36,6 +51,7 @@ class CaptureSelection:
     seo_revision: str
     pages: tuple[PageReference, ...]
     media: tuple[MediaReference, ...]
+    composer: tuple[ComposerReference, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -94,6 +110,7 @@ class PublishedSiteSource:
     seo: tuple[SeoPage, ...]
     redirects: tuple[PublicRedirect, ...]
     media: tuple[PublicMediaRevision, ...]
+    composer: tuple[PublicComposerRevision, ...] = ()
 
 
 def _valid_revision(value: object) -> bool:
@@ -148,6 +165,44 @@ def _media_asset(reference: MediaReference) -> UUID:
     return _uuid(reference.asset_id)
 
 
+def _composer_path(reference: ComposerReference) -> str:
+    if (
+        not isinstance(reference, ComposerReference)
+        or not _valid_revision(reference.revision)
+        or not isinstance(reference.page_id, UUID)
+    ):
+        raise ReleaseError(_UNAVAILABLE)
+    return public_path(reference.path)
+
+
+def _capture_composer(site, selection, source, pages, used_media):
+    expected = _map(selection.composer, ComposerReference, _composer_path)
+    supplied = _map(
+        source.composer, PublicComposerRevision, lambda item: _composer_path(item.reference)
+    )
+    if expected.keys() != supplied.keys() or not supplied.keys() <= pages.keys():
+        raise ReleaseError(_STALE)
+    if not supplied:
+        return
+    from api.services.page_composer import StagedComposerRevision
+
+    for path, item in supplied.items():
+        if item.site_id != site or not isinstance(item.staged, StagedComposerRevision):
+            raise ReleaseError(_UNAVAILABLE)
+        if item.reference != expected[path] or (item.staged.pageId, item.staged.revision) != (
+            item.reference.page_id,
+            item.reference.revision,
+        ):
+            raise ReleaseError(_STALE)
+        # Reparse a serialized projection: a mutated nested model is not trusted.
+        try:
+            staged = StagedComposerRevision.model_validate(item.staged.model_dump(mode='json'))
+        except ValueError:
+            raise ReleaseError(_UNAVAILABLE) from None
+        used_media.update(staged.layout.media_ids())
+        pages[path]['composer'] = staged.model_dump(mode='json')
+
+
 def build_captured_manifest(
     *, site_id: str, selection: CaptureSelection, source: PublishedSiteSource
 ) -> ReleaseManifest:
@@ -197,6 +252,7 @@ def build_captured_manifest(
             'bodyText': _text(item.body_text, 16000),
             'mediaIds': [str(asset) for asset in page_media],
         }
+    _capture_composer(site, selection, source, pages, used_media)
     metadata = {}
     for path, item in _map(source.seo, SeoPage, lambda x: public_path(x.path)).items():
         canonical_path = public_path(item.canonical_path)

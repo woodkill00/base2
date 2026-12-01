@@ -224,3 +224,12 @@ class ActiveSiteRelease:
             surface,
             suffix,
         )
+
+
+@dataclass(frozen=True)
+class ReleaseServingState:
+    """Result of one tenant-bound pointer query, never a per-resource lookup."""
+
+    site_id: str
+    mode: str
+    snapshot: ActiveSiteRelease | None = None

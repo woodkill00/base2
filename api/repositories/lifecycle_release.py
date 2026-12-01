@@ -7,7 +7,13 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from api.security.tenant_context import canonical_tenant_id
-from api.services.lifecycle_release import ActiveSiteRelease, ReleaseError, ReleaseManifest, digest
+from api.services.lifecycle_release import (
+    ActiveSiteRelease,
+    ReleaseError,
+    ReleaseManifest,
+    ReleaseServingState,
+    digest,
+)
 from api.services.lifecycle_release_capture import (
     CaptureSelection,
     PublishedSiteSource,
@@ -442,29 +448,43 @@ class SiteReleaseRepository:
             conn.commit()
             return ActiveSiteRelease(site, updated[0], release_id, manifest)
 
-    def active(self, *, site_id: str) -> ActiveSiteRelease | None:
-        """Project one complete revision from one statement, never public draft/approval data.
-
-        Caller must derive site from the admitted request, not an arbitrary client
-        header. Reuse the returned snapshot for every read in that response.
-        """
+    def public_state(self, *, site_id: str) -> ReleaseServingState:
+        """Read pointer, serving eligibility and matching manifest in one statement."""
         site = canonical_tenant_id(site_id)
         with self.connection(tenant_id=site) as conn, conn.cursor() as cursor:
             cursor.execute(
-                """SELECT p.generation,p.release_id,r.digest,r.manifest
+                """SELECT p.enabled,p.generation,p.release_id,r.digest,r.manifest,ts.state
                    FROM public.sitecontent_lcreleasepointer p
-                   JOIN public.sitecontent_tenantlifecyclestate ts ON ts.site_id=p.site_id
+                   LEFT JOIN public.sitecontent_tenantlifecyclestate ts ON ts.site_id=p.site_id
                    LEFT JOIN public.sitecontent_lcrelease r
                      ON r.site_id=p.site_id AND r.release_id=p.release_id
-                   WHERE p.site_id=%s AND p.enabled AND ts.state='active'""",
+                   WHERE p.site_id=%s""",
                 (site,),
             )
             row = cursor.fetchone()
-        if not row or row[0] == 0:
-            return None
-        return ActiveSiteRelease(
-            site, row[0], UUID(str(row[1])), ReleaseManifest.from_stored(row[3], row[2])
-        )
+        if row is None:
+            return ReleaseServingState(site, 'legacy')
+        enabled, generation, release_id, exact_digest, manifest, lifecycle = row
+        if lifecycle != 'active':
+            return ReleaseServingState(site, 'unavailable')
+        if enabled is False:
+            return ReleaseServingState(site, 'legacy')
+        if enabled is not True or type(generation) is not int or generation <= 0:
+            return ReleaseServingState(site, 'unavailable')
+        try:
+            active = ActiveSiteRelease(
+                site,
+                generation,
+                UUID(str(release_id)),
+                ReleaseManifest.from_stored(manifest, exact_digest),
+            )
+        except ValueError:
+            return ReleaseServingState(site, 'unavailable')
+        return ReleaseServingState(site, 'active', active)
+
+    def active(self, *, site_id: str) -> ActiveSiteRelease | None:
+        """Internal convenience; public dispatch must retain the legacy/unavailable distinction."""
+        return self.public_state(site_id=site_id).snapshot
 
     def history(self, *, site_id: str, actor: UUID, limit: int = 25) -> tuple[dict, ...]:
         site = canonical_tenant_id(site_id)
