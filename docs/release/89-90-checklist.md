@@ -6,7 +6,7 @@ The last verified [draft #89](https://github.com/woodkill00/base2/pull/89) candi
 
 - [ ] **OpenSSL:** Check for the signed 3.5.10 LTS release. Verify its signature and checksum, match the nine findings, and confirm Python and shipped executables load the intended libraries. Run SSL, native wheel, and media tests.
 - [ ] **Expat:** Retain the signed Ubuntu 24.04 fix from [USN-9276-1](https://ubuntu.com/security/notices/USN-9276-1). Check that Canonical’s machine-readable advisory and Anchore’s database recognize the patched version. Rescan the unchanged image inventory before starting CI for a feed-only change.
-- [ ] **Privilege launcher:** Validate the maintained `setpriv` replacement. The upstream 2.42.4 candidate passes a limited Noble runtime smoke test. Verify source/build provenance, complete identity and capability drop, isolation from the signer, and failure-closed behavior in native CI.
+- [ ] **Privilege launcher:** Validate the maintained `setpriv` replacement. The upstream 2.42.4 candidate passed a local Noble smoke test but failed both launcher-only security scans on CVE-2026-53613. Do not ship it. Verify a supported patched alternative, full identity and capability drop, isolation from the signer, and failure-closed behavior in native CI.
 - [ ] **glibc:** Check for a supported package or verified scanner-data correction for [CVE-2016-20013](https://ubuntu.com/security/CVE-2016-20013). Keep binary compatibility; do not switch C runtimes merely to obtain a different scan result.
 - [ ] **Release verification:** Run both unchanged security gates against the complete rebuilt image inventory, verify full exact-head PR checks, and preserve review history when merging. Verify the resulting main commit. No threshold changes, waived findings, or skipped native acceptance.
 
@@ -18,6 +18,6 @@ The last verified [draft #89](https://github.com/woodkill00/base2/pull/89) candi
 
 ## PR #90 work in parallel
 
-- [ ] Apply the prepared PostgreSQL repair and verify migration, restore, tenant isolation, and concurrency on real PostgreSQL.
+- [ ] Apply the prepared PostgreSQL repair and verify migration, restore, tenant isolation, and concurrency on real PostgreSQL. The client repair passed 154 focused local tests; [the updated draft’s backend checks](https://github.com/woodkill00/base2/actions/runs/46645394982) are running.
 - [ ] Fix and run native browser checks. Independently compare new screenshots against the approved design before changing any references or reviewing new evidence.
 - [ ] Keep [#90](https://github.com/woodkill00/base2/pull/90) stacked while it depends on the #89 settings foundation. Once #89 is verified on main, update #90 without rewriting history, retarget to main, run all applicable checks, merge with review history intact, and verify the resulting main commit.
