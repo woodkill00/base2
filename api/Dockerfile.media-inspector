@@ -121,7 +121,8 @@ RUN --network=none --mount=type=bind,from=inspector-builder,source=/tmp/python-s
     ["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all", "/usr/bin/python", "/tmp/runtime_acceptance.py", "--runtime-user", "65534", "--cpython-tests", "/tmp/cpython-tests"]
 RUN --network=none --mount=type=bind,source=tests/media_inspector_runtime_acceptance.py,target=/tmp/runtime_acceptance.py,readonly \
     ["/usr/bin/python", "/tmp/runtime_acceptance.py", "--audit-elevated-files"]
-USER root
+# Scratch consumers must not require a named user lookup.
+USER 0:0
 ENTRYPOINT ["/usr/bin/python"]
 CMD ["-m", "api.services.media_inspector_service"]
 

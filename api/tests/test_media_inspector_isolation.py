@@ -1091,7 +1091,7 @@ def test_inspector_image_ships_fixed_scanner_and_ffprobe():
     assert 'clamav-1.5.5.linux.x86_64.deb' in dockerfile
     assert 'fff17fb1f8917d1ea1308c9736dabe376077458aba000a5dadcce7193a8c538c' in dockerfile
     assert 'mwader/static-ffmpeg@sha256:54e55b0c' in dockerfile
-    assert 'USER root' in dockerfile
+    assert '\nUSER 0:0\n' in dockerfile
     assert 'ENTRYPOINT ["/usr/bin/python"]' in dockerfile
     assert 'CMD ["-m", "api.services.media_inspector_service"]' in dockerfile
     assert 'privilege-runtime' not in dockerfile
