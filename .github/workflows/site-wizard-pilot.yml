@@ -27,6 +27,19 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
 
+      - name: Set up Python for the pilot scripts
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+
+      - name: Verify the checkout-local Python entrypoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .venv
+          ./scripts/site-wizard-native-preload.sh --help
+          ./scripts/site-wizard-native-acceptance.sh --help
+
       - name: Set up Node with the application lockfile
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -37,7 +50,7 @@ jobs:
       - name: Prepare locked browser dependencies
         working-directory: react-app
         run: |
-          npm ci --no-audit --no-fund
+          npm ci --legacy-peer-deps --no-audit --no-fund
           node node_modules/playwright/cli.js install --with-deps chromium
 
       - name: Verify two isolated Docker previews
