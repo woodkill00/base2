@@ -257,3 +257,19 @@ def test_sbom_cli_accepts_four_documents_and_binds_exact_source_bytes(tmp_path):
     failure = subprocess.run(command, check=False, capture_output=True, text=True, timeout=20)
     assert failure.returncode != 0
     assert 'Consumed source BOM digest missing/changed' in failure.stderr
+
+
+def test_acceptance_copy_modes_keep_parent_traversable_without_dac_capabilities():
+    from pathlib import Path
+
+    dockerfile = Path(__file__).resolve().parents[1] / 'Dockerfile.media-inspector'
+    before, acceptance = dockerfile.read_text().split(
+        'FROM media-inspector-production AS media-inspector-acceptance', 1
+    )
+    acceptance, final = acceptance.split('FROM media-inspector-production AS media-inspector-final')
+    assert "p.mkdir(mode=0o755); p.chmod(0o755)" in acceptance
+    assert acceptance.index("p.chmod(0o755)") < acceptance.index('COPY --chown')
+    assert acceptance.count('COPY --chown=65532:65532 --chmod=0644') == 3
+    assert 'd.stat().st_mode & 0o001' in acceptance
+    assert "S_IMODE(f.stat().st_mode) == 0o644" in acceptance
+    assert 'p.mkdir(mode=0o755)' not in before + final
