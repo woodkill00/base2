@@ -127,3 +127,14 @@ def test_noble_package_preparation_requires_exact_signed_record(tmp_path, defect
             noble.prepare(lock, tmp_path)
             assert (tmp_path / 'fixture.deb').read_bytes() == blob
             assert json.loads((tmp_path / 'repository-evidence.json').read_text())['archiveSigner'] == noble.ARCHIVE_KEY
+
+
+def test_native_package_transfer_uses_only_official_mirror_on_http_failure(tmp_path):
+    path = 'pool/main/g/glibc/libc6-dev_fixture_amd64.deb'
+    destination = tmp_path / 'package.deb'
+    with patch.object(noble, 'get', side_effect=[OSError('unavailable'), None]) as transfer:
+        noble.get_package('noble-security', path, destination)
+    assert [call.args for call in transfer.call_args_list] == [
+        (f'https://security.ubuntu.com/ubuntu/{path}', destination),
+        (f'https://archive.ubuntu.com/ubuntu/{path}', destination),
+    ]

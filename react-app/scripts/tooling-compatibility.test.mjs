@@ -28,7 +28,7 @@ test('the locked tool graph contains only genuinely fixed globbing packages', ()
   expect(globbing.length).toBeGreaterThan(0);
   for (const [name, entry] of globbing) {
     const packageName = name.endsWith('/minimatch') ? 'minimatch' : 'glob';
-    const minimum = packageName === 'minimatch' ? '11.0.1' : '14.0.2';
+    const minimum = packageName === 'minimatch' ? '11.0.1' : '14.0.6';
     expect(semver.gte(entry.version, minimum), `${name}@${entry.version}`).toBe(true);
     expect(entry.resolved).toBe(
       `https://registry.npmjs.org/${packageName}/-/${packageName}-${entry.version}.tgz`

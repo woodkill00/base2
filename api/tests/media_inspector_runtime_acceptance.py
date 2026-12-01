@@ -128,7 +128,7 @@ class TLS12MemoryBIOAcceptance(unittest.TestCase):
 class TLSVersionConstantAcceptance(unittest.TestCase):
     def runTest(self) -> None:
         # Ubuntu OpenSSL 3 uses the original distinct, version-specific methods.
-        self.assertLess(ssl._OPENSSL_API_VERSION, (4,))
+        self.assertLess(ssl.OPENSSL_VERSION_INFO, (4,))
         for name, supported in (('PROTOCOL_TLSv1', ssl.HAS_TLSv1),
                                 ('PROTOCOL_TLSv1_1', ssl.HAS_TLSv1_1),
                                 ('PROTOCOL_TLSv1_2', ssl.HAS_TLSv1_2)):

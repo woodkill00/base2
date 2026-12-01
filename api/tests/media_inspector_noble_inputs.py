@@ -9,7 +9,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-from urllib.request import urlopen
 
 HOSTS = {'noble': 'archive.ubuntu.com', 'noble-updates': 'archive.ubuntu.com',
          'noble-security': 'security.ubuntu.com'}
@@ -25,10 +24,26 @@ def sha(path: Path) -> str:
 
 
 def get(url: str, path: Path) -> None:
-    with urlopen(url, timeout=120) as response, path.open('wb') as f:
-        if not response.geturl().startswith('https://'):
-            raise ValueError('Archive transport downgraded')
-        shutil.copyfileobj(response, f)
+    try:
+        subprocess.run(['curl', '--fail', '--silent', '--show-error', '--location',
+                        '--proto', '=https', '--proto-redir', '=https', '--max-time', '120',
+                        '--retry', '2', '--output', str(path), url], check=True)
+    except subprocess.CalledProcessError as error:
+        path.unlink(missing_ok=True)
+        raise OSError(f'Ubuntu archive transfer failed: {url}') from error
+
+
+def get_package(suite: str, archive_path: str, destination: Path) -> None:
+    preferred = HOSTS[suite]
+    mirrors = [preferred, *sorted(set(HOSTS.values()) - {preferred})]
+    failures = []
+    for host in mirrors:
+        try:
+            get(f'https://{host}/ubuntu/{archive_path}', destination)
+            return
+        except OSError as error:
+            failures.append(str(error))
+    raise OSError('; '.join(failures))
 
 
 def stanzas(content: str) -> list[dict[str, str]]:
@@ -97,7 +112,7 @@ def prepare(lock: dict, output: Path) -> None:
         record = records.get((item['name'], item['version'], item['architecture']), {})
         if record.get('Filename') != item['archivePath'] or record.get('SHA256') != item['sha256']:
             raise ValueError(f'Exact package missing from signed Ubuntu index: {item["name"]}')
-        get('https://' + HOSTS[item['suite']] + '/ubuntu/' + item['archivePath'], output / (item['name'] + '.deb'))
+        get_package(item['suite'], item['archivePath'], output / (item['name'] + '.deb'))
         if sha(output / (item['name'] + '.deb')) != item['sha256']:
             raise ValueError(f'Invalid .deb content: {item["name"]}')
     (output / 'repository-evidence.json').write_text(json.dumps({
