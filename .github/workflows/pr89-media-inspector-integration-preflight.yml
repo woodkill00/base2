@@ -1,0 +1,49 @@
+# Local named-context preflight only. No registry upload, release, or production action.
+name: Base2 media inspector integration preflight
+on:
+  push:
+    branches: [build/pr89-media-inspector-integration]
+permissions:
+  contents: read
+jobs:
+  named-context:
+    if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/build/pr89-media-inspector-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Verify the local binary handoff without compiling
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$(mktemp -d "$RUNNER_TEMP/base2-named-context.XXXXXX")"
+          id=''
+          tag="base2-context-preflight:$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          cleanup() {
+            if [[ -n "$id" ]]; then docker rm "$id" >/dev/null 2>&1 || :; fi
+            docker image rm "$tag" >/dev/null 2>&1 || :
+            rm -rf -- "$d"
+          }
+          trap cleanup EXIT
+          mkdir "$d/payload" "$d/context"
+          printf '%s\n' 'base2 deterministic local context smoke v1' > "$d/payload/fixture"
+          chmod 0444 "$d/payload/fixture"
+          cat > "$d/context/Dockerfile" <<'EOF'
+          FROM scratch AS handoff
+          COPY --from=ffmpeg_payload /fixture /fixture
+          EOF
+          docker buildx version
+          docker buildx build --platform linux/amd64 --load --provenance=false --sbom=false \
+            --network none --progress plain --build-context "ffmpeg_payload=$d/payload" \
+            --tag "$tag" "$d/context"
+          image="$(docker image inspect --format '{{.Id}}' "$tag")"
+          [[ "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
+          test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")" = 'linux/amd64'
+          id="$(docker create --network none "$image" /fixture)"
+          test "$(docker inspect --format '{{.State.Status}}' "$id")" = 'created'
+          docker cp "$id:/fixture" "$d/copied"
+          test -f "$d/copied" && test ! -L "$d/copied"
+          cmp -- "$d/payload/fixture" "$d/copied"
+          sha="$(sha256sum "$d/copied" | cut -d ' ' -f 1)"
+          [[ "$sha" =~ ^[0-9a-f]{64}$ ]]
+          printf 'BASE2_NAMED_CONTEXT_OK %s %s\n' "$image" "$sha"
