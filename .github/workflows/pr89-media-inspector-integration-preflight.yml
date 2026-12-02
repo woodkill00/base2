@@ -375,7 +375,7 @@ jobs:
           matches[0].update(version='2.39.3-9ubuntu6.7',
                             archivePath='pool/main/u/util-linux/util-linux_2.39.3-9ubuntu6.7_amd64.deb',
                             sha256='87935e6e31f3619836c2976dfd3febf4c0f9a4a5b9c63a40adc77934f2ad5086')
-          lock_path.write_text(json.dumps(lock, indent=2) + '\\n')
+          lock_path.write_text(json.dumps(lock, indent=2) + chr(10))
           src = src.replace(old, new)
           start = src.index('RUN apt-get update', src.index(' AS python-native-builder'))
           end = src.index('\nCOPY --from=inspector-builder /tmp/python-source', start)
