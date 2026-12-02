@@ -125,6 +125,39 @@ def verify_passing_transcript(directory_fd: int, item: dict) -> None:
 # Error hints are one-way projections onto reviewed constants. Even output
 # from an untrusted test cannot place its strings into a public PR summary.
 ALLOWED_HINTS = {
+    'surface-drift-contract': (
+        (b'config:stale:shared/config/production-readiness-v1.json', b'', 'reviewed_workflow_policy_digest_drift'),
+        (b'"status": "failed"', b'config:stale:', 'tracked_config_digest_drift'),
+    ),
+    'operations-visual-contract': (
+        (b'test_committed_visual_evidence_matches_exact_sources_and_captures', b'VisualEvidenceError', 'reviewed_visual_source_binding'),
+        (b'test_all_captures_are_nonempty_pngs_with_bounded_dimensions', b'AssertionError', 'reviewed_capture_geometry'),
+    ),
+    'media-library-contract': (
+        (b'test_media_visual_review.py', b'AssertionError', 'media_review_assertion'),
+        (b'test_media_review_renewal.py', b'AssertionError', 'media_review_renewal_assertion'),
+    ),
+    'digitalocean-tests': (
+        (b'ERROR collecting', b'', 'test_collection_failed'),
+        (b'Coverage failure:', b'', 'coverage_floor'),
+        (b'digitalocean_coverage_partition_failed:', b'', 'test_partition_failed'),
+        (b'digitalocean_coverage_failed:exit_', b'', 'coverage_combine_or_report_failed'),
+    ),
+    'frontend-production-audit': (
+        (b'vulnerabilities', b'critical', 'audit_reports_critical'),
+        (b'vulnerabilities', b'high', 'audit_reports_high'),
+        (b'npm error', b'EAUDIT', 'audit_request_failed'),
+        (b'cross-spawn', b'', 'audit_mentions_cross_spawn'),
+        (b'react-router', b'', 'audit_mentions_react_router'),
+    ),
+    'feature-115-email-container-acceptance': (
+        *((f'RuntimeError: email_container_check_{state}_{phase}\n'.encode(), b'', f'email_{state}_{phase}')
+          for phase in ('first', 'restart', 'second', 'exhausted', 'expired', 'corrupt',
+                        'public-key', 'public-budget', 'hardlink-key', 'hardlink-budget')
+          for state in ('failed', 'timeout')),
+        (b'RuntimeError: email_container_receipt_invalid', b'', 'email_receipt_invalid'),
+        (b'email_container_cleanup_failed\n', b'', 'email_cleanup_failed'),
+    ),
     'env-tools': (
         (b'coverage for functions does not meet threshold', b'', 'root_function_coverage_below_floor'),
         (b'add-ssh-key.ps1 dry-run does not create files', b'failing tests:', 'root_powershell_test_failure'),
@@ -313,4 +346,3 @@ def main() -> int:
 
 if __name__ == '__main__':
     sys.exit(main())
-

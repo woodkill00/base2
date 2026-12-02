@@ -8,6 +8,20 @@ from project_receipt import ReceiptRejected, safe_check_hints
 
 
 class Hints(unittest.TestCase):
+    def test_email_phase_is_matched_without_quoting_context(self):
+        log = b"private text\nRuntimeError: email_container_check_failed_restart\n"
+        with TemporaryDirectory() as tmp:
+            p = Path(tmp, 'check.log')
+            p.write_bytes(log)
+            p.chmod(0o600)
+            fd = os.open(tmp, os.O_DIRECTORY)
+            try:
+                item = dict(id='feature-115-email-container-acceptance', artifact='check.log',
+                            artifactSize=len(log), artifactSha256=hashlib.sha256(log).hexdigest())
+                self.assertEqual(safe_check_hints(fd, item), ['email_failed_restart'])
+            finally:
+                os.close(fd)
+
     def test_only_fixed_label_leaves_the_private_log(self):
         log = b"secret=literal-do-not-publish\nModuleNotFoundError: No module named 'yaml'\n"
         with TemporaryDirectory() as tmp:
