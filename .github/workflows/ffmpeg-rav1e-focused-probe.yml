@@ -1,4 +1,4 @@
-name: Base2 pinned SVG patch-release runtime probe
+name: Base2 SVG static dependency preflight
 on:
   push:
     branches: [build/pr89-rav1e-probe]
@@ -12,13 +12,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        link_mode: [svg-only, svg-and-av1]
+        link_mode: [svg-only]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Test SVG by itself via FFmpeg and the native library
+      - name: Identify the exact native SVG link and package-config status
         shell: bash
         env:
           LINK_MODE: ${{ matrix.link_mode }}
@@ -40,6 +40,8 @@ jobs:
             "$idir" >"$trace" 2>&1 || code=$?
           awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_PHASE (packages|glib|harfbuzz|cairo|pango|librsvg|source|cargo|native|configure|ffmpeg|svg|av1) (started|complete)$/ {print $3,$4,$5}' "$trace" | tee "$odir/progress.txt"
           awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_CONFIGURE_DIAGNOSTIC (librsvg_pkg_config|rav1e_pkg_config|unclassified)$/ {print $3,$4}' "$trace" | tee -a "$odir/progress.txt"
+          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_SVG_PREFLIGHT (pc_exists|pc_static|native_compile|native_run) -?[0-9]{1,3}$/ {print $3,$4,$5}
+               /^#[0-9]{1,3} [0-9.]+ BASE2_SVG_LINK_DETAIL (configuration|native|pkgconfig) (missing_library|missing_package|duplicate_symbol|undefined_reference|header_error|unclassified) (other|gcc_s|gcc_eh|gcc|unwind|xml2|gobject-2.0|gmodule-2.0|cairo|z|intl|iconv|gomp|dav1d|ffi|stdc\+\+|librsvg-2.0)$/ {print $3,$4,$5,$6}' "$trace" | tee -a "$odir/progress.txt"
           printf '{"buildExitCode":%s}\n' "$code" | tee "$odir/build-outcome.json"
           (( code == 0 )) || exit "$code"
           python3 - "$odir/result.json" "$LINK_MODE" <<'PY'

@@ -30,11 +30,57 @@ if [ "$LINK_MODE" = svg-and-av1 ]; then
   phase cargo complete
 fi
 phase native started
+pc_exists=0
+pc_static=0
+pkg-config --exists librsvg-2.0 || pc_exists=$?
+pkg-config --static --cflags --libs librsvg-2.0 cairo > /tmp/svg-pc-flags.private 2> /tmp/svg-pc.private || pc_static=$?
+printf 'BASE2_SVG_PREFLIGHT pc_exists %s\nBASE2_SVG_PREFLIGHT pc_static %s\n' "$pc_exists" "$pc_static"
 native_status=0
 cc -O2 -fPIE -fstack-protector-all -static-pie -Wl,-z,now,-z,relro,-z,stack-size=2097152 \
- /work/svg-smoke.c -o /tmp/native-svg $(pkg-config --static --cflags --libs librsvg-2.0 cairo) \
+ /work/svg-smoke.c -o /tmp/native-svg $(cat /tmp/svg-pc-flags.private) \
  > /tmp/native-svg-compile.private 2>&1 || native_status=$?
 export native_status
+printf 'BASE2_SVG_PREFLIGHT native_compile %s\n' "$native_status"
+printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>' > /tmp/native-preflight.svg
+if [ "$native_status" -eq 0 ]; then
+  smoke_status=0
+  timeout 30s /tmp/native-svg /tmp/native-preflight.svg > /tmp/native-svg-run.private 2>&1 || smoke_status=$?
+  printf 'BASE2_SVG_PREFLIGHT native_run %s\n' "$smoke_status"
+fi
+report_links() {
+  python3 - "$@" <<'PY'
+from pathlib import Path
+import re,sys
+approved={"gcc_s","gcc_eh","gcc","unwind","xml2","gobject-2.0","gmodule-2.0","cairo","z","intl","iconv","gomp","dav1d","ffi","stdc++","librsvg-2.0"}
+scope=sys.argv[1]
+assert scope in {"configuration","native","pkgconfig"}
+reports=set()
+for f in sys.argv[2:]:
+ p=Path(f)
+ if not p.is_file():
+  continue
+ with p.open("rb") as inner:
+  inner.seek(max(0,p.stat().st_size-200000))
+  text=inner.read(200000).decode("utf-8","replace")
+ if p.name=="config.log":
+  markers=list(re.finditer(r"(?mi)^(?:require_pkg_config|check_pkg_config|test_pkg_config) +(?:librsvg|librsvg-2\.0)\b.*$",text))
+  if not markers:
+   continue
+  text=text[markers[-1].start():]
+ for l in text.splitlines():
+  m=re.search(r"cannot find -l([-+\w.]+)",l)
+  n=re.search(r"Package '?([-+\w.]+)'?.*not found",l)
+  if m: reports.add(("missing_library", m[1] if m[1] in approved else "other"))
+  elif n: reports.add(("missing_package", n[1] if n[1] in approved else "other"))
+  elif "multiple definition of" in l: reports.add(("duplicate_symbol","other"))
+  elif "undefined reference to" in l: reports.add(("undefined_reference","other"))
+  elif "fatal error:" in l and "No such file" in l: reports.add(("header_error","other"))
+for summary in sorted(reports)[:14] or [("unclassified","other")]:
+ print("BASE2_SVG_LINK_DETAIL",scope,*summary)
+PY
+}
+if [ "$pc_static" -ne 0 ]; then report_links pkgconfig /tmp/svg-pc.private; fi
+if [ "$native_status" -ne 0 ]; then report_links native /tmp/native-svg-compile.private; fi
 phase native complete
 phase configure started
 tar -xf ffmpeg.tar.xz
@@ -50,6 +96,7 @@ if [ "$LINK_MODE" = svg-and-av1 ]; then set -- "$@" --enable-librav1e --enable-e
  --disable-ffplay \
  --enable-indev=lavfi --enable-decoder=wrapped_avframe --enable-muxer=ivf \
  --enable-filter=testsrc2,format,null --enable-protocol=file "$@" > /tmp/base2-probe-configure.txt 2>&1 || {
+  report_links configuration /tmp/base2-probe-configure.txt ffbuild/config.log
   if grep -Fq 'ERROR: librsvg-2.0 not found using pkg-config' /tmp/base2-probe-configure.txt; then
     echo BASE2_RAV1E_CONFIGURE_DIAGNOSTIC librsvg_pkg_config
   elif grep -Fq 'ERROR: rav1e' /tmp/base2-probe-configure.txt; then
