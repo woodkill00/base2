@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "status": "accepted",
   "sources": {
-    "react-app/package-lock.json": "3b90b94b1c07a8a321db5c93550add8c849eeae909b9540e710247d0ed04d371",
+    "react-app/package-lock.json": "2364f48f1a39419a34df9c83ee2cd1bd80ec125741361bf5539152da08243575",
     "react-app/postcss.config.js": "b55bcf7b3c18139e4c6d35eaa3501057b55f4ef3d56ce621b7709fb4efb1287e",
     "react-app/tailwind.config.js": "06e98c91c73a4ac9c8fcfac5c085837f6a88e4095dfa2b1861e206dc9e2daab8",
     "react-app/src/pages/OperationsCenter.jsx": "d3918f1ad18b8e6183eb32973cf16390a196adb8dbe9b2428582f62cc3720504",
@@ -41,143 +41,248 @@
   "screenshots": {
     "operations-center-cancel-confirmation-chromium-desktop-linux.png": {
       "sha256": "1325d1e08bc97fb996fcb8cba4210b4084b4ee2e5d1764692dfb46c08c3db50b",
-      "pixels": [1440, 3040]
+      "pixels": [
+        1440,
+        3040
+      ]
     },
     "operations-center-chromium-400-zoom-chromium-400-zoom-linux.png": {
       "sha256": "6e1b815ffe2b93971339240c6a6a2cf774841fbe83bdd46a80184898fc3e6942",
-      "pixels": [320, 4005]
+      "pixels": [
+        320,
+        4005
+      ]
     },
     "operations-center-chromium-compact-chromium-compact-linux.png": {
       "sha256": "1907582b2709f28198d91e111eab82580202b17803192406b961524bb95b05c7",
-      "pixels": [320, 4005]
+      "pixels": [
+        320,
+        4005
+      ]
     },
     "operations-center-chromium-desktop-chromium-desktop-linux.png": {
       "sha256": "7171b2cc03efee2906963f072245f4278ad1d8dbd4b1ad68d38621be9e7289d5",
-      "pixels": [1440, 2950]
+      "pixels": [
+        1440,
+        2950
+      ]
     },
     "operations-center-chromium-german-chromium-german-linux.png": {
       "sha256": "8baca809c8fc24f5ec50a0009530baedaa5fe7f31104283287dbcb078f8501f0",
-      "pixels": [1280, 2987]
+      "pixels": [
+        1280,
+        2987
+      ]
     },
     "operations-center-chromium-high-contrast-chromium-high-contrast-linux.png": {
       "sha256": "e7bf415494ea5411276be0a4b532f27c3567c7d69ac11173112b7d640817eafe",
-      "pixels": [1280, 2949]
+      "pixels": [
+        1280,
+        2949
+      ]
     },
     "operations-center-chromium-landscape-touch-chromium-landscape-touch-linux.png": {
       "sha256": "50bbd336227643bb90112b527340bbd0a188465bb76abb15f38c32ed10296389",
-      "pixels": [844, 3618]
+      "pixels": [
+        844,
+        3618
+      ]
     },
     "operations-center-chromium-large-text-chromium-large-text-linux.png": {
       "sha256": "eeded87bd5855d0714b39ceee2deb7aa5a417b03c0dc7f06f3a0246424335212",
-      "pixels": [1280, 5813]
+      "pixels": [
+        1280,
+        5813
+      ]
     },
     "operations-center-chromium-light-chromium-light-linux.png": {
       "sha256": "ef61d67b2780a6255dfe40cdb745a457205d180e7eb8d951ef950b6fd741f81d",
-      "pixels": [1280, 2949]
+      "pixels": [
+        1280,
+        2949
+      ]
     },
     "operations-center-chromium-reduced-motion-chromium-reduced-motion-linux.png": {
       "sha256": "953059595ab6f82214a71ba3fff4f61753362d43faf8003d390d234eab50ea1f",
-      "pixels": [1280, 2949]
+      "pixels": [
+        1280,
+        2949
+      ]
     },
     "operations-center-chromium-rtl-chromium-rtl-linux.png": {
       "sha256": "6d956dbc372443c8117b7af2091181e8fc17110c7bcaad0d8109bdccca1f24d1",
-      "pixels": [1280, 2896]
+      "pixels": [
+        1280,
+        2896
+      ]
     },
     "operations-center-chromium-tablet-chromium-tablet-linux.png": {
       "sha256": "5a789f501af5626cf1edf97b3f9a2885a080bca4594220df934ae964c28b383e",
-      "pixels": [1024, 3116]
+      "pixels": [
+        1024,
+        3116
+      ]
     },
     "operations-center-chromium-ultrawide-chromium-ultrawide-linux.png": {
       "sha256": "e6d7066303670c73c573330da3185c72b53123036e40f4cd6935208fee7fdc2f",
-      "pixels": [2560, 2916]
+      "pixels": [
+        2560,
+        2916
+      ]
     },
     "operations-center-empty-chromium-compact-linux.png": {
       "sha256": "05afd268630b390fd49e461a6bf13dc897bb9f44ee46795f2208f0aa6583949c",
-      "pixels": [320, 2890]
+      "pixels": [
+        320,
+        2890
+      ]
     },
     "operations-center-empty-chromium-desktop-linux.png": {
       "sha256": "f317be4c5f1268f70857c8dffce78999d4f64930ba29c870c6713baa98f8749d",
-      "pixels": [1440, 2255]
+      "pixels": [
+        1440,
+        2255
+      ]
     },
     "operations-center-empty-firefox-desktop-linux.png": {
       "sha256": "4c78c9d3387a5712fb94a8b313259afdeef01cc2d47bb7b1c73d1bfb3186c98e",
-      "pixels": [1440, 2255]
+      "pixels": [
+        1440,
+        2255
+      ]
     },
     "operations-center-empty-webkit-desktop-linux.png": {
       "sha256": "745a6b367e5132042b67f60e00a24fa3b200c439a1befb0aa0d1d2f093d71807",
-      "pixels": [1430, 2240]
+      "pixels": [
+        1430,
+        2240
+      ]
     },
     "operations-center-error-chromium-compact-linux.png": {
       "sha256": "81ff6f71c8f4c243e22120580070ef0b00fe29baf0c0a73610e855ddc407c6ac",
-      "pixels": [320, 2269]
+      "pixels": [
+        320,
+        2269
+      ]
     },
     "operations-center-error-chromium-desktop-linux.png": {
       "sha256": "45dcf6daa4c006a44b60dc87480d88c298d967d3e8e2b07ff8c05917c25ae960",
-      "pixels": [1440, 2088]
+      "pixels": [
+        1440,
+        2088
+      ]
     },
     "operations-center-error-firefox-desktop-linux.png": {
       "sha256": "bd7bf9433f80f19045fcd17299d83c1215556d0db35877392e79234b12ecb685",
-      "pixels": [1440, 2089]
+      "pixels": [
+        1440,
+        2089
+      ]
     },
     "operations-center-error-webkit-desktop-linux.png": {
       "sha256": "d113391f6f87b41a10723cc53be63273fca915121f90f68a9a4fb55f8db88051",
-      "pixels": [1430, 2076]
+      "pixels": [
+        1430,
+        2076
+      ]
     },
     "operations-center-firefox-desktop-firefox-desktop-linux.png": {
       "sha256": "a094ae700e522cda919684a716238dc95496a9bb0cd610dcf8d9cf9e2535a043",
-      "pixels": [1440, 2950]
+      "pixels": [
+        1440,
+        2950
+      ]
     },
     "operations-center-partial-chromium-compact-linux.png": {
       "sha256": "5be4b1662b63e3e46653609ff711a2636b7021fa5b83ce1ffe98361ee1b38531",
-      "pixels": [320, 4164]
+      "pixels": [
+        320,
+        4164
+      ]
     },
     "operations-center-partial-chromium-desktop-linux.png": {
       "sha256": "0228ba9ab17d774af6a3fa4796274190887ab15047aa9e376df9d7d65e04cbc8",
-      "pixels": [1440, 3137]
+      "pixels": [
+        1440,
+        3137
+      ]
     },
     "operations-center-partial-firefox-desktop-linux.png": {
       "sha256": "74c254bfe1ac1e3ef3c5c9e655965db0aa33ce849ddeb54ce9947c6a1b241ca0",
-      "pixels": [1440, 3138]
+      "pixels": [
+        1440,
+        3138
+      ]
     },
     "operations-center-partial-webkit-desktop-linux.png": {
       "sha256": "ddd87bc1b577c6d12932fd13c2fb0c9c9dd62a243f1b1eab66ba83d8295d6385",
-      "pixels": [1430, 3112]
+      "pixels": [
+        1430,
+        3112
+      ]
     },
     "operations-center-read-only-chromium-compact-linux.png": {
       "sha256": "1ffe6605af04070faa7224ded72b4290b518623ceae06b87a21435e700a9110b",
-      "pixels": [320, 3787]
+      "pixels": [
+        320,
+        3787
+      ]
     },
     "operations-center-read-only-chromium-desktop-linux.png": {
       "sha256": "d7e6412f2a9ea106e5b90dc0f9e5432cd859cc3df269f12e45c0476abe465e2e",
-      "pixels": [1440, 2890]
+      "pixels": [
+        1440,
+        2890
+      ]
     },
     "operations-center-read-only-firefox-desktop-linux.png": {
       "sha256": "349733628a5bb172bbc1fb89f212692aeb44a3018d6952ddb915d004912b727b",
-      "pixels": [1440, 2890]
+      "pixels": [
+        1440,
+        2890
+      ]
     },
     "operations-center-read-only-webkit-desktop-linux.png": {
       "sha256": "fbfd55961d274beedf660de9f3e5e40289043f2b5d99e40fe502867e70990d1d",
-      "pixels": [1430, 2866]
+      "pixels": [
+        1430,
+        2866
+      ]
     },
     "operations-center-reauth-chromium-compact-linux.png": {
       "sha256": "ad3bfe59ca79de001291d61d9120e267fe09d51e514048fb86443e1122603261",
-      "pixels": [320, 4164]
+      "pixels": [
+        320,
+        4164
+      ]
     },
     "operations-center-reauth-chromium-desktop-linux.png": {
       "sha256": "4092d751bd0e40b83b1728aae8c08fce0d2a3bf101004da06b9959db29b88219",
-      "pixels": [1440, 3137]
+      "pixels": [
+        1440,
+        3137
+      ]
     },
     "operations-center-reauth-firefox-desktop-linux.png": {
       "sha256": "e80e19b0b79281d4a416459f871c98b1de3c0e601cbd485d049a3ecbab9a4ab9",
-      "pixels": [1440, 3138]
+      "pixels": [
+        1440,
+        3138
+      ]
     },
     "operations-center-reauth-webkit-desktop-linux.png": {
       "sha256": "592be231f7c4cebf64a99b696a5399a711ef8f916e98835a59ccda111c20927d",
-      "pixels": [1430, 3112]
+      "pixels": [
+        1430,
+        3112
+      ]
     },
     "operations-center-webkit-desktop-webkit-desktop-linux.png": {
       "sha256": "a0464fe78f5b306d5729abf61f501166a3b0919fb45a420e71889619db6f7fb9",
-      "pixels": [1430, 2925]
+      "pixels": [
+        1430,
+        2925
+      ]
     }
   },
   "runnerReceipt": {
