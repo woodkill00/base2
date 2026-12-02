@@ -367,7 +367,24 @@ jobs:
           old = 'FROM --platform=linux/amd64 mwader/static-ffmpeg@sha256:54e55b0cb8f672870fc38ceb2e6c411855cb3b39c505f5f3b2505ee01ed5f2b7 AS ffmpeg-runtime'
           new = 'FROM scratch AS ffmpeg-runtime\nCOPY --from=ffmpeg_payload /ffmpeg /ffmpeg\nCOPY --from=ffmpeg_payload /ffprobe /ffprobe'
           assert src.count(old) == 1
-          (d / 'Dockerfile').write_text(src.replace(old, new))
+          src = src.replace(old, new)
+          start = src.index('RUN apt-get update', src.index(' AS python-native-builder'))
+          end = src.index('\nCOPY --from=inspector-builder /tmp/python-source', start)
+          run = src[start:end]
+          pairs = [
+              ('RUN apt-get update', 'apt-index'),
+              ('apt-get install --no-install-recommends -y ca-certificates', 'apt-build-tools'),
+              ('python3 /build/media_inspector_noble_inputs.py prepare', 'locked-package-prepare'),
+              ('apt-get install --no-install-recommends -y \\', 'locked-package-install'),
+              ('python3 /build/media_inspector_noble_inputs.py verify-builder', 'locked-package-verify'),
+          ]
+          assert run.startswith(pairs[0][0])
+          trap = """trap 'rc=$?; if [ "$rc" -ne 0 ]; then printf "BASE2_NOBLE_FAILED %s %s\\n" "$phase" "$rc"; fi' EXIT"""
+          run = run.replace(pairs[0][0], 'RUN ' + trap + '; phase=apt-index; apt-get update', 1)
+          for command, phase in pairs[1:]:
+              assert run.count(command) == 1
+              run = run.replace(command, 'phase=' + phase + ' && ' + command, 1)
+          (d / 'Dockerfile').write_text(src[:start] + run + src[end:])
           PY
           printf '%s\n' 'BASE2_PREFLIGHT production started'
           code=0
@@ -407,6 +424,34 @@ jobs:
               'network-or-fetch': r'^#\d+ .*?(?:Could not resolve|Failed to fetch|Connection timed out|curl: \()',
               'disk-exhausted': r'^#\d+ .*?no space left on device',
           }
+          import json
+          lock = json.loads(Path('api/media-inspector-runtime.lock.json').read_text())
+          packages = {item['name'] for item in lock['debs']}
+          for phase, code in re.findall(r'^#\d+ [0-9.]+ BASE2_NOBLE_FAILED (apt-index|apt-build-tools|locked-package-prepare|locked-package-install|locked-package-verify) (\d+)$', log, re.M):
+              print('BASE2_PREFLIGHT phase', phase, code)
+          package_failures = (
+              ('locked-index-record', 'Exact package missing from signed Ubuntu index'),
+              ('invalid-deb', r'Invalid \.deb content'),
+              ('installed-version', 'Builder native version mismatch'),
+          )
+          for label, label_match in package_failures:
+              for name in re.findall(r'^#\d+ [0-9.]+ ValueError: '+label_match+r': ([a-z0-9+.-]+)$', log, re.M):
+                  if name in packages:
+                      print('BASE2_PREFLIGHT package', label, name)
+          for suite in ('noble', 'noble-updates', 'noble-security'):
+              for label, label_match in (
+                  ('archive-key', 'Unexpected archive signing key'),
+                  ('archive-suite', 'Wrong Ubuntu suite for'),
+                  ('archive-index', 'Missing signed archive index'),
+                  ('archive-index-binding', 'Archive index content failed signature binding'),
+                  ('archive-by-hash', 'Archive has no immutable index path'),
+              ):
+                  if re.search(r'^#\d+ [0-9.]+ ValueError: '+label_match+r' '+re.escape(suite)+r'$', log, re.M):
+                      print('BASE2_PREFLIGHT suite', label, suite)
+          for code in sorted(set(re.findall(r'^#\d+ [0-9.]+ curl: \(([0-9]{1,3})\)', log, re.M))):
+              print('BASE2_PREFLIGHT curl_exit', code)
+          if re.search(r'^#\d+ [0-9.]+ E: (?:Unable to correct problems|Unmet dependencies|Error, pkgProblemResolver)', log, re.M):
+              print('BASE2_PREFLIGHT diagnostic apt-dependency-resolution')
           hits = [name for name, pattern in hints.items() if re.search(pattern, log, re.M|re.I)]
           for name in hits or ['unclassified']:
               print('BASE2_PREFLIGHT diagnostic', name)
