@@ -52,8 +52,8 @@ ARG WGET_OPTS="--retry-on-host-error --retry-on-http-error=429,500,502,503"
 ARG TAR_OPTS="--no-same-owner --extract --file"
 WORKDIR /work
 COPY check-cargo-lock.py /work/check-cargo-lock.py
-ARG LINK_MODE=single-rust-archive
-RUN case "$LINK_MODE" in single-rust-archive) ;; *) exit 2;; esac
+ARG LINK_MODE=svg-only
+RUN case "$LINK_MODE" in svg-only) ;; *) exit 2;; esac
 # own build as alpine glib links with libmount etc
 # bump: glib /GLIB_VERSION=([\d.]+)/ https://gitlab.gnome.org/GNOME/glib.git|^2
 # bump: glib after ./hashupdate Dockerfile GLIB $LATEST
@@ -157,7 +157,7 @@ RUN echo BASE2_RAV1E_PHASE librsvg started && \
   ninja -j4 -vC build install && cmp Cargo.lock /tmp/librsvg.lock && \
   echo BASE2_RAV1E_PHASE librsvg complete
 
-COPY probe.sh combine.py Cargo.lock.combined /work/
-RUN mkdir -p /work/export && (status=0; sh /work/probe.sh || status=$?; printf '{"probeExitCode":%s}\n' "$status" > /work/export/probe-outcome.json)
+COPY probe.sh svg-smoke.c /work/
+RUN sh /work/probe.sh
 FROM scratch
-COPY --from=probe /work/export/ /
+COPY --from=probe /work/result.json /
