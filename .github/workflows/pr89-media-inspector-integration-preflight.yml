@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   verify:
-    if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/build/pr89-media-inspector-integration'
+    if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/build/pr89-media-inspector-integration' && !contains(github.event.head_commit.message, '[inspector-preflight]')
     runs-on: ubuntu-24.04
     timeout-minutes: 200
     steps:
@@ -337,3 +337,79 @@ jobs:
             ${{ runner.temp }}/base2-ffmpeg-receipts/versions.json
           if-no-files-found: warn
           retention-days: 3
+
+  prerequisite-preflight:
+    if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/build/pr89-media-inspector-integration' && contains(github.event.head_commit.message, '[inspector-preflight]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - name: Check out the exact inspector source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: f96227f78fffde6767da0827f2b025e325b90353
+          persist-credentials: false
+      - name: Identify the failed build step without recompiling or running the image
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = f96227f78fffde6767da0827f2b025e325b90353
+          test "$(git hash-object api/Dockerfile.media-inspector)" = de379d548f491192a73c4f03cc724b3516b4faa7
+          d="$(mktemp -d "$RUNNER_TEMP/base2-inspector-preflight.XXXXXX")"
+          trap 'rm -rf -- "$d"' EXIT
+          mkdir "$d/payload"
+          for n in ffmpeg ffprobe; do printf '%s\n' DIAGNOSTIC-NOT-EXECUTABLE > "$d/payload/$n"; done
+          python3 - "$d" <<'PY'
+          import sys
+          from pathlib import Path
+          d = Path(sys.argv[1])
+          src = Path('api/Dockerfile.media-inspector').read_text()
+          old = 'FROM --platform=linux/amd64 mwader/static-ffmpeg@sha256:54e55b0cb8f672870fc38ceb2e6c411855cb3b39c505f5f3b2505ee01ed5f2b7 AS ffmpeg-runtime'
+          new = 'FROM scratch AS ffmpeg-runtime\nCOPY --from=ffmpeg_payload /ffmpeg /ffmpeg\nCOPY --from=ffmpeg_payload /ffprobe /ffprobe'
+          assert src.count(old) == 1
+          (d / 'Dockerfile').write_text(src.replace(old, new))
+          PY
+          printf '%s\n' 'BASE2_PREFLIGHT production started'
+          code=0
+          timeout --signal=TERM --kill-after=20s 18m docker buildx build --platform linux/amd64 \
+            --output type=cacheonly --provenance=false --sbom=false --progress plain \
+            --build-context "ffmpeg_payload=$d/payload" --file "$d/Dockerfile" \
+            --target media-inspector-production api >"$d/build.private" 2>&1 || code=$?
+          printf 'BASE2_PREFLIGHT production exited %s\n' "$code"
+          if (( code != 0 )); then
+            python3 - "$d/build.private" <<'PY'
+          import re, sys
+          from pathlib import Path
+          log = Path(sys.argv[1]).read_text(errors='replace')
+          for match in re.finditer(r'^#(\d+) ERROR: (.*)$', log, re.M):
+              node, reason = match.groups()
+              stages = re.findall(r'^#' + node + r' \[([a-z0-9-]+) ([0-9]+/[0-9]+)\]', log, re.M)
+              for stage, step in stages[:1]:
+                  if stage in {'inspector-builder','python-native-builder','definition-verifier','ffmpeg-runtime','media-inspector-production','clamav-definitions'}:
+                      print('BASE2_PREFLIGHT vertex', node, stage, step)
+              process = re.search(r'exit code: (\d+)', reason)
+              if process:
+                  print('BASE2_PREFLIGHT command_exit', process[1])
+          hints = {
+              'apt-invalid-signature': r'^#\d+ .*?(?:At least one invalid signature|signatures? (?:could not|couldn.t) be verified)',
+              'apt-missing-public-key': r'^#\d+ .*?NO_PUBKEY\b',
+              'apt-expired-signature': r'^#\d+ .*?EXPKEYSIG\b',
+              'apt-unsigned-repository': r'^#\d+ .*?repository .* is not signed',
+              'apt-expired-release': r'^#\d+ .*?Release file .* is expired',
+              'python-source-checksum': r'^#\d+ .*?/tmp/python\.tar\.xz: FAILED',
+              'clamav-package-checksum': r'^#\d+ .*?/tmp/clamav\.deb: FAILED',
+              'clamav-definition-checksum': r'^#\d+ .*?/(?:main|daily|bytecode)\.cvd: FAILED',
+              'checksum-mismatch': r'^#\d+ .*?computed checksum did NOT match',
+              'gpgv-invalid-signature': r'^#\d+ .*?gpgv: BAD signature',
+              'gpgv-missing-public-key': r'^#\d+ .*?gpgv: Can.t check signature: No public key',
+              'hash-sum-mismatch': r'^#\d+ .*?Hash Sum mismatch',
+              'dependency-missing': r'^#\d+ .*?(?:Unable to locate package|has no installation candidate|No matching distribution found)',
+              'network-or-fetch': r'^#\d+ .*?(?:Could not resolve|Failed to fetch|Connection timed out|curl: \()',
+              'disk-exhausted': r'^#\d+ .*?no space left on device',
+          }
+          hits = [name for name, pattern in hints.items() if re.search(pattern, log, re.M|re.I)]
+          for name in hits or ['unclassified']:
+              print('BASE2_PREFLIGHT diagnostic', name)
+          PY
+          fi
+          exit "$code"
