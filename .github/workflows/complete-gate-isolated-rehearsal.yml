@@ -32,18 +32,18 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C pilot-definition rev-parse HEAD)" = "$GITHUB_SHA"
-          git -C pilot-definition merge-base --is-ancestor 9ee96da4c6f280085d0878a563c094f981351077 "$GITHUB_SHA"
+          git -C pilot-definition merge-base --is-ancestor 67999521c21650d1bf3c0b5721dfded8ec726bde "$GITHUB_SHA"
       - name: Exact committed repair candidate under test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 7f5a87d4ffc666b856c976adea05d27fc7a6aba9
+          ref: 2209520e274d4696ee05828a5c407cfc4012b775
           fetch-depth: 0
           persist-credentials: false
           path: candidate
       - name: Immutable independently reviewed tool commit
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 9ee96da4c6f280085d0878a563c094f981351077
+          ref: 67999521c21650d1bf3c0b5721dfded8ec726bde
           persist-credentials: false
           path: gate-control
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -56,9 +56,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = "7f5a87d4ffc666b856c976adea05d27fc7a6aba9"
-          test "$(git -C candidate rev-parse HEAD^)" = "67b0b2d53478feb5b7f62b034025de9e1e258f4d"
-          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = "cc37663ca342b62b014d9ed9d9c3e1d2f384a407"
+          test "$(git -C candidate rev-parse HEAD)" = "2209520e274d4696ee05828a5c407cfc4012b775"
+          test "$(git -C candidate rev-parse HEAD^)" = "8dd0c7b70643bdcc56127abb9a998ed6804c248a"
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = "9b3e29df2898d6560038a81dd018d1b5bdcfd504"
+          git -C candidate merge-base --is-ancestor 66db8bcd92b349e259a505674655146ab351115f HEAD
           (cd gate-control/prototype && python3 -m unittest test_diagnostics test_hints)
       - name: Prepare the host font under review
         shell: bash
@@ -71,7 +72,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          readonly tested=7f5a87d4ffc666b856c976adea05d27fc7a6aba9
+          readonly tested=2209520e274d4696ee05828a5c407cfc4012b775
           printf 'Exceptionally isolated rehearsal, not a required branch or release check.\nTested repair SHA: %s\n' \
             "$tested" >> "$GITHUB_STEP_SUMMARY"
           gate-control/prototype/hosted_gate.sh --full "$GITHUB_WORKSPACE/candidate" "$tested" | tee -a "$GITHUB_STEP_SUMMARY"
