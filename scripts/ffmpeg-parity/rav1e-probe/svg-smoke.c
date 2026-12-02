@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <cairo.h>
+#include <gio/gio.h>
 #include <librsvg/rsvg.h>
 
 /* Only fixed labels go to stdout; the CI runner filters them again. */
@@ -12,6 +13,35 @@ static void mark(const char *stage) {
 
 int main(int argc, char **argv) {
     if (argc != 2) return 2;
+    if (strcmp(argv[1], "--gio-only") == 0) {
+        const char bytes[] = "base2";
+        char observed[sizeof bytes] = {0};
+        mark("gio_create_started");
+        GInputStream *stream = g_memory_input_stream_new_from_data(bytes, sizeof bytes, NULL);
+        if (!stream) return 6;
+        mark("gio_create_finished");
+        mark("gio_read_started");
+        gssize count = g_input_stream_read(stream, observed, sizeof observed, NULL, NULL);
+        mark("gio_read_finished");
+        g_object_unref(stream);
+        return count == (gssize)sizeof bytes && memcmp(bytes, observed, sizeof bytes) == 0 ? 0 : 7;
+    }
+    if (strcmp(argv[1], "--rsvg-type-only") == 0) {
+        mark("rsvg_type_started");
+        GType type = rsvg_handle_get_type();
+        mark("rsvg_type_finished");
+        return type != G_TYPE_INVALID ? 0 : 8;
+    }
+    if (strcmp(argv[1], "--rsvg-empty-only") == 0) {
+        mark("rsvg_empty_started");
+        RsvgHandle *empty = rsvg_handle_new();
+        if (!empty) return 9;
+        mark("rsvg_empty_finished");
+        mark("rsvg_empty_cleanup_started");
+        g_object_unref(empty);
+        mark("rsvg_empty_cleanup_finished");
+        return 0;
+    }
     if (strcmp(argv[1], "--cairo-only") == 0) {
         mark("cairo_only_started");
         cairo_surface_t *surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 32, 32);
