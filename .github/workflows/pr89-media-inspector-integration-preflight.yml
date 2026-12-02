@@ -366,6 +366,13 @@ jobs:
           src = Path('api/Dockerfile.media-inspector').read_text()
           old = 'FROM --platform=linux/amd64 mwader/static-ffmpeg@sha256:54e55b0cb8f672870fc38ceb2e6c411855cb3b39c505f5f3b2505ee01ed5f2b7 AS ffmpeg-runtime'
           new = 'FROM scratch AS ffmpeg-runtime\nCOPY --from=ffmpeg_payload /ffmpeg /ffmpeg\nCOPY --from=ffmpeg_payload /ffprobe /ffprobe'
+          helper = Path('api/tests/media_inspector_noble_inputs.py')
+          source = helper.read_text()
+          pin_anchor = "    metadata = {suite: signed_records(suite, output) for suite in HOSTS}"
+          persist = "        prepare(lock, args.inputs)"
+          assert source.count(pin_anchor) == source.count(persist) == 1
+          source = source.replace(pin_anchor, pin_anchor + "\n    openssl = [i for i in packages if i['name'] in {'libssl3t64', 'libssl-dev'}]\n    assert len(openssl) == 2 and all(i['architecture'] == 'amd64' for i in openssl)\n    assert len({i['version'] for i in openssl}) == 1\n    original = openssl[0]['version']\n    names = ('libssl3t64', 'libssl-dev')\n    resolved = {}\n    for suite in ('noble-security', 'noble-updates'):\n        records, evidence = metadata[suite]\n        for (name, version, arch), record in records.items():\n            if name not in names or arch != 'amd64':\n                continue\n            if not re.fullmatch(r'[a-zA-Z0-9.+:~%-]+', version):\n                continue\n            if not re.fullmatch(r'pool/main/o/openssl/(?:libssl3t64|libssl-dev)_[a-zA-Z0-9.+:~%_-]+_amd64\\.deb', record.get('Filename', '')):\n                continue\n            if not re.fullmatch(r'[a-f0-9]{64}', record.get('SHA256', '')):\n                continue\n            resolved.setdefault(version, {}).setdefault(name, (suite, record, evidence))\n    installed = subprocess.check_output(['dpkg-query','-W','-f=${Version}','libssl3t64'], text=True)\n    assert re.fullmatch(r'[a-zA-Z0-9.+:~%-]+', installed)\n    print('BASE2_SSL_INDEX installed', installed, flush=True)\n    viable = [v for v, rows in resolved.items() if set(rows) == set(names)\n              and subprocess.run(['dpkg','--compare-versions',v,'gt',original]).returncode == 0\n              and subprocess.run(['dpkg','--compare-versions',v,'ge',installed]).returncode == 0]\n    if not viable:\n        print('BASE2_SSL_INDEX no-compatible-signed-pair', flush=True)\n        raise ValueError('No newer signed OpenSSL pair matching installed runtime')\n    picked = viable[0]\n    for v in viable[1:]:\n        if subprocess.run(['dpkg','--compare-versions',v,'gt',picked]).returncode == 0:\n            picked = v\n    for item in openssl:\n        name = item['name']\n        suite, record, evidence = resolved[picked][name]\n        item.update(suite=suite, version=picked, archivePath=record['Filename'], sha256=record['SHA256'])\n        dest = output / f'{name}.deb'\n        get_package(suite, record['Filename'], dest)\n        if sha(dest) != record['SHA256']:\n            raise ValueError(f'Invalid .deb content: {name}')\n        control = stanzas(subprocess.check_output(['dpkg-deb','-f',str(dest)],text=True))[0]\n        if (control.get('Package'),control.get('Version'),control.get('Architecture')) != (name,picked,'amd64'):\n            raise ValueError(f'Native package control mismatch: {name}')\n        print('BASE2_SSL_INDEX authenticated', name, suite, picked, record['Filename'], record['SHA256'], evidence['packageIndexSha256'], flush=True)\n    check(lock)\n")
+          helper.write_text(source.replace(persist, persist + chr(10) + "        args.lock.write_text(json.dumps(lock, sort_keys=True) + chr(10))"))
           assert src.count(old) == 1
           import json
           lock_path = Path('api/media-inspector-runtime.lock.json')
@@ -402,7 +409,7 @@ jobs:
             --build-context "ffmpeg_payload=$d/payload" --file "$d/Dockerfile" \
             --target media-inspector-production api >"$d/build.private" 2>&1 || code=$?
           printf 'BASE2_PREFLIGHT production exited %s\n' "$code"
-          if (( code != 0 )); then
+          if test -s "$d/build.private"; then
             python3 - "$d/build.private" <<'PY'
           import re, sys
           from pathlib import Path
@@ -433,6 +440,10 @@ jobs:
               'network-or-fetch': r'^#\d+ .*?(?:Could not resolve|Failed to fetch|Connection timed out|curl: \()',
               'disk-exhausted': r'^#\d+ .*?no space left on device',
           }
+          for line in log.splitlines():
+              match = re.fullmatch(r'#\d+ [0-9.]+ (BASE2_SSL_INDEX (?:no-compatible-signed-pair|installed [a-zA-Z0-9.+:~%-]+|authenticated (?:libssl3t64|libssl-dev) noble-(?:security|updates) [a-zA-Z0-9.+:~%-]+ pool/main/o/openssl/(?:libssl3t64|libssl-dev)_[a-zA-Z0-9.+:~%_-]+_amd64\.deb [a-f0-9]{64} [a-f0-9]{64}))', line)
+              if match:
+                  print(match[1])
           import json
           lock = json.loads(Path('api/media-inspector-runtime.lock.json').read_text())
           packages = {item['name'] for item in lock['debs']}
