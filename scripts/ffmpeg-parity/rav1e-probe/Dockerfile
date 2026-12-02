@@ -158,6 +158,6 @@ RUN echo BASE2_RAV1E_PHASE librsvg started && \
   echo BASE2_RAV1E_PHASE librsvg complete
 
 COPY probe.sh combine.py /work/
-RUN sh /work/probe.sh
+RUN mkdir -p /work/export && (status=0; sh /work/probe.sh || status=$?; printf '{"probeExitCode":%s}\n' "$status" > /work/export/probe-outcome.json)
 FROM scratch
-COPY --from=probe /work/result.json /
+COPY --from=probe /work/export/ /

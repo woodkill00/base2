@@ -109,6 +109,6 @@ def check_svg():
   verdict['svgBytes']=target.stat().st_size
 check_svg()
 # Export only bounded evidence, never the executable or file content.
-Path('/work/result.json').write_text(json.dumps(verdict,sort_keys=True)+'\n')
+Path('/work/export/result.json').write_text(json.dumps(verdict,sort_keys=True)+'\n')
 print('BASE2_RAV1E_PHASE encode complete',flush=True)
 PY

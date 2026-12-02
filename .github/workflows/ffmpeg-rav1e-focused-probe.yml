@@ -38,10 +38,23 @@ jobs:
           timeout --signal=TERM --kill-after=15s 39m docker buildx build --progress plain --platform linux/amd64 \
             --build-arg "LINK_MODE=$LINK_MODE" --provenance=false --output "type=local,dest=$odir" \
             "$idir" >"$trace" 2>&1 || code=$?
-          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_PHASE (packages|glib|harfbuzz|cairo|pango|librsvg|source|cargo|vendor|resolution|shared-rust|link-transfer|configure|ffmpeg|encode) (started|complete)$/ {print $3,$4,$5}' "$trace" | tee "$odir/progress.txt"
+          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_PHASE (packages|glib|harfbuzz|cairo|pango|librsvg|source|cargo|vendor|resolution|shared-rust|archive|abi|link-transfer|configure|ffmpeg|encode) (started|complete)$/ {print $3,$4,$5}' "$trace" | tee "$odir/progress.txt"
           awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_CONFIGURE_DIAGNOSTIC (librsvg_pkg_config|rav1e_pkg_config|unclassified)$/ {print $3,$4}' "$trace" | tee -a "$odir/progress.txt"
+          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_BUILD_DIAGNOSTIC [a-zA-Z0-9_]{1,99} (E[0-9]{4}|none) (native_dependency|linker|build_script|rust_import|rust_api|resource|unclassified_compiler)$/ {print $3,$4,$5,$6}' "$trace" | head -20 | tee -a "$odir/progress.txt"
           printf '{"buildExitCode":%s}\n' "$code" | tee "$odir/build-outcome.json"
           (( code == 0 )) || exit "$code"
+          python3 - "$odir/probe-outcome.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          assert p.is_file() and not p.is_symlink() and p.stat().st_size < 128
+          result=json.loads(p.read_text())
+          assert set(result)=={"probeExitCode"} and type(result["probeExitCode"]) is int
+          status=result["probeExitCode"]
+          assert 0 <= status <= 255
+          print(json.dumps(result, sort_keys=True))
+          raise SystemExit(status)
+          PY
           python3 - "$odir/result.json" "$LINK_MODE" <<'PY'
           import json, sys
           from pathlib import Path
@@ -69,5 +82,8 @@ jobs:
             ${{ runner.temp }}/base2-rav1e-result/result.json
             ${{ runner.temp }}/base2-rav1e-result/progress.txt
             ${{ runner.temp }}/base2-rav1e-result/build-outcome.json
+            ${{ runner.temp }}/base2-rav1e-result/probe-outcome.json
+            ${{ runner.temp }}/base2-rav1e-result/Cargo.lock
+            ${{ runner.temp }}/base2-rav1e-result/cargo-lock.json
           if-no-files-found: warn
           retention-days: 3

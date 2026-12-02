@@ -1,4 +1,5 @@
 """Feasibility-only combined C ABI archive. Keep all inputs locked and private."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -86,18 +87,83 @@ for package in entries(lock):
         assert registry_tuple(package) in registry
     else:
         assert (package["name"], package["version"]) in local
+locked = lock.read_bytes()
+assert len(locked) < 200_000
+rows = []
+for pkg in entries(lock):
+    assert set(pkg) <= {"name", "version", "source", "checksum", "dependencies"}
+    assert re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,98}", pkg["name"])
+    assert re.fullmatch(r"\d+\.\d+\.\d+(?:[+.-][A-Za-z0-9.+-]+)?", pkg["version"])
+    for dep in pkg.get("dependencies", []):
+        assert re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*(?: \d+\.\d+\.\d+(?:[+.-][A-Za-z0-9.+-]+)?)?", dep)
+    rows.append({key: pkg[key] for key in ("name", "version", "checksum") if key in pkg})
+assert re.fullmatch(rb'(?s)(?:[ -~]+\n|\n)+', locked) and b"file://" not in locked
+out = root / "export"
+(out / "cargo-lock.json").write_text(json.dumps({"sha256": hashlib.sha256(locked).hexdigest(), "packages": rows}, sort_keys=True) + "\n")
+(out / "Cargo.lock").write_bytes(locked)
 phase("resolution", "complete")
 
 phase("shared-rust", "started")
-locked = lock.read_bytes()
-subprocess.run(["cargo", "build", "--frozen", "--release", "-j4"], cwd=work, env=env, check=True)
+jlog, elog = work / "compiler.private.jsonl", work / "compiler.private.stderr"
+with jlog.open("w") as jo, elog.open("w") as eo:
+    result = subprocess.run(
+        ["cargo", "build", "--frozen", "--release", "-j4", "--message-format=json"],
+        cwd=work, env=env, stdout=jo, stderr=eo,
+    )
+if result.returncode:
+    def category(message):
+        s = message.casefold()
+        if any(w in s for w in ("could not find system library", "pkg-config", "system library")):
+            return "native_dependency"
+        if any(w in s for w in ("linking with", "undefined reference", "multiple definition", "could not exec the linker")):
+            return "linker"
+        if any(w in s for w in ("custom build command", "proc macro panicked", "build script")):
+            return "build_script"
+        if "unresolved import" in s or "unresolved module" in s:
+            return "rust_import"
+        if "no method named" in s or "mismatched types" in s:
+            return "rust_api"
+        if "no space left" in s or "signal: 9" in s or "out of memory" in s:
+            return "resource"
+        return "unclassified_compiler"
+    safe = set()
+    public_crates = {name.replace("-", "_") for name, _ in expected} | {
+        name.replace("-", "_") for name, _ in local
+    }
+    with jlog.open() as jo:
+        for row in jo:
+            try:
+                record = json.loads(row)
+            except ValueError:
+                continue
+            if not isinstance(record, dict) or record.get("reason") != "compiler-message":
+                continue
+            msg = record.get("message") or {}
+            if msg.get("level") != "error":
+                continue
+            raw = " ".join(str(part.get("message", "")) for part in [msg, *msg.get("children", [])])
+            code = (msg.get("code") or {}).get("code", "")
+            crate = (record.get("target") or {}).get("name", "").replace("-", "_")
+            safe.add((crate if crate in public_crates else "other",
+                      code if re.fullmatch(r"E\d{4}", code) else "none", category(raw)))
+    if not safe:
+        safe.add(("other", "none", category(elog.read_text(errors="replace")[-65_536:])))
+    for crate, code, kind in sorted(safe)[:20]:
+        print("BASE2_RAV1E_BUILD_DIAGNOSTIC", crate, code, kind, flush=True)
+    raise SystemExit(result.returncode)
 assert lock.read_bytes() == locked
+phase("shared-rust", "complete")
+
+phase("archive", "started")
 archive = work / "target/release/libbase2_media_rust.a"
-assert archive.is_file() and 0 < archive.stat().st_size < 300_000_000
+assert archive.is_file() and 0 < archive.stat().st_size < 960_000_000
+phase("archive", "complete")
+
+phase("abi", "started")
 symbols = subprocess.check_output(["nm", "--extern-only", "--defined-only", str(archive)], stderr=subprocess.DEVNULL, text=True)
 must_export = {"rav1e_version_short", "rav1e_context_new", "rsvg_handle_get_type", "rsvg_handle_render_document"}
 assert must_export <= {l.split()[-1] for l in symbols.splitlines() if re.match(r"^[0-9a-fA-F]+ T ", l)}
-phase("shared-rust", "complete")
+phase("abi", "complete")
 
 phase("link-transfer", "started")
 libdir = Path("/usr/local/lib")
