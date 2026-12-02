@@ -43,9 +43,14 @@ export native_status
 printf 'BASE2_SVG_PREFLIGHT native_compile %s\n' "$native_status"
 printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>' > /tmp/native-preflight.svg
 if [ "$native_status" -eq 0 ]; then
+  cairo_status=0
+  timeout 30s /tmp/native-svg --cairo-only > /tmp/native-cairo-out.private 2> /tmp/native-cairo-err.private || cairo_status=$?
+  printf 'BASE2_SVG_PREFLIGHT cairo_only_run %s\n' "$cairo_status"
   smoke_status=0
-  timeout 30s /tmp/native-svg /tmp/native-preflight.svg > /tmp/native-svg-run.private 2>&1 || smoke_status=$?
+  timeout 30s /tmp/native-svg /tmp/native-preflight.svg > /tmp/native-svg-out.private 2> /tmp/native-svg-run.private || smoke_status=$?
   printf 'BASE2_SVG_PREFLIGHT native_run %s\n' "$smoke_status"
+  grep -hEx 'BASE2_SVG_NATIVE_STAGE (cairo_only|svg_open|cairo_create|svg_render|pixel_check|cleanup)_(started|finished)' \
+    /tmp/native-cairo-out.private /tmp/native-svg-out.private || :
 fi
 report_links() {
   python3 - "$@" <<'PY'
