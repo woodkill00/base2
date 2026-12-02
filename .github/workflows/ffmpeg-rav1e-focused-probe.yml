@@ -1,4 +1,4 @@
-name: Base2 focused rav1e runtime probe
+name: Base2 focused rav1e and SVG link probe
 on:
   push:
     branches: [build/pr89-rav1e-probe]
@@ -12,20 +12,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        feature: ["+crt-static", "-crt-static"]
+        link_mode: [rav1e-only, rav1e-and-svg]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Test an isolated stack with the original AV1 command
+      - name: Test AV1 with and without linking the SVG decoder
         shell: bash
         env:
-          CRT_FEATURE: ${{ matrix.feature }}
+          LINK_MODE: ${{ matrix.link_mode }}
         run: |
           set -euo pipefail
           umask 077
-          [[ "$CRT_FEATURE" == +crt-static || "$CRT_FEATURE" == -crt-static ]]
+          [[ "$LINK_MODE" == rav1e-only || "$LINK_MODE" == rav1e-and-svg ]]
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           idir="$RUNNER_TEMP/base2-rav1e-input"
           odir="$RUNNER_TEMP/base2-rav1e-result"
@@ -36,24 +36,27 @@ jobs:
           sh -n "$idir/probe.sh"
           code=0
           timeout --signal=TERM --kill-after=15s 39m docker buildx build --progress plain --platform linux/amd64 \
-            --build-arg "CRT_FEATURE=$CRT_FEATURE" --provenance=false --output "type=local,dest=$odir" \
+            --build-arg "LINK_MODE=$LINK_MODE" --provenance=false --output "type=local,dest=$odir" \
             "$idir" >"$trace" 2>&1 || code=$?
           awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_PHASE (source|cargo|configure|ffmpeg|encode) (started|complete)$/ {print $3,$4,$5}' "$trace" | tee "$odir/progress.txt"
+          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_CONFIGURE_DIAGNOSTIC (librsvg_pkg_config|rav1e_pkg_config|unclassified)$/ {print $3,$4}' "$trace" | tee -a "$odir/progress.txt"
           printf '{"buildExitCode":%s}\n' "$code" | tee "$odir/build-outcome.json"
           (( code == 0 )) || exit "$code"
-          python3 - "$odir/result.json" "$CRT_FEATURE" <<'PY'
+          python3 - "$odir/result.json" "$LINK_MODE" <<'PY'
           import json, sys
           from pathlib import Path
           p = Path(sys.argv[1])
           assert p.is_file() and not p.is_symlink() and p.stat().st_size < 2048
           x = json.loads(p.read_text())
-          assert set(x) == {"diagnostic", "exitCode", "feature", "ivfBytes", "phase", "rav1eVersion", "sourceVersion", "stderrBytes"}
+          assert set(x) == {"diagnostic", "exitCode", "feature", "ivfBytes", "phase", "rav1eVersion", "sourceVersion", "stderrBytes", "svgExitCode", "svgBytes"}
           assert x["feature"] == sys.argv[2] and x["rav1eVersion"] == "0.7.1" and x["sourceVersion"] == "9.0.3"
           assert x["phase"] == "encode" and x["diagnostic"] in {"none","timeout","signal_segv","nonzero_exit"}
           assert x["exitCode"] is None or type(x["exitCode"]) is int and -255 <= x["exitCode"] <= 255
-          assert all(type(x[k]) is int and 0 <= x[k] <= 1000000 for k in ("ivfBytes","stderrBytes"))
+          assert all(type(x[k]) is int and 0 <= x[k] <= 1000000 for k in ("ivfBytes","stderrBytes","svgBytes"))
+          assert x["svgExitCode"] is None or type(x["svgExitCode"]) is int and -255 <= x["svgExitCode"] <= 255
+          svg_ok = (x["svgExitCode"] == 0 and x["svgBytes"] == 4096) if sys.argv[2] == "rav1e-and-svg" else (x["svgExitCode"] is None and x["svgBytes"] == 0)
           print(json.dumps(x, sort_keys=True))
-          raise SystemExit(0 if x["exitCode"] == 0 and x["ivfBytes"] > 32 else 1)
+          raise SystemExit(0 if x["exitCode"] == 0 and x["ivfBytes"] > 32 and svg_ok else 1)
           PY
       - name: Preserve only safe diagnostic evidence
         if: always()

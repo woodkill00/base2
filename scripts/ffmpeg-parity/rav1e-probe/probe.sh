@@ -22,8 +22,7 @@ tar -xf rav1e.tar.gz
  python3 /work/check-cargo-lock.py Cargo.lock
  cp Cargo.lock /tmp/rav1e.lock
  cargo fetch --locked
- case "$CRT_FEATURE" in +crt-static|-crt-static) ;; *) exit 2;; esac
- RUSTFLAGS="-C target-feature=$CRT_FEATURE" cargo cinstall --frozen --release --library-type staticlib
+ RUSTFLAGS="-C target-feature=+crt-static" cargo cinstall --frozen --release --library-type staticlib
  cmp Cargo.lock /tmp/rav1e.lock
 )
 phase cargo complete
@@ -32,13 +31,27 @@ tar -xf ffmpeg.tar.xz
 cd ffmpeg-9.0.3
 test "$(grep -Fc 'add_ldexeflags -fPIE -pie' configure)" = 2
 sed -i 's/add_ldexeflags -fPIE -pie/add_ldexeflags -fPIE -static-pie/' configure
+case "$LINK_MODE" in
+  rav1e-only) set --;;
+  rav1e-and-svg) set -- --enable-librsvg --enable-decoder=librsvg --enable-demuxer=image2 --enable-encoder=rawvideo --enable-muxer=rawvideo;;
+  *) exit 2;;
+esac
 ./configure --pkg-config-flags=--static --extra-cflags=-fopenmp \
  --extra-ldflags="-fopenmp -Wl,--allow-multiple-definition -Wl,-z,stack-size=2097152" \
  --toolchain=hardened --disable-debug --disable-shared --enable-static \
  --disable-doc --disable-autodetect --disable-network --disable-everything \
  --disable-ffplay --enable-librav1e --enable-encoder=librav1e \
  --enable-indev=lavfi --enable-decoder=wrapped_avframe --enable-muxer=ivf \
- --enable-filter=testsrc2,format,null --enable-protocol=file
+ --enable-filter=testsrc2,format,null --enable-protocol=file "$@" > /tmp/base2-probe-configure.txt 2>&1 || {
+  if grep -Fq 'ERROR: librsvg-2.0 not found using pkg-config' /tmp/base2-probe-configure.txt; then
+    echo BASE2_RAV1E_CONFIGURE_DIAGNOSTIC librsvg_pkg_config
+  elif grep -Fq 'ERROR: rav1e' /tmp/base2-probe-configure.txt; then
+    echo BASE2_RAV1E_CONFIGURE_DIAGNOSTIC rav1e_pkg_config
+  else
+    echo BASE2_RAV1E_CONFIGURE_DIAGNOSTIC unclassified
+  fi
+  exit 1
+}
 phase configure complete
 phase ffmpeg started
 make -j4 ffmpeg ffprobe
@@ -46,7 +59,7 @@ readelf -Wl ./ffmpeg | grep -Eq '^ *GNU_STACK .* 0x200000 RW '
 ! readelf -Wl ./ffmpeg | grep -Eq '^ *INTERP'
 ! readelf -Wd ./ffmpeg | grep -Eq '\((NEEDED|RPATH|RUNPATH)\)'
 phase ffmpeg complete
-python3 - "$CRT_FEATURE" <<'PY'
+python3 - "$LINK_MODE" <<'PY'
 import json,subprocess,sys
 from pathlib import Path
 feature=sys.argv[1]
@@ -59,6 +72,19 @@ try:
 except subprocess.TimeoutExpired:
  verdict={'exitCode':None,'stderrBytes':0,'phase':'encode','diagnostic':'timeout'}
 verdict.update(feature=feature,sourceVersion='9.0.3',rav1eVersion='0.7.1',ivfBytes=Path('/tmp/rav1e.ivf').stat().st_size if Path('/tmp/rav1e.ivf').exists() else 0)
+verdict.update(svgExitCode=None,svgBytes=0)
+if feature=='rav1e-and-svg':
+ source=Path('/tmp/tile.svg')
+ source.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>')
+ target=Path('/tmp/tile.bgra')
+ decode=['./ffmpeg','-nostdin','-v','error','-y','-f','image2','-c:v','librsvg','-i',str(source),'-frames:v','1','-c:v','rawvideo','-f','rawvideo',str(target)]
+ try:
+  result=subprocess.run(decode,timeout=35,capture_output=True)
+  verdict['svgExitCode']=result.returncode
+ except subprocess.TimeoutExpired:
+  pass
+ if target.exists():
+  verdict['svgBytes']=target.stat().st_size
 # Export only bounded evidence, never the executable or file content.
 Path('/work/result.json').write_text(json.dumps(verdict,sort_keys=True)+'\n')
 print('BASE2_RAV1E_PHASE encode complete',flush=True)
