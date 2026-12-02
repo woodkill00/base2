@@ -80,6 +80,14 @@ RUN echo BASE2_RAV1E_PHASE glib started && \
     -Dlibmount=disabled && \
   run_glib compile_install ninja -j4 -vC build install && \
   echo BASE2_RAV1E_PHASE glib complete
+# Apply the supplier's static PIE TLS fix to only the static GModule metadata.
+# Source: wader/static-ffmpeg 4b17d862fa55c87ab67956dd043dae72038ec259.
+RUN for p in /usr/local/lib/pkgconfig/gmodule-2.0.pc /usr/local/lib/pkgconfig/gmodule-export-2.0.pc; do \
+      test -f "$p" && grep -Fq -- '-Wl,--export-dynamic' "$p" && \
+      sed -i 's/-Wl,--export-dynamic//g' "$p" && \
+      ! grep -Fq -- '-Wl,--export-dynamic' "$p" || exit 1; \
+    done && \
+    echo BASE2_SVG_TOOLCHAIN gmodule_static_export_removed
 
 # bump: harfbuzz /LIBHARFBUZZ_VERSION=([\d.]+)/ https://github.com/harfbuzz/harfbuzz.git|*
 # bump: harfbuzz after ./hashupdate Dockerfile LIBHARFBUZZ $LATEST
