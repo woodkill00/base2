@@ -60,6 +60,12 @@ jobs:
           test "$(git -C candidate rev-parse HEAD^)" = "8dd0c7b70643bdcc56127abb9a998ed6804c248a"
           test "$(git -C candidate rev-parse 'HEAD^{tree}')" = "9b3e29df2898d6560038a81dd018d1b5bdcfd504"
           git -C candidate merge-base --is-ancestor 66db8bcd92b349e259a505674655146ab351115f HEAD
+          # The exact-SHA checkout only creates origin/main; coverage requires local main.
+          readonly comparison=67b0b2d53478feb5b7f62b034025de9e1e258f4d
+          test "$(git -C candidate rev-parse refs/remotes/origin/main)" = "$comparison"
+          git -C candidate update-ref refs/heads/main "$comparison" 0000000000000000000000000000000000000000
+          test "$(git -C candidate merge-base refs/heads/main HEAD)" = "$comparison"
+          git -C candidate diff --quiet HEAD --
           (cd gate-control/prototype && python3 -m unittest test_diagnostics test_hints)
       - name: Prepare the host font under review
         shell: bash
@@ -76,3 +82,45 @@ jobs:
           printf 'Exceptionally isolated rehearsal, not a required branch or release check.\nTested repair SHA: %s\n' \
             "$tested" >> "$GITHUB_STEP_SUMMARY"
           gate-control/prototype/hosted_gate.sh --full "$GITHUB_WORKSPACE/candidate" "$tested" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Summarize coverage without sharing raw logs
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("candidate").resolve()
+          path = root / ".artifacts/coverage/result.json"
+          surfaces = ("root-env-runtime", "frontend-runtime", "frontend-critical-glass",
+                      "api-runtime", "django-runtime", "digitalocean-supported-runtime")
+          metrics = ("lines", "branches", "functions", "statements")
+          def number(value):
+              return type(value) in (int, float) and 0 <= value <= 100
+          def project(data):
+              if data.get("schemaVersion") != 1 or data.get("status") not in ("passed", "failed"):
+                  raise ValueError
+              records = data["surfaces"]
+              if len(records) != len(surfaces) or {row["id"] for row in records} != set(surfaces):
+                  raise ValueError
+              comparisons = []
+              for row in records:
+                  for metric in metrics:
+                      floor, actual = row["floors"].get(metric), row["actual"].get(metric)
+                      if number(floor) and (not number(actual) or actual < floor):
+                          comparisons.append({"surface": row["id"], "metric": metric,
+                                              "actual": actual if number(actual) else None, "floor": floor})
+              diff = data["changedLines"]
+              if diff["status"] not in ("passed", "failed", "not_applicable"):
+                  raise ValueError
+              if diff["status"] == "failed" and number(diff.get("percent")) and number(diff.get("floor")):
+                  comparisons.append({"surface": "changed-lines", "metric": "lines",
+                                      "actual": diff["percent"], "floor": diff["floor"]})
+              return {"status": data["status"], "belowFloor": comparisons}
+          try:
+              if path.resolve() != path or not path.is_file() or path.stat().st_size > 1048576:
+                  raise ValueError
+              receipt = project(json.loads(path.read_text(encoding="utf-8")))
+          except (OSError, ValueError, KeyError, TypeError, AttributeError):
+              receipt = {"status": "report_unavailable"}
+          print(json.dumps({"coverageDiagnostics": receipt}, sort_keys=True))
+          PY
