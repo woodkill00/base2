@@ -143,10 +143,20 @@ RUN echo BASE2_RAV1E_PHASE librsvg started && \
   python3 /work/check-cargo-lock.py Cargo.lock && \
   cp Cargo.lock /tmp/librsvg.lock && \
   cargo fetch --locked && \
+  test "$(rustc -vV | sed -n 's/^host: //p')" = x86_64-alpine-linux-musl && \
+  test "$(grep -Fc "rustc_cmd.extend(['--crate-type', 'staticlib'])" meson/query-rustc.py)" = 1 && \
+  sed -i "/rustc_cmd.extend(\\['--crate-type', 'staticlib'\\])/s/'staticlib'/'staticlib', '-C', 'target-feature=+crt-static'/" meson/query-rustc.py && \
+  test "$(grep -Fc "'-C', 'target-feature=+crt-static'" meson/query-rustc.py)" = 1 && \
+  native_libs="$(python3 meson/query-rustc.py "$(command -v rustc)" --target x86_64-alpine-linux-musl --query=native-static-libs)" && \
+  printf '%s\n' "$native_libs" | grep -Eq '(^| )gcc_eh( |$)' && \
+  ! printf '%s\n' "$native_libs" | grep -Eq '(^| )gcc_s( |$)' && \
+  test -f "$(cc -print-file-name=libgcc_eh.a)" && \
+  export CARGO_TARGET_X86_64_ALPINE_LINUX_MUSL_RUSTFLAGS="-C target-feature=+crt-static" && \
   export CARGO_NET_OFFLINE=true && \
   meson setup build \
     -Dbuildtype=release \
     -Ddefault_library=static \
+    -Dtriplet=x86_64-alpine-linux-musl \
     -Ddocs=disabled \
     -Dintrospection=disabled \
     -Dpixbuf=disabled \
