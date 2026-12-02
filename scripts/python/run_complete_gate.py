@@ -12,6 +12,7 @@ import re
 import shutil
 import stat
 import subprocess
+import time
 import uuid
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
@@ -359,6 +360,47 @@ def redact(text: str, environment: dict[str, str]) -> str:
     return output
 
 
+# Safe hints are signals, not a declaration of root cause. Never copy child
+# output to the public stream. Detailed redacted transcripts remain private.
+DIAGNOSTIC_HINTS = {
+    "command_not_found": r"(?im)command not found|is not recognized as an internal or external command",
+    "permission_denied": r"(?i)permission denied|access is denied",
+    "file_missing": r"(?i)No such file or directory|FileNotFoundError:",
+    "dependency_missing": r"(?i)ModuleNotFoundError:|Cannot find module|could not resolve dependency",
+    "assertion_failed": r"(?i)AssertionError:|assertion failed|expected.*(?:to equal|to be)",
+    "configuration_error": r"(?i)invalid configuration|configuration error|failed to load config",
+    "no_disk_space": r"(?i)no space left on device|ENOSPC",
+    "resource_exhausted": r"(?i)out of memory|cannot allocate memory|heap limit",
+    "network_error": r"(?i)ECONNREFUSED|ENOTFOUND|could not resolve host|certificate verify failed",
+    "native_crash": r"(?i)segmentation fault|SIGSEGV|double free or corruption|fatal python error",
+}
+DIAGNOSTIC_PATTERNS = {name: re.compile(pattern) for name, pattern in DIAGNOSTIC_HINTS.items()}
+
+
+class DiagnosticJournal:
+    def __init__(self, evidence_fd, source, emit):
+        self.evidence_fd = evidence_fd
+        self.source = source
+        self.emit = emit
+        self.records = []
+        self.start = time.monotonic()
+
+    def event(self, check_id, state, **values):
+        record = {"id": check_id, "state": state,
+                  "elapsedSeconds": int(time.monotonic() - self.start), **values}
+        self.records.append(record)
+        private_atomic_json(self.evidence_fd, "progress.json",
+                            {"schemaVersion": 1, "sourceCommit": self.source,
+                             "events": self.records})
+        if self.emit:
+            self.emit(record)
+
+
+def diagnostic_hints(output):
+    sample = output if len(output) <= 65536 else output[:32768] + "\n" + output[-32768:]
+    return sorted(name for name, pattern in DIAGNOSTIC_PATTERNS.items() if pattern.search(sample))
+
+
 def run_gate(
     manifest: dict,
     repo_root: Path,
@@ -367,6 +409,7 @@ def run_gate(
     source_commit: str,
     environment: dict[str, str] | None = None,
     source_guard=None,
+    emit_progress=None,
 ) -> dict:
     validate_manifest(manifest)
     repo_root = repo_root.resolve()
@@ -380,6 +423,7 @@ def run_gate(
             source_commit=source_commit,
             environment=environment,
             source_guard=source_guard,
+            emit_progress=emit_progress,
         )
     finally:
         os.close(evidence_fd)
@@ -394,6 +438,7 @@ def _run_gate(
     source_commit: str,
     environment: dict[str, str] | None = None,
     source_guard=None,
+    emit_progress=None,
 ) -> dict:
     environment = dict(environment or os.environ)
     environment["PYTHONHASHSEED"] = "0"
@@ -401,8 +446,11 @@ def _run_gate(
     started = now()
     results = []
     states = {}
+    journal = DiagnosticJournal(evidence_fd, source_commit, emit_progress)
+    ordered = dependency_ordered_checks(manifest)
+    journal.event("gate", "admitted", checkCount=len(ordered))
 
-    for item in dependency_ordered_checks(manifest):
+    for item in ordered:
         if source_guard is not None:
             source_guard()
         check_id = item["id"]
@@ -445,11 +493,13 @@ def _run_gate(
                     while attempts < max_attempts:
                         attempts += 1
                         try:
+                            journal.event(check_id, "attempt_started", attempt=attempts,
+                                          timeoutSeconds=item["timeoutSeconds"])
                             completed = subprocess.run(
                                 command,
                                 cwd=repo_root,
                                 env=environment,
-                                text=True,
+                                text=True, encoding="utf-8", errors="replace",
                                 stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT,
                                 timeout=item["timeoutSeconds"],
@@ -463,9 +513,19 @@ def _run_gate(
                             outputs.append(
                                 f"=== attempt {attempts} timeout after {item['timeoutSeconds']} seconds ===\n{captured}"
                             )
+                            journal.event(check_id, "attempt_timed_out", attempt=attempts,
+                                          hints=diagnostic_hints(captured))
                             if "timeout" in retry_on and attempts < min(max_attempts, 2):
                                 continue
                             break
+                        except OSError as exc:
+                            # A missing executable, EACCES or other launch problem
+                            # is one failed check, not loss of all remaining checks.
+                            error_number = exc.errno or 0
+                            completed = subprocess.CompletedProcess(command, 126,
+                                f"check process could not start (errno {error_number})\n")
+                            journal.event(check_id, "attempt_launch_failed", attempt=attempts,
+                                          errno=error_number)
                         timed_out = False
                         outputs.append(
                             f"=== attempt {attempts} exit {completed.returncode} ===\n{completed.stdout or ''}"
@@ -473,6 +533,10 @@ def _run_gate(
                         if source_guard is not None:
                             source_guard()
                         captured_output = completed.stdout or ""
+                        journal.event(check_id, "attempt_exited", attempt=attempts,
+                                      exitCode=completed.returncode,
+                                      hints=diagnostic_hints(captured_output)
+                                      if completed.returncode else [])
                         incomplete = (
                             completed.returncode != 0
                             and "incomplete-test-output" in retry_on
@@ -538,6 +602,12 @@ def _run_gate(
                     raise
         states[check_id] = result["status"]
         results.append(result)
+        details = {"attempts": result["attempts"], "exitCode": result["exitCode"]}
+        if result["status"] == "not_run":
+            details["blockedBy"] = blocked
+        elif result["status"] == "unavailable":
+            details["missingToolCount"] = len(missing)
+        journal.event(check_id, result["status"], **details)
 
     required_states = [item["status"] for item in results if item["required"]]
     if "failed" in required_states:
@@ -562,6 +632,7 @@ def _run_gate(
     payload["evidenceDigest"] = hashlib.sha256(canonical).hexdigest()
     private_atomic_json(evidence_fd, "result.json", payload)
     validate_gate_evidence(evidence_dir / "result.json", repo_root)
+    journal.event("gate", "finished", checkCount=len(results))
     return payload
 
 
@@ -700,6 +771,8 @@ def main() -> int:
                 evidence_dir,
                 source_commit=source_commit,
                 source_guard=source_guard,
+                emit_progress=lambda event: print("BASE2_GATE_EVENT " +
+                                                  json.dumps(event, sort_keys=True), flush=True),
             )
     except CompleteGateBusy:
         busy_receipt = write_busy_receipt(repo_root)

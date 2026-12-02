@@ -3,9 +3,10 @@
 set -euo pipefail
 umask 077
 proto="$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [[ $# != 3 ]]; then echo '{"overallStatus":"incomplete","diagnostic":"usage"}'; exit 2; fi
-mode="$1"; repo="$(realpath -- "$2")"; sha="$3"
+if [[ $# != 4 ]]; then echo '{"overallStatus":"incomplete","diagnostic":"usage"}'; exit 2; fi
+mode="$1"; repo="$(realpath -- "$2")"; sha="$3"; public="$4"
 fail() { printf '{"overallStatus":"incomplete","diagnostic":"%s"}\n' "$1"; exit 2; }
+[[ -d "$public" && ! -L "$public" ]] || fail progress_destination
 cd "$repo"
 [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || fail source_admission
 run="$(mktemp -d)"
@@ -49,7 +50,11 @@ guarded_env=(env -i "PATH=$PATH" "HOME=$home" "LANG=C.UTF-8" "LC_ALL=C.UTF-8" "C
 private_phase() {
   local name="$1"; shift
   local log="$run/$name.private.log"
+  printf '{"bootstrapPhase":"%s","state":"started"}\n' "$name"
+  printf '{"bootstrapPhase":"%s","state":"started"}\n' "$name" >>"$public/bootstrap-progress.jsonl"
   if ! "${guarded_env[@]}" "$@" >"$log" 2>&1; then
+    printf '{"bootstrapPhase":"%s","state":"failed"}\n' "$name"
+    printf '{"bootstrapPhase":"%s","state":"failed"}\n' "$name" >>"$public/bootstrap-progress.jsonl"
     case "$name" in
       root_node|react_node)
         local category
@@ -59,6 +64,8 @@ private_phase() {
     esac
     fail "$name"
   fi
+  printf '{"bootstrapPhase":"%s","state":"passed"}\n' "$name"
+  printf '{"bootstrapPhase":"%s","state":"passed"}\n' "$name" >>"$public/bootstrap-progress.jsonl"
 }
 
 # The unchanged runner mandates these exact environment paths. Only mark
@@ -93,12 +100,18 @@ if ! "${gate_env[@]}" python3 -c 'import jsonschema, yaml; from pathlib import P
 fi
 
 set +e
-"${gate_env[@]}" timeout 330m scripts/bash/complete-gate.sh >"$run/gate.private.log" 2>&1
-code=$?
+"${gate_env[@]}" timeout 330m scripts/bash/complete-gate.sh 2>&1 |
+  tee "$run/gate.private.log" |
+  python3 "$proto/project_progress.py" "$public/gate-progress.jsonl"
+codes=("${PIPESTATUS[@]}")
+code="${codes[0]}"
 set -e
+if (( codes[1] || codes[2] )); then fail progress_capture_failed; fi
+if (( code == 124 )); then fail gate_timeout; fi
 if (( code > 2 )); then fail gate_interrupted; fi
 shopt -s nullglob
 receipts=(.artifacts/complete-gate/*/result.json)
 if (( ${#receipts[@]} != 1 )); then fail receipt_unavailable; fi
+python3 "$proto/project_progress.py" --complete "$public/gate-progress.jsonl" || fail progress_incomplete
 python3 "$proto/project_receipt.py" --repo "$repo" --expected-sha "$sha" --receipt "$repo/${receipts[0]}" --gate-exit "$code"
 

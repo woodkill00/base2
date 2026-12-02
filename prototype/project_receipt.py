@@ -17,7 +17,7 @@ from pathlib import Path
 
 BASE = Path(os.environ.get('BASE2_GATE_REVIEWED_DIR') or (Path(__file__).resolve().parent / 'trusted'))
 MANIFEST_BLOB = '760af2640aa2a9d9ab0b16a210a7ae77c1365406'
-RUNNER_BLOB = '30cb2b70bd385294fdf73ee39f0ae7bf565c2095'
+RUNNER_BLOB = '9ed82cf38eb1158170b3e24ca548cfd672759a66'
 WRAPPER_BLOB = 'd3061274cf36232328dd71d2c89f3184e985056c'
 FULL_SHA = re.compile(r'[a-f0-9]{40}\Z')
 DIGEST = re.compile(r'[a-f0-9]{64}\Z')
@@ -49,7 +49,7 @@ def trusted_runner():
     path = BASE / 'run_complete_gate.py'
     require(
         hashlib.sha256(path.read_bytes()).hexdigest()
-        == 'e5fcc5538fcb391e1c9db563ef387d2c9c0e15cdb0b3befd71c7ed9a79c7e62a',
+        == 'e0a32cae0b25c4ada064011a4d699a91652b4e09c88255fcd80f1a5f1eb59e1c',
         'trusted_control_changed',
     )
     loader = importlib.util.spec_from_file_location('reviewed_base2_gate', path)
