@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+ulimit -c 0
 phase() { printf 'BASE2_RAV1E_PHASE %s %s\n' "$1" "$2"; }
 get() { curl --proto '=https' --proto-redir '=https' --max-time 90 --retry 1 -fsSL "$1" -o "$2"; }
 phase source started
@@ -31,11 +32,7 @@ tar -xf ffmpeg.tar.xz
 cd ffmpeg-9.0.3
 test "$(grep -Fc 'add_ldexeflags -fPIE -pie' configure)" = 2
 sed -i 's/add_ldexeflags -fPIE -pie/add_ldexeflags -fPIE -static-pie/' configure
-case "$LINK_MODE" in
-  rav1e-only) set --;;
-  rav1e-and-svg) set -- --enable-librsvg --enable-decoder=librsvg --enable-demuxer=image2 --enable-encoder=rawvideo --enable-muxer=rawvideo;;
-  *) exit 2;;
-esac
+set -- --enable-librsvg --enable-decoder=librsvg --enable-demuxer=image2 --enable-encoder=rawvideo --enable-muxer=rawvideo
 ./configure --pkg-config-flags=--static --extra-cflags=-fopenmp \
  --extra-ldflags="-fopenmp -Wl,--allow-multiple-definition -Wl,-z,stack-size=2097152" \
  --toolchain=hardened --disable-debug --disable-shared --enable-static \
@@ -60,10 +57,17 @@ readelf -Wl ./ffmpeg | grep -Eq '^ *GNU_STACK .* 0x200000 RW '
 ! readelf -Wd ./ffmpeg | grep -Eq '\((NEEDED|RPATH|RUNPATH)\)'
 phase ffmpeg complete
 python3 - "$LINK_MODE" <<'PY'
-import json,subprocess,sys
+import json,re,subprocess,sys
 from pathlib import Path
 feature=sys.argv[1]
 encode=['./ffmpeg','-nostdin','-v','error','-y','-filter_threads','1','-f','lavfi','-i','testsrc2=size=64x64:rate=4','-frames:v','4','-pix_fmt','yuv420p','-threads','2','-c:v','librav1e','-speed','10','-f','ivf','/tmp/rav1e.ivf']
+def smoke_version():
+ try:
+  r=subprocess.run(['./ffmpeg','-version'],timeout=10,capture_output=True)
+  return r.returncode, r.stdout.startswith(b'ffmpeg version 9.0.3')
+ except subprocess.TimeoutExpired:
+  return None, False
+version_code,version_banner=smoke_version()
 print('BASE2_RAV1E_PHASE encode started',flush=True)
 try:
  result=subprocess.run(encode,timeout=35,capture_output=True)
@@ -72,8 +76,25 @@ try:
 except subprocess.TimeoutExpired:
  verdict={'exitCode':None,'stderrBytes':0,'phase':'encode','diagnostic':'timeout'}
 verdict.update(feature=feature,sourceVersion='9.0.3',rav1eVersion='0.7.1',ivfBytes=Path('/tmp/rav1e.ivf').stat().st_size if Path('/tmp/rav1e.ivf').exists() else 0)
-verdict.update(svgExitCode=None,svgBytes=0)
-if feature=='rav1e-and-svg':
+verdict.update(svgExitCode=None,svgBytes=0,versionExitCode=version_code,versionBanner=version_banner,diagnosticStack='not_needed')
+if version_code==-11 or verdict['exitCode']==-11:
+ args=['./ffmpeg','-version'] if version_code==-11 else encode
+ gdb=['gdb','-nx','-batch','-iex','set auto-load off','-iex','set debuginfod enabled off','-ex','set disable-randomization off','-ex','run','-ex','bt 8','--args',*args]
+ try:
+  r=subprocess.run(gdb,timeout=25,capture_output=True,env={'PATH':'/usr/bin:/bin','LC_ALL':'C','HOME':'/tmp'})
+  msg=(r.stdout+r.stderr).decode('utf-8','replace')
+  stack=[line for line in msg.splitlines() if re.match(r'^#[0-7] ',line)]
+  if 'Operation not permitted' in msg and not stack: bucket='debugger_restricted'
+  elif not stack: bucket='no_backtrace'
+  elif any(re.search(r'\b(pthread_create|__pthread_create|__clone|start_thread)\b',f) for f in stack): bucket='thread_runtime'
+  elif any(re.search(r'\b(__libc_start_main|__libc_start_init|_start)\b',f) for f in stack): bucket='startup'
+  elif any('rav1e' in f for f in stack): bucket='rav1e'
+  elif any('rsvg' in f for f in stack): bucket='svg'
+  else: bucket='other_symbol_or_unknown'
+ except subprocess.TimeoutExpired:
+  bucket='debugger_timeout'
+ verdict['diagnosticStack']=bucket
+def check_svg():
  source=Path('/tmp/tile.svg')
  source.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>')
  target=Path('/tmp/tile.bgra')
@@ -85,6 +106,7 @@ if feature=='rav1e-and-svg':
   pass
  if target.exists():
   verdict['svgBytes']=target.stat().st_size
+check_svg()
 # Export only bounded evidence, never the executable or file content.
 Path('/work/result.json').write_text(json.dumps(verdict,sort_keys=True)+'\n')
 print('BASE2_RAV1E_PHASE encode complete',flush=True)
