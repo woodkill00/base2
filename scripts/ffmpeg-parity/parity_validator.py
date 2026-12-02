@@ -19,7 +19,7 @@ import time
 
 from encoder_diagnostics import Trace, EncoderFailure
 
-RECIPE_SHA256 = "0dd5231780f97f3c0cce56801eda01dffffb467f70d753300ea0fb26e180dafa"
+RECIPE_SHA256 = "0943114cc3b3e2d44d0c1ec8e6d8bfd86dc5dfb8243e6a087c105284be9ea0a7"
 OPENSSL_VERSION = "OpenSSL 3.5.10 1 Dec 2026"
 REQUIRED_PROTOCOLS = {"srt", "sftp", "rtmp", "amqp", "https"}
 FEATURE = re.compile(r"--(?:enable|disable)-[a-zA-Z0-9_-]+")
@@ -127,7 +127,17 @@ def local_media(ffmpeg, ffprobe, stock, target):
         probe(ffprobe, path, codec)
         command([ffmpeg, "-v", "error", "-nostdin", "-xerror", "-i", path, "-f", "null", "-"],
                 "decode-" + name)
-    return [item[1] for item in choices]
+    source = target / "tile.svg"
+    raw = target / "tile.bgra"
+    source.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32">'
+                      '<rect width="32" height="32" fill="blue"/></svg>', encoding="utf-8")
+    command([ffmpeg, "-nostdin", "-v", "error", "-xerror", "-f", "image2", "-c:v", "librsvg",
+             "-i", source, "-frames:v", "1", "-pix_fmt", "bgra", "-f", "rawvideo", "-y", raw],
+            "decode-svg")
+    require(raw.is_file() and raw.stat().st_size == 4096
+            and raw.read_bytes() == bytes((255, 0, 0, 255)) * 1024,
+            "decode-svg: expected one 32x32 opaque blue frame")
+    return [item[1] for item in choices] + ["svg"]
 
 
 def encoder_output(ffmpeg, stock, target, trace):
@@ -366,7 +376,8 @@ def main():
     require(versions.is_file() and not versions.is_symlink() and versions.stat().st_size <= 32768,
             "expected bounded builder version receipt")
     declared = json.loads(versions.read_text())
-    require(declared.get("ffmpeg") == "9.0.3" and declared.get("openssl") == "3.5.10",
+    require(declared.get("ffmpeg") == "9.0.3" and declared.get("openssl") == "3.5.10"
+            and declared.get("librsvg") == "2.62.2",
             "builder version receipt differs")
 
     progress("verify-recipe-inputs", "completed")

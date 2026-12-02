@@ -38,16 +38,12 @@ patch(rustflags + bs + '  cargo cinstall --locked --release', bs.join((
     '  cargo cinstall --frozen --release --library-type staticlib &&',
     '  cmp Cargo.lock /tmp/rav1e.lock'
 )))
-rsvg = '  tar $TAR_OPTS librsvg.tar.xz && cd librsvg-* &&'
-patch(rsvg + bs, bs.join((rsvg,
-    '  python3 /base2-check-cargo-lock.py Cargo.lock &&',
-    '  cp Cargo.lock /tmp/librsvg.lock &&',
-    '  cargo fetch --locked &&',
-    '  export CARGO_NET_OFFLINE=true &&', '')))
-j = text.index('  ninja -j$(nproc) -vC build install', text.index(rsvg))
-ninja = '  ninja -j$(nproc) -vC build install'
-text = text[:j] + text[j:].replace(ninja, bs.join((ninja + ' &&',
-    '  cmp Cargo.lock /tmp/librsvg.lock')), 1)
+rsvg_start = text.index('ARG LIBRSVG_VERSION=2.60.0')
+rsvg_end = text.index('\n\n', text.index('ninja -j$(nproc) -vC build install', rsvg_start))
+text = text[:rsvg_start] + "ARG LIBRSVG_VERSION=2.62.2\nARG LIBRSVG_URL=\"https://download.gnome.org/sources/librsvg/2.62/librsvg-$LIBRSVG_VERSION.tar.xz\"\nARG LIBRSVG_SHA256=c0c1367e381e1ae4842a78f1b57c656ff19b25637e3a6527cb44ae5a1cc68d65\nRUN echo BASE2_RAV1E_PHASE librsvg started && \\\n  wget $WGET_OPTS -O librsvg.tar.xz \"$LIBRSVG_URL\" && \\\n  echo \"$LIBRSVG_SHA256  librsvg.tar.xz\" | sha256sum --status -c - && \\\n  tar $TAR_OPTS librsvg.tar.xz && cd librsvg-* && \\\n  python3 /base2-check-cargo-lock.py Cargo.lock && \\\n  cp Cargo.lock /tmp/librsvg.lock && \\\n  cargo fetch --locked && \\\n  test \"$(rustc -vV | sed -n 's/^host: //p')\" = x86_64-alpine-linux-musl && \\\n  test \"$(grep -Fc \"rustc_cmd.extend(['--crate-type', 'staticlib'])\" meson/query-rustc.py)\" = 1 && \\\n  sed -i \"/rustc_cmd.extend(\\\\['--crate-type', 'staticlib'\\\\])/s/'staticlib'/'staticlib', '-C', 'target-feature=+crt-static'/\" meson/query-rustc.py && \\\n  test \"$(grep -Fc \"'-C', 'target-feature=+crt-static'\" meson/query-rustc.py)\" = 1 && \\\n  native_libs=\"$(python3 meson/query-rustc.py \"$(command -v rustc)\" --target x86_64-alpine-linux-musl --query=native-static-libs)\" && \\\n  printf '%s\\n' \"$native_libs\" | grep -Eq '(^| )gcc_eh( |$)' && \\\n  ! printf '%s\\n' \"$native_libs\" | grep -Eq '(^| )gcc_s( |$)' && \\\n  test -f \"$(cc -print-file-name=libgcc_eh.a)\" && \\\n  export CARGO_TARGET_X86_64_ALPINE_LINUX_MUSL_RUSTFLAGS=\"-C target-feature=+crt-static\" && \\\n  export CARGO_NET_OFFLINE=true && \\\n  meson setup build \\\n    -Dbuildtype=release \\\n    -Ddefault_library=static \\\n    -Dtriplet=x86_64-alpine-linux-musl \\\n    -Ddocs=disabled \\\n    -Dintrospection=disabled \\\n    -Dpixbuf=disabled \\\n    -Drsvg-convert=disabled \\\n    -Dpixbuf-loader=disabled \\\n    -Dvala=disabled \\\n    -Dtests=false && \\\n  ninja -j4 -vC build install && cmp Cargo.lock /tmp/librsvg.lock && \\\n  echo BASE2_RAV1E_PHASE librsvg complete" + text[rsvg_end:]
+# Apply a supplier-proven change only to static GModule metadata.
+position = text.index('# bump: harfbuzz')
+text = text[:position] + "# Apply the supplier's static PIE TLS fix to only the static GModule metadata.\n# Source: wader/static-ffmpeg 4b17d862fa55c87ab67956dd043dae72038ec259.\nRUN for p in /usr/local/lib/pkgconfig/gmodule-2.0.pc /usr/local/lib/pkgconfig/gmodule-export-2.0.pc; do \\\n      test -f \"$p\" && grep -Fq -- '-Wl,--export-dynamic' \"$p\" && \\\n      sed -i 's/-Wl,--export-dynamic//g' \"$p\" && \\\n      ! grep -Fq -- '-Wl,--export-dynamic' \"$p\" || exit 1; \\\n    done && \\\n    echo BASE2_SVG_TOOLCHAIN gmodule_static_export_removed\n\n" + text[position:]
 patch('# before aom as libvmaf uses it', 'COPY check-cargo-lock.py /base2-check-cargo-lock.py\n# before aom as libvmaf uses it')
 # Use TLS for the supplier that still publishes an HTTP recipe URL;
 # all release tarballs still must match their original, exact SHA-256.
