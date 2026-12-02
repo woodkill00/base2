@@ -32,18 +32,18 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C pilot-definition rev-parse HEAD)" = "$GITHUB_SHA"
-          git -C pilot-definition merge-base --is-ancestor 67999521c21650d1bf3c0b5721dfded8ec726bde "$GITHUB_SHA"
+          git -C pilot-definition merge-base --is-ancestor 2afaecca4483e2576b4e3ad205d71f14c33fbe6e "$GITHUB_SHA"
       - name: Exact committed repair candidate under test
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 2209520e274d4696ee05828a5c407cfc4012b775
+          ref: 59c8de969cd78bd2ee7f3cb8f7113a27240b6c58
           fetch-depth: 0
           persist-credentials: false
           path: candidate
       - name: Immutable independently reviewed tool commit
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 67999521c21650d1bf3c0b5721dfded8ec726bde
+          ref: 2afaecca4483e2576b4e3ad205d71f14c33fbe6e
           persist-credentials: false
           path: gate-control
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -56,9 +56,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git -C candidate rev-parse HEAD)" = "2209520e274d4696ee05828a5c407cfc4012b775"
-          test "$(git -C candidate rev-parse HEAD^)" = "8dd0c7b70643bdcc56127abb9a998ed6804c248a"
-          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = "9b3e29df2898d6560038a81dd018d1b5bdcfd504"
+          test "$(git -C candidate rev-parse HEAD)" = "59c8de969cd78bd2ee7f3cb8f7113a27240b6c58"
+          test "$(git -C candidate rev-parse HEAD^)" = "2209520e274d4696ee05828a5c407cfc4012b775"
+          test "$(git -C candidate rev-parse 'HEAD^{tree}')" = "e39081267e870b8783b4c0b7606d4664abb5fdcc"
           git -C candidate merge-base --is-ancestor 66db8bcd92b349e259a505674655146ab351115f HEAD
           # The exact-SHA checkout only creates origin/main; coverage requires local main.
           readonly comparison=67b0b2d53478feb5b7f62b034025de9e1e258f4d
@@ -66,7 +66,7 @@ jobs:
           git -C candidate update-ref refs/heads/main "$comparison" 0000000000000000000000000000000000000000
           test "$(git -C candidate merge-base refs/heads/main HEAD)" = "$comparison"
           git -C candidate diff --quiet HEAD --
-          (cd gate-control/prototype && python3 -m unittest test_diagnostics test_hints)
+          (cd gate-control/prototype && python3 -m unittest test_diagnostics test_hints test_progress)
       - name: Prepare the host font under review
         shell: bash
         run: |
@@ -78,10 +78,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          readonly tested=2209520e274d4696ee05828a5c407cfc4012b775
+          readonly tested=59c8de969cd78bd2ee7f3cb8f7113a27240b6c58
           printf 'Exceptionally isolated rehearsal, not a required branch or release check.\nTested repair SHA: %s\n' \
             "$tested" >> "$GITHUB_STEP_SUMMARY"
-          gate-control/prototype/hosted_gate.sh --full "$GITHUB_WORKSPACE/candidate" "$tested" | tee -a "$GITHUB_STEP_SUMMARY"
+          public="$RUNNER_TEMP/base2-gate-public"
+          mkdir -m 0700 "$public"
+          gate-control/prototype/hosted_gate.sh --full "$GITHUB_WORKSPACE/candidate" "$tested" "$public" | tee "$public/gate-summary.jsonl" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Summarize coverage without sharing raw logs
         if: always()
         shell: bash
@@ -124,3 +126,14 @@ jobs:
               receipt = {"status": "report_unavailable"}
           print(json.dumps({"coverageDiagnostics": receipt}, sort_keys=True))
           PY
+      - name: Preserve safe progress and launch diagnostics
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-complete-gate-diagnostics
+          path: |
+            ${{ runner.temp }}/base2-gate-public/gate-progress.jsonl
+            ${{ runner.temp }}/base2-gate-public/gate-summary.jsonl
+            ${{ runner.temp }}/base2-gate-public/bootstrap-progress.jsonl
+          if-no-files-found: warn
+          retention-days: 3
