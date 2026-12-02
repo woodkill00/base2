@@ -367,6 +367,11 @@ jobs:
           old = 'FROM --platform=linux/amd64 mwader/static-ffmpeg@sha256:54e55b0cb8f672870fc38ceb2e6c411855cb3b39c505f5f3b2505ee01ed5f2b7 AS ffmpeg-runtime'
           new = 'FROM scratch AS ffmpeg-runtime\nCOPY --from=ffmpeg_payload /ffmpeg /ffmpeg\nCOPY --from=ffmpeg_payload /ffprobe /ffprobe'
           assert src.count(old) == 1
+          helper = Path('api/tests/media_inspector_noble_inputs.py')
+          helper_source = helper.read_text()
+          anchor = "    metadata = {suite: signed_records(suite, output) for suite in HOSTS}"
+          assert helper_source.count(anchor) == 1
+          helper.write_text(helper_source.replace(anchor, anchor + "\n    diagnostic = next(i for i in packages if i['name'] == 'util-linux')\n    assert diagnostic['suite'] == 'noble-security' and diagnostic['architecture'] == 'amd64'\n    before = diagnostic['version']\n    records, evidence = metadata[diagnostic['suite']]\n    exact = records.get(('util-linux', before, 'amd64'), {})\n    if exact.get('Filename') != diagnostic['archivePath'] or exact.get('SHA256') != diagnostic['sha256']:\n        candidates = []\n        for (name, version, arch), rec in records.items():\n            if name != 'util-linux' or arch != 'amd64':\n                continue\n            if not re.fullmatch(r'[a-zA-Z0-9.+:~%-]+', version):\n                continue\n            if not re.fullmatch(r'pool/main/u/util-linux/util-linux_[a-zA-Z0-9.+:~%_-]+_amd64\\.deb', rec.get('Filename', '')):\n                continue\n            if not re.fullmatch(r'[a-f0-9]{64}', rec.get('SHA256', '')):\n                continue\n            if subprocess.run(['dpkg', '--compare-versions', version, 'gt', before], check=False).returncode == 0:\n                candidates.append((version, rec))\n        if not candidates:\n            print('BASE2_UTIL_INDEX no-newer-signed-record', flush=True)\n            raise ValueError('No newer signed util-linux candidate')\n        selected, record = candidates[0]\n        for version, rec in candidates[1:]:\n            if subprocess.run(['dpkg', '--compare-versions', version, 'gt', selected], check=False).returncode == 0:\n                selected, record = version, rec\n        diagnostic.update(version=selected, archivePath=record['Filename'], sha256=record['SHA256'])\n        check(lock)\n        destination = output / 'util-linux.deb'\n        get_package('noble-security', record['Filename'], destination)\n        if sha(destination) != record['SHA256']:\n            raise ValueError('Invalid .deb content: util-linux')\n        fields = stanzas(subprocess.check_output(['dpkg-deb','-f',str(destination)], text=True))[0]\n        if (fields.get('Package'), fields.get('Version'), fields.get('Architecture')) != ('util-linux', selected, 'amd64'):\n            raise ValueError('Native package control mismatch: util-linux')\n        print('BASE2_UTIL_INDEX authenticated', selected, record['Filename'], record['SHA256'], evidence['inReleaseSha256'], evidence['packageIndexSha256'], flush=True)\n"))
           src = src.replace(old, new)
           start = src.index('RUN apt-get update', src.index(' AS python-native-builder'))
           end = src.index('\nCOPY --from=inspector-builder /tmp/python-source', start)
@@ -384,6 +389,9 @@ jobs:
           for command, phase in pairs[1:]:
               assert run.count(command) == 1
               run = run.replace(command, 'phase=' + phase + ' && ' + command, 1)
+          updated = helper.read_text()
+          assert updated.count("        prepare(lock, args.inputs)") == 1
+          helper.write_text(updated.replace("        prepare(lock, args.inputs)", "        prepare(lock, args.inputs)\n        args.lock.write_text(json.dumps(lock, sort_keys=True) + '\\n')"))
           (d / 'Dockerfile').write_text(src[:start] + run + src[end:])
           PY
           printf '%s\n' 'BASE2_PREFLIGHT production started'
@@ -393,7 +401,7 @@ jobs:
             --build-context "ffmpeg_payload=$d/payload" --file "$d/Dockerfile" \
             --target media-inspector-production api >"$d/build.private" 2>&1 || code=$?
           printf 'BASE2_PREFLIGHT production exited %s\n' "$code"
-          if (( code != 0 )); then
+          if test -s "$d/build.private"; then
             python3 - "$d/build.private" <<'PY'
           import re, sys
           from pathlib import Path
@@ -424,6 +432,10 @@ jobs:
               'network-or-fetch': r'^#\d+ .*?(?:Could not resolve|Failed to fetch|Connection timed out|curl: \()',
               'disk-exhausted': r'^#\d+ .*?no space left on device',
           }
+          for line in log.splitlines():
+              match = re.fullmatch(r'#\d+ [0-9.]+ (BASE2_UTIL_INDEX (?:no-newer-signed-record|authenticated [a-zA-Z0-9.+:~%-]+ pool/main/u/util-linux/util-linux_[a-zA-Z0-9.+:~%_-]+_amd64\.deb (?:[a-f0-9]{64} ){2}[a-f0-9]{64}))', line)
+              if match:
+                  print(match[1])
           import json
           lock = json.loads(Path('api/media-inspector-runtime.lock.json').read_text())
           packages = {item['name'] for item in lock['debs']}
@@ -453,7 +465,7 @@ jobs:
           if re.search(r'^#\d+ [0-9.]+ E: (?:Unable to correct problems|Unmet dependencies|Error, pkgProblemResolver)', log, re.M):
               print('BASE2_PREFLIGHT diagnostic apt-dependency-resolution')
           hits = [name for name, pattern in hints.items() if re.search(pattern, log, re.M|re.I)]
-          for name in hits or ['unclassified']:
+          for name in hits:
               print('BASE2_PREFLIGHT diagnostic', name)
           PY
           fi
