@@ -11,6 +11,32 @@ static void mark(const char *stage) {
     fflush(stdout);
 }
 
+#ifdef BASE2_XML_BOUNDARY
+#include <libxml/parser.h>
+extern void __real_xmlInitParser(void);
+void __wrap_xmlInitParser(void) {
+    mark("xml_init_started");
+    __real_xmlInitParser();
+    mark("xml_init_finished");
+}
+extern xmlParserCtxtPtr __real_xmlCreateIOParserCtxt(xmlSAXHandlerPtr, void *,
+    xmlInputReadCallback, xmlInputCloseCallback, void *, xmlCharEncoding);
+xmlParserCtxtPtr __wrap_xmlCreateIOParserCtxt(xmlSAXHandlerPtr sax, void *user,
+    xmlInputReadCallback read_cb, xmlInputCloseCallback close_cb, void *input, xmlCharEncoding enc) {
+    mark("xml_context_started");
+    xmlParserCtxtPtr p = __real_xmlCreateIOParserCtxt(sax, user, read_cb, close_cb, input, enc);
+    mark("xml_context_finished");
+    return p;
+}
+extern int __real_xmlParseDocument(xmlParserCtxtPtr);
+int __wrap_xmlParseDocument(xmlParserCtxtPtr context) {
+    mark("xml_parse_started");
+    int result = __real_xmlParseDocument(context);
+    mark("xml_parse_finished");
+    return result;
+}
+#endif
+
 int main(int argc, char **argv) {
     if (argc != 2) return 2;
     if (strcmp(argv[1], "--gio-only") == 0) {

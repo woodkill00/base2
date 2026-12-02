@@ -43,6 +43,18 @@ export native_status
 printf 'BASE2_SVG_PREFLIGHT native_compile %s\n' "$native_status"
 printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>' > /tmp/native-preflight.svg
 if [ "$native_status" -eq 0 ]; then
+  xml_wrap_status=0
+  cc -D BASE2_XML_BOUNDARY -O2 -fPIE -fstack-protector-all -static-pie -Wl,-z,now,-z,relro,-z,stack-size=2097152 \
+    -Wl,--wrap=xmlInitParser,--wrap=xmlCreateIOParserCtxt,--wrap=xmlParseDocument \
+    $(pkg-config --cflags libxml-2.0) /work/svg-smoke.c -o /tmp/native-svg-xml \
+    $(cat /tmp/svg-pc-flags.private) > /tmp/native-svg-xml-compile.private 2>&1 || xml_wrap_status=$?
+  printf 'BASE2_SVG_PREFLIGHT xml_wrap_compile %s\n' "$xml_wrap_status"
+  if [ "$xml_wrap_status" -eq 0 ]; then
+    xml_run=0
+    timeout 30s /tmp/native-svg-xml /tmp/native-preflight.svg > /tmp/native-svg-xml-out.private 2> /tmp/native-svg-xml-err.private || xml_run=$?
+    printf 'BASE2_SVG_PREFLIGHT xml_wrap_run %s\n' "$xml_run"
+    grep -hEx 'BASE2_SVG_NATIVE_STAGE xml_(init|context|parse)_(started|finished)' /tmp/native-svg-xml-out.private || :
+  fi
   for control in gio-only rsvg-type-only rsvg-empty-only; do
     control_status=0
     timeout 30s /tmp/native-svg "--$control" > "/tmp/native-$control-out.private" 2> "/tmp/native-$control-err.private" || control_status=$?

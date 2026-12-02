@@ -40,10 +40,10 @@ jobs:
             "$idir" >"$trace" 2>&1 || code=$?
           awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_PHASE (packages|glib|harfbuzz|cairo|pango|librsvg|source|cargo|native|configure|ffmpeg|svg|av1) (started|complete)$/ {print $3,$4,$5}' "$trace" | tee "$odir/progress.txt"
           awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_CONFIGURE_DIAGNOSTIC (librsvg_pkg_config|rav1e_pkg_config|unclassified)$/ {print $3,$4}' "$trace" | tee -a "$odir/progress.txt"
-          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_SVG_PREFLIGHT (pc_exists|pc_static|native_compile|native_run|cairo_only_run) -?[0-9]{1,3}$/ {print $3,$4,$5}
+          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_SVG_PREFLIGHT (pc_exists|pc_static|native_compile|native_run|cairo_only_run|xml_wrap_compile|xml_wrap_run) -?[0-9]{1,3}$/ {print $3,$4,$5}
                /^#[0-9]{1,3} [0-9.]+ BASE2_SVG_LINK_DETAIL (configuration|native|pkgconfig) (missing_library|missing_package|duplicate_symbol|undefined_reference|header_error|unclassified) (other|gcc_s|gcc_eh|gcc|unwind|xml2|gobject-2.0|gmodule-2.0|cairo|z|intl|iconv|gomp|dav1d|ffi|stdc\+\+|librsvg-2.0)$/ {print $3,$4,$5,$6}' "$trace" | tee -a "$odir/progress.txt"
           awk '/^#[0-9]{1,3} [0-9.]+ BASE2_GLIB_STEP (download|checksum|extract|enter|configure|compile_install) (started 0|exited [0-9]{1,3})$/ {print $3,$4,$5,$6}' "$trace" | tee -a "$odir/progress.txt"
-          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_SVG_NATIVE_STAGE (gio_create|gio_read|rsvg_type|rsvg_empty|rsvg_empty_cleanup|cairo_only|svg_open|cairo_create|svg_render|pixel_check|cleanup)_(started|finished)$/ {print $3,$4}' "$trace" | tee -a "$odir/progress.txt"
+          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_SVG_NATIVE_STAGE (xml_init|xml_context|xml_parse|gio_create|gio_read|rsvg_type|rsvg_empty|rsvg_empty_cleanup|cairo_only|svg_open|cairo_create|svg_render|pixel_check|cleanup)_(started|finished)$/ {print $3,$4}' "$trace" | tee -a "$odir/progress.txt"
           awk '/^#[0-9]{1,3} [0-9.]+ BASE2_SVG_CONTROL (gio-only|rsvg-type-only|rsvg-empty-only) [0-9]{1,3}$/ {print $3,$4,$5}' "$trace" | tee -a "$odir/progress.txt"
           printf '{"buildExitCode":%s}\n' "$code" | tee "$odir/build-outcome.json"
           (( code == 0 )) || exit "$code"
