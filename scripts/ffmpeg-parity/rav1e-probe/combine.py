@@ -80,8 +80,10 @@ phase("vendor", "complete")
 )
 env = dict(os.environ, RUSTFLAGS="-C target-feature=+crt-static", CARGO_NET_OFFLINE="true")
 phase("resolution", "started")
-subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=work, env=env, check=True)
 lock = work / "Cargo.lock"
+pin = root / "Cargo.lock.combined"
+assert hashlib.sha256(pin.read_bytes()).hexdigest() == "ca80323adf9ffd9e673c9ee38db66340c0d4a3c87b38d259a8b9e0a9912a5aaf"
+shutil.copyfile(pin, lock)
 for package in entries(lock):
     if "source" in package:
         assert registry_tuple(package) in registry
@@ -103,16 +105,25 @@ out = root / "export"
 (out / "Cargo.lock").write_bytes(locked)
 phase("resolution", "complete")
 
+phase("target", "started")
+rust_version = subprocess.check_output(["rustc", "-vV"], cwd=work, text=True, timeout=20)
+targets = re.findall(r"^host: (x86_64-(?:alpine|unknown)-linux-musl)$", rust_version, re.M)
+if len(targets) != 1:
+    raise SystemExit("Expected a single native Alpine x86_64 Rust target")
+target = targets[0]
+phase("target", "complete")
 phase("shared-rust", "started")
 jlog, elog = work / "compiler.private.jsonl", work / "compiler.private.stderr"
 with jlog.open("w") as jo, elog.open("w") as eo:
     result = subprocess.run(
-        ["cargo", "build", "--frozen", "--release", "-j4", "--message-format=json"],
+        ["cargo", "build", "--frozen", "--release", "--target", target, "-j4", "--message-format=json"],
         cwd=work, env=env, stdout=jo, stderr=eo,
     )
 if result.returncode:
     def category(message):
         s = message.casefold()
+        if "cannot produce proc-macro" in s or "does not support these crate types" in s:
+            return "host_proc_macro_target"
         if any(w in s for w in ("could not find system library", "pkg-config", "system library")):
             return "native_dependency"
         if any(w in s for w in ("linking with", "undefined reference", "multiple definition", "could not exec the linker")):
@@ -155,7 +166,7 @@ assert lock.read_bytes() == locked
 phase("shared-rust", "complete")
 
 phase("archive", "started")
-archive = work / "target/release/libbase2_media_rust.a"
+archive = work / "target" / target / "release/libbase2_media_rust.a"
 assert archive.is_file() and 0 < archive.stat().st_size < 960_000_000
 phase("archive", "complete")
 

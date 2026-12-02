@@ -157,7 +157,7 @@ RUN echo BASE2_RAV1E_PHASE librsvg started && \
   ninja -j4 -vC build install && cmp Cargo.lock /tmp/librsvg.lock && \
   echo BASE2_RAV1E_PHASE librsvg complete
 
-COPY probe.sh combine.py /work/
+COPY probe.sh combine.py Cargo.lock.combined /work/
 RUN mkdir -p /work/export && (status=0; sh /work/probe.sh || status=$?; printf '{"probeExitCode":%s}\n' "$status" > /work/export/probe-outcome.json)
 FROM scratch
 COPY --from=probe /work/export/ /
