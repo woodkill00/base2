@@ -52,8 +52,8 @@ ARG WGET_OPTS="--retry-on-host-error --retry-on-http-error=429,500,502,503"
 ARG TAR_OPTS="--no-same-owner --extract --file"
 WORKDIR /work
 COPY check-cargo-lock.py /work/check-cargo-lock.py
-ARG LINK_MODE=svg-default
-RUN case "$LINK_MODE" in svg-default|svg-explicit-static|svg-no-static-crt) ;; *) exit 2;; esac
+ARG LINK_MODE=single-rust-archive
+RUN case "$LINK_MODE" in single-rust-archive) ;; *) exit 2;; esac
 # own build as alpine glib links with libmount etc
 # bump: glib /GLIB_VERSION=([\d.]+)/ https://gitlab.gnome.org/GNOME/glib.git|^2
 # bump: glib after ./hashupdate Dockerfile GLIB $LATEST
@@ -144,7 +144,6 @@ RUN echo BASE2_RAV1E_PHASE librsvg started && \
   cp Cargo.lock /tmp/librsvg.lock && \
   cargo fetch --locked && \
   export CARGO_NET_OFFLINE=true && \
-  case "$LINK_MODE" in svg-default) unset RUSTFLAGS;; svg-explicit-static) export RUSTFLAGS='-C target-feature=+crt-static';; svg-no-static-crt) export RUSTFLAGS='-C target-feature=-crt-static';; *) exit 2;; esac && \
   sed -i "/^if host_system in \['windows'/s/, 'linux'//" meson.build && \
   meson setup build \
     -Dbuildtype=release \
@@ -158,7 +157,7 @@ RUN echo BASE2_RAV1E_PHASE librsvg started && \
   ninja -j4 -vC build install && cmp Cargo.lock /tmp/librsvg.lock && \
   echo BASE2_RAV1E_PHASE librsvg complete
 
-COPY probe.sh /work/probe.sh
+COPY probe.sh combine.py /work/
 RUN sh /work/probe.sh
 FROM scratch
 COPY --from=probe /work/result.json /

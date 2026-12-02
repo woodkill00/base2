@@ -27,6 +27,7 @@ tar -xf rav1e.tar.gz
  cmp Cargo.lock /tmp/rav1e.lock
 )
 phase cargo complete
+python3 /work/combine.py
 phase configure started
 tar -xf ffmpeg.tar.xz
 cd ffmpeg-9.0.3
@@ -34,7 +35,7 @@ test "$(grep -Fc 'add_ldexeflags -fPIE -pie' configure)" = 2
 sed -i 's/add_ldexeflags -fPIE -pie/add_ldexeflags -fPIE -static-pie/' configure
 set -- --enable-librsvg --enable-decoder=librsvg --enable-demuxer=image2 --enable-encoder=rawvideo --enable-muxer=rawvideo
 ./configure --pkg-config-flags=--static --extra-cflags=-fopenmp \
- --extra-ldflags="-fopenmp -Wl,--allow-multiple-definition -Wl,-z,stack-size=2097152" \
+ --extra-ldflags="-fopenmp -Wl,-z,stack-size=2097152" \
  --toolchain=hardened --disable-debug --disable-shared --enable-static \
  --disable-doc --disable-autodetect --disable-network --disable-everything \
  --disable-ffplay --enable-librav1e --enable-encoder=librav1e \
@@ -42,7 +43,7 @@ set -- --enable-librsvg --enable-decoder=librsvg --enable-demuxer=image2 --enabl
  --enable-filter=testsrc2,format,null --enable-protocol=file "$@" > /tmp/base2-probe-configure.txt 2>&1 || {
   if grep -Fq 'ERROR: librsvg-2.0 not found using pkg-config' /tmp/base2-probe-configure.txt; then
     echo BASE2_RAV1E_CONFIGURE_DIAGNOSTIC librsvg_pkg_config
-  elif grep -Fq 'ERROR: rav1e' /tmp/base2-probe-configure.txt; then
+  elif grep -Eq 'ERROR: (lib)?rav1e' /tmp/base2-probe-configure.txt; then
     echo BASE2_RAV1E_CONFIGURE_DIAGNOSTIC rav1e_pkg_config
   else
     echo BASE2_RAV1E_CONFIGURE_DIAGNOSTIC unclassified

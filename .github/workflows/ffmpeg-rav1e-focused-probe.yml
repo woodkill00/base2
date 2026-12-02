@@ -1,4 +1,4 @@
-name: Base2 rav1e and SVG runtime isolation
+name: Base2 single Rust media archive probe
 on:
   push:
     branches: [build/pr89-rav1e-probe]
@@ -12,33 +12,33 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        link_mode: [svg-default, svg-explicit-static, svg-no-static-crt]
+        link_mode: [single-rust-archive]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Compare SVG Rust runtime linkage while keeping both codecs
+      - name: Link both media C APIs from one pinned Rust archive
         shell: bash
         env:
           LINK_MODE: ${{ matrix.link_mode }}
         run: |
           set -euo pipefail
           umask 077
-          case "$LINK_MODE" in svg-default|svg-explicit-static|svg-no-static-crt) ;; *) exit 2;; esac
+          case "$LINK_MODE" in single-rust-archive) ;; *) exit 2;; esac
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           idir="$RUNNER_TEMP/base2-rav1e-input"
           odir="$RUNNER_TEMP/base2-rav1e-result"
           trace="$(mktemp "$RUNNER_TEMP/base2-rav1e.XXXXXX")"
           trap 'rm -f -- "$trace"' EXIT
           mkdir -m 700 -- "$idir" "$odir"
-          cp scripts/ffmpeg-parity/rav1e-probe/{Dockerfile,probe.sh} scripts/ffmpeg-parity/check-cargo-lock.py "$idir/"
+          cp scripts/ffmpeg-parity/rav1e-probe/{Dockerfile,probe.sh,combine.py} scripts/ffmpeg-parity/check-cargo-lock.py "$idir/"
           sh -n "$idir/probe.sh"
           code=0
           timeout --signal=TERM --kill-after=15s 39m docker buildx build --progress plain --platform linux/amd64 \
             --build-arg "LINK_MODE=$LINK_MODE" --provenance=false --output "type=local,dest=$odir" \
             "$idir" >"$trace" 2>&1 || code=$?
-          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_PHASE (packages|glib|harfbuzz|cairo|pango|librsvg|source|cargo|configure|ffmpeg|encode) (started|complete)$/ {print $3,$4,$5}' "$trace" | tee "$odir/progress.txt"
+          awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_PHASE (packages|glib|harfbuzz|cairo|pango|librsvg|source|cargo|vendor|resolution|shared-rust|link-transfer|configure|ffmpeg|encode) (started|complete)$/ {print $3,$4,$5}' "$trace" | tee "$odir/progress.txt"
           awk '/^#[0-9]{1,3} [0-9.]+ BASE2_RAV1E_CONFIGURE_DIAGNOSTIC (librsvg_pkg_config|rav1e_pkg_config|unclassified)$/ {print $3,$4}' "$trace" | tee -a "$odir/progress.txt"
           printf '{"buildExitCode":%s}\n' "$code" | tee "$odir/build-outcome.json"
           (( code == 0 )) || exit "$code"
