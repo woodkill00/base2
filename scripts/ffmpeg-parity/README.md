@@ -5,3 +5,15 @@ This isolated branch builds and tests a possible FFmpeg replacement. It neither 
 The recipe starts from the exact [wader/static-ffmpeg producer commit](https://github.com/wader/static-ffmpeg/tree/5a8b545e932da0dca1e0a3ba17f648b89848b51b). The experiment replaces the FFmpeg and OpenSSL releases with verified upstream sources, uses the exact supported Alpine amd64 image, and preserves the producer's external-library feature set. Runtime fixtures are generated for this verification; they use no user media or production credentials.
 
 See the GitHub Actions run for the first failed stage or the resulting parity and smoke evidence. A successful run demonstrates this candidate's build and scoped compatibility only, not Base2 integration, vulnerability-scan clearance, or merge readiness.
+
+### GitHub Actions evidence
+
+The isolated verification logs a closed progress event when each host phase or
+observed BuildKit layer starts or stops. Job artifacts contain build/runtime
+progress and outcome JSON; find unfinished stages by looking for `started`
+without a completion, cache hit, failure, or cancellation. Layer numbers refer
+to that run's BuildKit target, and component labels are optional hints. The
+compile-failure receipt can provide more clues for explicit compiler errors.
+Progress is kept even if the command times out; if the runner itself is
+terminated before uploading, look for the last live `base2Stage` event in the
+Actions job log. Raw console traces are private to the runner and not uploaded.

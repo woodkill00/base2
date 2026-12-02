@@ -17,7 +17,7 @@ import tempfile
 import threading
 import time
 
-RECIPE_SHA256 = "eb2c1568330e6f0c7122d5726acc270490a89213de3b5ba759943fdc61b1e658"
+RECIPE_SHA256 = "0dd5231780f97f3c0cce56801eda01dffffb467f70d753300ea0fb26e180dafa"
 OPENSSL_VERSION = "OpenSSL 3.5.10 1 Dec 2026"
 REQUIRED_PROTOCOLS = {"srt", "sftp", "rtmp", "amqp", "https"}
 FEATURE = re.compile(r"--(?:enable|disable)-[a-zA-Z0-9_-]+")
@@ -273,14 +273,25 @@ def main():
     parser.add_argument("--recipe", type=Path)
     parser.add_argument("--fixture-ffmpeg", type=Path, default=Path("/usr/bin/ffmpeg"))
     parser.add_argument("--evidence", type=Path)
+    parser.add_argument("--check-recipe-only", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         self_test()
         print("Parity validator fixtures passed")
         return
+    if args.check_recipe_only:
+        if not args.recipe:
+            parser.error("--recipe is required")
+        require(sha(args.recipe) == RECIPE_SHA256, "unverified parity recipe")
+        recipe_flags(args.recipe.read_text())
+        return
     if not all((args.bin_dir, args.recipe, args.evidence)):
         parser.error("--bin-dir, --recipe, and --evidence are required")
+    def progress(name, status):
+        print(f"BASE2_PROGRESS {name} {status}", flush=True)
+
+    progress("verify-recipe-inputs", "started")
     require(not args.evidence.exists(), "evidence destination already exists")
     exact_recipe = sha(args.recipe)
     require(exact_recipe == RECIPE_SHA256, "unverified parity recipe")
@@ -297,19 +308,35 @@ def main():
     require(declared.get("ffmpeg") == "9.0.3" and declared.get("openssl") == "3.5.10",
             "builder version receipt differs")
 
+    progress("verify-recipe-inputs", "completed")
+    binaries = {}
+    for binary in (ffmpeg, ffprobe):
+        phase = "check-" + binary.name + "-binary"
+        progress(phase, "started")
+        binaries[binary.name] = validate_binary(binary, flags)
+        progress(phase, "completed")
     evidence = {"schemaVersion": 1, "recipeSha256": exact_recipe,
                 "builderVersionsSha256": sha(versions),
                 "externalSwitches": sorted(f for f in flags if f.startswith("--enable-lib")),
-                "binaries": {p.name: validate_binary(p, flags) for p in (ffmpeg, ffprobe)}}
+                "binaries": binaries}
     with tempfile.TemporaryDirectory(prefix="base2-parity-") as scratch:
-        evidence["mediaCodecs"] = local_media(ffmpeg, ffprobe, stock, Path(scratch))
-        evidence["encoderOutputs"] = encoder_output(ffmpeg, stock, Path(scratch))
-        https_smoke(ffprobe, Path(scratch))
-        srt_smoke(ffmpeg, ffprobe)
+        for phase, key, test, arguments in (
+            ("decode-media", "mediaCodecs", local_media, (ffmpeg, ffprobe, stock, Path(scratch))),
+            ("encode-media", "encoderOutputs", encoder_output, (ffmpeg, stock, Path(scratch))),
+            ("https-loopback", None, https_smoke, (ffprobe, Path(scratch))),
+            ("srt-loopback", None, srt_smoke, (ffmpeg, ffprobe)),
+        ):
+            progress(phase, "started")
+            result = test(*arguments)
+            if key:
+                evidence[key] = result
+            progress(phase, "completed")
+    progress("write-parity-receipt", "started")
     evidence.update(loopbackHTTPS="ca_verified", loopbackSRT="aes128_20_frames")
     with args.evidence.open("x") as handle:
         json.dump(evidence, handle, indent=2, sort_keys=True)
         handle.write("\n")
+    progress("write-parity-receipt", "completed")
 
 
 if __name__ == "__main__":

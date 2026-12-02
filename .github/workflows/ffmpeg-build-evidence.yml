@@ -17,7 +17,7 @@ jobs:
   verify:
     if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/build/pr89-ffmpeg-verify'
     runs-on: ubuntu-24.04
-    timeout-minutes: 95
+    timeout-minutes: 135
     steps:
       - name: Check out the exact build source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
@@ -49,33 +49,28 @@ jobs:
           test -x /usr/bin/ffmpeg
           /usr/bin/ffmpeg -version | sed -n '1p'
 
+      - name: Prove progress survives a forced timeout
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd scripts/ffmpeg-parity && python3 -m unittest -v test_progress)
+
       - name: Build the full supported Alpine codec set
         shell: bash
         run: |
           set -euo pipefail
           umask 077
-          trace="$(mktemp "$RUNNER_TEMP/base2-ffmpeg-console.XXXXXX")"
-          trap 'rm -f -- "$trace"' EXIT
-          code=0
-          timeout --signal=TERM --kill-after=20s 82m bash ./scripts/ffmpeg-parity/build.sh \
-            "$RUNNER_TEMP/base2-ffmpeg-receipts" "$RUNNER_TEMP/base2-ffmpeg-bin" >"$trace" 2>&1 || code=$?
-          if (( code != 0 )); then
-            summary="$RUNNER_TEMP/base2-ffmpeg-receipts/compile-failure.json"
-            if ! python3 scripts/ffmpeg-parity/project_build_log.py "$trace" \
-              --head "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --exit-code "$code" >"$summary"; then
-              printf '%s\n' '{"status":"diagnostic_projection_failed"}' >"$summary"
-            fi
-            cat "$summary" | tee -a "$GITHUB_STEP_SUMMARY"
-            exit "$code"
-          fi
-          printf '%s\n' '{"status":"build_passed_runtime_checks_pending"}' | tee -a "$GITHUB_STEP_SUMMARY"
+          bash scripts/ffmpeg-parity/observed.sh build "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
+            timeout --signal=TERM --kill-after=20s 112m bash ./scripts/ffmpeg-parity/build.sh \
+            "$RUNNER_TEMP/base2-ffmpeg-receipts" "$RUNNER_TEMP/base2-ffmpeg-bin"
 
       - name: Verify codec parity, ELF hardening, and loopback media
         shell: bash
         run: |
           set -euo pipefail
           python3 scripts/ffmpeg-parity/parity_validator.py --self-test
-          python3 scripts/ffmpeg-parity/parity_validator.py \
+          bash scripts/ffmpeg-parity/observed.sh runtime "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
+            timeout --signal=TERM --kill-after=20s 8m python3 scripts/ffmpeg-parity/parity_validator.py \
             --bin-dir "$RUNNER_TEMP/base2-ffmpeg-bin" \
             --recipe "$RUNNER_TEMP/base2-ffmpeg-receipts/Dockerfile.candidate" \
             --evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
@@ -90,6 +85,10 @@ jobs:
             ${{ runner.temp }}/base2-ffmpeg-receipts/upstream-commit.txt
             ${{ runner.temp }}/base2-ffmpeg-receipts/signed-sources.sha256
             ${{ runner.temp }}/base2-ffmpeg-receipts/build-context.sha256
+            ${{ runner.temp }}/base2-ffmpeg-receipts/build-progress.json
+            ${{ runner.temp }}/base2-ffmpeg-receipts/build-outcome.json
+            ${{ runner.temp }}/base2-ffmpeg-receipts/runtime-progress.json
+            ${{ runner.temp }}/base2-ffmpeg-receipts/runtime-outcome.json
             ${{ runner.temp }}/base2-ffmpeg-receipts/compile-failure.json
             ${{ runner.temp }}/base2-ffmpeg-receipts/output.sha256
             ${{ runner.temp }}/base2-ffmpeg-receipts/codec-parity.json
