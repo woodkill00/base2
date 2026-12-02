@@ -17,6 +17,8 @@ import tempfile
 import threading
 import time
 
+from encoder_diagnostics import Trace, EncoderFailure
+
 RECIPE_SHA256 = "0dd5231780f97f3c0cce56801eda01dffffb467f70d753300ea0fb26e180dafa"
 OPENSSL_VERSION = "OpenSSL 3.5.10 1 Dec 2026"
 REQUIRED_PROTOCOLS = {"srt", "sftp", "rtmp", "amqp", "https"}
@@ -128,10 +130,10 @@ def local_media(ffmpeg, ffprobe, stock, target):
     return [item[1] for item in choices]
 
 
-def encoder_output(ffmpeg, stock, target):
+def encoder_output(ffmpeg, stock, target, trace):
     """Exercise the repaired codec wrappers with finite, generated media."""
     stock_probe = stock.with_name("ffprobe")
-    common = [ffmpeg, "-nostdin", "-v", "error", "-y", "-filter_threads", "1"]
+    common = ["-nostdin", "-v", "error", "-y", "-filter_threads", "1"]
     fixtures = [
         ("shine.mp3", ["-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100:duration=0.35",
                        "-ac", "1", "-c:a", "libshine", "-b:a", "64k"],
@@ -142,35 +144,76 @@ def encoder_output(ffmpeg, stock, target):
          {"codec_name": "av1", "width": 64, "height": 64, "pix_fmt": "yuv420p"}, 4),
     ]
 
-    def clean(argv, stage):
-        # No remote URLs, passphrases, or user input in these controlled fixtures.
-        try:
-            finished = subprocess.run(argv, timeout=35, capture_output=True, env=ENV)
-        except (OSError, subprocess.TimeoutExpired):
-            raise ValueError(stage + ": command unavailable or timed out") from None
-        diagnostics = finished.stderr.decode("utf-8", "replace").strip()
-        require(finished.returncode == 0 and not diagnostics,
-                f"{stage}: exit={finished.returncode}; {diagnostics[:1200]}")
-        return finished.stdout.decode("utf-8", "replace")
-
+    trace.env = ENV
     proof = {}
+    failed = False
     for filename, options, expected, frames in fixtures:
-        path = target / filename
-        clean(common + options + [path], filename + "-candidate-encode")
-        report = json.loads(clean(
-            [stock_probe, "-v", "error", "-count_frames", "-show_entries",
-             "stream=codec_name,sample_rate,channels,width,height,pix_fmt,nb_read_frames",
-             "-of", "json", path], filename + "-independent-probe"))
-        streams = report.get("streams", [])
-        require(len(streams) == 1, filename + ": expected a single media stream")
-        info = streams[0]
-        require(all(info.get(k) == val for k, val in expected.items()),
-                filename + ": wrong output codec or media parameters")
-        n = int(info.get("nb_read_frames", "0"))
-        require(n == frames if frames is not None else n >= 2, filename + ": bad frame count")
-        clean([stock, "-nostdin", "-v", "error", "-xerror", "-i", path, "-f", "null", "-"],
-              filename + "-independent-decode")
-        proof[filename] = {**expected, "decodedFrames": n, "decodeDiagnostics": "none"}
+        fixture = "FIXTURE/" + filename
+        labels = [filename + "-" + suffix for suffix in (
+            "candidate-encode", "independent-probe", "verify-parameters", "independent-decode")]
+        commands = [
+            (("candidate-ffmpeg", ffmpeg), common + options + [fixture]),
+            (("system-ffprobe", stock_probe), ["-v", "error", "-count_frames", "-show_entries",
+                "stream=codec_name,sample_rate,channels,width,height,pix_fmt,nb_read_frames",
+                "-of", "json", fixture]),
+            None,
+            (("system-ffmpeg", stock), ["-nostdin", "-v", "error", "-xerror", "-i", fixture,
+                                        "-f", "null", "-"]),
+        ]
+        for index, (label, command_spec) in enumerate(zip(labels, commands, strict=True)):
+            try:
+                if index == 2:
+                    actual_count = None
+                    row = trace.begin(label, expected=expected,
+                                      expectedFrames=frames, minimumFrames=2 if frames is None else frames)
+                    try:
+                        streams = json.loads(report).get("streams", [])
+                        if not isinstance(streams, list) or len(streams) != 1:
+                            trace.failure(row, "wrong_stream_count", b"", None,
+                                          observedStreamCount=len(streams) if isinstance(streams, list) else None)
+                        info = streams[0]
+                        mismatches = [key for key, val in expected.items() if info.get(key) != val]
+                        if mismatches:
+                            observed = {}
+                            for key in mismatches:
+                                value = info.get(key)
+                                if (key in {"channels", "width", "height"} and type(value) is int
+                                        and 0 <= value <= 65536):
+                                    observed[key] = value
+                                elif (key == "sample_rate" and isinstance(value, str)
+                                      and re.fullmatch("[0-9]{1,6}", value)):
+                                    observed[key] = value
+                                elif key == "codec_name" and value in ("mp3", "av1", "aac", "mp2"):
+                                    observed[key] = value
+                                elif key == "pix_fmt" and value in ("yuv420p", "yuv420p10le", "yuv444p"):
+                                    observed[key] = value
+                            trace.failure(row, "wrong_media_parameters", b"", None,
+                                          mismatchedFields=mismatches, observed=observed)
+                        n = info.get("nb_read_frames", "")
+                        if isinstance(n, str) and re.fullmatch("[0-9]{1,8}", n):
+                            actual_count = int(n)
+                        if actual_count is None:
+                            trace.failure(row, "invalid_frame_count", b"", None)
+                        if not (actual_count == frames if frames is not None else actual_count >= 2):
+                            trace.failure(row, "wrong_frame_count", b"", None,
+                                          observedFrames=actual_count)
+                    except (ValueError, UnicodeError, AttributeError, TypeError):
+                        trace.failure(row, "invalid_probe_json", b"", None)
+                    trace.end(row, "passed", observedFrames=actual_count)
+                else:
+                    role_and_bin, tokens = command_spec
+                    result = trace.run(label, role_and_bin, tokens, target, filename)
+                    if index == 1:
+                        report = result
+            except EncoderFailure:
+                failed = True
+                for pending in labels[index + 1:]:
+                    trace.block(pending, label)
+                break
+        else:
+            proof[filename] = {**expected, "decodedFrames": actual_count, "decodeDiagnostics": "none"}
+    if failed:
+        raise EncoderFailure("one or more encoder fixtures failed")
     return proof
 
 
@@ -273,6 +316,10 @@ def main():
     parser.add_argument("--recipe", type=Path)
     parser.add_argument("--fixture-ffmpeg", type=Path, default=Path("/usr/bin/ffmpeg"))
     parser.add_argument("--evidence", type=Path)
+    parser.add_argument("--encoder-evidence", type=Path)
+    parser.add_argument("--private-encoder-dir", type=Path)
+    parser.add_argument("--encoder-only", type=Path)
+    parser.add_argument("--stock-encoder-fixtures", action="store_true")
     parser.add_argument("--check-recipe-only", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -285,6 +332,20 @@ def main():
             parser.error("--recipe is required")
         require(sha(args.recipe) == RECIPE_SHA256, "unverified parity recipe")
         recipe_flags(args.recipe.read_text())
+        return
+    if args.private_encoder_dir:
+        if os.getenv("GITHUB_ACTIONS") or os.getenv("CI"):
+            parser.error("private encoder stderr is only available for local runs")
+        args.private_encoder_dir.mkdir(mode=0o700)
+    if args.encoder_evidence and args.encoder_evidence.exists():
+        parser.error("encoder evidence destination already exists")
+    if args.stock_encoder_fixtures or args.encoder_only:
+        if not args.encoder_evidence:
+            parser.error("--encoder-evidence is required")
+        stock = args.fixture_ffmpeg.resolve()
+        encoder = args.encoder_only.resolve() if args.encoder_only else stock
+        with tempfile.TemporaryDirectory(prefix="base2-encoder-replay-") as target:
+            encoder_output(encoder, stock, Path(target), Trace(args.encoder_evidence, args.private_encoder_dir))
         return
     if not all((args.bin_dir, args.recipe, args.evidence)):
         parser.error("--bin-dir, --recipe, and --evidence are required")
@@ -319,19 +380,27 @@ def main():
                 "builderVersionsSha256": sha(versions),
                 "externalSwitches": sorted(f for f in flags if f.startswith("--enable-lib")),
                 "binaries": binaries}
+    errors = []
+    encoder_trace = Trace(args.encoder_evidence, args.private_encoder_dir)
     with tempfile.TemporaryDirectory(prefix="base2-parity-") as scratch:
         for phase, key, test, arguments in (
             ("decode-media", "mediaCodecs", local_media, (ffmpeg, ffprobe, stock, Path(scratch))),
-            ("encode-media", "encoderOutputs", encoder_output, (ffmpeg, stock, Path(scratch))),
+            ("encode-media", "encoderOutputs", encoder_output, (ffmpeg, stock, Path(scratch), encoder_trace)),
             ("https-loopback", None, https_smoke, (ffprobe, Path(scratch))),
             ("srt-loopback", None, srt_smoke, (ffmpeg, ffprobe)),
         ):
             progress(phase, "started")
-            result = test(*arguments)
+            try:
+                result = test(*arguments)
+            except (ValueError, EncoderFailure):
+                errors.append(phase)
+                continue
             if key:
                 evidence[key] = result
             progress(phase, "completed")
     progress("write-parity-receipt", "started")
+    if errors:
+        raise ValueError("runtime checks failed: " + ", ".join(errors))
     evidence.update(loopbackHTTPS="ca_verified", loopbackSRT="aes128_20_frames")
     with args.evidence.open("x") as handle:
         json.dump(evidence, handle, indent=2, sort_keys=True)

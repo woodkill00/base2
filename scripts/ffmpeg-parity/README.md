@@ -17,3 +17,23 @@ compile-failure receipt can provide more clues for explicit compiler errors.
 Progress is kept even if the command times out; if the runner itself is
 terminated before uploading, look for the last live `base2Stage` event in the
 Actions job log. Raw console traces are private to the runner and not uploaded.
+
+### Encoder failure details
+
+`encoder-diagnostics.json` lists the candidate encode, independent probe,
+parameter checks, and independent decode for each codec. It retains the safe
+fixture command, exit code or timeout, recognized FFmpeg error text, and what
+was blocked. The other codec and independent loopback tests still run when an
+encoder fails. Unknown output is counted, not printed into the public job.
+
+To replay both encoder fixtures against an already built candidate without
+rebuilding, run locally with the candidate FFmpeg path and an empty destination:
+
+    python3 scripts/ffmpeg-parity/parity_validator.py \
+      --encoder-only /path/to/candidate/ffmpeg --encoder-evidence encoder.json \
+      --private-encoder-dir ./private-encoder-stderr
+
+Omit the private directory option if you only want the safe JSON. The private
+directory must not already exist; at most 16 KiB of stderr per failed command
+is saved there with owner-only permissions. It is disabled in CI and must not
+be published. An encoder-only replay is diagnostic, not full parity approval.

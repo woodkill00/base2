@@ -53,7 +53,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          (cd scripts/ffmpeg-parity && python3 -m unittest -v test_progress)
+          (cd scripts/ffmpeg-parity && python3 -m unittest -v test_progress test_encoder_diagnostics)
+
+      - name: Verify both encoding fixtures with the independent system tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/base2-ffmpeg-receipts/stock-encoder-fixtures.json"
+          status=0
+          python3 scripts/ffmpeg-parity/parity_validator.py --stock-encoder-fixtures --encoder-evidence "$evidence" || status=$?
+          if [[ -f "$evidence" ]]; then cat "$evidence"; fi
+          exit "$status"
 
       - name: Build the full supported Alpine codec set
         shell: bash
@@ -69,11 +79,16 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/ffmpeg-parity/parity_validator.py --self-test
+          status=0
           bash scripts/ffmpeg-parity/observed.sh runtime "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
             timeout --signal=TERM --kill-after=20s 8m python3 scripts/ffmpeg-parity/parity_validator.py \
             --bin-dir "$RUNNER_TEMP/base2-ffmpeg-bin" \
             --recipe "$RUNNER_TEMP/base2-ffmpeg-receipts/Dockerfile.candidate" \
-            --evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
+            --encoder-evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/encoder-diagnostics.json" \
+            --evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json" || status=$?
+          report="$RUNNER_TEMP/base2-ffmpeg-receipts/encoder-diagnostics.json"
+          if [[ -f "$report" ]]; then cat "$report"; fi
+          (( status == 0 )) || exit "$status"
           cat "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
 
       - name: Preserve bounded sanitized evidence
@@ -87,6 +102,8 @@ jobs:
             ${{ runner.temp }}/base2-ffmpeg-receipts/build-context.sha256
             ${{ runner.temp }}/base2-ffmpeg-receipts/build-progress.json
             ${{ runner.temp }}/base2-ffmpeg-receipts/build-outcome.json
+            ${{ runner.temp }}/base2-ffmpeg-receipts/encoder-diagnostics.json
+            ${{ runner.temp }}/base2-ffmpeg-receipts/stock-encoder-fixtures.json
             ${{ runner.temp }}/base2-ffmpeg-receipts/runtime-progress.json
             ${{ runner.temp }}/base2-ffmpeg-receipts/runtime-outcome.json
             ${{ runner.temp }}/base2-ffmpeg-receipts/compile-failure.json
