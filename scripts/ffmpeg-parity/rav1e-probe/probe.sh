@@ -14,6 +14,21 @@ gpg --batch --dearmor --output /tmp/ffmpeg-keys.gpg ffmpeg-key.asc
 gpg --batch --no-default-keyring --keyring /tmp/ffmpeg-keys.gpg --status-fd 1 --verify ffmpeg.tar.xz.asc ffmpeg.tar.xz > /tmp/ffmpeg-verify
 awk '$2=="VALIDSIG" && ($3=="FCF986EA15E6E293A5644F10B4322F04D67658D8" || $12=="FCF986EA15E6E293A5644F10B4322F04D67658D8"){ok++} $2 ~ /^(BADSIG|EXPSIG|EXPKEYSIG|REVKEYSIG|ERRSIG|KEYREVOKED)$/ { bad++ } END { exit !(ok==1&&!bad) }' /tmp/ffmpeg-verify
 phase source complete
+if [ "$LINK_MODE" = svg-and-av1 ]; then
+  get https://github.com/xiph/rav1e/archive/v0.7.1.tar.gz rav1e.tar.gz
+  printf '%s  %s\n' da7ae0df2b608e539de5d443c096e109442cdfa6c5e9b4014361211cf61d030c rav1e.tar.gz | sha256sum -c -
+  phase cargo started
+  tar -xf rav1e.tar.gz
+  (
+   cd rav1e-0.7.1
+   python3 /work/check-cargo-lock.py Cargo.lock
+   cp Cargo.lock /tmp/rav1e.lock
+   cargo fetch --locked
+   RUSTFLAGS="-C target-feature=+crt-static" cargo cinstall --frozen --release --library-type staticlib
+   cmp Cargo.lock /tmp/rav1e.lock
+  )
+  phase cargo complete
+fi
 phase native started
 native_status=0
 cc -O2 -fPIE -fstack-protector-all -static-pie -Wl,-z,now,-z,relro,-z,stack-size=2097152 \
@@ -27,6 +42,7 @@ cd ffmpeg-9.0.3
 test "$(grep -Fc 'add_ldexeflags -fPIE -pie' configure)" = 2
 sed -i 's/add_ldexeflags -fPIE -pie/add_ldexeflags -fPIE -static-pie/' configure
 set -- --enable-librsvg --enable-decoder=librsvg --enable-demuxer=image2 --enable-encoder=rawvideo --enable-muxer=rawvideo
+if [ "$LINK_MODE" = svg-and-av1 ]; then set -- "$@" --enable-librav1e --enable-encoder=librav1e; fi
 ./configure --pkg-config-flags=--static --extra-cflags=-fopenmp \
  --extra-ldflags="-fopenmp -Wl,--allow-multiple-definition -Wl,-z,stack-size=2097152" \
  --toolchain=hardened --disable-debug --disable-shared --enable-static \
@@ -50,13 +66,14 @@ readelf -Wl ./ffmpeg | grep -Eq '^ *GNU_STACK .* 0x200000 RW '
 ! readelf -Wl ./ffmpeg | grep -Eq '^ *INTERP'
 ! readelf -Wd ./ffmpeg | grep -Eq '\((NEEDED|RPATH|RUNPATH)\)'
 phase ffmpeg complete
-python3 - <<'PY'
-import json,os,re,subprocess
+python3 - "$LINK_MODE" <<'PY'
+import json,os,re,subprocess,sys
 from pathlib import Path
 phase = lambda name, state: print("BASE2_RAV1E_PHASE", name, state, flush=True)
 source=Path('/tmp/tile.svg')
 source.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="blue"/></svg>')
 target=Path('/tmp/tile.bgra')
+mode=sys.argv[1]
 buckets={
  'thread_runtime':r'\b(?:pthread_create|__pthread_create|start_thread|__clone)\b',
  'allocation':r'\b(?:calloc|malloc|realloc|free|__rust_alloc)\b',
@@ -97,8 +114,16 @@ verdict=dict(
  svgExitCode=scode,svgStderrBytes=serr,svgBytes=target.stat().st_size if target.exists() else 0,
  nativeCompileExitCode=cc,nativeExitCode=ncode,nativeStderrBytes=nerr,
  svgStack=classify(decode,scode),nativeStack=classify(native,ncode),
- versionExitCode=version,versionBanner=banner,mode='svg-only',sourceVersion='9.0.3',libVersion='2.60.0',
+ versionExitCode=version,versionBanner=banner,mode=mode,sourceVersion='9.0.3',libVersion='2.62.2',
 )
-Path('/work/result.json').write_text(json.dumps(verdict,sort_keys=True)+'\n')
 phase("svg","complete")
+verdict.update(av1ExitCode=None,av1StderrBytes=0,av1Bytes=0)
+if mode=='svg-and-av1':
+ phase("av1","started")
+ av1=Path('/tmp/rav1e.ivf')
+ command=['./ffmpeg','-nostdin','-v','error','-y','-filter_threads','1','-f','lavfi','-i','testsrc2=size=64x64:rate=4','-frames:v','4','-pix_fmt','yuv420p','-threads','2','-c:v','librav1e','-speed','10','-f','ivf',str(av1)]
+ acode,aerr,_=attempt(command)
+ verdict.update(av1ExitCode=acode,av1StderrBytes=aerr,av1Bytes=av1.stat().st_size if av1.exists() else 0)
+ phase("av1","complete")
+Path('/work/result.json').write_text(json.dumps(verdict,sort_keys=True)+'\n')
 PY

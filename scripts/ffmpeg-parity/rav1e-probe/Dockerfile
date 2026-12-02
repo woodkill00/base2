@@ -53,7 +53,7 @@ ARG TAR_OPTS="--no-same-owner --extract --file"
 WORKDIR /work
 COPY check-cargo-lock.py /work/check-cargo-lock.py
 ARG LINK_MODE=svg-only
-RUN case "$LINK_MODE" in svg-only) ;; *) exit 2;; esac
+RUN case "$LINK_MODE" in svg-only|svg-and-av1) ;; *) exit 2;; esac
 # own build as alpine glib links with libmount etc
 # bump: glib /GLIB_VERSION=([\d.]+)/ https://gitlab.gnome.org/GNOME/glib.git|^2
 # bump: glib after ./hashupdate Dockerfile GLIB $LATEST
@@ -133,24 +133,24 @@ RUN echo BASE2_RAV1E_PHASE pango started && \
 # bump: librsvg /LIBRSVG_VERSION=([\d.]+)/ https://gitlab.gnome.org/GNOME/librsvg.git|^2
 # bump: librsvg after ./hashupdate Dockerfile LIBRSVG $LATEST
 # bump: librsvg link "NEWS" https://gitlab.gnome.org/GNOME/librsvg/-/blob/master/NEWS
-ARG LIBRSVG_VERSION=2.60.0
-ARG LIBRSVG_URL="https://download.gnome.org/sources/librsvg/2.60/librsvg-$LIBRSVG_VERSION.tar.xz"
-ARG LIBRSVG_SHA256=0b6ffccdf6e70afc9876882f5d2ce9ffcf2c713cbaaf1ad90170daa752e1eec3
+ARG LIBRSVG_VERSION=2.62.2
+ARG LIBRSVG_URL="https://download.gnome.org/sources/librsvg/2.62/librsvg-$LIBRSVG_VERSION.tar.xz"
+ARG LIBRSVG_SHA512=e24bfe516918b329c1dd88b2349a34ef7264aee52a2f1cd28fc22f83b36bd5709bb1841aa308d315d217d77fdd32c18189b901b77f24315ea7f9dfcd40cef0eb
 RUN echo BASE2_RAV1E_PHASE librsvg started && \
   wget $WGET_OPTS -O librsvg.tar.xz "$LIBRSVG_URL" && \
-  echo "$LIBRSVG_SHA256  librsvg.tar.xz" | sha256sum --status -c - && \
+  echo "$LIBRSVG_SHA512  librsvg.tar.xz" | sha512sum --status -c - && \
   tar $TAR_OPTS librsvg.tar.xz && cd librsvg-* && \
   python3 /work/check-cargo-lock.py Cargo.lock && \
   cp Cargo.lock /tmp/librsvg.lock && \
   cargo fetch --locked && \
   export CARGO_NET_OFFLINE=true && \
-  sed -i "/^if host_system in \['windows'/s/, 'linux'//" meson.build && \
   meson setup build \
     -Dbuildtype=release \
     -Ddefault_library=static \
     -Ddocs=disabled \
     -Dintrospection=disabled \
     -Dpixbuf=disabled \
+    -Drsvg-convert=disabled \
     -Dpixbuf-loader=disabled \
     -Dvala=disabled \
     -Dtests=false && \
