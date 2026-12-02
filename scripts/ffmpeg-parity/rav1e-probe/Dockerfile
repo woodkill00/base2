@@ -62,14 +62,23 @@ ARG GLIB_VERSION=2.84.1
 ARG GLIB_URL="https://download.gnome.org/sources/glib/2.84/glib-$GLIB_VERSION.tar.xz"
 ARG GLIB_SHA256=2b4bc2ec49611a5fc35f86aca855f2ed0196e69e53092bab6bb73396bf30789a
 RUN echo BASE2_RAV1E_PHASE glib started && \
-  wget $WGET_OPTS -O glib.tar.xz "$GLIB_URL" && \
-  echo "$GLIB_SHA256  glib.tar.xz" | sha256sum --status -c - && \
-  tar $TAR_OPTS glib.tar.xz && cd glib-* && \
-  meson setup build \
+  run_glib() { \
+    stage="$1"; shift; rc=0; \
+    printf 'BASE2_GLIB_STEP %s started 0\n' "$stage"; \
+    "$@" || rc=$?; \
+    printf 'BASE2_GLIB_STEP %s exited %s\n' "$stage" "$rc"; \
+    if [ "$rc" -ne 0 ]; then exit "$rc"; fi; \
+  }; \
+  verify_glib() { printf '%s  %s\n' "$GLIB_SHA256" glib.tar.xz | sha256sum --status -c -; }; \
+  run_glib download wget $WGET_OPTS -O glib.tar.xz "$GLIB_URL" && \
+  run_glib checksum verify_glib && \
+  run_glib extract tar $TAR_OPTS glib.tar.xz && \
+  run_glib enter cd glib-* && \
+  run_glib configure meson setup build \
     -Dbuildtype=release \
     -Ddefault_library=static \
     -Dlibmount=disabled && \
-  ninja -j4 -vC build install && \
+  run_glib compile_install ninja -j4 -vC build install && \
   echo BASE2_RAV1E_PHASE glib complete
 
 # bump: harfbuzz /LIBHARFBUZZ_VERSION=([\d.]+)/ https://github.com/harfbuzz/harfbuzz.git|*
