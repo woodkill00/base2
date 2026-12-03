@@ -262,3 +262,71 @@ test.each([1, 0.5, 2])('Saved views uses fractional layout space at rendered sca
     vi.restoreAllMocks();
   }
 });
+
+test('native rounding credit requires a matching control and adequate authored label width', () => {
+  const host = document.createElement('label');
+  const select = document.createElement('select');
+  select.innerHTML = '<option value="">Choose a saved view</option>';
+  host.append(select);
+  const box = {
+    left: 77.25,
+    top: 180,
+    right: 302,
+    width: 224.75,
+    height: 44,
+  } as DOMRect;
+  let scrollWidth = 224;
+  let referenceScroll = 224;
+  let referenceWidth = box.width;
+  let advance = 129.274;
+  vi.spyOn(host, 'getBoundingClientRect').mockReturnValue(box);
+  vi.spyOn(HTMLSelectElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLSelectElement
+  ) {
+    return this === select ? box : { ...box, width: referenceWidth };
+  });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(223);
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(function (this: Element) {
+    return this === select ? scrollWidth : referenceScroll;
+  });
+  vi.spyOn(window, 'getComputedStyle').mockReturnValue({
+    width: '224.75px',
+    height: '44px',
+    boxSizing: 'border-box',
+    paddingLeft: '11.85px',
+    paddingRight: '11.85px',
+    borderLeftWidth: '1px',
+    borderRightWidth: '1px',
+    font: '14px sans-serif',
+    letterSpacing: 'normal',
+  } as CSSStyleDeclaration);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    font: '',
+    measureText: () => ({ width: advance }),
+  } as unknown as CanvasRenderingContext2D);
+  try {
+    expect(measureSavedView(select).overflow).toBe(true);
+    expect(measureSavedView(select, true)).toMatchObject({
+      clientWidth: 223,
+      scrollWidth: 224,
+      nativeScrollWidth: 224,
+      overflow: false,
+    });
+    expect(host.children).toHaveLength(1);
+    referenceWidth = 225;
+    expect(measureSavedView(select, true).overflow).toBe(true);
+    referenceWidth = box.width;
+    referenceScroll = 223;
+    expect(measureSavedView(select, true).overflow).toBe(true);
+    referenceScroll = 224;
+    scrollWidth = 225;
+    expect(measureSavedView(select, true).overflow).toBe(true);
+    scrollWidth = 224;
+    advance = 175.051;
+    const clipped = measureSavedView(select, true);
+    expect(clipped.overflow).toBe(true);
+    expect(savedLabelFits(clipped)).toBe(false);
+  } finally {
+    vi.restoreAllMocks();
+  }
+});

@@ -574,7 +574,9 @@ async function runCorpus(
   // this preparation; a guard failure retains its generic owned fallback.
   const savedViews = page.getByRole('combobox', { name: 'Saved views', exact: true });
   await ownershipStep(() => expect(savedViews).toHaveCount(1));
-  const savedViewFit = await ownershipStep(() => savedViews.evaluate(measureSavedView));
+  const savedViewFit = await ownershipStep(() =>
+    savedViews.evaluate(measureSavedView, testInfo.project.name === 'webkit-mobile')
+  );
   console.log('workspace-saved-view-readability', JSON.stringify(savedViewFit));
   if (['chromium-compact', 'chromium-400-zoom'].includes(testInfo.project.name)) {
     const browseSpacing = await ownershipStep(() =>

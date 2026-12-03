@@ -1556,3 +1556,22 @@ captures prove their observed fallback states, not populated content readiness.
   tested compact, desktop and large-text profiles and reached the visual
   comparisons in all four Imports/Exports cases. Keep the reported reference
   failures and the expected zoom skips separate from these functional results.
+
+### Separate native WebKit rounding from clipped Saved views text
+
+- GitHub run 47166554112 passed all nine tab movement scenarios, all three
+  service profiles and the security checks. The Workspace run still stopped
+  during preparation for mobile WebKit Imports/Exports. Its Records capture
+  shows the complete “Choose a saved view” label and arrow, with 175.05 CSS
+  pixels available for approximately 129.27 pixels of text.
+- Native WebKit reproduced the distinct rounding defect: a 224.75 CSS-pixel
+  control reported scroll width 224 and client width 223 even when the only
+  option was a short label in an otherwise equivalent native control.
+  Instrument that one-pixel case in the specific WebKit profile. Require
+  matching rendered geometry and matching native metrics before crediting
+  the discrepancy. Keep strict intrinsic label fit, rectangle containment,
+  exact placeholder and existing screenshot and scroll-sequence comparisons.
+- Exercise mismatched probe geometry, a real scroll delta, oversized label
+  and non-WebKit paths. Preserve raw and comparison dimensions. Treat the
+  missing and differing references separately; none is approved by this
+  diagnostic repair.

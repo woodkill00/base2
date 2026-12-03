@@ -191,7 +191,7 @@ export function measureSavedInspector(panel: HTMLElement) {
 
 // Fixed synthetic placeholder only. No saved titles, IDs or arbitrary DOM text
 // enter diagnostics. Layout width and canvas advance share untransformed CSS units.
-export function measureSavedView(select: HTMLSelectElement) {
+export function measureSavedView(select: HTMLSelectElement, calibrateNative = false) {
   const style = getComputedStyle(select);
   const pixels = (value: string) => Number.parseFloat(value) || 0;
   const width = Number.parseFloat(style.width);
@@ -209,16 +209,75 @@ export function measureSavedView(select: HTMLSelectElement) {
   const required =
     context.measureText(label).width + (label.length - 1) * pixels(style.letterSpacing);
   const box = select.getBoundingClientRect();
-  const parent = select.parentElement!.getBoundingClientRect();
+  const host = select.parentElement!;
+  const parent = host.getBoundingClientRect();
+  const available = content - 24; // Preserve the native arrow reservation used by select guards.
+  const placeholder = select.value === '' && select.selectedOptions[0]?.textContent === label;
+  const contained =
+    box.width > 0 && box.height > 0 && box.left >= parent.left && box.right <= parent.right;
+  const scrollWidth = select.scrollWidth;
+  const clientWidth = select.clientWidth;
+  let nativeScrollWidth: number | null = null;
+  if (
+    calibrateNative &&
+    contained &&
+    placeholder &&
+    available >= required &&
+    scrollWidth - clientWidth === 1
+  ) {
+    // WebKit's native select can report a one-pixel scroll/client delta even
+    // with only a short, unobstructed option. Compare against an otherwise
+    // identical, hidden control at the same fractional position; never credit
+    // another width, theme, presentation, or a larger delta as rounding.
+    const probe = select.cloneNode(false) as HTMLSelectElement;
+    probe.removeAttribute('id');
+    probe.removeAttribute('name');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.tabIndex = -1;
+    probe.append(new Option('X'));
+    Object.assign(probe.style, {
+      position: 'fixed',
+      inset: 'auto',
+      left: `${box.left}px`,
+      top: `${box.top}px`,
+      width: style.width,
+      height: style.height,
+      margin: '0',
+      visibility: 'hidden',
+      pointerEvents: 'none',
+    });
+    host.append(probe);
+    try {
+      const measured = probe.getBoundingClientRect();
+      const probeStyle = getComputedStyle(probe);
+      if (
+        measured.left === box.left &&
+        measured.top === box.top &&
+        measured.width === box.width &&
+        measured.height === box.height &&
+        probe.clientWidth === clientWidth &&
+        probeStyle.appearance === style.appearance &&
+        probeStyle.font === style.font &&
+        probeStyle.paddingInline === style.paddingInline &&
+        probeStyle.borderInlineWidth === style.borderInlineWidth
+      ) {
+        nativeScrollWidth = probe.scrollWidth;
+      }
+    } finally {
+      probe.remove();
+    }
+  }
   return {
-    available: content - 24, // Preserve the native arrow reservation used by select guards.
+    available,
     required,
     layoutWidth: width,
     padding,
     borders,
-    placeholder: select.value === '' && select.selectedOptions[0]?.textContent === label,
-    contained:
-      box.width > 0 && box.height > 0 && box.left >= parent.left && box.right <= parent.right,
-    overflow: select.scrollWidth > select.clientWidth,
+    placeholder,
+    contained,
+    scrollWidth,
+    clientWidth,
+    nativeScrollWidth,
+    overflow: scrollWidth > clientWidth && scrollWidth !== nativeScrollWidth,
   };
 }
