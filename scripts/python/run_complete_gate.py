@@ -313,6 +313,11 @@ def validate_manifest(manifest: dict) -> None:
         visit(check_id)
 
 
+def manifest_definition_sha256(manifest: dict) -> str:
+    encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def dependency_ordered_checks(manifest: dict) -> list[dict]:
     """Return a stable topological order independent of declaration order."""
     pending = list(manifest["checks"])
@@ -418,6 +423,7 @@ def _run_gate(
         base = {
             "id": check_id,
             "required": item["required"],
+            "startedAt": now(),
             "exitCode": None,
             "artifact": None,
             "diagnostic": None,
@@ -545,6 +551,7 @@ def _run_gate(
                             result["diagnostic"] = f"command exited {exit_code}{suffix}"
                 except Exception:
                     raise
+        result["finishedAt"] = now()
         states[check_id] = result["status"]
         results.append(result)
 
@@ -562,6 +569,7 @@ def _run_gate(
         "schemaVersion": 1,
         "runId": f"complete-gate-{uuid.uuid4().hex}",
         "sourceCommit": source_commit,
+        "manifestDefinitionSha256": manifest_definition_sha256(manifest),
         "startedAt": started,
         "finishedAt": now(),
         "overallStatus": overall,

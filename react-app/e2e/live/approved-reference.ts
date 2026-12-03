@@ -27,9 +27,20 @@ export async function assertApprovedReference(page: Page, origin: string, width:
   await expect(page.locator('.unified-layout')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByTestId('manifest-home-hero')).toHaveCSS('opacity', '1');
-  await visualExpect(page).toHaveScreenshot(`volcano-${width}-home.png`, { animations: 'disabled' });
+  // This immutable reference includes the closed left tab's visible focus ring.
+  // Exercise it explicitly without bringing back startup autofocus.
+  const leftToggle = page.getByTestId('base2-left-menu-toggle');
+  await expect(leftToggle).not.toBeFocused();
+  await leftToggle.focus();
+  try {
+    await expect(leftToggle).toBeFocused();
+    expect(await leftToggle.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+    await visualExpect(page).toHaveScreenshot(`volcano-${width}-home.png`, { animations: 'disabled' });
+  } finally {
+    await leftToggle.blur();
+  }
   if (info) await captureScrollportExtent(page, info, 'volcano-home', 0);
-  await page.getByTestId('base2-left-menu-toggle').click();
+  await leftToggle.click();
   await expect(page.getByTestId('base2-left-command-menu')).toHaveAttribute('aria-hidden', 'false');
   await visualExpect(page).toHaveScreenshot(`volcano-${width}-left.png`, { animations: 'disabled' });
   await page.keyboard.press('Escape');

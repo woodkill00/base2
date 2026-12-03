@@ -65,14 +65,6 @@
   gap: 0.5rem;
   align-items: center;
 }
-@media (max-width: 720px) {
-  .volcano-layout .home-right-utility-menu {
-    top: max(
-      clamp(58px, calc(4vh + 40px), 74px),
-      calc(var(--volcano-header-height, 3.5rem) + 0.5rem)
-    );
-  }
-}
 .volcano-layout .home-left-command-menu[aria-hidden='true'] {
   display: none;
 }
@@ -153,48 +145,26 @@
   overflow-y: auto;
 }
 
-/* Compact drawer tabs share the reserved strip, not the content viewport.
-   Keep the existing tab colors, curved edges and icons; maintain 44px targets. */
-.volcano-layout[data-movement-layout='bottom'] {
-  --volcano-dock-toggle-size: clamp(44px, 2rem, 56px);
-  --volcano-dock-toggle-top: calc(var(--volcano-viewport-height, 100dvh) - var(--volcano-dock-toggle-size) - max(8px, env(safe-area-inset-bottom)));
-}
+/* Compact scroll controls retain their own dock; the red menu tabs stay on the edges. */
 .volcano-layout[data-movement-layout='bottom'] .home-bottom-movement-controls {
-  min-height: max(var(--movement-button-size), var(--volcano-dock-toggle-size));
-  width: calc(100% - 2 * (var(--volcano-dock-toggle-size) + 8px));
-  margin-inline: auto;
   column-gap: 0;
 }
-/* Grid slots already follow writing direction. Legacy physical offsets push
-   RTL circles out of those slots and into the adjacent drawer focus ring. */
 .volcano-layout[data-movement-layout='bottom'] .home-movement-button {
   left: auto;
   right: auto;
 }
-.volcano-layout[data-movement-layout='bottom'] .home-left-menu-toggle {
-  top: var(--volcano-dock-toggle-top);
-  left: max(12px, env(safe-area-inset-left));
-  width: var(--volcano-dock-toggle-size);
-  height: var(--volcano-dock-toggle-size);
-  transform: none;
-}
-.volcano-layout[data-movement-layout='bottom'] .home-right-utility-menu {
-  top: var(--volcano-dock-toggle-top);
-  right: max(12px, env(safe-area-inset-right));
-  transform: none;
-}
-.volcano-layout[data-movement-layout='bottom'] .home-right-utility-toggle {
-  width: var(--volcano-dock-toggle-size);
-  height: var(--volcano-dock-toggle-size);
-}
-.volcano-layout[data-movement-layout='bottom'] .home-right-utility-panel {
-  position: absolute;
-  bottom: calc(100% + .5rem);
-  right: 0;
-  max-height: max(0px, calc(var(--volcano-dock-toggle-top) - .5rem));
-  overflow-y: auto;
-}
-
 .volcano-layout[data-movement-layout='bottom'] .volcano-movement-dock {
   padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.volcano-layout[data-movement-layout='bottom'] .home-obsidian-nav-layer {
+  --base2-edge-bottom: max(6rem, env(safe-area-inset-bottom));
+}
+
+/* Give the side tabs clearance at every possible vertical position. */
+@media (max-width: 64rem) {
+  .volcano-layout .volcano-page-main,
+  .volcano-layout .volcano-footer-frame .base2-footer-shell {
+    width: min(calc(100% - max(5rem, 96px)), 75rem);
+    margin-inline: auto;
+  }
 }

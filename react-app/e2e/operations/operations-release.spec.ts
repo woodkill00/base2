@@ -1,3 +1,4 @@
+import { withoutFocusedSkipLink } from '../neutral-release-capture';
 import { captureContinuousScroll } from '../continuous-scroll';
 import { captureScrollportExtent } from '../scroll-target';
 import { readFocusPaint, focusPaintChanged } from '../scroll-target';
@@ -41,9 +42,11 @@ async function captureCurrentRun(
   let firstFailure: unknown;
   let failed = false;
   try {
-    await expect.soft(page).toHaveScreenshot(name, { ...options, maxDiffPixelRatio });
-    await assertForcedColorState(page, testInfo);
-    await page.screenshot({ ...options, path: testInfo.outputPath(`current-${name}`) });
+    await withoutFocusedSkipLink(page, async () => {
+      await expect.soft(page).toHaveScreenshot(name, { ...options, maxDiffPixelRatio });
+      await assertForcedColorState(page, testInfo);
+      await page.screenshot({ ...options, path: testInfo.outputPath(`current-${name}`) });
+    });
   } catch (error) {
     failed = true;
     firstFailure = error;

@@ -1457,3 +1457,31 @@ captures prove their observed fallback states, not populated content readiness.
 - Standard Node 20.20.2 and optional Node 24.20.0 differ in the existing environment hash. Pin standard capture tooling to the existing optional 24.20.0; no hash normalization or historical rewrite.
 - Retain a strict bounded, deduplicated console preimage diagnostic for each environment hash. It records only the existing closed render/runtime/project fields and is not image-bound pixel proof.
 - Review before publication. Fresh standard and optional captures must compare every binding component; matching Node alone is insufficient. No references promoted.
+
+### Complete-gate public evidence boundary (held pending exact hosted verification)
+
+- The complete suite on the reconciled Workspace candidate declares 134 required
+  checks. The historical 132-check pass does not cover this manifest.
+- Before the first new hosted run, replace the public raw archive with a fixed
+  diagnostic receipt. It binds GitHub run and attempt, head/base/tree, manifest
+  digest, exact check IDs, timestamps, outcomes, exit codes, attempts and blocked
+  dependencies. Unrecognized command and repetition stderr remains in local
+  runner files; Actions artifacts on the public repository are not private.
+- Validate the runner's exact parsed manifest and original private evidence before
+  emitting a receipt. Missing source/receipt, stale source or same-count wrong
+  inventory cannot pass. Setup skips, timeouts and unavailable prerequisites
+  remain visible without uploading a log or an arbitrary diagnostic string.
+- Covered by focused synthetic and local tests only. No hosted run, reference
+  update, protection rule, security threshold or runtime change in this batch.
+
+### Owner decision: keep movable side tabs (December 3)
+
+- The red menu tabs remain on their original left/right edges, vertically centered
+  by default at compact and desktop widths. The separate scroll-step controls
+  keep their existing behavior.
+- Drag a tab vertically or focus it and press an arrow key. Home resets it to
+  center. A browser-local preference stores each tab independently; pointer
+  cancellation never saves a drag and dragging never opens a menu.
+- Check real compact mouse, touch, keyboard, persistence, rotation and menu
+  opening. Preserve focus, authorized route handling and original references.
+  The owner approved menu placement, not blanket replacement of visual references.

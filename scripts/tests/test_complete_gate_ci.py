@@ -1,8 +1,8 @@
 """Source contracts for opt-in exact-head hosted complete-gate execution."""
-import ast
+import hashlib
+import json
 import subprocess
 import sys
-import tarfile
 from pathlib import Path
 
 import pytest
@@ -87,7 +87,7 @@ def test_evidence_is_narrow_failure_preserving_and_no_privileged_inputs():
     paths = evidence['with']['path'].splitlines()
     assert paths == [
         '${{ runner.temp }}/complete-gate-evidence/stages.md',
-        '${{ runner.temp }}/complete-gate-evidence/receipts.tar',
+        '${{ runner.temp }}/complete-gate-evidence/gate-summary.json',
     ]
 
 
@@ -123,138 +123,225 @@ def test_setup_failure_summary_reports_only_fixed_step_outcomes():
     assert 'printenv' not in PATH.read_text()
 
 
-def test_archiving_is_allowlisted_private_and_validated_before_upload():
+def test_packaging_projects_only_public_fields_before_upload():
     steps = workflow()['jobs']['complete-gate']['steps']
     package = next(step for step in steps if step.get('id') == 'package')
     assert package['if'] == "always() && steps.source.outcome == 'success'"
-    script = package['run']
-    for guard in ['member.is_symlink()', 'metadata.st_uid != os.getuid()',
-                  'stat.S_IMODE(metadata.st_mode) != expected_mode',
-                  'metadata.st_nlink != 1', 'member.resolve().is_relative_to(root)',
-                  'recursive=False', "archive.open('xb')", 'bundle.getmembers()',
-                  'validate_gate_evidence(result, root)', '_validate_existing(repetitions,',
-                  'successful_gate_missing_receipt', 'gate_source_mismatch',
-                  'successful_gate_receipt_invalid']:
-        assert guard in script
-    assert "'.artifacts/complete-gate/*/result.json'" in script
-    assert "'.artifacts/feature-106-repetitions/failures/*/*/failure.log'" in script
-    assert "'.env'" not in script
-    assert 'compose.log' not in script
-    compile(script.split("<<'PYTHON'\n", 1)[1].rsplit('\nPYTHON', 1)[0], '<archive>', 'exec')
+    assert 'git rev-parse HEAD' in package['run']
+    assert 'python3 -m scripts.python.complete_gate_public_evidence' in package['run']
+    assert package['env']['BASE_SHA'] == '${{ github.event.pull_request.base.sha }}'
+    assert not any(name in PATH.read_text() for name in ['receipts.tar', 'failure.log', '/*.log'])
 
 
-def archive_code():
-    step = next(step for step in workflow()['jobs']['complete-gate']['steps'] if step.get('id') == 'package')
-    return step['run'].split("<<'PYTHON'\n", 1)[1].rsplit('\nPYTHON', 1)[0]
+HEAD_SHA = 'a' * 40
+MARKER = 'unknown synthetic stderr: do not publish'
 
 
-def run_archive(root, *, gate_outcome='skipped', repetitions_outcome='skipped', source_sha='a' * 40):
-    # Execute the actual trusted workflow body in a child, never in the test
-    # interpreter. Only fixed imports and synthetic stage metadata are inherited.
+def fixture(check_id, command=None, *, depends=(), tools=(), timeout=10):
+    return {
+        'id': check_id,
+        'command': command or [sys.executable, '-c', 'pass'],
+        'required': True,
+        'timeoutSeconds': timeout,
+        'dependsOn': list(depends),
+        'requiredTools': list(tools),
+    }
+
+
+def write_manifest(root, checks):
+    path = root / 'scripts/config/complete-gate-v1.json'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    manifest = {'schemaVersion': 1, 'checks': checks}
+    path.write_text(json.dumps(manifest))
+    return path, manifest
+
+
+def run_report(root, *, outcome='skipped', repetitions='skipped'):
+    # Exercise the real module entry point in a hermetic child.
+    out = root / 'runner-temp' / 'complete-gate-evidence'
+    out.mkdir(parents=True, exist_ok=True)
+    command = [sys.executable, '-m', 'scripts.python.complete_gate_public_evidence']
     return subprocess.run(
-        [sys.executable, '-'],
-        input=archive_code(),
-        cwd=root,
+        command, cwd=root,
         env={
-            'HOME': str(root),
-            'PATH': '/usr/bin:/bin',
-            'LANG': 'C.UTF-8',
-            'PYTHONPATH': str(ROOT),
-            'PYTHONDONTWRITEBYTECODE': '1',
-            'GATE_OUTCOME': gate_outcome,
-            'REPETITIONS_OUTCOME': repetitions_outcome,
-            'EXPECTED_SHA': source_sha,
-            'RUNNER_TEMP': str(root / 'runner-temp'),
+            'HOME': str(root), 'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8',
+            'PYTHONPATH': str(ROOT), 'PYTHONDONTWRITEBYTECODE': '1',
+            'EXPECTED_SHA': HEAD_SHA, 'BASE_SHA': 'b' * 40, 'SOURCE_TREE': 'c' * 40,
+            'GITHUB_RUN_ID': '1234', 'GITHUB_RUN_ATTEMPT': '2',
+            'GATE_OUTCOME': outcome, 'REPETITIONS_OUTCOME': repetitions,
+            'RUNNER_TEMP': str(out.parent),
         },
-        text=True,
-        capture_output=True,
-        timeout=10,
-        check=False,
-    )
+        text=True, capture_output=True, timeout=10, check=False,
+    ), out / 'gate-summary.json'
 
 
 def test_success_without_receipt_fails_closed(tmp_path):
-    result = run_archive(tmp_path, gate_outcome='success')
+    write_manifest(tmp_path, [fixture('test-gate')])
+    result, output = run_report(tmp_path, outcome='success')
     assert result.returncode != 0
     assert result.stderr.strip() == 'successful_gate_missing_receipt'
+    assert not output.exists()
 
 
-def test_setup_failure_needs_no_fabricated_receipts(tmp_path):
-    result = run_archive(tmp_path)
+@pytest.mark.parametrize(('outcome', 'reason'), [
+    ('skipped', 'gate-not-started'), ('failure', 'gate-receipt-missing'),
+    ('cancelled', 'gate-receipt-missing'),
+])
+def test_no_receipt_never_passes_and_reports_which_check_lacks_evidence(tmp_path, outcome, reason):
+    write_manifest(tmp_path, [fixture('test-gate')])
+    result, output = run_report(tmp_path, outcome=outcome)
     assert result.returncode == 0, result.stderr
-    assert not list(tmp_path.rglob('*.tar'))
+    report = json.loads(output.read_text())
+    assert report['overallStatus'] == 'incomplete'
+    assert report['reason'] == reason
+    assert report['checks'][0]['id'] == 'test-gate'
+    assert report['checks'][0]['status'] == 'not_run'
+    assert report['checks'][0]['attempts'] is None
 
 
-def test_archive_rejects_symlink_without_reading_target(tmp_path):
+def test_projection_rejects_symlink_without_reading_target(tmp_path):
+    write_manifest(tmp_path, [fixture('test-gate')])
     target = tmp_path / 'do-not-read'
-    target.write_text('not evidence')
+    target.write_text(MARKER)
     root = tmp_path / '.artifacts/complete-gate/run'
-    root.mkdir(parents=True)
+    root.mkdir(parents=True, mode=0o700)
     (root / 'result.json').symlink_to(target)
-    result = run_archive(tmp_path)
+    result, output = run_report(tmp_path)
     assert result.returncode != 0
-    assert result.stderr.strip() == 'unsafe_evidence_member'
-    assert target.read_text() == 'not evidence'
+    assert result.stderr.strip() == 'complete_gate_private_evidence_validation_failed'
+    assert not output.exists()
+    assert target.read_text() == MARKER
 
 
-def test_failed_runner_receipt_archive_preserves_modes_and_exact_members(tmp_path):
+def test_failed_runner_public_receipt_keeps_checks_times_exit_and_not_raw_output(tmp_path):
     from scripts.python.run_complete_gate import run_gate
 
-    sha = 'a' * 40
-    result = run_gate({'schemaVersion': 1, 'checks': [{
-        'id': 'intentional-failure', 'command': [sys.executable, '-c', 'raise SystemExit(1)'],
-        'required': True, 'timeoutSeconds': 10, 'dependsOn': [], 'requiredTools': [],
-    }]}, tmp_path, tmp_path / '.artifacts/complete-gate/unit-fixture', source_commit=sha)
+    path, manifest = write_manifest(tmp_path, [
+        fixture('intentional-failure', [sys.executable, '-c',
+            f'import sys; print({MARKER!r}, file=sys.stderr); raise SystemExit(17)']),
+        fixture('dependency-blocked', depends=['intentional-failure']),
+        fixture('tool-unavailable', tools=['base2-absent-synthetic-tool']),
+        fixture('intentional-timeout', [sys.executable, '-c', 'import time; time.sleep(4)'], timeout=1),
+        fixture('successful-check'),
+    ])
+    private = tmp_path / '.artifacts/complete-gate/unit-fixture'
+    result = run_gate(manifest, tmp_path, private, source_commit=HEAD_SHA)
     assert result['overallStatus'] == 'failed'
-    runner_temp = tmp_path / 'runner-temp'
-    (runner_temp / 'complete-gate-evidence').mkdir(parents=True)
-    archived = run_archive(tmp_path, gate_outcome='failure', source_sha=sha)
-    assert archived.returncode == 0, archived.stderr
-    with tarfile.open(runner_temp / 'complete-gate-evidence/receipts.tar') as bundle:
-        members = bundle.getmembers()
-    assert {member.name for member in members if member.isfile()} == {
-        '.artifacts/complete-gate/unit-fixture/result.json',
-        '.artifacts/complete-gate/unit-fixture/intentional-failure.log',
-    }
-    assert all(member.mode == (0o700 if member.isdir() else 0o600) for member in members)
-    assert not (runner_temp / 'complete-gate-evidence/receipts.tar.pending').exists()
+    assert MARKER in (private / 'intentional-failure.log').read_text()
+    assert (private / 'intentional-failure.log').stat().st_mode & 0o777 == 0o600
+    # Repetition failures can also contain arbitrary stderr; the public projection never walks them.
+    rep = tmp_path / '.artifacts/feature-106-repetitions/failures/test/run'
+    rep.mkdir(parents=True)
+    (rep / 'failure.log').write_text(MARKER)
+    child, output = run_report(tmp_path, outcome='failure')
+    assert child.returncode == 0, child.stderr
+    assert MARKER not in output.read_text() + child.stdout + child.stderr
+    assert [entry.name for entry in output.parent.iterdir()] == ['gate-summary.json']
+    report = json.loads(output.read_text())
+    assert report['headCommit'] == HEAD_SHA
+    assert report['baseCommit'] == 'b' * 40
+    assert report['sourceTree'] == 'c' * 40
+    assert report['manifestSha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert report['githubRunAttempt'] == 2
+    assert report['requiredChecks'] == 5
+    rows = {row['id']: row for row in report['checks']}
+    assert rows['intentional-failure']['exitCode'] == 17
+    assert rows['intentional-failure']['reason'] == 'nonzero-exit'
+    assert rows['dependency-blocked']['blockedBy'] == ['intentional-failure']
+    assert rows['tool-unavailable']['reason'] == 'required-tool-unavailable'
+    assert rows['intentional-timeout']['reason'] == 'timeout'
+    assert rows['intentional-timeout']['exitCode'] is None
+    assert rows['successful-check']['status'] == 'passed'
+    for row in rows.values():
+        assert {'startedAt', 'finishedAt', 'attempts'} <= row.keys()
+        assert {'artifact', 'diagnostic', 'command'}.isdisjoint(row)
 
 
-def test_archive_harness_does_not_evaluate_source_in_process():
-    tree = ast.parse(Path(__file__).read_text())
-    assert not [node for node in ast.walk(tree) if isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name) and node.func.id in {'exec', 'eval'}]
+@pytest.mark.parametrize(('modified', 'error'), [
+    ('stale', 'gate_source_mismatch'), ('inventory', 'gate_inventory_mismatch'),
+    ('command', 'gate_manifest_digest_mismatch'), ('stage', 'gate_outcome_mismatch'),
+    ('repetitions', 'successful_gate_missing_repetitions'),
+])
+def test_receipt_mismatch_cannot_report_pass(tmp_path, modified, error):
+    from scripts.python.run_complete_gate import run_gate
+
+    _, manifest = write_manifest(tmp_path, [fixture('passing-check')])
+    run_gate(manifest, tmp_path, tmp_path / '.artifacts/complete-gate/run',
+             source_commit='0' * 40 if modified == 'stale' else HEAD_SHA)
+    if modified == 'inventory':
+        write_manifest(tmp_path, [fixture('different-check-same-count')])
+    if modified == 'command':
+        write_manifest(tmp_path, [fixture('passing-check', [sys.executable, '-c', 'print(1)'])])
+    child, output = run_report(tmp_path, outcome='failure' if modified == 'stage' else 'success')
+    assert child.returncode != 0 and child.stderr.strip() == error
+    assert not output.exists()
 
 
-def test_archive_child_has_fixed_argv_bounded_timeout_and_no_ambient_credentials(tmp_path, monkeypatch):
-    captured = {}
+def test_exact_manifest_success_binds_every_required_id_without_publishing_repetition_files(tmp_path):
+    from digital_ocean.scripts.python import feature_106_repetitions as rep
+    from scripts.python.run_complete_gate import manifest_definition_sha256
 
-    def capture(command, **kwargs):
-        captured.update(command=command, **kwargs)
-        return subprocess.CompletedProcess(command, 17, '', 'original failure')
+    def with_digest(payload):
+        canonical = json.dumps(payload, sort_keys=True, separators=(',', ':')).encode()
+        return {**payload, 'evidenceDigest': hashlib.sha256(canonical).hexdigest()}
 
-    monkeypatch.setenv('UNRELATED_SECRET', 'must-not-inherit')
-    monkeypatch.setattr(subprocess, 'run', capture)
-    result = run_archive(tmp_path)
-    assert captured['command'] == [sys.executable, '-']
-    assert captured['input'] == archive_code()
-    assert captured['cwd'] == tmp_path
-    assert captured['timeout'] == 10
-    assert captured['check'] is False
-    assert captured['capture_output'] is True
-    assert 'shell' not in captured
-    assert 'UNRELATED_SECRET' not in captured['env']
-    assert captured['env']['PYTHONPATH'] == str(ROOT)
-    assert result.returncode == 17 and result.stderr == 'original failure'
-
-
-def test_archive_child_timeout_is_not_swallowed(tmp_path, monkeypatch):
-    def timeout(command, **kwargs):
-        raise subprocess.TimeoutExpired(command, kwargs['timeout'])
-
-    monkeypatch.setattr(subprocess, 'run', timeout)
-    with pytest.raises(subprocess.TimeoutExpired):
-        run_archive(tmp_path)
+    manifest_file = tmp_path / 'scripts/config/complete-gate-v1.json'
+    manifest_file.parent.mkdir(parents=True)
+    raw = (ROOT / manifest_file.relative_to(tmp_path)).read_bytes()
+    manifest_file.write_bytes(raw)
+    inventory = json.loads(raw)['checks']
+    allowed = {item['id'] for item in inventory if item['required']}
+    instant = '2026-12-03T13:00:00Z'
+    private = tmp_path / '.artifacts'
+    private.mkdir(mode=0o700)
+    results = private / 'complete-gate' / 'synthetic-fixture'
+    results.parent.mkdir(mode=0o700)
+    results.mkdir(mode=0o700)
+    content_hash = hashlib.sha256(MARKER.encode()).hexdigest()
+    rows = []
+    for item in inventory:
+        log = results / (item['id'] + '.log')
+        log.write_text(MARKER)
+        log.chmod(0o600)
+        rows.append({
+            'id': item['id'], 'required': item['required'], 'status': 'passed',
+            'startedAt': instant, 'finishedAt': instant, 'exitCode': 0, 'attempts': 1,
+            'artifact': log.name, 'artifactSize': len(MARKER), 'artifactSha256': content_hash,
+            'diagnostic': MARKER,
+        })
+    receipt = results / 'result.json'
+    receipt.write_text(json.dumps(with_digest({
+        'schemaVersion': 1, 'sourceCommit': HEAD_SHA, 'overallStatus': 'passed',
+        'manifestDefinitionSha256': manifest_definition_sha256(json.loads(raw)),
+        'startedAt': instant, 'finishedAt': instant, 'checks': rows,
+    })))
+    receipt.chmod(0o600)
+    repeats = private / 'feature-106-repetitions' / HEAD_SHA
+    repeats.mkdir(parents=True, mode=0o700)
+    files = []
+    for suite in rep.SUITES:
+        for iteration in range(1, rep.REPETITIONS + 1):
+            log = repeats / f'{suite}-{iteration}.log'
+            log.write_text(MARKER)
+            log.chmod(0o600)
+            files.append({'name': log.name, 'sha256': content_hash, 'bytes': len(MARKER)})
+    receipt = repeats / 'result.json'
+    receipt.write_text(json.dumps(with_digest({
+        'schemaVersion': 1, 'sourceCommit': HEAD_SHA, 'status': 'passed',
+        'repetitionsPerSuite': rep.REPETITIONS,
+        'suiteCommands': {name: list(command) for name, command in rep.SUITES.items()},
+        'files': files, 'nativeCrashRecoveries': [],
+    })))
+    receipt.chmod(0o600)
+    child, output = run_report(tmp_path, outcome='success', repetitions='success')
+    assert child.returncode == 0, child.stderr
+    report = json.loads(output.read_text())
+    assert report['overallStatus'] == 'passed'
+    assert report['manifestSha256'] == hashlib.sha256(raw).hexdigest()
+    assert report['requiredChecks'] == len(allowed)
+    assert {row['id'] for row in report['checks'] if row['required']} == allowed
+    assert MARKER not in output.read_text()
+    assert 'suiteCommands' not in output.read_text()
 
 
 def test_root_install_matches_existing_locked_security_peer_policy():

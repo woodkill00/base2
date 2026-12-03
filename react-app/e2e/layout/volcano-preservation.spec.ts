@@ -757,3 +757,91 @@ test.afterEach(async ({ page }, testInfo) => {
   if (testInfo.status !== 'skipped' && !testInfo.title.startsWith('Volcano guest route '))
     await captureScrollportExtent(page, testInfo);
 });
+
+test('movable edge tabs start centered, keep their sides and remember keyboard and pointer changes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/**', (route) =>
+    route.fulfill({ status: 503, json: { detail: 'Synthetic service unavailable' } })
+  );
+  await page.goto('/contact');
+  const left = page.getByTestId('base2-left-menu-toggle');
+  const right = page.getByTestId('base2-right-utility-toggle');
+  const center = async (tab: typeof left) => {
+    const box = await tab.boundingBox();
+    if (!box) throw new Error('Edge tab is not visible');
+    return { ...box, mid: box.y + box.height / 2 };
+  };
+  await expect.poll(async () => Math.abs((await center(left)).mid - 422)).toBeLessThan(2);
+  await expect.poll(async () => Math.abs((await center(right)).mid - 422)).toBeLessThan(2);
+  const start = await center(left);
+  await page.mouse.move(start.x + start.width / 2, start.mid);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2, start.mid - 126, { steps: 8 });
+  await page.mouse.up();
+  await expect(left).toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(async () => (await center(left)).mid).toBeLessThan(330);
+  await expect.poll(async () => Math.abs((await center(right)).mid - 422)).toBeLessThan(2);
+
+  await right.focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(async () => (await center(right)).mid).toBeGreaterThan(480);
+  await page.reload();
+  await expect.poll(async () => (await center(left)).mid).toBeLessThan(330);
+  await expect.poll(async () => (await center(right)).mid).toBeGreaterThan(480);
+  await page.goto('/search');
+  await expect.poll(async () => (await center(left)).mid).toBeLessThan(330);
+  await expect.poll(async () => (await center(right)).mid).toBeGreaterThan(480);
+  await left.press('Home');
+  await right.press('Home');
+  await expect.poll(async () => Math.abs((await center(left)).mid - 422)).toBeLessThan(2);
+  await expect.poll(async () => Math.abs((await center(right)).mid - 422)).toBeLessThan(2);
+  expect((await center(left)).x).toBeLessThan(5);
+  expect((await center(right)).x + (await center(right)).width).toBeGreaterThan(385);
+
+  await right.press('Enter');
+  await expect(page.getByTestId('base2-right-utility-icons')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(right).toHaveAttribute('aria-expanded', 'false');
+  await left.click();
+  await expect(left).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('Escape');
+  await expect(left).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('movable edge tabs accept a touch drag without opening and stay reachable after rotation', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  try {
+    const page = await context.newPage();
+    await page.route('**/api/**', (route) =>
+      route.fulfill({ status: 503, json: { detail: 'Synthetic service unavailable' } })
+    );
+    await page.goto('http://127.0.0.1:4192/contact');
+    const right = page.getByTestId('base2-right-utility-toggle');
+    const initial = await right.boundingBox();
+    if (!initial) throw new Error('Utility tab is not visible');
+    expect(initial.width).toBeGreaterThanOrEqual(44);
+    const client = await context.newCDPSession(page);
+    const x = Math.round(initial.x + initial.width / 2);
+    const y = Math.round(initial.y + initial.height / 2);
+    await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (const offset of [12, 36, 90, 146]) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + offset }] });
+    }
+    await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => (await right.boundingBox())?.y ?? 0).toBeGreaterThan(initial.y + 100);
+    await expect(right).toHaveAttribute('aria-expanded', 'false');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect.poll(async () => {
+      const box = await right.boundingBox();
+      return Boolean(box && box.y >= 0 && box.y + box.height <= 390 && box.x + box.width <= 845);
+    }).toBe(true);
+    await right.tap();
+    await expect(right).toHaveAttribute('aria-expanded', 'true');
+    const panel = await page.getByTestId('base2-right-utility-icons').boundingBox();
+    expect(panel?.y).toBeGreaterThanOrEqual(0);
+    expect(panel && panel.y + panel.height).toBeLessThanOrEqual(390);
+  } finally {
+    await context.close();
+  }
+});

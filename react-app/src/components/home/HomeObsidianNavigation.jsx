@@ -1,6 +1,7 @@
+import { useEdgeTabPlacement } from './useEdgeTabPlacement';
 import { createScrollTarget } from '../../lib/scrollTarget';
 import { createPortal } from 'react-dom';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowDown,
@@ -112,6 +113,7 @@ const navigationCopy = {
     openUtility: 'Open Base2 utility menu',
     scrollUp: 'Scroll up to previous Base2 section',
     scrollDown: 'Scroll down to next Base2 section',
+    moveEdgeTab: 'Drag up or down to move this tab. With the tab focused, use Up or Down to move it, or Home to center it.',
   },
   de: {
     home: 'Start',
@@ -163,6 +165,7 @@ const navigationCopy = {
     openUtility: 'Base2-Schnellzugriffe öffnen',
     scrollUp: 'Zum vorherigen Base2-Bereich scrollen',
     scrollDown: 'Zum nächsten Base2-Bereich scrollen',
+    moveEdgeTab: 'Zum Verschieben den Tab nach oben oder unten ziehen. Bei Fokus die Pfeiltasten verwenden, mit Pos1 zentrieren.',
   },
   ar: {
     home: 'الرئيسية',
@@ -214,6 +217,7 @@ const navigationCopy = {
     openUtility: 'فتح قائمة اختصارات Base2',
     scrollUp: 'التمرير إلى قسم Base2 السابق',
     scrollDown: 'التمرير إلى قسم Base2 التالي',
+    moveEdgeTab: 'اسحب علامة التبويب لأعلى أو لأسفل لتحريكها. عند التركيز عليها، استخدم السهمين لتحريكها أو زر Home لتوسيطها.',
   },
 };
 
@@ -313,6 +317,9 @@ const HomeObsidianNavigation = ({
   );
   const resolvedLocale = Object.hasOwn(navigationCopy, locale) ? locale : 'en';
   const copy = navigationCopy[resolvedLocale];
+  const edgeTabHelpId = useId();
+  const leftTab = useEdgeTabPlacement('left');
+  const rightTab = useEdgeTabPlacement('right');
   const [isLeftOpen, setIsLeftOpen] = useState(false);
   const [isRightOpen, setIsRightOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
@@ -1152,6 +1159,8 @@ const HomeObsidianNavigation = ({
     <div
       className={`home-obsidian-nav-layer home-palette-${activeColorScheme.id}`}
       style={{
+        '--base2-left-edge-position': leftTab.position,
+        '--base2-right-edge-position': rightTab.position,
         '--obsidian-primary': activeColorScheme.primary,
         '--obsidian-accent': activeColorScheme.accent,
         '--obsidian-surface': activeColorScheme.surface,
@@ -1161,6 +1170,7 @@ const HomeObsidianNavigation = ({
       lang={resolvedLocale}
       dir={resolvedLocale === 'ar' ? 'rtl' : 'ltr'}
     >
+      <span className="sr-only" id={edgeTabHelpId}>{copy.moveEdgeTab}</span>
       {isLeftOpen ? (
         <button
           type="button"
@@ -1175,6 +1185,9 @@ const HomeObsidianNavigation = ({
         type="button"
         className={`home-left-menu-toggle ${isLeftOpen ? 'is-open' : ''}`}
         ref={leftToggleRef}
+        {...leftTab.bindings}
+        aria-describedby={edgeTabHelpId}
+        aria-keyshortcuts="ArrowUp ArrowDown Home"
         onClick={() => setIsLeftOpen((open) => !open)}
         aria-label={isLeftOpen ? copy.closeCommand : copy.openCommandMenu}
         aria-expanded={isLeftOpen}
@@ -1429,6 +1442,9 @@ const HomeObsidianNavigation = ({
         <button
           type="button"
           className="home-right-utility-toggle"
+          {...rightTab.bindings}
+          aria-describedby={edgeTabHelpId}
+          aria-keyshortcuts="ArrowUp ArrowDown Home"
           onClick={() => setIsRightOpen((open) => !open)}
           aria-label={isRightOpen ? copy.closeUtility : copy.openUtility}
           aria-expanded={isRightOpen}

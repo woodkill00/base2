@@ -150,75 +150,19 @@ jobs:
           printf '\nSetup failure or skipped gate is not a complete-gate pass. Whole-database restoration and media-security remain separate release obligations.\n' >> "$summary"
           cat "$summary" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Validate and archive only private runner evidence
+      - name: Project validated private receipts onto public fields
         id: package
         if: always() && steps.source.outcome == 'success'
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GATE_OUTCOME: ${{ steps.gate.outcome }}
           REPETITIONS_OUTCOME: ${{ steps.repetitions.outcome }}
         run: |
-          python3 - <<'PYTHON'
-          import os
-          import stat
-          import tarfile
-          from pathlib import Path
-          from scripts.python.run_complete_gate import validate_gate_evidence
-          from digital_ocean.scripts.python.feature_106_repetitions import _validate_existing
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          SOURCE_TREE="$(git rev-parse HEAD^{tree})" python3 -m scripts.python.complete_gate_public_evidence
 
-          root = Path.cwd().resolve()
-          patterns = (
-              '.artifacts/complete-gate/*/result.json',
-              '.artifacts/complete-gate/*/*.log',
-              '.artifacts/feature-106-repetitions/*/result.json',
-              '.artifacts/feature-106-repetitions/*/*.log',
-              '.artifacts/feature-106-repetitions/failures/*/*/result.json',
-              '.artifacts/feature-106-repetitions/failures/*/*/failure.log',
-          )
-          files = sorted({path for pattern in patterns for path in root.glob(pattern)})
-          members = set()
-          for path in files:
-              for member in (path, *path.parents):
-                  if member == root:
-                      break
-                  metadata = member.lstat()
-                  expected_mode = 0o600 if member == path else 0o700
-                  if (member.is_symlink() or metadata.st_uid != os.getuid()
-                      or stat.S_IMODE(metadata.st_mode) != expected_mode
-                      or not member.resolve().is_relative_to(root)
-                      or (member == path and (not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1))
-                      or (member != path and not stat.S_ISDIR(metadata.st_mode))):
-                      raise SystemExit('unsafe_evidence_member')
-                  members.add(member)
-          gates = list(root.glob('.artifacts/complete-gate/*/result.json'))
-          if os.environ['GATE_OUTCOME'] == 'success' and not gates:
-              raise SystemExit('successful_gate_missing_receipt')
-          for result in gates:
-              payload = validate_gate_evidence(result, root)
-              if payload['sourceCommit'] != os.environ['EXPECTED_SHA']:
-                  raise SystemExit('gate_source_mismatch')
-              if os.environ['GATE_OUTCOME'] == 'success' and (
-                  payload['overallStatus'] != 'passed' or len(payload['checks']) != 134
-                  or any(check['status'] != 'passed' for check in payload['checks'])):
-                  raise SystemExit('successful_gate_receipt_invalid')
-          repetitions = root / '.artifacts/feature-106-repetitions' / os.environ['EXPECTED_SHA']
-          if os.environ['REPETITIONS_OUTCOME'] == 'success' or repetitions.exists():
-              _validate_existing(repetitions, os.environ['EXPECTED_SHA'])
-          if members:
-              archive = Path(os.environ['RUNNER_TEMP']) / 'complete-gate-evidence/receipts.tar.pending'
-              with archive.open('xb') as output, tarfile.open(fileobj=output, mode='w') as bundle:
-                  for member in sorted(members):
-                      bundle.add(member, arcname=str(member.relative_to(root)), recursive=False)
-              archive.chmod(0o600)
-              with tarfile.open(archive) as bundle:
-                  actual = bundle.getmembers()
-                  if ({item.name for item in actual} != {str(path.relative_to(root)) for path in members}
-                      or any(not (item.isfile() or item.isdir()) for item in actual)):
-                      raise SystemExit('archive_members_invalid')
-              archive.rename(archive.with_name('receipts.tar'))
-          PYTHON
-
-      - name: Retain validated archive and safe stage summary
+      - name: Retain public verdict and safe stage summary
         id: evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -226,7 +170,7 @@ jobs:
           name: complete-gate-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/complete-gate-evidence/stages.md
-            ${{ runner.temp }}/complete-gate-evidence/receipts.tar
+            ${{ runner.temp }}/complete-gate-evidence/gate-summary.json
           if-no-files-found: error
           retention-days: 7
 

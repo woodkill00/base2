@@ -1,3 +1,4 @@
+import { withoutFocusedSkipLink } from '../neutral-release-capture';
 import { captureConfirmation } from './confirmation-capture';
 import {
   ownershipStep,
@@ -434,25 +435,31 @@ async function runCorpus(
       expect(cue.color).toBe(cue.text);
     }
     const errorsBefore = testInfo.errors.length;
-    await ownershipStep(() =>
-      visualExpect(page).toHaveScreenshot(reference, {
-        fullPage: true,
-        animations: 'disabled',
-        caret: 'hide',
-        maxDiffPixelRatio: 0.01,
-      })
-    );
-    await ownershipStep(() => assertForcedColorState(page, testInfo));
     const file = `workspace-${view}-post-assert.png`;
     await ownershipStep(() =>
-      ownedScreenshot(page, testInfo, {
-        path: testInfo.outputPath(file),
-        fullPage: true,
-        animations: 'disabled',
-        caret: 'hide',
+      withoutFocusedSkipLink(page, async () => {
+        await ownershipStep(() =>
+          visualExpect(page).toHaveScreenshot(reference, {
+            fullPage: true,
+            animations: 'disabled',
+            caret: 'hide',
+            maxDiffPixelRatio: 0.01,
+          })
+        );
+        await ownershipStep(() => assertForcedColorState(page, testInfo));
+        await ownershipStep(() =>
+          ownedScreenshot(page, testInfo, {
+            path: testInfo.outputPath(file),
+            fullPage: true,
+            animations: 'disabled',
+            caret: 'hide',
+          })
+        );
+        await ownershipStep(() =>
+          captureScrollportExtent(page, testInfo, `workspace-${view}`, 0.01)
+        );
       })
     );
-    await ownershipStep(() => captureScrollportExtent(page, testInfo, `workspace-${view}`, 0.01));
     const forcedColors = await ownershipStep(() => assertForcedColorState(page, testInfo));
     captures.push({
       view,
