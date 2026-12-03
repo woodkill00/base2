@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -106,6 +107,41 @@ def _npm_name(identity: str) -> str:
     return identity.rsplit("@", 1)[0].lower()
 
 
+# pip-licenses --from=mixed can repeat classifier and metadata names.
+# These exact, version-scoped records normalize known upstream terms; the
+# existing policy must still approve every resolved license. Unknown or changed
+# strings and versions continue through the strict validator below.
+_PYTHON_MIXED_LICENSES = {
+    ("certifi", "2026.10.19", "mozilla public license 2.0 (mpl 2.0); mpl-2.0"): "MPL-2.0",
+    ("click-plugins", "1.1.1.2", "new bsd; bsd license"): "BSD-3-Clause",
+    ("google-auth", "2.57.0", "apache software license; apache 2.0"): "Apache-2.0",
+    ("googleapis-common-protos", "1.75.2", "apache software license; apache 2.0"): "Apache-2.0",
+    ("psycopg2-binary", "2.9.12", "lgpl with exceptions; gnu library or lesser general public license (lgpl)"): "LGPL-3.0-or-later",
+    ("python-dateutil", "2.9.0post0", "dual license; apache software license; bsd license"): "Apache-2.0 and BSD-3-Clause",
+}
+
+
+def _python_license_value(row: dict) -> object:
+    license_value = row.get("License")
+    if not isinstance(license_value, str):
+        return license_value
+    name = str(row.get("Name", "")).strip().lower()
+    version = str(row.get("Version", ""))
+    def canonical(text):
+        return ";".join(sorted(part.strip() for part in text.lower().strip().replace("\r\n", "\n").split(";")))
+    observed = canonical(license_value)
+    for (package, release, metadata), expression in _PYTHON_MIXED_LICENSES.items():
+        if (name, version) == (package, release) and observed == canonical(metadata):
+            return expression
+    # Exact mixed report containing the full v4.14.0 upstream BSD license.
+    # https://github.com/pytest-dev/pytest-django/blob/v4.14.0/LICENSE
+    if ((name, version) == ("pytest-django", "4.14.0")
+            and hashlib.sha256(observed.encode()).hexdigest()
+            == "048c3347a27dd8d3f62fd833c9c5e59961d23ff0652e6fe1c5cbab3d6370bb98"):
+        return "BSD-3-Clause"
+    return license_value
+
+
 def validate_license_report(report: object, ecosystem: str, policy: dict) -> list[str]:
     if ecosystem not in ECOSYSTEMS:
         return ["unknown license ecosystem"]
@@ -119,7 +155,7 @@ def validate_license_report(report: object, ecosystem: str, policy: dict) -> lis
         ]
     elif ecosystem == "python" and isinstance(report, list):
         rows = [
-            (str(row.get("Name", "")).strip().lower(), row.get("License"))
+            (str(row.get("Name", "")).strip().lower(), _python_license_value(row))
             for row in report
             if isinstance(row, dict)
         ]

@@ -57,6 +57,18 @@ class SupplyChainPolicyTests(unittest.TestCase):
         self.assertEqual([], self.validator.validate_license_report(node, "npm", self.policy))
         self.assertEqual([], self.validator.validate_license_report(python, "python", self.policy))
 
+    def test_observed_mixed_python_license_records_are_version_bound(self):
+        def row(name, version, license_value):
+            return {"Name": name, "Version": version, "License": license_value}
+        for name, version, observed in self.validator._PYTHON_MIXED_LICENSES:
+            with self.subTest(package=name):
+                self.assertEqual(self.validator.validate_license_report(
+                    [row(name, version, observed)], "python", self.policy), [])
+                self.assertTrue(self.validator.validate_license_report(
+                    [row(name, "9999.0", observed)], "python", self.policy))
+                self.assertTrue(self.validator.validate_license_report(
+                    [row(name, version, observed + "; unapproved")], "python", self.policy))
+
     def test_unlisted_mit_like_license_remains_rejected(self):
         python = [{"Name": "fixture", "Version": "1.0", "License": "MIT-Unknown"}]
         self.assertEqual(

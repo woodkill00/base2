@@ -98,6 +98,29 @@ jobs:
         if: always() && steps.inspector-grype.outputs.sarif != ''
         run: python scripts/python/security_result_adapter.py --family dependency --format sarif --tool grype-media-inspector --source-commit "$GITHUB_SHA" --input "${{ steps.inspector-grype.outputs.sarif }}" --output media-inspector-grype.normalized.json
 
+      - name: Preserve safe package-level scan attribution
+        if: always()
+        env:
+          SOURCE_SARIF: ${{ steps.grype.outputs.sarif }}
+          INSPECTOR_SARIF: ${{ steps.inspector-grype.outputs.sarif }}
+          SOURCE_SCAN_OUTCOME: ${{ steps.grype.outcome }}
+          INSPECTOR_SCAN_OUTCOME: ${{ steps.inspector-grype.outcome }}
+        run: |
+          set -euo pipefail
+          for label in source inspector; do
+            case "$label" in
+              source) sarif="$SOURCE_SARIF"; norm=grype.normalized.json; outcome="$SOURCE_SCAN_OUTCOME";;
+              inspector) sarif="$INSPECTOR_SARIF"; norm=media-inspector-grype.normalized.json; outcome="$INSPECTOR_SCAN_OUTCOME";;
+            esac
+            if [ -n "$sarif" ]; then
+              python3 scripts/python/ci_grype_evidence.py --sarif "$sarif" --normalized "$norm" --output "grype-$label.evidence.json"
+            elif [ "$outcome" = skipped ]; then
+              python3 scripts/python/ci_grype_evidence.py --not-run --normalized "$norm" --output "grype-$label.evidence.json"
+            else
+              python3 scripts/python/ci_grype_evidence.py --normalized "$norm" --output "grype-$label.evidence.json"
+            fi
+          done
+
       - name: Upload SBOM artifact
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -111,6 +134,25 @@ jobs:
             media-inspector-sbom.cdx.json
             ${{ steps.inspector-grype.outputs.sarif }}
             media-inspector-grype.normalized.json
+            grype-source.evidence.json
+            grype-inspector.evidence.json
+
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+
   npm-audit:
     runs-on: ubuntu-latest
     steps:
@@ -145,6 +187,22 @@ jobs:
           path: |
             frontend-npm-audit.json
             frontend-npm-audit.normalized.json
+
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
 
   pip-audit:
     runs-on: ubuntu-latest
@@ -185,6 +243,22 @@ jobs:
             api-pip-audit.normalized.json
             django-pip-audit.normalized.json
 
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+
   gitleaks:
     runs-on: ubuntu-latest
     steps:
@@ -211,6 +285,22 @@ jobs:
             results.sarif
             gitleaks.normalized.json
 
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+
   semgrep:
     runs-on: ubuntu-latest
     steps:
@@ -236,6 +326,22 @@ jobs:
           path: |
             semgrep.sarif
             semgrep.normalized.json
+
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
 
   node-licenses:
     runs-on: ubuntu-latest
@@ -268,6 +374,22 @@ jobs:
             root-node-licenses.policy.json
             react-node-licenses.json
             react-node-licenses.policy.json
+
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
 
   python-licenses:
     runs-on: ubuntu-latest
@@ -303,6 +425,22 @@ jobs:
             django-licenses.json
             django-licenses.policy.json
 
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+
   supply-chain-policy:
     runs-on: ubuntu-latest
     steps:
@@ -320,3 +458,19 @@ jobs:
         with:
           name: supply-chain-policy
           path: supply-chain-policy.json
+
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7

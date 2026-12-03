@@ -37,7 +37,7 @@ RUN printf '%s  %s\n' \
       '6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb' \
       '/var/lib/clamav/bytecode.cvd' | sha256sum -c -
 
-FROM --platform=linux/amd64 cgr.dev/chainguard/python@sha256:97da0f50ad930867a77d63d1e72c54f961e8c39db001b6cd1748e408463c3609 AS media-inspector-production
+FROM --platform=linux/amd64 cgr.dev/chainguard/python@sha256:000481dc8c0792af1b8f1d6ef8d75acc95bda5f716e03c86f77d9ce3d6870fb0 AS media-inspector-production
 WORKDIR /app
 COPY --from=privilege-runtime /usr/bin/setpriv /usr/bin/setpriv
 COPY --from=privilege-runtime /lib/x86_64-linux-gnu/libcap-ng.so.0.0.0 /usr/lib/libcap-ng.so.0
