@@ -65,6 +65,89 @@ jobs:
           if [[ -f "$evidence" ]]; then cat "$evidence"; fi
           exit "$status"
 
+      - name: Check out the exact inspector source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: f96227f78fffde6767da0827f2b025e325b90353
+          path: inspector-source
+          persist-credentials: false
+
+      - name: Pin signed Ubuntu packages and verify native builder before compiling FFmpeg
+        working-directory: inspector-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = f96227f78fffde6767da0827f2b025e325b90353
+          test "$(git hash-object api/Dockerfile.media-inspector)" = de379d548f491192a73c4f03cc724b3516b4faa7
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          p = Path('api/media-inspector-runtime.lock.json')
+          lock = json.loads(p.read_text())
+          pins = {
+              'util-linux': ('2.39.3-9ubuntu6.6', '2.39.3-9ubuntu6.7', 'noble-security', 'pool/main/u/util-linux', '87935e6e31f3619836c2976dfd3febf4c0f9a4a5b9c63a40adc77934f2ad5086'),
+              'libssl-dev': ('3.0.13-0ubuntu3.16', '3.0.13-0ubuntu3.17', 'noble-updates', 'pool/main/o/openssl', '35338417ebad0ac52c3d9feddb1fd57f135d54df09224e8dea6e9efe946d0ebc'),
+              'libssl3t64': ('3.0.13-0ubuntu3.16', '3.0.13-0ubuntu3.17', 'noble-updates', 'pool/main/o/openssl', '39d433d97273dab1943ae15ad362d8c3dcd7c7f77135c67a15fd6a079dd7bc46'),
+          }
+          found = set()
+          for item in lock['debs']:
+              name = item['name']
+              if name not in pins:
+                  continue
+              previous, version, suite, directory, digest = pins[name]
+              assert name not in found and item['version'] == previous
+              assert item['architecture'] == 'amd64' and item['suite'] == 'noble-security'
+              item.update(version=version, suite=suite, archivePath=f'{directory}/{name}_{version}_amd64.deb', sha256=digest)
+              found.add(name)
+          assert found == set(pins)
+          p.write_text(json.dumps(lock, indent=2) + chr(10))
+          print('BASE2_INSPECTOR_LOCK_SHA256', hashlib.sha256(p.read_bytes()).hexdigest())
+          PY
+          cat > "$RUNNER_TEMP/base2-inspector-safe-errors.py" <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_text(errors='replace')
+          locked = {p['name'] for p in json.loads(Path('api/media-inspector-runtime.lock.json').read_text())['debs']}
+          for m in re.finditer(r'^#(\d+) ERROR: (.*)$', raw, re.M):
+              vertex, reason = m.groups()
+              for stage, position in re.findall(r'^#'+vertex+r' \[([a-z0-9-]+) ([0-9]+/[0-9]+)\]', raw, re.M)[:1]:
+                  if stage in {'inspector-builder','python-native-builder','definition-verifier','ffmpeg-runtime','media-inspector-production','media-inspector-acceptance'}:
+                      print('BASE2_INSPECTOR_FAILURE_VERTEX', stage, position)
+              rc = re.search(r'exit code: (\d+)', reason)
+              if rc:
+                  print('BASE2_INSPECTOR_FAILURE_COMMAND_EXIT', rc[1])
+          for label, pattern in {
+              'apt-refused-downgrade': r'Packages were downgraded and -y was used without --allow-downgrades',
+              'apt-unmet-dependencies': r'(?:The following packages have unmet dependencies|you have held broken packages)',
+              'archive-invalid-signature': r'(?:At least one invalid signature|gpgv: BAD signature|NO_PUBKEY|EXPKEYSIG)',
+              'archive-checksum-mismatch': r'(?:Hash Sum mismatch|computed checksum did NOT match|Archive index content failed signature binding:)',
+              'runtime-dpkg-mismatch': r'AssertionError: Runtime dpkg inventory differs from the pinned Noble closure',
+              'runtime-permission-denied': r'PermissionError: \[Errno 13\]',
+              'runtime-binary-format': r'OSError: \[Errno 8\]',
+              'runtime-ssl-regression': r'AssertionError: SSL regression did not pass completely',
+              'runtime-missing-module': r'ModuleNotFoundError:',
+              'disk-exhausted': r'no space left on device',
+              'network-fetch-failure': r'(?:Could not resolve|Failed to fetch|Connection timed out|curl: \()',
+          }.items():
+              if re.search(r'^#\d+ [0-9.]+ .*?'+pattern, raw, re.M|re.I):
+                  print('BASE2_INSPECTOR_FAILURE_REASON', label)
+          for kind, phrase in [('locked-index','Exact package missing from signed Ubuntu index'),('locked-payload',r'Invalid \.deb content'),('installed-version','Builder native version mismatch')]:
+              for name in re.findall(r'^#\d+ [0-9.]+ ValueError: '+phrase+r': ([a-z0-9+.-]+)$', raw, re.M):
+                  if name in locked:
+                      print('BASE2_INSPECTOR_FAILURE_PACKAGE', kind, name)
+          PY
+          d="$(mktemp -d "$RUNNER_TEMP/base2-inspector-native.XXXXXX")"
+          trap 'rm -rf -- "$d"' EXIT
+          printf '%s\n' 'BASE2_INSPECTOR_STAGE python-native-builder docker_build started'
+          code=0
+          timeout --signal=TERM --kill-after=20s 20m docker buildx build --platform linux/amd64 \
+            --output type=cacheonly --provenance=false --sbom=false --progress plain \
+            --file api/Dockerfile.media-inspector --target python-native-builder api >"$d/build.private" 2>&1 || code=$?
+          printf 'BASE2_INSPECTOR_STAGE python-native-builder docker_build exited %s\n' "$code"
+          if (( code != 0 )); then python3 "$RUNNER_TEMP/base2-inspector-safe-errors.py" "$d/build.private"; fi
+          exit "$code"
+
       - name: Build the full supported Alpine codec set
         shell: bash
         run: |
@@ -90,13 +173,6 @@ jobs:
           if [[ -f "$report" ]]; then cat "$report"; fi
           (( status == 0 )) || exit "$status"
           cat "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
-
-      - name: Check out the exact inspector source
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        with:
-          ref: f96227f78fffde6767da0827f2b025e325b90353
-          path: inspector-source
-          persist-credentials: false
 
       - name: Build and match both inspector images to the verified binary pair
         working-directory: inspector-source
@@ -146,18 +222,7 @@ jobs:
               --file "$d/Dockerfile" --target "media-inspector-$target" --tag "$tag" api >"$d/$target.private" 2>&1 || code=$?
             printf 'BASE2_INSPECTOR_STAGE %s docker_build exited %s\n' "$target" "$code"
             if (( code != 0 )); then
-              python3 - "$d/$target.private" <<'PY'
-          import re,sys
-          from pathlib import Path
-          p=Path(sys.argv[1])
-          with p.open('rb') as f:
-              f.seek(max(0,p.stat().st_size-65536))
-              s=f.read().decode('utf-8','replace').lower()
-          for name,pattern in [('disk','no space left on device'),('signature','signature|checksum|sha256sum:.*failed'),('dependency','could not resolve|temporary failure resolving|failed to fetch|no matching distribution'),('oom','out of memory|cannot allocate memory')]:
-              if re.search(pattern,s):
-                  print('BASE2_INSPECTOR_BUILD_FAILURE',name); break
-          else: print('BASE2_INSPECTOR_BUILD_FAILURE unclassified')
-          PY
+              python3 "$RUNNER_TEMP/base2-inspector-safe-errors.py" "$d/$target.private"
               exit "$code"
             fi
             image="$(docker image inspect --format '{{.Id}}' "$tag")"
