@@ -110,3 +110,21 @@ supervisor identity as numeric `0:0` in the parent. This changes neither runtime
 UIDs nor capabilities; deployed inspector and spool-init already use numeric IDs.
 The static isolation contract requires the numeric identity. The hosted updater,
 two-UID acceptance and final-image security scan must still run and pass.
+
+## December 3: merge diagnostics and validate the signed Noble update
+
+- [x] Preserve both Feature 121 browser/security gates and Feature 127 diagnostic
+  receipts when incorporating main. Test the overlapping workflow contracts.
+- [x] Pin the three authenticated amd64 packages from the staging builder
+  (util-linux 2.39.3-9ubuntu6.7 and libssl-dev/libssl3t64 3.0.13-0ubuntu3.18).
+  Their availability and builder/runtime compatibility were tested in the earlier
+  integrated run; this is not proof that the exact PR image will pass security.
+- [x] Bind both inspector SBOMs to the image ID and retain the exact scan
+  attribution, with a regression for repeated SARIF rules and invalid pairing.
+  Grype still fails at the existing high threshold.
+- [ ] Run the exact hosted PR candidate. Inspect its runtime and the retained
+  scan rows (including database and image identity) before changing any dependency
+  again. Keep the PR draft until all mandatory checks and evidence are complete.
+- [ ] Verify the approved replacement FFmpeg binary pair with full feature parity
+  and exact image-level runtime and security evidence before adopting it. No
+  binary publication or deployment is part of this repair.

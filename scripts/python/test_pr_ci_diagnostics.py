@@ -151,7 +151,7 @@ class DiagnosticsTest(unittest.TestCase):
         observer = (root / ".github/workflows/pr-ci-diagnostics.yml").read_text()
         watched = re.findall(r"^      - ([^\n]+)\n(?=      - |    types:)", observer, flags=re.M)
         self.assertEqual(discovered, d.WORKFLOWS)
-        self.assertEqual(watched, list(d.WORKFLOWS.values()))
+        self.assertEqual(watched, list(d.WORKFLOWS.values()) + list(d.MANUAL_WORKFLOWS.values()))
 
     def test_requested_run_only_reads_requested_attempt(self):
         manual = run(path=".github/workflows/ci-load.yml", event="workflow_dispatch",

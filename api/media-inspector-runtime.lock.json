@@ -190,22 +190,22 @@
     },
     {
       "name": "libssl-dev",
-      "version": "3.0.13-0ubuntu3.16",
+      "version": "3.0.13-0ubuntu3.18",
       "architecture": "amd64",
       "suite": "noble-security",
-      "archivePath": "pool/main/o/openssl/libssl-dev_3.0.13-0ubuntu3.16_amd64.deb",
-      "sha256": "2b4734df0475e305ac03abb0a2cc5659651ed37ef02d967a1c4033a154cf714b",
+      "archivePath": "pool/main/o/openssl/libssl-dev_3.0.13-0ubuntu3.18_amd64.deb",
+      "sha256": "a45c99ce55d665a421ad64762bd9d764c6036e0c88fe8355108522497989e74e",
       "roles": [
         "build"
       ]
     },
     {
       "name": "libssl3t64",
-      "version": "3.0.13-0ubuntu3.16",
+      "version": "3.0.13-0ubuntu3.18",
       "architecture": "amd64",
       "suite": "noble-security",
-      "archivePath": "pool/main/o/openssl/libssl3t64_3.0.13-0ubuntu3.16_amd64.deb",
-      "sha256": "219f43b1cd836a4da550938db5fda93160d269d39a4edcf1f1ce698a470db797",
+      "archivePath": "pool/main/o/openssl/libssl3t64_3.0.13-0ubuntu3.18_amd64.deb",
+      "sha256": "c2c941886904b537c1ce781eb0f6a4ff212c57daa699a1c721863693422049b9",
       "roles": [
         "runtime"
       ]
@@ -234,11 +234,11 @@
     },
     {
       "name": "util-linux",
-      "version": "2.39.3-9ubuntu6.6",
+      "version": "2.39.3-9ubuntu6.7",
       "architecture": "amd64",
       "suite": "noble-security",
-      "archivePath": "pool/main/u/util-linux/util-linux_2.39.3-9ubuntu6.6_amd64.deb",
-      "sha256": "08eb17ba3b83378ed1e73d8335d0ce03b429c0bbeb07e374f536234edab02465",
+      "archivePath": "pool/main/u/util-linux/util-linux_2.39.3-9ubuntu6.7_amd64.deb",
+      "sha256": "87935e6e31f3619836c2976dfd3febf4c0f9a4a5b9c63a40adc77934f2ad5086",
       "roles": [
         "runtime"
       ],

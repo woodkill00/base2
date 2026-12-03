@@ -41,7 +41,7 @@ class CiPolicyTests(unittest.TestCase):
             ('Generate media inspector image SBOM', 'media-inspector-sbom.cdx.json'),
         ):
             step = workflow.split('name: ' + step_name, 1)[1].split('      - name:', 1)[0]
-            self.assertIn('"$RUNNER_TEMP/base2-media-syft/syft" scan docker:base2-media-inspector:security', step)
+            self.assertIn('"$RUNNER_TEMP/base2-media-syft/syft" scan "docker:$BASE2_INSPECTOR_IMAGE_ID"', step)
             self.assertIn('> ' + output, step)
             self.assertNotIn('uses:', step)
             self.assertIn("SYFT_CHECK_FOR_APP_UPDATE: 'false'", step)
@@ -73,8 +73,12 @@ class CiPolicyTests(unittest.TestCase):
         for forbidden in ('GRYPE_DB_', '--only-fixed', '--only-notfixed', '--exclude', '--ignore',
                           '--vex', 'continue-on-error', 'set +e', '||', 'exit 0'):
             self.assertNotIn(forbidden, prepare + scan)
+        attribution = workflow.split('name: Preserve exact inspector package attribution', 1)[1].split('      - name:', 1)[0]
+        for field in ('always()', '--image "$BASE2_INSPECTOR_IMAGE_ID"', '--source "$GITHUB_SHA"',
+                      '--json media-inspector-grype.json', '--sbom media-inspector-sbom.cdx.json'):
+            self.assertIn(field, attribution)
         final_upload = workflow.split('name: Upload SBOM artifact', 1)[1].split('  npm-audit:', 1)[0]
-        for name in ('media-inspector-grype.json', 'media-inspector-grype-version.json',
+        for name in ('media-inspector-grype.attribution.json', 'media-inspector-grype.json', 'media-inspector-grype-version.json',
                      'media-inspector-grype-checksums.txt'):
             self.assertIn(name, final_upload)
 
@@ -179,7 +183,7 @@ class CiPolicyTests(unittest.TestCase):
         )
         # Official 3.15.2 source rebuilt natively, not a relabeled Wolfi Python APK.
         self.assertIn("python@sha256:c6ecb2f3c3dc85a75350f36560e1f49d35d6a9f7ce11fd775bd6834a69a9a0e1", dockerfile)
-        self.assertIn("cgr.dev/chainguard/wolfi-base@sha256:73f2cab0f11208427595d4bdd784046bc4116ef7cc52f0c1b48b6b7f820288d5", dockerfile)
+        self.assertIn("ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a AS python-native-builder", dockerfile)
         self.assertNotIn("cgr.dev/chainguard/python", dockerfile)
         self.assertIn("mwader/static-ffmpeg@sha256:54e55b0c", dockerfile)
         self.assertIn("clamav-1.5.5.linux.x86_64.deb", dockerfile)
@@ -190,9 +194,13 @@ class CiPolicyTests(unittest.TestCase):
         self.assertNotIn("clamav-1.5-scanner=", dockerfile)
         self.assertNotIn("/var/lib/dpkg/status", dockerfile)
         self.assertIn("scanner-bom", dockerfile)
-        self.assertIn("apk --keys-dir /locked-keys verify /locked-inputs/repository/x86_64/APKINDEX.tar.gz", dockerfile)
+        self.assertIn("media_inspector_noble_inputs.py prepare /build/media-inspector-runtime.lock.json /locked-inputs", dockerfile)
+        self.assertIn("media_inspector_noble_inputs.py verify-builder /build/media-inspector-runtime.lock.json", dockerfile)
+        self.assertIn("media_inspector_noble_inputs.py compose /build/media-inspector-runtime.lock.json /locked-inputs /runtime-root", dockerfile)
+        production = dockerfile.split("FROM scratch AS media-inspector-production", 1)[1]
+        self.assertIn("COPY --from=python-native-builder /runtime-root/ /", production)
         self.assertNotIn("apk add", dockerfile)
-        self.assertNotIn("apt-get", dockerfile)
+        self.assertNotIn("apt-get", production)
         self.assertIn("--only-binary=:all: --no-deps --require-hashes", dockerfile)
         self.assertIn("--target /tmp/vendor", dockerfile)
         self.assertIn("PYTHONPATH=/app/vendor:/app", dockerfile)
