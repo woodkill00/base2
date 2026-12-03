@@ -1498,3 +1498,14 @@ captures prove their observed fallback states, not populated content readiness.
 - Replace the obsolete bottom-tab selector contract with the edge placement
   contract; preserve actual overlap assertions. Exercise the real neutral-capture
   helper from the cleanup harness so all original hard failures are retained.
+
+### Compact edit and create width parity
+
+- The second real-service run reached draft creation, then hit the same width
+  assertion in the separate Edit fields inspector. The daily-user path must pass
+  both 390px create and edit checks; neither requirement is replaced.
+- The exact trace shows that both compact record surfaces already provide an
+  outer inset. Scope the no-extra-horizontal-inset rule to their shared Public
+  text panel and leave wide layouts, tab clearance, and other forms unchanged.
+- Exercise both states in the synthetic native geometry checks and rerun the
+  existing real-service fixture without changing the 240px floor.

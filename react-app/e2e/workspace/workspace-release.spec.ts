@@ -398,11 +398,7 @@ async function prepareStableFullPageCapture(page) {
 
 // Keep the hosted 390px authoring requirement covered by the existing native
 // Workspace corpus as well as the real-service journey.
-async function assertCompactCreateRoom(page: Page) {
-  const saved = page.viewportSize();
-  if (!saved) throw new Error('Missing authoring viewport');
-  await ownershipStep(() => page.setViewportSize({ width: 390, height: 900 }));
-  await ownershipStep(() => page.getByRole('button', { name: 'New record', exact: true }).click());
+async function assertCompactPublicFields(page: Page, mode: 'create' | 'edit') {
   for (const label of ['Public excerpt', 'Public body']) {
     const field = page.getByLabel(label, { exact: true });
     await ownershipStep(() => field.scrollIntoViewIfNeeded());
@@ -411,12 +407,20 @@ async function assertCompactCreateRoom(page: Page) {
     const box = await ownershipStep(() => field.boundingBox());
     expect(box, label).not.toBeNull();
     expect(box?.width, label).toBeGreaterThanOrEqual(240);
-    console.log('workspace-public-authoring-width', label, box?.width);
+    console.log('workspace-public-authoring-width', mode, label, box?.width);
     const left = await ownershipStep(() => page.getByTestId('base2-left-menu-toggle').boundingBox());
     const right = await ownershipStep(() => page.getByTestId('base2-right-utility-toggle').boundingBox());
     expect(box!.x, `${label}: left clearance`).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
     expect(box!.x + box!.width, `${label}: right clearance`).toBeLessThan(right?.x ?? 390);
   }
+}
+
+async function assertCompactCreateRoom(page: Page) {
+  const saved = page.viewportSize();
+  if (!saved) throw new Error('Missing authoring viewport');
+  await ownershipStep(() => page.setViewportSize({ width: 390, height: 900 }));
+  await ownershipStep(() => page.getByRole('button', { name: 'New record', exact: true }).click());
+  await assertCompactPublicFields(page, 'create');
   await ownershipStep(() => page.goto('/workspace'));
   await ownershipStep(() => page.setViewportSize(saved));
 }
@@ -742,6 +746,13 @@ test('selected record editing stays contained and saves or discards explicitly',
       inspector.getByRole('button', { name: 'Edit fields', exact: true }).click()
     );
     const form = inspector.getByRole('form', { name: 'Edit record', exact: true });
+    if (testInfo.project.name === 'chromium-compact') {
+      const saved = page.viewportSize();
+      if (!saved) throw new Error('Missing authoring viewport');
+      await ownershipStep(() => page.setViewportSize({ width: 390, height: 900 }));
+      await assertCompactPublicFields(page, 'edit');
+      await ownershipStep(() => page.setViewportSize(saved));
+    }
     const title = form.getByLabel('short text field', { exact: true });
     await ownershipStep(() => title.focus());
     await ownershipStep(() => expect(title).toBeFocused());
