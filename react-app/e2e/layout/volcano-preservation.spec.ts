@@ -395,7 +395,16 @@ for (const scenario of [
       'base2-scroll-descend',
     ];
     const beforeFocusProof = await pageScrollTop(page);
-    await page.keyboard.press('Tab');
+    // Establish keyboard modality without asking the browser to reveal a
+    // different, potentially offscreen, control before this focus-ring proof.
+    await page.keyboard.press('Escape');
+    // Finish late font reflow before setting the exact test scroll offset.
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      );
+    });
     await scrollPageTo(page, 180);
     await expect.poll(() => pageScrollTop(page)).toBe(180);
     let focusProofFailure: unknown;

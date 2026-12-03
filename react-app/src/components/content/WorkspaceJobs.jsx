@@ -252,7 +252,7 @@ export function ImportWorkspace({ typeKey, schemaVersion, onError }) {
             <select
               value={atomicPolicy}
               onChange={(event) => setAtomicPolicy(event.target.value)}
-              className="min-h-11 w-full rounded-xl bg-slate-950 px-3"
+              className="workspace-import-policy min-h-11 w-full rounded-xl bg-slate-950 px-3"
             >
               <option value="all_or_nothing">All or nothing</option>
               <option value="valid_rows">Valid rows only</option>

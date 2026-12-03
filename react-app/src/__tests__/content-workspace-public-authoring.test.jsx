@@ -643,15 +643,11 @@ test.each(
     await user.click(trigger);
     expect(screen.getByRole('alertdialog')).toHaveClass('workspace-record-confirmation');
     expect(align).toHaveBeenCalledTimes(1);
-    expect(align.mock.calls[0]).toEqual(
-      nested
-        ? [
-            screen.getByRole('alertdialog'),
-            'instant',
-            { header: screen.getByTestId('confirmation-entry-header'), scrollMargin: true },
-          ]
-        : [screen.getByRole('alertdialog'), 'instant']
-    );
+    expect(align.mock.calls[0]).toEqual([
+      screen.getByRole('alertdialog'),
+      'instant',
+      { header: screen.getByTestId('confirmation-entry-header'), scrollMargin: true },
+    ]);
     await user.keyboard('{Escape}');
     expect(trigger).toHaveFocus();
     expect(align).toHaveBeenCalledTimes(1);
@@ -728,16 +724,37 @@ test('scroll-target replacement does not steal dirty-panel focus and is used on 
   expect(contentWorkspaceAPI.restore).not.toHaveBeenCalled();
 });
 
-test('confirmation entry spacing is authored only for the bounded shell', () => {
+test('confirmation entry spacing is authored for both Volcano scroll targets', () => {
   const source = readFileSync('src/pages/ContentWorkspace.jsx', 'utf8');
   const css = postcss.parse(source.match(/<style>\{`([\s\S]*?)`\}/)[1]);
   const rules = [];
   css.walkRules(
-    ".volcano-layout[data-movement-layout='bottom'] .workspace-record-confirmation",
+    '.volcano-layout .workspace-record-confirmation',
     (r) => rules.push(r)
   );
   expect(rules).toHaveLength(1);
   expect(Object.fromEntries(rules[0].nodes.map((n) => [n.prop, n.value]))).toEqual({
     'scroll-margin-block-start': '0.5rem',
   });
+});
+
+
+test('small workspace controls recover width without squeezing the wide layout', () => {
+  const source = readFileSync('src/pages/ContentWorkspace.jsx', 'utf8');
+  const css = postcss.parse(source.match(/<style>\{`([\s\S]*?)`\}/)[1]);
+  for (const [selector, padding] of [
+    ['.workspace-type-body', '0.375rem'],
+    [
+      ".workspace-detail-card:has(.workspace-panel[data-tab='Records'][data-compact-details='false'])",
+      '0.25rem',
+    ],
+    [".workspace-panel[data-tab='Imports'] .workspace-import-policy", '0.5rem'],
+    ['.workspace-panel .workspace-record-action-row > .base2-button', '0.6rem'],
+  ]) {
+    const matching = [];
+    css.walkRules(selector, (rule) => matching.push(rule));
+    expect(matching).toHaveLength(1);
+    expect(matching[0].parent.params).toBe('workspace (max-width: 20rem)');
+    expect(matching[0].nodes.find((node) => node.prop === 'padding-inline')?.value).toBe(padding);
+  }
 });

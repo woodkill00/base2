@@ -469,7 +469,22 @@ function WorkspaceContent({ locale = 'en', scopeKey, canEdit }) {
             .workspace-panels { grid-template-columns: minmax(21rem, 0.32fr) minmax(0, 1fr); }
           }
           .workspace-detail-card { container: workspace-detail-card / inline-size; }
-          .volcano-layout[data-movement-layout='bottom'] .workspace-record-confirmation { scroll-margin-block-start: 0.5rem; }
+          /* Prefer a second row to breaking either confirmation label. */
+          .workspace-record-confirmation .workspace-record-action-row { flex-wrap: wrap; }
+          .workspace-record-confirmation .workspace-record-action-row > .base2-button {
+            max-inline-size: 100%;
+          }
+          .volcano-layout .workspace-record-confirmation { scroll-margin-block-start: 0.5rem; }
+          @container workspace (max-width: 20rem) {
+            .workspace-type-body { padding-inline: 0.375rem; }
+            /* Keep the Records panel inset and free width from the outer card,
+               rather than clipping the native Saved views label or arrow. */
+            .workspace-detail-card:has(.workspace-panel[data-tab='Records'][data-compact-details='false']) {
+              padding-inline: 0.25rem;
+            }
+            .workspace-panel[data-tab='Imports'] .workspace-import-policy { padding-inline: 0.5rem; }
+            .workspace-panel .workspace-record-action-row > .base2-button { padding-inline: 0.6rem; }
+          }
           @container workspace-detail-card (max-width: 24rem) {
             /* Both the create form and selected-record inspector already
                provide an inset around the compact public authoring fields. */
@@ -558,7 +573,7 @@ function WorkspaceContent({ locale = 'en', scopeKey, canEdit }) {
           {!loading && definitions.length > 0 ? (
             <div className="workspace-panels">
               <GlassCard className="min-w-0">
-                <div className="p-4">
+                <div className="workspace-type-body p-4">
                   <label htmlFor="workspace-type" className="text-sm font-medium">
                     Content type
                   </label>

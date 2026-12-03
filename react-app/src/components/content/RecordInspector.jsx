@@ -24,14 +24,14 @@ import { ScrollTargetContext } from '../../lib/scrollTarget';
 
 function alignConfirmationEntry(target, panel) {
   if (!target) return;
-  if (!target.element) {
+  const header = panel.closest('.volcano-layout')?.querySelector('.volcano-header-frame');
+  if (!header && !target.element) {
     target.align(panel, 'instant');
     return;
   }
-  target.align(panel, 'instant', {
-    header: panel.closest('.volcano-layout')?.querySelector('.volcano-header-frame') || null,
-    scrollMargin: true,
-  });
+  // Both the document and nested scrollport need clearance from the
+  // rendered sticky header, including when scroll positions are rounded.
+  target.align(panel, 'instant', { header: header || null, scrollMargin: true });
 }
 
 const LABELS = {

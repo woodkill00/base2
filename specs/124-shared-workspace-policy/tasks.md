@@ -1540,3 +1540,19 @@ captures prove their observed fallback states, not populated content readiness.
   movement checks after the correction. The immutable screenshot comparisons
   and independently reviewed sequences are separate requirements. Do not
   promote local screenshot output or treat diagnostic captures as approval.
+
+### Keep narrow Workspace labels readable and confirmation entries clear
+
+- On the hosted 320px and 400%-zoom cases, the Content type choice was clipped,
+  and Submit for review and a confirmation choice could wrap. Restoring those
+  widths exposed the separate Saved views and Import policy fit assertions.
+  Give the native controls more room only in the small workspace container.
+- Measure confirmation alignment against the rendered sticky header on the
+  document and nested scrollport. Keep the safe dismiss focus and let the
+  confirmation action row wrap between buttons instead of within their text.
+- Keep the movement focus proof at exactly 180 pixels without preceding it
+  with an offscreen Tab reveal. Do not relax the focus or geometry checks.
+- Native Workspace passed the selected-action and confirmation cases in the
+  tested compact, desktop and large-text profiles and reached the visual
+  comparisons in all four Imports/Exports cases. Keep the reported reference
+  failures and the expected zoom skips separate from these functional results.
