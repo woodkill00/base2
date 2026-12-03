@@ -431,28 +431,23 @@ jobs:
           src = Path('api/Dockerfile.media-inspector').read_text()
           old = 'FROM --platform=linux/amd64 mwader/static-ffmpeg@sha256:54e55b0cb8f672870fc38ceb2e6c411855cb3b39c505f5f3b2505ee01ed5f2b7 AS ffmpeg-runtime'
           new = 'FROM scratch AS ffmpeg-runtime\nCOPY --from=ffmpeg_payload /ffmpeg /ffmpeg\nCOPY --from=ffmpeg_payload /ffprobe /ffprobe'
+          helper = Path('api/tests/media_inspector_noble_inputs.py')
+          source = helper.read_text()
+          pin_anchor = "    metadata = {suite: signed_records(suite, output) for suite in HOSTS}"
+          persist = "        prepare(lock, args.inputs)"
+          assert source.count(pin_anchor) == source.count(persist) == 1
+          source = source.replace(pin_anchor, pin_anchor + "\n    openssl = [i for i in packages if i['name'] in {'libssl3t64', 'libssl-dev'}]\n    assert len(openssl) == 2 and all(i['architecture'] == 'amd64' for i in openssl)\n    assert len({i['version'] for i in openssl}) == 1\n    original = openssl[0]['version']\n    names = ('libssl3t64', 'libssl-dev')\n    resolved = {}\n    for suite in ('noble-security', 'noble-updates'):\n        records, evidence = metadata[suite]\n        for (name, version, arch), record in records.items():\n            if name not in names or arch != 'amd64' or version != '3.0.13-0ubuntu3.18':\n                continue\n            if not re.fullmatch(r'[a-zA-Z0-9.+:~%-]+', version):\n                continue\n            if not re.fullmatch(r'pool/main/o/openssl/(?:libssl3t64|libssl-dev)_[a-zA-Z0-9.+:~%_-]+_amd64\\.deb', record.get('Filename', '')):\n                continue\n            if not re.fullmatch(r'[a-f0-9]{64}', record.get('SHA256', '')):\n                continue\n            resolved.setdefault(version, {}).setdefault(name, (suite, record, evidence))\n    installed = subprocess.check_output(['dpkg-query','-W','-f=${Version}','libssl3t64'], text=True)\n    assert re.fullmatch(r'[a-zA-Z0-9.+:~%-]+', installed)\n    print('BASE2_SSL_INDEX installed', installed, flush=True)\n    viable = [v for v, rows in resolved.items() if set(rows) == set(names)\n              and subprocess.run(['dpkg','--compare-versions',v,'gt',original]).returncode == 0\n              and subprocess.run(['dpkg','--compare-versions',v,'ge',installed]).returncode == 0]\n    if not viable:\n        print('BASE2_SSL_INDEX no-compatible-signed-pair', flush=True)\n        raise ValueError('No newer signed OpenSSL pair matching installed runtime')\n    picked = viable[0]\n    for v in viable[1:]:\n        if subprocess.run(['dpkg','--compare-versions',v,'gt',picked]).returncode == 0:\n            picked = v\n    for item in openssl:\n        name = item['name']\n        suite, record, evidence = resolved[picked][name]\n        item.update(suite=suite, version=picked, archivePath=record['Filename'], sha256=record['SHA256'])\n        dest = output / f'{name}.deb'\n        get_package(suite, record['Filename'], dest)\n        if sha(dest) != record['SHA256']:\n            raise ValueError(f'Invalid .deb content: {name}')\n        control = stanzas(subprocess.check_output(['dpkg-deb','-f',str(dest)],text=True))[0]\n        if (control.get('Package'),control.get('Version'),control.get('Architecture')) != (name,picked,'amd64'):\n            raise ValueError(f'Native package control mismatch: {name}')\n        print('BASE2_SSL_INDEX authenticated', name, suite, picked, record['Filename'], record['SHA256'], evidence['packageIndexSha256'], flush=True)\n    check(lock)\n")
+          helper.write_text(source.replace(persist, persist + chr(10) + "        args.lock.write_text(json.dumps(lock, sort_keys=True) + chr(10))"))
           assert src.count(old) == 1
-          import hashlib, json
-          p = Path('api/media-inspector-runtime.lock.json')
-          lock = json.loads(p.read_text())
-          pins = {
-              'util-linux': ('2.39.3-9ubuntu6.6', '2.39.3-9ubuntu6.7', 'noble-security', 'pool/main/u/util-linux', '87935e6e31f3619836c2976dfd3febf4c0f9a4a5b9c63a40adc77934f2ad5086'),
-              'libssl-dev': ('3.0.13-0ubuntu3.16', '3.0.13-0ubuntu3.17', 'noble-updates', 'pool/main/o/openssl', '35338417ebad0ac52c3d9feddb1fd57f135d54df09224e8dea6e9efe946d0ebc'),
-              'libssl3t64': ('3.0.13-0ubuntu3.16', '3.0.13-0ubuntu3.17', 'noble-updates', 'pool/main/o/openssl', '39d433d97273dab1943ae15ad362d8c3dcd7c7f77135c67a15fd6a079dd7bc46'),
-          }
-          found = set()
-          for item in lock['debs']:
-              name = item['name']
-              if name not in pins:
-                  continue
-              previous, version, suite, directory, digest = pins[name]
-              assert name not in found and item['version'] == previous
-              assert item['architecture'] == 'amd64' and item['suite'] == 'noble-security'
-              item.update(version=version, suite=suite, archivePath=f'{directory}/{name}_{version}_amd64.deb', sha256=digest)
-              found.add(name)
-          assert found == set(pins)
-          p.write_text(json.dumps(lock, indent=2) + chr(10))
-          print('BASE2_INSPECTOR_LOCK_SHA256', hashlib.sha256(p.read_bytes()).hexdigest())
+          import json
+          lock_path = Path('api/media-inspector-runtime.lock.json')
+          lock = json.loads(lock_path.read_text())
+          matches = [p for p in lock['debs'] if p['name'] == 'util-linux' and p['suite'] == 'noble-security' and p['architecture'] == 'amd64']
+          assert len(matches) == 1 and matches[0]['version'] == '2.39.3-9ubuntu6.6'
+          matches[0].update(version='2.39.3-9ubuntu6.7',
+                            archivePath='pool/main/u/util-linux/util-linux_2.39.3-9ubuntu6.7_amd64.deb',
+                            sha256='87935e6e31f3619836c2976dfd3febf4c0f9a4a5b9c63a40adc77934f2ad5086')
+          lock_path.write_text(json.dumps(lock, indent=2) + chr(10))
           src = src.replace(old, new)
           start = src.index('RUN apt-get update', src.index(' AS python-native-builder'))
           end = src.index('\nCOPY --from=inspector-builder /tmp/python-source', start)
@@ -470,12 +465,7 @@ jobs:
           for command, phase in pairs[1:]:
               assert run.count(command) == 1
               run = run.replace(command, 'phase=' + phase + ' && ' + command, 1)
-          Path('api/tests/base2_apt_pin_probe.py').write_text("import json, re, subprocess, sys\nfrom pathlib import Path\nlock = json.loads(Path(sys.argv[1]).read_text())\nfor item in lock['debs']:\n    name = item['name']\n    if not re.fullmatch(r'[a-z0-9+.-]+', name):\n        raise ValueError('invalid package name')\n    proc = subprocess.run(['dpkg-query','-W','-f='+chr(36)+'{Version}',name],capture_output=True,text=True)\n    if proc.returncode != 0:\n        continue\n    active = proc.stdout.strip()\n    want = item['version']\n    if not all(re.fullmatch(r'[a-zA-Z0-9.+:~%-]+', v) for v in (active,want)):\n        continue\n    if subprocess.run(['dpkg','--compare-versions',active,'gt',want]).returncode:\n        continue\n    policy = subprocess.check_output(['apt-cache','policy',name],text=True)\n    candidate = re.search(r'^\\s*Candidate: ([a-zA-Z0-9.+:~%-]+)\\s*$', policy, re.M)\n    print('BASE2_APT_PIN_BEHIND',name,active,want,candidate[1] if candidate else 'unknown',flush=True)\n")
-          receipt_anchor = "&& phase=locked-package-install && apt-get install"
-          assert run.count(receipt_anchor) == 1
-          run = run.replace(receipt_anchor, "&& python3 /build/base2_apt_pin_probe.py /build/media-inspector-runtime.lock.json " + receipt_anchor)
-          src = src[:start] + "COPY tests/base2_apt_pin_probe.py /build/base2_apt_pin_probe.py" + chr(10) + run + src[end:]
-          (d / 'Dockerfile').write_text(src)
+          (d / 'Dockerfile').write_text(src[:start] + run + src[end:])
           PY
           printf '%s\n' 'BASE2_PREFLIGHT python-native-builder started'
           code=0
@@ -483,7 +473,7 @@ jobs:
             --output type=cacheonly --provenance=false --sbom=false --progress plain \
             --build-context "ffmpeg_payload=$d/payload" --file "$d/Dockerfile" \
             --target python-native-builder api >"$d/build.private" 2>&1 || code=$?
-          printf 'BASE2_PREFLIGHT production exited %s\n' "$code"
+          printf 'BASE2_PREFLIGHT python-native-builder exited %s\n' "$code"
           if test -s "$d/build.private"; then
             python3 - "$d/build.private" <<'PY'
           import re, sys
@@ -516,7 +506,7 @@ jobs:
               'disk-exhausted': r'^#\d+ .*?no space left on device',
           }
           for line in log.splitlines():
-              match = re.fullmatch(r'#\d+ [0-9.]+ (BASE2_APT_PIN_BEHIND [a-z0-9+.-]+ (?:[a-zA-Z0-9.+:~%-]+ ){2}[a-zA-Z0-9.+:~%-]+)', line)
+              match = re.fullmatch(r'#\d+ [0-9.]+ (BASE2_SSL_INDEX (?:no-compatible-signed-pair|installed [a-zA-Z0-9.+:~%-]+|authenticated (?:libssl3t64|libssl-dev) noble-(?:security|updates) [a-zA-Z0-9.+:~%-]+ pool/main/o/openssl/(?:libssl3t64|libssl-dev)_[a-zA-Z0-9.+:~%_-]+_amd64\.deb [a-f0-9]{64} [a-f0-9]{64}))', line)
               if match:
                   print(match[1])
           import json
