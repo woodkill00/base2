@@ -151,7 +151,9 @@ def test_browser_aggregate_is_mandatory_and_checks_every_suite():
     assert gate["env"] == {
         name: "${{ steps." + suite + ".outcome }}" for name, suite in BROWSER_SUITES.items()
     }
-    assert steps[-1] is gate
+    assert [step['name'] for step in steps[steps.index(gate) + 1:]] == [
+        'Write job evidence receipt', 'Retain job evidence receipt',
+    ]
 
 
 @pytest.mark.parametrize("suite", BROWSER_SUITES)

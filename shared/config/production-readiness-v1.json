@@ -72,14 +72,18 @@
   "workflows": [
     "ci-backend.yml",
     "ci-chaos.yml",
+    "ci-complete-gate.yml",
     "ci-contract.yml",
     "ci-e2e.yml",
+    "ci-evidence-canary.yml",
     "ci-frontend.yml",
     "ci-load.yml",
     "ci-perf-smoke.yml",
     "ci-repo-guards.yml",
     "ci-smoke.yml",
+    "ci-visual-review.yml",
     "option1-guard.yml",
+    "pr-ci-diagnostics.yml",
     "security.yml",
     "sync-config.yml"
   ],

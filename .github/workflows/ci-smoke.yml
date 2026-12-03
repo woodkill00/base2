@@ -39,7 +39,7 @@ jobs:
               exit 0
             fi
 
-            if echo "$output" | grep -qiE "toomanyrequests|rate exceeded|504 Gateway Timeout|context deadline exceeded|server didn't respond in time"; then
+            if grep -qiE "toomanyrequests|rate exceeded|504 Gateway Timeout|context deadline exceeded|server didn't respond in time|unexpected status from GET request to https://mirror\\.gcr\\.io/[^[:space:]]*: 429 Too Many Requests" <<<"$output"; then
               echo "Transient registry error detected; retrying in ${delay_seconds}s" >&2
               docker compose -f e2e/docker-compose.e2e.yml down -v || true # ci-policy: diagnostic-cleanup
               sleep "$delay_seconds"
@@ -99,3 +99,19 @@ jobs:
       - name: Stop stack
         if: always()
         run: docker compose -f e2e/docker-compose.e2e.yml down -v
+
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7

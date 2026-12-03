@@ -363,6 +363,22 @@ jobs:
             fi
           done
           exit "$status"
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
 
   chromatic:
     name: Publish Storybook to Chromatic
@@ -388,3 +404,20 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           workingDir: react-app
           buildScriptName: build-storybook
+
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7

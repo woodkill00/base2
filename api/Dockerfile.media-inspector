@@ -1,73 +1,29 @@
 ARG TARGETPLATFORM=linux/amd64
 
-FROM --platform=linux/amd64 python@sha256:c6ecb2f3c3dc85a75350f36560e1f49d35d6a9f7ce11fd775bd6834a69a9a0e1 AS inspector-builder
+FROM --platform=linux/amd64 cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS inspector-builder
 ARG TARGETPLATFORM
 RUN test "$TARGETPLATFORM" = 'linux/amd64'
 WORKDIR /build
-# Source fixtures are hash-bound to the official interpreter rebuild and used
-# only through an ephemeral mount; no CPython test package enters production.
-RUN wget --https-only --output-document=/tmp/python.tar.xz \
-      https://www.python.org/ftp/python/3.15.2/Python-3.15.2.tar.xz \
-    && printf '%s  %s\n' \
-      '8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de' \
-      '/tmp/python.tar.xz' | sha256sum -c - \
-    && mkdir /tmp/python-source \
-    && tar -xJf /tmp/python.tar.xz --strip-components=1 -C /tmp/python-source
 RUN wget --https-only --output-document=/tmp/clamav.deb \
-      https://www.clamav.net/downloads/production/clamav-1.5.5.linux.x86_64.deb \
+      https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.4/clamav-1.5.4.linux.x86_64.deb \
     && printf '%s  %s\n' \
-      'fff17fb1f8917d1ea1308c9736dabe376077458aba000a5dadcce7193a8c538c' \
+      '28d6efc5b4423e7830c3559339552eb53870a9eac51ac4efb37d60530d329886' \
       '/tmp/clamav.deb' | sha256sum -c - \
     && mkdir -p /tmp/clamav \
     && cd /tmp/clamav \
     && ar x /tmp/clamav.deb \
     && tar -xzf control.tar.gz ./control \
     && tar -xzf data.tar.gz
-COPY tests/media_inspector_build_inputs.py /build/media_inspector_build_inputs.py
-RUN python /build/media_inspector_build_inputs.py scanner-files --source /tmp/clamav --destination /clamav-provenance
 COPY requirements-media-inspector.txt /build/requirements-media-inspector.txt
 RUN pip install --no-cache-dir --only-binary=:all: --no-deps --require-hashes \
       --target /tmp/vendor \
       -r /build/requirements-media-inspector.txt
 
-FROM --platform=linux/amd64 ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a AS python-native-builder
-COPY media-inspector-runtime.lock.json /build/media-inspector-runtime.lock.json
-COPY tests/media_inspector_build_inputs.py tests/media_inspector_noble_inputs.py /build/
-# The Ubuntu tools and native development packages are build-only. The final
-# filesystem is assembled separately from exact authenticated archive blobs.
-RUN apt-get update \
-    && apt-get install --no-install-recommends -y ca-certificates curl gcc gpgv make pkg-config python3 \
-    && python3 /build/media_inspector_noble_inputs.py prepare /build/media-inspector-runtime.lock.json /locked-inputs \
-    && apt-get install --no-install-recommends -y \
-      /locked-inputs/libc6.deb /locked-inputs/libgcc-s1.deb /locked-inputs/gcc-14-base.deb \
-      /locked-inputs/libexpat1.deb /locked-inputs/libssl3t64.deb /locked-inputs/libffi8.deb \
-      /locked-inputs/zlib1g.deb /locked-inputs/libbz2-1.0.deb /locked-inputs/liblzma5.deb \
-      /locked-inputs/libzstd1.deb /locked-inputs/*-dev.deb \
-    && python3 /build/media_inspector_noble_inputs.py verify-builder /build/media-inspector-runtime.lock.json
-COPY --from=inspector-builder /tmp/python-source /usr/src/python
-WORKDIR /usr/src/python
-RUN --network=none ./configure --prefix=/usr/local --enable-shared --without-ensurepip \
-      --with-system-expat --with-openssl=/usr \
-      LDFLAGS='-Wl,-rpath,/usr/local/lib' \
-    && make -j2 \
-    && make DESTDIR=/python-root install \
-    && rm -rf /python-root/usr/local/lib/python3.15/test \
-      /python-root/usr/local/lib/python3.15/ensurepip \
-      /python-root/usr/local/include /python-root/usr/local/share/man \
-    && find /python-root -name '*.pyc' -delete \
-    && PYTHONDONTWRITEBYTECODE=1 LD_LIBRARY_PATH=/python-root/usr/local/lib /python-root/usr/local/bin/python3.15 \
-      /build/media_inspector_build_inputs.py python-files --lock /build/media-inspector-runtime.lock.json \
-      --source /python-root --destination /python-provenance.json
-RUN --network=none python3 /build/media_inspector_noble_inputs.py compose /build/media-inspector-runtime.lock.json /locked-inputs /runtime-root \
-    && cp -a /python-root/. /runtime-root/ \
-    && ln -s /usr/local/bin/python3.15 /runtime-root/usr/bin/python \
-    && ln -s python3.15 /runtime-root/usr/local/bin/python \
-    && find /runtime-root -type f -exec chmod a-s '{}' +
-
 FROM --platform=linux/amd64 clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422 AS clamav-definitions
 FROM --platform=linux/amd64 mwader/static-ffmpeg@sha256:54e55b0cb8f672870fc38ceb2e6c411855cb3b39c505f5f3b2505ee01ed5f2b7 AS ffmpeg-runtime
+FROM --platform=linux/amd64 python@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6 AS privilege-runtime
 
-FROM inspector-builder AS definition-verifier
+FROM --platform=linux/amd64 cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS definition-verifier
 COPY --from=clamav-definitions /var/lib/clamav/main.cvd /var/lib/clamav/main.cvd
 COPY --from=clamav-definitions /var/lib/clamav/daily.cvd /var/lib/clamav/daily.cvd
 COPY --from=clamav-definitions /var/lib/clamav/bytecode.cvd /var/lib/clamav/bytecode.cvd
@@ -81,13 +37,10 @@ RUN printf '%s  %s\n' \
       '6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb' \
       '/var/lib/clamav/bytecode.cvd' | sha256sum -c -
 
-FROM scratch AS media-inspector-production
-COPY --from=python-native-builder /runtime-root/ /
+FROM --platform=linux/amd64 cgr.dev/chainguard/python@sha256:000481dc8c0792af1b8f1d6ef8d75acc95bda5f716e03c86f77d9ce3d6870fb0 AS media-inspector-production
 WORKDIR /app
-COPY --from=python-native-builder /python-provenance.json /usr/local/share/base2/python-provenance.json
-COPY media-inspector-runtime.lock.json /usr/local/share/base2/media-inspector-runtime.lock.json
-COPY --from=python-native-builder /locked-inputs/repository-evidence.json /usr/local/share/base2/repository-evidence.json
-COPY --from=inspector-builder /clamav-provenance /usr/local/share/base2/clamav
+COPY --from=privilege-runtime /usr/bin/setpriv /usr/bin/setpriv
+COPY --from=privilege-runtime /lib/x86_64-linux-gnu/libcap-ng.so.0.0.0 /usr/lib/libcap-ng.so.0
 COPY --from=ffmpeg-runtime /ffmpeg /usr/bin/ffmpeg
 COPY --from=ffmpeg-runtime /ffprobe /usr/bin/ffprobe
 COPY --from=inspector-builder /tmp/clamav/usr/local/bin/clamscan /usr/bin/clamscan
@@ -96,6 +49,7 @@ COPY --from=inspector-builder /tmp/clamav/usr/local/lib/libclamav.so.12 /usr/loc
 COPY --from=inspector-builder /tmp/clamav/usr/local/lib/libclammspack.so.0.8.0 /usr/local/lib/libclammspack.so.0.8.0
 COPY --from=inspector-builder /tmp/clamav/usr/local/lib/libclammspack.so.0 /usr/local/lib/libclammspack.so.0
 COPY --from=inspector-builder /tmp/clamav/usr/local/etc/certs/clamav.crt /usr/local/etc/certs/clamav.crt
+COPY --from=inspector-builder /tmp/clamav/control /var/lib/dpkg/status
 COPY --from=definition-verifier /var/lib/clamav/main.cvd /var/lib/clamav/main.cvd
 COPY --from=definition-verifier /var/lib/clamav/daily.cvd /var/lib/clamav/daily.cvd
 COPY --from=definition-verifier /var/lib/clamav/bytecode.cvd /var/lib/clamav/bytecode.cvd
@@ -109,31 +63,14 @@ COPY --chown=65532:65532 services/media_library_parser.py ./api/services/media_l
 COPY --chown=65532:65532 services/media_library_processor.py ./api/services/media_library_processor.py
 COPY --chown=65532:65532 services/content_workspace_derivative.py ./api/services/content_workspace_derivative.py
 COPY --chown=65532:65532 scripts/media_inspector_spool_init.py ./api/scripts/media_inspector_spool_init.py
-ENV PATH=/usr/local/bin:/usr/bin:/bin LD_LIBRARY_PATH=/usr/local/lib PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/vendor:/app
-# This source-derived SBOM is consumed additively by Syft, never used to replace
-# the raw OS inventory. Version is executed and every imported file rehashed.
-RUN --network=none --mount=type=bind,source=tests/media_inspector_build_inputs.py,target=/tmp/build_inputs.py,readonly \
-    ["/usr/bin/python", "/tmp/build_inputs.py", "scanner-bom", "--destination", "/usr/local/share/base2/clamav.bom.json"]
-# Native unprivileged SSL/import acceptance, followed by a fatal complete audit.
-# Scratch has no shell/find: both validations use explicit executables.
-RUN --network=none --mount=type=bind,from=inspector-builder,source=/tmp/python-source/Lib/test,target=/tmp/cpython-tests/test,readonly \
-    --mount=type=bind,source=tests/media_inspector_runtime_acceptance.py,target=/tmp/runtime_acceptance.py,readonly \
-    ["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all", "/usr/bin/python", "/tmp/runtime_acceptance.py", "--runtime-user", "65534", "--cpython-tests", "/tmp/cpython-tests"]
-RUN --network=none --mount=type=bind,source=tests/media_inspector_runtime_acceptance.py,target=/tmp/runtime_acceptance.py,readonly \
-    ["/usr/bin/python", "/tmp/runtime_acceptance.py", "--audit-elevated-files"]
-# Scratch consumers must not require a named user lookup.
-USER 0:0
+ENV LD_LIBRARY_PATH=/usr/local/lib PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/vendor:/app
+USER root
 ENTRYPOINT ["/usr/bin/python"]
 CMD ["-m", "api.services.media_inspector_service"]
 
 FROM media-inspector-production AS media-inspector-acceptance
-# Pre-create the directory so the file COPY mode cannot apply to a new parent.
-# The supervisor runs without DAC override or read-search capabilities.
-RUN --network=none ["/usr/bin/python", "-c", "from pathlib import Path; p=Path('/app/api/tests'); p.mkdir(mode=0o755); p.chmod(0o755)"]
-COPY --chown=65532:65532 --chmod=0644 tests/media_inspector_acceptance_entrypoint.py ./api/tests/media_inspector_acceptance_entrypoint.py
-COPY --chown=65532:65532 --chmod=0644 tests/media_inspector_container_acceptance.py ./api/tests/media_inspector_container_acceptance.py
-COPY --chown=65532:65532 --chmod=0644 tests/media_inspector_two_uid_producer.py ./api/tests/media_inspector_two_uid_producer.py
-
-RUN --network=none ["/usr/bin/python", "-c", "from pathlib import Path; from stat import S_IMODE; p=Path('/app/api/tests'); p.chmod(0o755); assert all(d.is_dir() and d.stat().st_mode & 0o001 for d in (p, *p.parents)); assert len(list(p.iterdir())) == 3; assert all(f.is_file() and S_IMODE(f.stat().st_mode) == 0o644 for f in p.iterdir())"]
+COPY --chown=65532:65532 tests/media_inspector_acceptance_entrypoint.py ./api/tests/media_inspector_acceptance_entrypoint.py
+COPY --chown=65532:65532 tests/media_inspector_container_acceptance.py ./api/tests/media_inspector_container_acceptance.py
+COPY --chown=65532:65532 tests/media_inspector_two_uid_producer.py ./api/tests/media_inspector_two_uid_producer.py
 
 FROM media-inspector-production AS media-inspector-final

@@ -1,0 +1,334 @@
+{
+  ".github/workflows/ci-backend.yml": {
+    "expectPr": true,
+    "name": "CI (backend)",
+    "steps": [
+      "API integration (core)",
+      "API integration (email outbox)",
+      "API integration (optional modules)",
+      "API integration (restricted preview media)",
+      "Bootstrap bounded database roles",
+      "Check Django migrations",
+      "Checkout",
+      "Frontend change-selection security regressions",
+      "Install deps",
+      "Mypy (typecheck)",
+      "Pytest (unit only, with coverage)",
+      "Retain job evidence receipt",
+      "Ruff (lint)",
+      "Run API migrations (schema owner)",
+      "Run all Django migrations (schema owner)",
+      "Set up Python",
+      "Start Celery worker",
+      "Upload coverage artifact",
+      "Summarize unit pytest results",
+      "Upload unit pytest evidence",
+      "Summarize integration pytest results",
+      "Upload integration pytest evidence",
+      "Install API test dependencies",
+      "Verify organization audit boundaries on real PostgreSQL",
+      "Verify settings persistence and concurrent saves on real PostgreSQL",
+      "Install PostgreSQL 16 restore clients",
+      "Restore Feature124 into separate owned database",
+      "Retain successful isolated restoration evidence",
+      "Retain failed isolated restoration diagnostic"
+    ],
+    "uploads": {
+      "Upload integration pytest evidence": "pytest-backend-integration",
+      "Retain successful isolated restoration evidence": "workspace-policy-restoration",
+      "Retain failed isolated restoration diagnostic": "workspace-policy-restoration-failure"
+    }
+  },
+  ".github/workflows/ci-chaos.yml": {
+    "expectPr": false,
+    "name": "ci-chaos",
+    "steps": [
+      "Print guidance",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/ci-complete-gate.yml": {
+    "expectPr": false,
+    "name": "CI (opt-in complete gate)",
+    "steps": [
+      "Checkout exact same-repository candidate",
+      "Bind clean source before setup",
+      "Set up Python",
+      "Set up repository-compatible Node",
+      "Install separate dependency environments",
+      "Install each lockfile's browser revisions",
+      "Install approved-reference fonts",
+      "Build exact-source acceptance images",
+      "Recheck immutable candidate after setup",
+      "Produce real exact-head stability repetitions",
+      "Execute unchanged complete gate sequentially",
+      "Summarize setup and execution without environment disclosure",
+      "Validate and archive only private runner evidence",
+      "Retain validated archive and safe stage summary",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {},
+    "uploadPatterns": {
+      "Retain validated archive and safe stage summary": "complete-gate-[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}"
+    }
+  },
+  ".github/workflows/ci-contract.yml": {
+    "expectPr": true,
+    "name": "CI (contract)",
+    "steps": [
+      "Check contract vs runtime",
+      "Checkout",
+      "Install deps",
+      "Retain job evidence receipt",
+      "Set up Python"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/ci-e2e.yml": {
+    "expectPr": true,
+    "name": "CI (e2e)",
+    "steps": [
+      "Checkout",
+      "Set up Node",
+      "Install deps",
+      "Install Playwright browser",
+      "Run isolated real-service acceptance (Bash)",
+      "Run isolated real-service acceptance (PowerShell)",
+      "Upload real-service evidence (including successful runs)",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {},
+    "uploadPatterns": {
+      "Upload real-service evidence (including successful runs)": "e2e-real-service-evidence-(?:base2-obsidian|journey-reference)-(?:bash|pwsh)"
+    }
+  },
+  ".github/workflows/ci-evidence-canary.yml": {
+    "expectPr": false,
+    "name": "CI (evidence canary)",
+    "steps": [
+      "Exercise harmless fixture",
+      "Retain job evidence receipt",
+      "Retain canary evidence index"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/ci-frontend.yml": {
+    "expectPr": true,
+    "name": "CI (frontend)",
+    "steps": [
+      "Approved Volcano design preservation",
+      "Build",
+      "Build Storybook",
+      "Checkout",
+      "Classify exact changes using base policy",
+      "Enabled optional module journeys",
+      "Install",
+      "Install approved-reference fonts",
+      "Install layout browsers",
+      "Lint",
+      "Live acceptance policy regressions (no provider or credentials)",
+      "Publish to Chromatic",
+      "Retain job evidence receipt",
+      "Set up Node",
+      "Shared layout contracts and visual evidence",
+      "Skip Chromatic (missing token)",
+      "Test",
+      "Typecheck",
+      "Upload Storybook artifact",
+      "Upload coverage artifact",
+      "Upload layout evidence",
+      "Upload user journey evidence",
+      "Volcano user journey states"
+    ],
+    "uploads": {
+      "Upload Storybook artifact": "storybook-static",
+      "Upload coverage artifact": "coverage-frontend",
+      "Upload layout evidence": "layout-109",
+      "Upload user journey evidence": "user-journeys-113"
+    }
+  },
+  ".github/workflows/ci-load.yml": {
+    "expectPr": false,
+    "name": "ci-load",
+    "steps": [
+      "Retain job evidence receipt",
+      "Run k6 smoke"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/ci-perf-smoke.yml": {
+    "expectPr": true,
+    "name": "CI (perf-smoke)",
+    "steps": [
+      "Explain disabled live probe",
+      "Install deps",
+      "Perf smoke",
+      "Resolve approved live target",
+      "Retain job evidence receipt",
+      "Test live-target policy",
+      "Warmup HEAD to base URL"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/ci-repo-guards.yml": {
+    "expectPr": true,
+    "name": "CI (repo guards)",
+    "steps": [
+      "Checkout",
+      "PR diagnostics contract and replay tests",
+      "PR repair loop regression tests",
+      "PowerShell parity timing guard",
+      "Repository file guards",
+      "Retain job evidence receipt",
+      "Validate command matrix",
+      "Validate compact assurance plan",
+      "Validate shell parity",
+      "Verify CI evidence contract"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/ci-smoke.yml": {
+    "expectPr": true,
+    "failureOnlyUploads": [
+      "Upload compose logs on failure"
+    ],
+    "name": "CI (smoke)",
+    "steps": [
+      "Checkout",
+      "Constrained heartbeat cold-import acceptance",
+      "Retain job evidence receipt",
+      "Save compose logs on failure",
+      "Smoke checks",
+      "Start stack (docker compose)",
+      "Stop stack",
+      "Upload compose logs on failure",
+      "Wait for health"
+    ],
+    "uploads": {
+      "Upload compose logs on failure": "smoke-compose-logs"
+    }
+  },
+  ".github/workflows/ci-visual-review.yml": {
+    "expectPr": false,
+    "name": "CI (opt-in native visual review)",
+    "steps": [
+      "Checkout exact same-repository candidate",
+      "Verify initial immutable source",
+      "Set up repository-compatible Node",
+      "Install locked frontend dependencies",
+      "Install native matrix browsers",
+      "Install approved-reference fonts",
+      "Bind clean pre-run source and existing reporter output identity",
+      "Run selected full native matrix without changing references",
+      "Verify inputs unchanged and retain only fresh native reporter evidence",
+      "Record stage outcomes without secrets or automatic approval",
+      "Retain only this run's actual visual evidence",
+      "Package bounded native diagnostics",
+      "Retain bounded source and reporter inventory",
+      "Retain bounded project PNG parts",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {},
+    "uploadPatterns": {
+      "Retain only this run's actual visual evidence": "visual-run-(?:operations|media)-review-[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}",
+      "Retain bounded source and reporter inventory": "visual-metadata-run-(?:operations|media)-review-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}"
+    }
+  },
+  ".github/workflows/option1-guard.yml": {
+    "expectPr": true,
+    "name": "Option1 Guard",
+    "steps": [
+      "Checkout",
+      "Docs must not mention Option 2",
+      "Ensure FastAPI does not expose public /health",
+      "Ensure no public /health router in Traefik",
+      "Ensure no strip-prefix in Traefik",
+      "OK",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/pr-ci-diagnostics.yml": {
+    "expectPr": false,
+    "name": "PR CI failure diagnostics",
+    "steps": [
+      "Classify execution and retained evidence on this attempt",
+      "Retain classified run evidence",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/security.yml": {
+    "expectPr": true,
+    "name": "security",
+    "steps": [
+      "Audit Python dependencies",
+      "Audit frontend deps",
+      "Build immutable media inspector image",
+      "Check Node licenses",
+      "Exercise fresh-volume two-UID spool lifecycle",
+      "Exercise hardened ClamAV updater lifecycle",
+      "Exercise hardened media inspector supervisor",
+      "Generate API licenses",
+      "Generate Django licenses",
+      "Generate SBOMs with Syft",
+      "Generate media inspector image SBOM",
+      "Install Semgrep CLI",
+      "Install frontend dependency graph",
+      "Install license-checker",
+      "Install locked Node dependencies",
+      "Install pip-audit",
+      "Install pip-licenses",
+      "Install root deps",
+      "Normalize Gitleaks result",
+      "Normalize Grype result",
+      "Normalize SBOM result",
+      "Normalize Semgrep result",
+      "Normalize media inspector Grype result",
+      "Normalize npm audit result",
+      "Normalize pip audit results",
+      "Retain job evidence receipt",
+      "Run Semgrep SAST",
+      "Run gitleaks",
+      "Scan media inspector image",
+      "Scan with Grype",
+      "Setup Python",
+      "Upload Gitleaks results",
+      "Upload Node license results",
+      "Upload Python license results",
+      "Upload SBOM artifact",
+      "Upload Semgrep SARIF",
+      "Upload npm audit result",
+      "Upload pip audit results",
+      "Upload supply-chain policy result",
+      "Validate license, package, provenance, and generated-artifact policy",
+      "Validate licenses (allowlist)",
+      "Verify production inspector excludes acceptance code",
+      "Preserve safe package-level scan attribution"
+    ],
+    "uploads": {
+      "Upload Gitleaks results": "gitleaks-sarif",
+      "Upload Node license results": "node-licenses",
+      "Upload Python license results": "python-licenses",
+      "Upload SBOM artifact": "sbom",
+      "Upload Semgrep SARIF": "semgrep-sarif",
+      "Upload npm audit result": "npm-audit",
+      "Upload pip audit results": "pip-audit",
+      "Upload supply-chain policy result": "supply-chain-policy"
+    }
+  },
+  ".github/workflows/sync-config.yml": {
+    "expectPr": true,
+    "name": "Sync Environment Configuration",
+    "steps": [
+      "Check for configuration changes",
+      "Checkout code",
+      "Configuration is synchronized",
+      "Fail if configuration is out of sync",
+      "Retain job evidence receipt",
+      "Run environment sync script"
+    ],
+    "uploads": {}
+  }
+}
