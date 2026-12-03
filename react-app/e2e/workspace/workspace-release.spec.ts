@@ -13,7 +13,7 @@ import { captureScrollportExtent } from '../scroll-target';
 import { scrollPageTo, pageScrollTop } from '../scroll-target';
 import { assertForcedColorState, assertForcedSystemControl } from '../forced-color-state';
 import { setSessionFixture, fulfillSessionFixture } from '../session-fixture';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import profile from '../../src/config/generated/base2-obsidian.json';
@@ -386,6 +386,38 @@ async function assertUsable(page) {
   expect(tiny).toEqual([]);
 }
 
+async function assertWholeWords(control: Locator, label: string) {
+  await ownershipStep(() => expect(control).toBeVisible());
+  const broken = await ownershipStep(() =>
+    control.evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const fragments: string[] = [];
+      const bounds = element.getBoundingClientRect();
+      let node: Node | null;
+      while ((node = walker.nextNode())) {
+        for (const match of (node.textContent || '').matchAll(/\S+/gu)) {
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const boxes = Array.from(range.getClientRects());
+          if (
+            boxes.length !== 1 ||
+            boxes[0].left < bounds.left - 1 ||
+            boxes[0].right > bounds.right + 1
+          ) {
+            fragments.push(match[0]);
+          }
+        }
+      }
+      return fragments;
+    })
+  );
+  console.log('workspace-control-word-fit', JSON.stringify({ label, broken }));
+  expect
+    .soft(broken, `${label}: control text must wrap at word boundaries and stay in bounds`)
+    .toEqual([]);
+}
+
 async function prepareStableFullPageCapture(page) {
   await ownershipStep(() => scrollPageTo(page, 0));
   await ownershipStep(() => expect.poll(() => pageScrollTop(page)).toBe(0));
@@ -408,8 +440,12 @@ async function assertCompactPublicFields(page: Page, mode: 'create' | 'edit') {
     expect(box, label).not.toBeNull();
     expect(box?.width, label).toBeGreaterThanOrEqual(240);
     console.log('workspace-public-authoring-width', mode, label, box?.width);
-    const left = await ownershipStep(() => page.getByTestId('base2-left-menu-toggle').boundingBox());
-    const right = await ownershipStep(() => page.getByTestId('base2-right-utility-toggle').boundingBox());
+    const left = await ownershipStep(() =>
+      page.getByTestId('base2-left-menu-toggle').boundingBox()
+    );
+    const right = await ownershipStep(() =>
+      page.getByTestId('base2-right-utility-toggle').boundingBox()
+    );
     expect(box!.x, `${label}: left clearance`).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
     expect(box!.x + box!.width, `${label}: right clearance`).toBeLessThan(right?.x ?? 390);
   }
@@ -610,10 +646,15 @@ async function runCorpus(
   );
   await ownershipStep(() => scrollPageTo(page, 0));
   await ownershipStep(() => assertUsable(page));
-  if (pair === 'records-schema')
+  if (pair === 'records-schema') {
+    await assertWholeWords(
+      page.getByRole('button', { name: 'Start next version', exact: true }),
+      'Start next version'
+    );
     await ownershipStep(() =>
       compareAndRetain('schema', `workspace-schema-${testInfo.project.name}.png`)
     );
+  }
 
   for (const tab of pair === 'imports-exports' ? ['Imports', 'Exports'] : []) {
     await ownershipStep(() => page.getByRole('tab', { name: tab }).click());
@@ -678,6 +719,24 @@ async function runCorpus(
         })
       );
       expect(contained, 'Selected filename must wrap within the import form').toBe(true);
+    } else {
+      await assertWholeWords(
+        page.getByRole('button', { name: 'Create export', exact: true }),
+        'Create export'
+      );
+      for (const field of [
+        'short text field',
+        'integer field',
+        'boolean field',
+        'datetime field',
+      ]) {
+        await assertWholeWords(
+          page
+            .locator('label')
+            .filter({ has: page.getByRole('checkbox', { name: field, exact: true }) }),
+          field
+        );
+      }
     }
     await ownershipStep(() =>
       compareAndRetain(

@@ -419,7 +419,10 @@ export function ExportWorkspace({ typeKey, schema, onError }) {
 
   return (
     <div className="mt-5 space-y-4">
-      <form onSubmit={start} className="grid gap-4 rounded-2xl border border-white/10 p-5">
+      <form
+        onSubmit={start}
+        className="workspace-export-form grid gap-4 rounded-2xl border border-white/10 p-5"
+      >
         <label className="space-y-1 text-sm font-medium">
           <span>Format</span>
           <select
@@ -431,7 +434,7 @@ export function ExportWorkspace({ typeKey, schema, onError }) {
             <option value="csv">CSV</option>
           </select>
         </label>
-        <fieldset>
+        <fieldset className="workspace-export-fieldset">
           <legend className="text-sm font-medium">
             Fields (none selects the safe default projection)
           </legend>
@@ -439,7 +442,7 @@ export function ExportWorkspace({ typeKey, schema, onError }) {
             {(schema?.fields || []).map((field) => (
               <label
                 key={field.fieldKey}
-                className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 px-3"
+                className="workspace-export-field flex min-h-11 items-center gap-2 rounded-xl border border-white/10 px-3"
               >
                 <input
                   type="checkbox"
@@ -451,7 +454,12 @@ export function ExportWorkspace({ typeKey, schema, onError }) {
             ))}
           </div>
         </fieldset>
-        <GlassButton type="submit" variant="primary" disabled={busy || !schema?.version}>
+        <GlassButton
+          type="submit"
+          className="workspace-export-action"
+          variant="primary"
+          disabled={busy || !schema?.version}
+        >
           {busy ? 'Preparing…' : 'Create export'}
         </GlassButton>
       </form>

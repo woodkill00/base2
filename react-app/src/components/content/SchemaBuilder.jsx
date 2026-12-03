@@ -153,7 +153,7 @@ export default function SchemaBuilder({ currentSchema, onCreated, onError }) {
   return (
     <section
       aria-labelledby="schema-builder-title"
-      className="mt-6 rounded-2xl border border-violet-300/30 bg-violet-950/15 p-5"
+      className="workspace-schema-builder mt-6 rounded-2xl border border-violet-300/30 bg-violet-950/15 p-5"
     >
       <h3 id="schema-builder-title" className="text-lg font-semibold">
         Schema builder
@@ -177,7 +177,7 @@ export default function SchemaBuilder({ currentSchema, onCreated, onError }) {
             ))}
           </select>
         </label>
-        <GlassButton type="button" onClick={loadPreset}>
+        <GlassButton type="button" className="workspace-schema-preset-action" onClick={loadPreset}>
           {currentSchema ? 'Start next version' : 'Load preset'}
         </GlassButton>
       </div>

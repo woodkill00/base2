@@ -490,6 +490,17 @@ function WorkspaceContent({ locale = 'en', scopeKey, canEdit }) {
                provide an inset around the compact public authoring fields. */
             .workspace-panel[data-tab="Records"][data-compact-details="true"] .workspace-public-text { padding-inline: 0; }
             .workspace-panel[data-tab="Imports"] { padding-inline: 0; }
+            /* Reclaim nested insets before permitting control labels to wrap. */
+            .workspace-panel:is([data-tab="Exports"], [data-tab="Schemas"]) {
+              padding-inline: 0.5rem;
+            }
+            .workspace-export-form,
+            .workspace-schema-builder { padding-inline: 0.625rem; }
+            .workspace-export-fieldset { min-inline-size: 0; }
+            .workspace-export-field { flex: 1 1 8rem; min-inline-size: 0; padding-inline: 0.5rem; }
+            .workspace-export-field > input { flex: none; }
+            .workspace-export-action.base2-button,
+            .workspace-schema-preset-action.base2-button { padding-inline: 0.625rem; }
             .workspace-panel[data-tab="Records"][data-compact-details="false"] { padding-inline: 0.5rem; }
             .workspace-saved-views { flex-direction: column; align-items: stretch; padding-inline: 0; }
             .workspace-saved-views > label { inline-size: 100%; }

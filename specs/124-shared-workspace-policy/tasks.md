@@ -1589,3 +1589,16 @@ captures prove their observed fallback states, not populated content readiness.
 - Native pinned Chromium with the Ubuntu font package matched both palette
   images without reference writes. The known compact Home and menu images
   and desktop menu images still differ and remain under visual review.
+### Keep Schema and Export controls readable on narrow Workspace panels
+
+- The exact hosted compact scroll sequences exposed **Start next version**
+  splitting the word “version” and **Create export** splitting both words.
+  Export field labels (including “integer” and “datetime”) also broke inside
+  short words. The checks passed geometry limits but missed readable text.
+- Reclaim nested horizontal padding only in narrow Schema and Export panels.
+  Let export options reflow, keep the checkbox from shrinking, and preserve
+  the desktop layout. Keep the existing footer, side tabs and visual policy.
+- Browser checks verify rendered word fragments and containment for both
+  actions and representative field labels. Use soft failures so all capture
+  evidence survives. The original compact browser run failed both controls;
+  rerun read-only with the repair before approving any visual reference.
