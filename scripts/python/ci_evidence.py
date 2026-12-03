@@ -150,7 +150,22 @@ def write(path, payload):
     os.replace(tmp, path)
 
 
-def receipt(output):
+def validated_stage(path, expected_stage):
+    if not KEY.fullmatch(expected_stage or "") or path.stat().st_size > 4096:
+        raise ValueError("invalid stage evidence identity or size")
+    raw = json.loads(path.read_text())
+    if not isinstance(raw, dict) or set(raw) != {"stage", "exitCode", "outcome"} or raw["stage"] != expected_stage:
+        raise ValueError("invalid stage evidence fields")
+    code, outcome = raw["exitCode"], raw["outcome"]
+    if type(code) is not int or not 0 <= code <= 255:
+        raise ValueError("invalid stage exit status")
+    if (outcome == "success" and code == 0 or outcome == "failure" and code != 0
+            or outcome == "command-timeout" and code == 124):
+        return raw
+    raise ValueError("mismatched stage exit and outcome")
+
+
+def receipt(output, stage_file=None, expected_stage=None):
     e = os.environ
     state = bounded(e.get("CI_JOB_STATUS"), {"success", "failure", "cancelled"})
     if not KEY.fullmatch(e["GITHUB_JOB"]) or not SHA.fullmatch(e["GITHUB_SHA"]) or not state:
@@ -162,6 +177,8 @@ def receipt(output):
     reason = bounded(e.get("CI_PROBE_REASON"), POLICY_REASONS)
     if reason:
         payload["probeReason"] = reason
+    if stage_file and stage_file.is_file():
+        payload["stages"] = [validated_stage(stage_file, expected_stage)]
     write(output, payload)
 
 
@@ -174,10 +191,12 @@ def main():
     p.add_argument("--repo")
     p.add_argument("--attempt", type=int)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--stage-file", type=Path)
+    p.add_argument("--stage-id")
     a = p.parse_args()
     try:
         if a.receipt:
-            receipt(a.output)
+            receipt(a.output, a.stage_file, a.stage_id)
             return
         if not SAFE_REPO.fullmatch(a.repo or ""):
             raise ValueError("invalid repository")

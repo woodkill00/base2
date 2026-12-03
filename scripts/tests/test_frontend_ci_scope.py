@@ -119,6 +119,8 @@ def test_workflow_keeps_required_job_and_base_policy():
         if step.get("name") in diagnostics:
             assert step.get("if") == "${{ always() && !cancelled() }}"
             assert diagnostics[step["name"]] in (step.get("run") or step.get("uses", ""))
+            if step.get("run"):
+                assert step["working-directory"] == "${{ github.workspace }}"
             continue
         assert "steps.scope.outputs.mode == 'full'" in step.get("if", ""), step["name"]
     assert "needs.frontend.outputs.scope == 'full'" in workflow["jobs"]["chromatic"]["if"]

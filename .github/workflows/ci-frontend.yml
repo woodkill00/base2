@@ -160,6 +160,7 @@ jobs:
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
+        working-directory: ${{ github.workspace }}
         shell: bash
         env:
           CI_JOB_STATUS: ${{ job.status }}
@@ -201,6 +202,7 @@ jobs:
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
+        working-directory: ${{ github.workspace }}
         shell: bash
         env:
           CI_JOB_STATUS: ${{ job.status }}

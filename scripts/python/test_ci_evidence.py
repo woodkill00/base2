@@ -1,8 +1,9 @@
 import json
 import unittest
+import tempfile
 from pathlib import Path
 from unittest.mock import patch
-from ci_evidence import collect, expected_pr, registry
+from ci_evidence import collect, expected_pr, registry, validated_stage
 
 RUN={"id":1, "run_attempt":2, "event":"schedule","conclusion":"success","head_sha":"a"*40}
 RULES={"name":"Fixture","steps":["Test live-target policy","Perf smoke","Upload Playwright artifacts on failure","Retain job evidence receipt"],"uploads":{"Upload Playwright artifacts on failure":"e2e-playwright-artifacts"}}
@@ -16,6 +17,23 @@ def job(result, *steps):
 class EvidenceTests(unittest.TestCase):
     def report(self, jobs, artifacts=None):
         return collect("woodkill00/base2", RUN, 2, RULES, jobs, artifacts)
+
+    def test_bounded_stage_exit_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "stage.json"
+            for code, state in ((0, "success"), (19, "failure"), (124, "command-timeout")):
+                data = {"stage": "exercise-fixture", "exitCode": code, "outcome": state}
+                f.write_text(json.dumps(data))
+                self.assertEqual(validated_stage(f, "exercise-fixture"), data)
+            data["exitCode"] = 19
+            f.write_text(json.dumps(data))
+            with self.assertRaises(ValueError):
+                validated_stage(f, "exercise-fixture")
+            data["exitCode"] = 124
+            data["rawOutput"] = "secret-fixture-marker"
+            f.write_text(json.dumps(data))
+            with self.assertRaises(ValueError):
+                validated_stage(f, "exercise-fixture")
 
     def test_registry(self):
         workflows = {str(p.relative_to(Path(__file__).resolve().parents[2]))

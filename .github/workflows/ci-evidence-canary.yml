@@ -28,17 +28,23 @@ jobs:
         run: |
           set -euo pipefail
           case "$SCENARIO" in
-            success) echo "fixture passed";;
-            ordinary-failure) echo "expected diagnostic fixture failure"; exit 19;;
-            command-timeout) timeout 1s sleep 15;;
+            success) code=0; outcome=success;;
+            ordinary-failure) code=19; outcome=failure;;
+            command-timeout)
+              code=0
+              timeout 1s sleep 15 || code=$?
+              if [ "$code" -eq 124 ]; then outcome=command-timeout; else outcome=failure; fi
+              ;;
             *) exit 2;;
           esac
+          printf '{"stage":"exercise-fixture","exitCode":%s,"outcome":"%s"}\n' "$code" "$outcome" > "$RUNNER_TEMP/fixture-stage.json"
+          exit "$code"
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
         shell: bash
         env:
           CI_JOB_STATUS: ${{ job.status }}
-        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+        run: python3 scripts/python/ci_evidence.py --receipt --stage-id exercise-fixture --stage-file "$RUNNER_TEMP/fixture-stage.json" --output "$RUNNER_TEMP/base2-job-evidence.json"
       - name: Retain job evidence receipt
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -77,6 +83,22 @@ jobs:
           assert data['receiptCoverage']['successfulReceiptSteps']==4
           assert data['receiptCoverage']['retainedAttemptNamedReceipts']==4
           print('HOSTED_EVIDENCE_FIXTURES verified 4 actual job outcomes and 4 retained exact-attempt artifact names')
+          PY
+          d="$RUNNER_TEMP/fixture-receipts"
+          mkdir -p "$d"
+          gh run download "$GITHUB_RUN_ID" --pattern "ci-evidence-job-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-fixtures-*" --dir "$d"
+          python3 - "$d" <<'PY'
+          import collections, json, os, sys
+          from pathlib import Path
+          records = [json.loads(p.read_text()) for p in Path(sys.argv[1]).glob("*/base2-job-evidence.json")]
+          assert len(records) == 4
+          assert all(r["runId"] == int(os.environ["GITHUB_RUN_ID"])
+                     and r["runAttempt"] == int(os.environ["GITHUB_RUN_ATTEMPT"])
+                     and r["sha"] == os.environ["GITHUB_SHA"] for r in records)
+          exits = collections.Counter((s["outcome"], s["exitCode"]) for r in records for s in r.get("stages", []))
+          assert exits == {("success", 0): 1, ("failure", 19): 1, ("command-timeout", 124): 1}, exits
+          assert sum(not r.get("stages") for r in records) == 1
+          print("HOSTED_STAGE_CLASSIFICATION success-0 failure-19 command-timeout-124 skipped")
           PY
       - name: Retain canary evidence index
         if: always()
