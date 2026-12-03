@@ -20,9 +20,15 @@
       "Run all Django migrations (schema owner)",
       "Set up Python",
       "Start Celery worker",
-      "Upload coverage artifact"
+      "Upload coverage artifact",
+      "Summarize unit pytest results",
+      "Upload unit pytest evidence",
+      "Summarize integration pytest results",
+      "Upload integration pytest evidence"
     ],
-    "uploads": {}
+    "uploads": {
+      "Upload integration pytest evidence": "pytest-backend-integration"
+    }
   },
   ".github/workflows/ci-chaos.yml": {
     "expectPr": false,
@@ -156,7 +162,8 @@
       "Retain job evidence receipt",
       "Validate command matrix",
       "Validate compact assurance plan",
-      "Validate shell parity"
+      "Validate shell parity",
+      "Verify CI evidence contract"
     ],
     "uploads": {}
   },
@@ -250,7 +257,8 @@
       "Upload supply-chain policy result",
       "Validate license, package, provenance, and generated-artifact policy",
       "Validate licenses (allowlist)",
-      "Verify production inspector excludes acceptance code"
+      "Verify production inspector excludes acceptance code",
+      "Preserve safe package-level scan attribution"
     ],
     "uploads": {
       "Upload Gitleaks results": "gitleaks-sarif",

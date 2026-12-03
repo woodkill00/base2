@@ -59,6 +59,7 @@ jobs:
       - name: Test attribution and legacy index
         run: |
           python3 -m unittest discover -s scripts/python -p 'test_ci_evidence.py'
+          python3 -m unittest discover -s scripts/python -p 'test_ci_report_projection.py'
           python3 -m unittest discover -s scripts/python -p 'test_pr_ci_diagnostics.py'
           python3 scripts/python/validate_ci_policy.py
       - name: Verify GitHub retained fixture evidence on the exact attempt

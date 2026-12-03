@@ -68,10 +68,10 @@ jobs:
           DB_PASSWORD: mypassword
         run: |
           if [ "${{ matrix.service }}" = "api" ]; then
-            pytest -q --tb=short -ra -m "not integration" --cov=api --cov-report=xml:coverage.xml --cov-report=term --cov-fail-under=50 -c api/pytest.ini api
+            pytest -q --tb=short -ra -m "not integration" --cov=api --cov-report=xml:coverage.xml --cov-report=term --cov-fail-under=50 -c api/pytest.ini api --junitxml="$RUNNER_TEMP/base2-unit.xml"
           else
             cd django
-            pytest -q --tb=short -ra -m "not integration" --cov=project --cov-report=xml:coverage.xml --cov-report=term --cov-fail-under=60 -c pytest.ini .
+            pytest -q --tb=short -ra -m "not integration" --cov=project --cov-report=xml:coverage.xml --cov-report=term --cov-fail-under=60 -c pytest.ini . --junitxml="$RUNNER_TEMP/base2-unit.xml"
           fi
       - name: Upload coverage artifact
         if: always() && !cancelled() && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure')
@@ -86,6 +86,22 @@ jobs:
         working-directory: django
         run: |
           python manage.py makemigrations --check --dry-run
+
+      - name: Summarize unit pytest results
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          python3 scripts/python/ci_pytest_evidence.py --output "$RUNNER_TEMP/base2-pytest.json" \
+            unit="$RUNNER_TEMP/base2-unit.xml"
+
+      - name: Upload unit pytest evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: pytest-unit-${{ matrix.service }}
+          path: ${{ runner.temp }}/base2-pytest.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -205,7 +221,7 @@ jobs:
           EMAIL_WORKER_DB_USER: ci_email_worker
           EMAIL_WORKER_DB_PASSWORD: ci_email_worker_password_006
         run: |
-          pytest -q --tb=short -ra -m integration --ignore=tests/test_email_outbox.py --ignore=tests/test_preview_media_fixture_integration.py --ignore=tests/test_optional_modules_integration.py --cov=api --cov-append --cov-report=term -c pytest.ini
+          pytest -q --tb=short -ra -m integration --ignore=tests/test_email_outbox.py --ignore=tests/test_preview_media_fixture_integration.py --ignore=tests/test_optional_modules_integration.py --cov=api --cov-append --cov-report=term -c pytest.ini --junitxml="$RUNNER_TEMP/base2-integration-core.xml"
 
       - name: API integration (optional modules)
         if: always() && !cancelled() && steps.worker.outcome == 'success'
@@ -223,7 +239,7 @@ jobs:
           EMAIL_WORKER_DB_USER: ci_email_worker
           EMAIL_WORKER_DB_PASSWORD: ci_email_worker_password_006
         run: |
-          BASE2_DISPOSABLE_JOURNEY=1 pytest -q --tb=short -ra -m integration tests/test_optional_modules_integration.py -c pytest.ini
+          BASE2_DISPOSABLE_JOURNEY=1 pytest -q --tb=short -ra -m integration tests/test_optional_modules_integration.py -c pytest.ini --junitxml="$RUNNER_TEMP/base2-integration-modules.xml"
 
       - name: API integration (email outbox)
         if: always() && !cancelled() && steps.worker.outcome == 'success'
@@ -242,7 +258,7 @@ jobs:
           EMAIL_WORKER_DB_PASSWORD: ci_email_worker_password_006
         run: |
           DB_USER="$API_RUNTIME_DB_USER" DB_PASSWORD="$API_RUNTIME_DB_PASSWORD" \
-            pytest -q --tb=short -ra -m integration tests/test_email_outbox.py -c pytest.ini
+            pytest -q --tb=short -ra -m integration tests/test_email_outbox.py -c pytest.ini --junitxml="$RUNNER_TEMP/base2-integration-email.xml"
 
       - name: API integration (restricted preview media)
         if: always() && !cancelled() && steps.worker.outcome == 'success'
@@ -263,7 +279,24 @@ jobs:
           # Use the actual restricted role against this disposable database.
           DB_USER="$API_RUNTIME_DB_USER" DB_PASSWORD="$API_RUNTIME_DB_PASSWORD" \
             SITE_PROFILE=base2-obsidian BASE2_DISPOSABLE_JOURNEY=1 \
-            pytest -q --tb=short -ra -m integration tests/test_preview_media_fixture_integration.py -c pytest.ini
+            pytest -q --tb=short -ra -m integration tests/test_preview_media_fixture_integration.py -c pytest.ini --junitxml="$RUNNER_TEMP/base2-integration-media.xml"
+
+      - name: Summarize integration pytest results
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          python3 scripts/python/ci_pytest_evidence.py --output "$RUNNER_TEMP/base2-pytest.json" \
+            core="$RUNNER_TEMP/base2-integration-core.xml" modules="$RUNNER_TEMP/base2-integration-modules.xml" \
+            email="$RUNNER_TEMP/base2-integration-email.xml" media="$RUNNER_TEMP/base2-integration-media.xml"
+
+      - name: Upload integration pytest evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: pytest-backend-integration
+          path: ${{ runner.temp }}/base2-pytest.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}

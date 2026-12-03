@@ -98,6 +98,25 @@ jobs:
         if: always() && steps.inspector-grype.outputs.sarif != ''
         run: python scripts/python/security_result_adapter.py --family dependency --format sarif --tool grype-media-inspector --source-commit "$GITHUB_SHA" --input "${{ steps.inspector-grype.outputs.sarif }}" --output media-inspector-grype.normalized.json
 
+      - name: Preserve safe package-level scan attribution
+        if: always()
+        env:
+          SOURCE_SARIF: ${{ steps.grype.outputs.sarif }}
+          INSPECTOR_SARIF: ${{ steps.inspector-grype.outputs.sarif }}
+        run: |
+          set -euo pipefail
+          for label in source inspector; do
+            case "$label" in
+              source) sarif="$SOURCE_SARIF"; norm=grype.normalized.json;;
+              inspector) sarif="$INSPECTOR_SARIF"; norm=media-inspector-grype.normalized.json;;
+            esac
+            if [ -n "$sarif" ]; then
+              python3 scripts/python/ci_grype_evidence.py --sarif "$sarif" --normalized "$norm" --output "grype-$label.evidence.json"
+            else
+              python3 scripts/python/ci_grype_evidence.py --not-run --normalized "$norm" --output "grype-$label.evidence.json"
+            fi
+          done
+
       - name: Upload SBOM artifact
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -111,6 +130,8 @@ jobs:
             media-inspector-sbom.cdx.json
             ${{ steps.inspector-grype.outputs.sarif }}
             media-inspector-grype.normalized.json
+            grype-source.evidence.json
+            grype-inspector.evidence.json
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
