@@ -1097,7 +1097,7 @@ def test_inspector_image_ships_fixed_scanner_and_ffprobe():
     assert 'python@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6 AS privilege-runtime' in dockerfile
     assert 'FROM --platform=linux/amd64 clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422 AS clamav-definitions' in dockerfile
     assert 'cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46' in dockerfile
-    assert 'cgr.dev/chainguard/python@sha256:97da0f50ad930867a77d63d1e72c54f961e8c39db001b6cd1748e408463c3609' in dockerfile
+    assert 'cgr.dev/chainguard/python@sha256:000481dc8c0792af1b8f1d6ef8d75acc95bda5f716e03c86f77d9ce3d6870fb0' in dockerfile
     assert 'apk add' not in dockerfile and 'apt-get' not in dockerfile
     assert 'COPY --from=inspector-builder /tmp/clamav/usr/local/bin/clamscan /usr/bin/clamscan' in dockerfile
     assert '/usr/local/etc/certs/clamav.crt' in dockerfile

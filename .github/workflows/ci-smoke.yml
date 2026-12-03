@@ -39,7 +39,7 @@ jobs:
               exit 0
             fi
 
-            if echo "$output" | grep -qiE "toomanyrequests|rate exceeded|504 Gateway Timeout|context deadline exceeded|server didn't respond in time"; then
+            if grep -qiE "toomanyrequests|rate exceeded|504 Gateway Timeout|context deadline exceeded|server didn't respond in time|unexpected status from GET request to https://mirror\\.gcr\\.io/[^[:space:]]*: 429 Too Many Requests" <<<"$output"; then
               echo "Transient registry error detected; retrying in ${delay_seconds}s" >&2
               docker compose -f e2e/docker-compose.e2e.yml down -v || true # ci-policy: diagnostic-cleanup
               sleep "$delay_seconds"
