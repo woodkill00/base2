@@ -79,8 +79,13 @@ export function useEdgeTabPlacement(side) {
     if (drag.moved) setPosition(drag.prior);
   }
 
+  function move(step) {
+    save(step === 0 ? CENTER : clamp(Math.round((position + step * STEP) * 100) / 100));
+  }
+
   return {
     position,
+    move,
     bindings: {
       onPointerDown,
       onPointerMove,
@@ -96,13 +101,13 @@ export function useEdgeTabPlacement(side) {
       },
       onKeyDown(event) {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || active.current) return;
-        let next;
-        if (event.key === 'Home') next = CENTER;
-        else if (event.key === 'ArrowUp') next = position - STEP;
-        else if (event.key === 'ArrowDown') next = position + STEP;
+        let step;
+        if (event.key === 'Home') step = 0;
+        else if (event.key === 'ArrowUp') step = -1;
+        else if (event.key === 'ArrowDown') step = 1;
         else return;
         event.preventDefault();
-        save(clamp(Math.round(next * 100) / 100));
+        move(step);
       },
     },
   };

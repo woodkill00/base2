@@ -4,7 +4,7 @@ export default function PublicContentFields({ value, onChange, disabled = false 
   const valid = validPublicContent(value);
   return (
     <section
-      className="min-w-0 space-y-3 rounded-xl border border-white/10 p-2 sm:p-4"
+      className="workspace-public-text min-w-0 space-y-3 rounded-xl border border-white/10 p-2 sm:p-4"
       aria-label="Public text"
     >
       <p className="text-sm opacity-80">

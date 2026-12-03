@@ -92,16 +92,21 @@ def test_zoom_drawer_uses_unscaled_shell_viewport_and_can_scroll_fixed_rows():
     assert 'overflow-y: auto' in drawer
 
 
-def test_compact_drawer_toggles_occupy_reserved_control_strip_not_content():
-    css = (ROOT / 'react-app/src/components/glass/volcano-layout.css').read_text()
-    assert ".volcano-layout[data-movement-layout='bottom'] .home-left-menu-toggle" in css
-    assert ".volcano-layout[data-movement-layout='bottom'] .home-right-utility-menu" in css
-    assert '--volcano-dock-toggle-size: clamp(44px, 2rem, 56px)' in css
-    assert '--volcano-dock-toggle-top:' in css
-    assert 'var(--volcano-viewport-height, 100dvh) - var(--volcano-dock-toggle-size)' in css
-    assert 'width: calc(100% - 2 * (var(--volcano-dock-toggle-size) + 8px))' in css
+def test_compact_side_tabs_keep_edge_clearance_separate_from_scroll_dock():
+    shell = (ROOT / 'react-app/src/components/glass/volcano-layout.css').read_text()
+    home = (ROOT / 'react-app/src/styles/home.css').read_text()
+    for selector in ('.home-left-menu-toggle', '.home-right-utility-menu'):
+        assert f".volcano-layout[data-movement-layout='bottom'] {selector}" not in shell
+        assert f'.home-obsidian-nav-layer > {selector}' in home
+    assert 'var(--base2-left-edge-position, .5)' in home
+    assert 'var(--base2-right-edge-position, .5)' in home
+    assert '.volcano-footer-frame .base2-footer-shell' in shell
+    assert 'max(5rem, 96px)' in shell
     helper = (ROOT / 'react-app/e2e/scroll-target.ts').read_text()
     assert 'Persistent controls must not overlap visible footer content' in helper
+    native = (ROOT / 'react-app/e2e/layout/volcano-preservation.spec.ts').read_text()
+    assert 'movable edge tabs start centered' in native
+    assert 'movable edge tabs accept a touch drag' in native
 
 
 def test_scrollport_failure_keeps_sampled_image_and_bounded_geometry_before_assertion():

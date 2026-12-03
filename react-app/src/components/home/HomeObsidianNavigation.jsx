@@ -17,6 +17,7 @@ import {
   LayoutGrid,
   LockKeyhole,
   LogOut,
+  RotateCcw,
   Search,
   Server,
   Settings,
@@ -114,6 +115,10 @@ const navigationCopy = {
     scrollUp: 'Scroll up to previous Base2 section',
     scrollDown: 'Scroll down to next Base2 section',
     moveEdgeTab: 'Drag up or down to move this tab. With the tab focused, use Up or Down to move it, or Home to center it.',
+    edgePlacement: 'Tab position',
+    edgeMoveUp: 'Move tab up',
+    edgeMoveDown: 'Move tab down',
+    edgeCenter: 'Center tab',
   },
   de: {
     home: 'Start',
@@ -166,6 +171,10 @@ const navigationCopy = {
     scrollUp: 'Zum vorherigen Base2-Bereich scrollen',
     scrollDown: 'Zum nächsten Base2-Bereich scrollen',
     moveEdgeTab: 'Zum Verschieben den Tab nach oben oder unten ziehen. Bei Fokus die Pfeiltasten verwenden, mit Pos1 zentrieren.',
+    edgePlacement: 'Tab-Position',
+    edgeMoveUp: 'Tab nach oben',
+    edgeMoveDown: 'Tab nach unten',
+    edgeCenter: 'Tab zentrieren',
   },
   ar: {
     home: 'الرئيسية',
@@ -218,6 +227,10 @@ const navigationCopy = {
     scrollUp: 'التمرير إلى قسم Base2 السابق',
     scrollDown: 'التمرير إلى قسم Base2 التالي',
     moveEdgeTab: 'اسحب علامة التبويب لأعلى أو لأسفل لتحريكها. عند التركيز عليها، استخدم السهمين لتحريكها أو زر Home لتوسيطها.',
+    edgePlacement: 'موضع علامة التبويب',
+    edgeMoveUp: 'حرّك لأعلى',
+    edgeMoveDown: 'حرّك لأسفل',
+    edgeCenter: 'وسّط علامة التبويب',
   },
 };
 
@@ -288,6 +301,25 @@ const readActiveSection = () => {
 
   return active;
 };
+
+function EdgeTabPositionControls({ copy, move }) {
+  return (
+    <details className="home-edge-tab-placement">
+      <summary>{copy.edgePlacement}</summary>
+      <div className="home-edge-tab-placement-actions">
+        {[
+          [-1, copy.edgeMoveUp, ArrowUp],
+          [0, copy.edgeCenter, RotateCcw],
+          [1, copy.edgeMoveDown, ArrowDown],
+        ].map(([step, label, Icon]) => (
+          <button key={step} type="button" aria-label={label} title={label} onClick={() => move(step)}>
+            <Icon aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
 
 const HomeObsidianNavigation = ({
   onNavigate,
@@ -1170,7 +1202,6 @@ const HomeObsidianNavigation = ({
       lang={resolvedLocale}
       dir={resolvedLocale === 'ar' ? 'rtl' : 'ltr'}
     >
-      <span className="sr-only" id={edgeTabHelpId}>{copy.moveEdgeTab}</span>
       {isLeftOpen ? (
         <button
           type="button"
@@ -1194,6 +1225,7 @@ const HomeObsidianNavigation = ({
         aria-controls="base2-left-command-menu"
         data-testid="base2-left-menu-toggle"
       >
+        <span hidden id={edgeTabHelpId}>{copy.moveEdgeTab}</span>
         <span className="home-left-menu-pulse" aria-hidden="true" />
         {isLeftOpen ? <ChevronLeft aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
       </button>
@@ -1316,6 +1348,7 @@ const HomeObsidianNavigation = ({
           <span>{copy.commandPalette}</span>
           <kbd>Ctrl K</kbd>
         </button>
+        {isLeftOpen && <EdgeTabPositionControls copy={copy} move={leftTab.move} />}
       </div>
 
       {isCommandPaletteOpen ? (
@@ -1436,6 +1469,7 @@ const HomeObsidianNavigation = ({
                 );
               })}
             </div>
+            <EdgeTabPositionControls copy={copy} move={rightTab.move} />
           </div>
         ) : null}
 

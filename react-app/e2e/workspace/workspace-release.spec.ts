@@ -396,6 +396,31 @@ async function prepareStableFullPageCapture(page) {
   );
 }
 
+// Keep the hosted 390px authoring requirement covered by the existing native
+// Workspace corpus as well as the real-service journey.
+async function assertCompactCreateRoom(page: Page) {
+  const saved = page.viewportSize();
+  if (!saved) throw new Error('Missing authoring viewport');
+  await ownershipStep(() => page.setViewportSize({ width: 390, height: 900 }));
+  await ownershipStep(() => page.getByRole('button', { name: 'New record', exact: true }).click());
+  for (const label of ['Public excerpt', 'Public body']) {
+    const field = page.getByLabel(label, { exact: true });
+    await ownershipStep(() => field.scrollIntoViewIfNeeded());
+    await ownershipStep(() => expect(field).toBeInViewport());
+    await ownershipStep(() => expect(field).toBeEditable());
+    const box = await ownershipStep(() => field.boundingBox());
+    expect(box, label).not.toBeNull();
+    expect(box?.width, label).toBeGreaterThanOrEqual(240);
+    console.log('workspace-public-authoring-width', label, box?.width);
+    const left = await ownershipStep(() => page.getByTestId('base2-left-menu-toggle').boundingBox());
+    const right = await ownershipStep(() => page.getByTestId('base2-right-utility-toggle').boundingBox());
+    expect(box!.x, `${label}: left clearance`).toBeGreaterThan((left?.x ?? 0) + (left?.width ?? 0));
+    expect(box!.x + box!.width, `${label}: right clearance`).toBeLessThan(right?.x ?? 390);
+  }
+  await ownershipStep(() => page.goto('/workspace'));
+  await ownershipStep(() => page.setViewportSize(saved));
+}
+
 async function runCorpus(
   page: Page,
   testInfo: TestInfo,
@@ -476,6 +501,9 @@ async function runCorpus(
   const newRecord = page.getByRole('button', { name: 'New record', exact: true });
   await ownershipStep(() => expect(newRecord).toBeVisible());
   await ownershipStep(() => expect(newRecord).toBeEnabled());
+  if (pair === 'records-schema' && testInfo.project.name === 'chromium-phone-dpr3') {
+    await ownershipStep(() => assertCompactCreateRoom(page));
+  }
   await ownershipStep(() => assertUsable(page));
   await ownershipStep(() => assertForcedColorState(page, testInfo));
   await ownershipStep(() => assertRecordDivider(page));

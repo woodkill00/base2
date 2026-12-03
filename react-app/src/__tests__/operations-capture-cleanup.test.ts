@@ -1,3 +1,4 @@
+import { withoutFocusedSkipLink } from '../../e2e/neutral-release-capture';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
@@ -76,6 +77,11 @@ test.each(['behavior', 'capture', 'cleanup', 'sticky', 'soft-and-cleanup'])(
     );
     const page = {
       evaluate: async () => {},
+      evaluateHandle: async (fn: () => HTMLAnchorElement | null) => {
+        const value = fn();
+        return { evaluate: async (apply: (node: typeof value) => void) => apply(value),
+          dispose: async () => {} };
+      },
       addStyleTag: async () => ({ evaluate: remove }),
       screenshot: async () => {
         if (kind === 'capture') throw first;
@@ -90,13 +96,15 @@ test.each(['behavior', 'capture', 'cleanup', 'sticky', 'soft-and-cleanup'])(
       'pageScrollTop',
       'assertForcedColorState',
       'captureScrollportExtent',
+      'withoutFocusedSkipLink',
       `${compiled}; return captureCurrentRun;`
     )(
       nativeExpect,
       async () => {},
       async () => 0,
       forced,
-      later
+      later,
+      withoutFocusedSkipLink
     );
     await expect(capture(page, info, 'unit.png', 0.01, true)).rejects.toBe(
       ['behavior', 'capture'].includes(kind) ? first : kind === 'sticky' ? sticky : cleanup

@@ -471,6 +471,9 @@ function WorkspaceContent({ locale = 'en', scopeKey, canEdit }) {
           .workspace-detail-card { container: workspace-detail-card / inline-size; }
           .volcano-layout[data-movement-layout='bottom'] .workspace-record-confirmation { scroll-margin-block-start: 0.5rem; }
           @container workspace-detail-card (max-width: 24rem) {
+            /* The outer create panel already provides an inset. Don't stack a
+               second one around public text at narrow authoring widths. */
+            .workspace-create-record .workspace-public-text { padding-inline: 0; }
             .workspace-panel[data-tab="Imports"] { padding-inline: 0; }
             .workspace-panel[data-tab="Records"][data-compact-details="false"] { padding-inline: 0.5rem; }
             .workspace-saved-views { flex-direction: column; align-items: stretch; padding-inline: 0; }
@@ -705,7 +708,7 @@ function WorkspaceContent({ locale = 'en', scopeKey, canEdit }) {
                       {creating ? (
                         <form
                           onSubmit={createRecord}
-                          className="mt-5 min-w-0 space-y-4 rounded-2xl border border-violet-300/30 bg-violet-950/15 p-2 sm:p-5"
+                          className="workspace-create-record mt-5 min-w-0 space-y-4 rounded-2xl border border-violet-300/30 bg-violet-950/15 p-2 sm:p-5"
                         >
                           <div>
                             <h3 className="text-lg font-semibold">Create {selectedType} record</h3>

@@ -1485,3 +1485,16 @@ captures prove their observed fallback states, not populated content readiness.
 - Check real compact mouse, touch, keyboard, persistence, rotation and menu
   opening. Preserve focus, authorized route handling and original references.
   The owner approved menu placement, not blanket replacement of visual references.
+
+### Compact authoring and tap-only placement follow-up
+
+- Hosted journey-reference caught an excerpt field at 224.84375px, below its
+  existing 240px minimum at 390px. Keep the tab safety gutters; remove the
+  duplicated inner horizontal padding only in the compact create form.
+- Native synthetic Chromium measured both fields at 240.625px and clear of
+  both tabs. The real Docker journey must rerun; this is not a hosted pass.
+- Both existing open menus offer tap-only up, down and center controls. Native
+  touch coverage exercises the controls without a drag as well as touch dragging.
+- Replace the obsolete bottom-tab selector contract with the edge placement
+  contract; preserve actual overlap assertions. Exercise the real neutral-capture
+  helper from the cleanup harness so all original hard failures are retained.

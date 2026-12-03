@@ -836,11 +836,24 @@ test('movable edge tabs accept a touch drag without opening and stay reachable a
       const box = await right.boundingBox();
       return Boolean(box && box.y >= 0 && box.y + box.height <= 390 && box.x + box.width <= 845);
     }).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
     await right.tap();
     await expect(right).toHaveAttribute('aria-expanded', 'true');
-    const panel = await page.getByTestId('base2-right-utility-icons').boundingBox();
+    const utility = page.getByTestId('base2-right-utility-icons');
+    await utility.getByText('Tab position', { exact: true }).tap();
+    await utility.getByRole('button', { name: 'Center tab', exact: true }).tap();
+    await expect.poll(async () => {
+      const box = await right.boundingBox();
+      return box ? Math.abs(box.y + box.height / 2 - 422) : 1000;
+    }).toBeLessThan(2);
+    await utility.getByRole('button', { name: 'Move tab up', exact: true }).tap();
+    await expect.poll(async () => {
+      const box = await right.boundingBox();
+      return box ? box.y + box.height / 2 : 1000;
+    }).toBeLessThan(390);
+    const panel = await utility.boundingBox();
     expect(panel?.y).toBeGreaterThanOrEqual(0);
-    expect(panel && panel.y + panel.height).toBeLessThanOrEqual(390);
+    expect(panel && panel.y + panel.height).toBeLessThanOrEqual(844);
   } finally {
     await context.close();
   }
