@@ -1043,7 +1043,7 @@ export default function OperationsCenter() {
                       {copy.owner} {incident.ownerRef || copy.unassigned}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="operations-edge-actions flex flex-wrap gap-2">
                     <GlassButton
                       type="button"
                       variant="ghost"

@@ -420,7 +420,7 @@ async function assertCompactCreateRoom(page: Page) {
   if (!saved) throw new Error('Missing authoring viewport');
   await ownershipStep(() => page.setViewportSize({ width: 390, height: 900 }));
   await ownershipStep(() => page.getByRole('button', { name: 'New record', exact: true }).click());
-  await assertCompactPublicFields(page, 'create');
+  await ownershipStep(() => assertCompactPublicFields(page, 'create'));
   await ownershipStep(() => page.goto('/workspace'));
   await ownershipStep(() => page.setViewportSize(saved));
 }
@@ -750,7 +750,7 @@ test('selected record editing stays contained and saves or discards explicitly',
       const saved = page.viewportSize();
       if (!saved) throw new Error('Missing authoring viewport');
       await ownershipStep(() => page.setViewportSize({ width: 390, height: 900 }));
-      await assertCompactPublicFields(page, 'edit');
+      await ownershipStep(() => assertCompactPublicFields(page, 'edit'));
       await ownershipStep(() => page.setViewportSize(saved));
     }
     const title = form.getByLabel('short text field', { exact: true });

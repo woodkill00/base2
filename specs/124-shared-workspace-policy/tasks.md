@@ -1509,3 +1509,19 @@ captures prove their observed fallback states, not populated content readiness.
   text panel and leave wide layouts, tab clearance, and other forms unchanged.
 - Exercise both states in the synthetic native geometry checks and rerun the
   existing real-service fixture without changing the 240px floor.
+
+### Restore desktop shell width with targeted control clearance
+
+- The user selected centered movable side tabs, not a new inset desktop shell.
+  Remove the shell-wide side margin. Preserve space only where fixed movement
+  controls can intercept actions: reflowed footer, Media grid, incident actions.
+- Native diagnostic samples exposed collisions with the broad margin removed
+  and no targeted guards (Operations timeline, Media Select and View details).
+  With the guards, no tested interactive target was covered in 150 sampled
+  scroll/width combinations across Operations, Media, Workspace, and Search
+  (1025, 1280 and 1440px; forced colors, large text and RTL where applicable).
+  These synthetic hit checks are not a visual reference approval.
+- Keep compact drawer placement, zoom safeguards, screenshot thresholds and old
+  references. Run hosted checks on the exact source; don't infer a visual pass.
+- Wrap both compact authoring helper awaits in the existing ownership step so
+  a revoked body cannot advance after the width probe. The guard remains strict.

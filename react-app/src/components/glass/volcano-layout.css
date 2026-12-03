@@ -95,8 +95,22 @@
 .volcano-layout {
   --volcano-movement-gutter: calc(clamp(14px, calc(2vw + 6px), 34px) + clamp(48px, calc(3.8vw + 18px), 68px) + 12px);
 }
-.volcano-layout[data-movement-layout='sides'] .volcano-content-scrollport {
-  margin-inline: var(--volcano-movement-gutter);
+/* Preserve the original wide shell. Only reserve the larger movement
+   footprint when footer content reflows into the narrow grid. */
+@container (max-width: 60rem) {
+  .volcano-layout[data-movement-layout='sides'] .volcano-footer-frame .base2-footer-shell {
+    padding-inline: var(--volcano-movement-gutter);
+  }
+}
+/* At narrow desktop widths, keep incident actions outside the floating
+   movement control's footprint without narrowing the surrounding card grid. */
+.volcano-layout[data-movement-layout='sides'] .operations-edge-actions {
+  margin-inline-end: max(0px, calc(var(--volcano-movement-gutter) - max(2.5rem, (100vw - 75rem) / 2) - 1.25rem));
+}
+/* The first and last Media cards have full-width click targets. Give that
+   grid clearance on both physical sides without moving the page header. */
+.volcano-layout[data-movement-layout='sides'] .media-grid {
+  padding-inline: max(0px, calc(var(--volcano-movement-gutter) - max(2.5rem, (100vw - 75rem) / 2)));
 }
 .volcano-layout[data-movement-layout='bottom'] {
   height: var(--volcano-viewport-height, 100dvh);
