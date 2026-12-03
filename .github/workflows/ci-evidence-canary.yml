@@ -1,0 +1,87 @@
+name: CI (evidence canary)
+
+on:
+  push:
+    branches: ['build/127-ci-evidence-coverage']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [success, ordinary-failure, command-timeout, intentional-skip]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Exercise harmless fixture
+        if: matrix.scenario != 'intentional-skip'
+        shell: bash
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          set -euo pipefail
+          case "$SCENARIO" in
+            success) echo "fixture passed";;
+            ordinary-failure) echo "expected diagnostic fixture failure"; exit 19;;
+            command-timeout) timeout 1s sleep 15;;
+            *) exit 2;;
+          esac
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+  verify:
+    if: always()
+    needs: [fixtures]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Test attribution and legacy index
+        run: |
+          python3 -m unittest discover -s scripts/python -p 'test_ci_evidence.py'
+          python3 -m unittest discover -s scripts/python -p 'test_pr_ci_diagnostics.py'
+          python3 scripts/python/validate_ci_policy.py
+      - name: Verify GitHub retained fixture evidence on the exact attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/python/ci_evidence.py --repo "$GITHUB_REPOSITORY" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --output "$RUNNER_TEMP/base2-canary-index.json"
+          python3 - "$RUNNER_TEMP/base2-canary-index.json" <<'PY'
+          import collections,json,sys
+          from pathlib import Path
+          data=json.loads(Path(sys.argv[1]).read_text())
+          fixtures=[s['state'] for j in data['jobs'] for s in j['steps'] if s.get('name')=='Exercise harmless fixture']
+          assert collections.Counter(fixtures)=={'success':1,'failure':2,'skipped':1}, fixtures
+          assert data['receiptCoverage']['successfulReceiptSteps']==4
+          assert data['receiptCoverage']['retainedAttemptNamedReceipts']==4
+          print('HOSTED_EVIDENCE_FIXTURES verified 4 actual job outcomes and 4 retained exact-attempt artifact names')
+          PY
+      - name: Retain canary evidence index
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: evidence-canary-index-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/base2-canary-index.json
+          if-no-files-found: error
+          retention-days: 7

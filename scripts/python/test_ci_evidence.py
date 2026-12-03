@@ -1,0 +1,79 @@
+import json
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from ci_evidence import collect, expected_pr, registry
+
+RUN={"id":1, "run_attempt":2, "event":"schedule","conclusion":"success","head_sha":"a"*40}
+RULES={"name":"Fixture","steps":["Test live-target policy","Perf smoke","Upload Playwright artifacts on failure","Retain job evidence receipt"],"uploads":{"Upload Playwright artifacts on failure":"e2e-playwright-artifacts"}}
+
+
+def job(result, *steps):
+    return [{"id":1,"conclusion":result,"steps":[{"number":n,"name":name,"conclusion":state}
+                for n,(name,state) in enumerate(steps,1)]}]
+
+
+class EvidenceTests(unittest.TestCase):
+    def report(self, jobs, artifacts=None):
+        return collect("woodkill00/base2", RUN, 2, RULES, jobs, artifacts)
+
+    def test_registry(self):
+        workflows = {str(p.relative_to(Path(__file__).resolve().parents[2]))
+                     for p in (Path(__file__).resolve().parents[2]/".github/workflows").glob("*.yml")}
+        self.assertEqual(workflows,set(registry()))
+
+    def test_workflow_green_probe_not_executed(self):
+        a=self.report(job("success",("Test live-target policy","success"),("Perf smoke","skipped")),[])
+        self.assertEqual(a["sourceState"],"success")
+        self.assertEqual(a["jobs"][0]["steps"][1]["reason"],"live-probe-not-executed")
+
+    def test_failure_only_not_applicable(self):
+        a=self.report(job("success",("Upload Playwright artifacts on failure","skipped")),[])
+        self.assertEqual(a["jobs"][0]["steps"][0]["evidence"],"producer-not-executed")
+
+    def test_expected_upload_missing_even_when_action_green(self):
+        a=self.report(job("failure",("Upload Playwright artifacts on failure","success")),[])
+        self.assertEqual(a["jobs"][0]["steps"][0]["evidence"],"missing")
+        self.assertEqual(a["receiptCoverage"]["status"],"gap")
+
+    def test_startup_cancellation(self):
+        self.assertEqual(self.report([],[])["jobsState"],"no-jobs-observed")
+        self.assertEqual(self.report(job("cancelled"),[])["jobs"][0]["execution"],"no-steps-observed")
+        self.assertEqual(self.report(job("cancelled",("Perf smoke","cancelled")),[])["jobs"][0]["execution"],"started")
+
+    def test_timeout(self):
+        a=self.report(job("timed_out",("Perf smoke","timed_out")),[])
+        self.assertEqual(a["jobs"][0]["steps"][0]["state"],"timed_out")
+
+    def test_partial_rerun_cannot_use_earlier_attempt(self):
+        steps=job("success",("Retain job evidence receipt","success"))
+        old=[{"id":1,"name":"ci-evidence-job-1-1-foo-0","expired":False}]
+        a=self.report(steps,old)
+        self.assertIsNone(a["artifacts"][0]["declaredAttempt"])
+        self.assertEqual(a["receiptCoverage"]["status"],"gap")
+        both=old+[{"id":2,"name":"ci-evidence-job-1-2-foo-0","expired":False}]
+        self.assertEqual(self.report(steps,both)["receiptCoverage"]["status"],"checked")
+
+    def test_expired_and_unavailable(self):
+        steps=job("failure",("Upload Playwright artifacts on failure","failure"))
+        a=self.report(steps,[{"id":1,"name":"e2e-playwright-artifacts","expired":True}])
+        self.assertEqual(a["jobs"][0]["steps"][0]["evidence"],"expired")
+        self.assertEqual(self.report(steps)["jobs"][0]["steps"][0]["evidence"],"unavailable")
+        self.assertEqual(self.report(None)["jobsState"],"unavailable")
+
+    def test_untrusted_text_is_not_projected(self):
+        a=self.report(job("failure",("unsafe-untrusted-secret-fixture","unsafe-untrusted-secret-fixture")),
+                      [{"id":1,"name":"unsafe-untrusted-secret-fixture","expired":False}])
+        self.assertNotIn("unsafe-untrusted",json.dumps(a))
+        self.assertEqual(a["jobs"][0]["steps"][0]["state"],"unknown")
+
+    def test_expected_pr_distinguishes_missing_association(self):
+        with patch("ci_evidence.api",side_effect=[{"number":2,"head":{"sha":"a"*40}},
+                    [{"id":3,"head_sha":"a"*40,"path":".github/workflows/ci-e2e.yml","pull_requests":[{"number":2}]}]]):
+            a=expected_pr("woodkill00/base2",2)
+        self.assertEqual(a["workflows"]["CI (e2e)"],{"state":"observed","runIds":[3]})
+        self.assertEqual(a["workflows"]["CI (backend)"]["state"],"not-observed")
+
+
+if __name__ == "__main__":
+    unittest.main()
