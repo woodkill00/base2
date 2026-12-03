@@ -50,7 +50,15 @@ export async function assertApprovedReference(page: Page, origin: string, width:
   await visualExpect(page).toHaveScreenshot(`volcano-${width}-right.png`, { animations: 'disabled' });
   await page.getByTestId('base2-right-utility-toggle').click();
   await page.keyboard.press('Control+k');
-  await expect(page.getByRole('dialog', { name: 'Base2 command palette' })).toBeVisible();
+  const commandPalette = page.getByRole('dialog', { name: 'Base2 command palette' });
+  await expect(commandPalette).toBeVisible();
+  if (width === 390) {
+    // The approved compact image includes this hover treatment. The previous
+    // click no longer places the pointer here now that the edge tab moves.
+    const featureItem = commandPalette.getByRole('menuitem', { name: /Review Base2 features/ });
+    await featureItem.hover();
+    expect(await featureItem.evaluate((element) => element.matches(':hover'))).toBe(true);
+  }
   await visualExpect(page).toHaveScreenshot(`volcano-${width}-palette.png`, { animations: 'disabled' });
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);

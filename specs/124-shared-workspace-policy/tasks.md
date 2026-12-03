@@ -1575,3 +1575,17 @@ captures prove their observed fallback states, not populated content readiness.
   and non-WebKit paths. Preserve raw and comparison dimensions. Treat the
   missing and differing references separately; none is approved by this
   diagnostic repair.
+
+### Preserve the compact command palette's approved interaction state
+
+- The layout review approved three wider Media cards at 1280px, wrapping
+  Operations action buttons when tight, and clearance for the footer's scroll
+  controls. The existing centered-by-default movable red side tabs and Records
+  pane behavior remain. This is not blanket approval of screenshot references.
+- The compact palette image records hover on **Review Base2 features**. The
+  moved right tab no longer leaves the pointer over this action. Deliberately
+  exercise hover only for the compact comparison; assert it before comparing.
+  No app style, desktop comparison, expected image or threshold changes.
+- Native pinned Chromium with the Ubuntu font package matched both palette
+  images without reference writes. The known compact Home and menu images
+  and desktop menu images still differ and remain under visual review.
