@@ -125,7 +125,7 @@ class CiPolicyTests(unittest.TestCase):
         )
         self.assertIn("cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS inspector-builder", dockerfile)
         self.assertIn("cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS definition-verifier", dockerfile)
-        self.assertIn("cgr.dev/chainguard/python@sha256:97da0f50ad930867a77d63d1e72c54f961e8c39db001b6cd1748e408463c3609 AS media-inspector-production", dockerfile)
+        self.assertIn("cgr.dev/chainguard/python@sha256:000481dc8c0792af1b8f1d6ef8d75acc95bda5f716e03c86f77d9ce3d6870fb0 AS media-inspector-production", dockerfile)
         self.assertIn("mwader/static-ffmpeg@sha256:54e55b0c", dockerfile)
         self.assertIn("clamav-1.5.4.linux.x86_64.deb", dockerfile)
         self.assertIn(
@@ -374,7 +374,15 @@ class CiPolicyTests(unittest.TestCase):
         combined = workflow + acceptance
         self.assertNotIn("public.ecr.aws/docker/library", combined)
         self.assertNotIn('"postgres:16-alpine"', acceptance)
-        self.assertEqual(2, workflow.count("mirror.gcr.io/library/"))
+        self.assertEqual(3, workflow.count("mirror.gcr.io/library/"))
+        jobs = __import__("yaml").safe_load(workflow)["jobs"]
+        identity_image = jobs["identity-postgres-acceptance"]["services"]["postgres"]["image"]
+        self.assertEqual(
+            jobs["backend-integration"]["services"]["postgres"]["image"],
+            identity_image,
+        )
+        self.assertRegex(identity_image, r"^mirror\.gcr\.io/library/postgres@sha256:[0-9a-f]{64}$")
+        self.assertIn(identity_image.split("@sha256:", 1)[1], acceptance)
         self.assertEqual(1, acceptance.count("mirror.gcr.io/library/postgres@sha256:"))
 
     def test_workflows_pin_node24_checkout_and_artifact_actions(self):

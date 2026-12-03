@@ -173,7 +173,9 @@ protobuf==7.36.0
 psycopg2-binary==2.9.12
     # via -r api/requirements.in
 pyasn1==0.6.5
-    # via pyasn1-modules
+    # via
+    #   -r api/requirements.in
+    #   pyasn1-modules
 pyasn1-modules==0.4.2
     # via google-auth
 pycparser==3.0

@@ -24,7 +24,10 @@
       "Summarize unit pytest results",
       "Upload unit pytest evidence",
       "Summarize integration pytest results",
-      "Upload integration pytest evidence"
+      "Upload integration pytest evidence",
+      "Install API test dependencies",
+      "Verify organization audit boundaries on real PostgreSQL",
+      "Verify settings persistence and concurrent saves on real PostgreSQL"
     ],
     "uploads": {
       "Upload integration pytest evidence": "pytest-backend-integration"
