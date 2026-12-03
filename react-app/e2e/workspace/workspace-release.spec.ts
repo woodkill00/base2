@@ -647,9 +647,11 @@ async function runCorpus(
   await ownershipStep(() => scrollPageTo(page, 0));
   await ownershipStep(() => assertUsable(page));
   if (pair === 'records-schema') {
-    await assertWholeWords(
-      page.getByRole('button', { name: 'Start next version', exact: true }),
-      'Start next version'
+    await ownershipStep(() =>
+      assertWholeWords(
+        page.getByRole('button', { name: 'Start next version', exact: true }),
+        'Start next version'
+      )
     );
     await ownershipStep(() =>
       compareAndRetain('schema', `workspace-schema-${testInfo.project.name}.png`)
@@ -720,9 +722,11 @@ async function runCorpus(
       );
       expect(contained, 'Selected filename must wrap within the import form').toBe(true);
     } else {
-      await assertWholeWords(
-        page.getByRole('button', { name: 'Create export', exact: true }),
-        'Create export'
+      await ownershipStep(() =>
+        assertWholeWords(
+          page.getByRole('button', { name: 'Create export', exact: true }),
+          'Create export'
+        )
       );
       for (const field of [
         'short text field',
@@ -730,11 +734,13 @@ async function runCorpus(
         'boolean field',
         'datetime field',
       ]) {
-        await assertWholeWords(
-          page
-            .locator('label')
-            .filter({ has: page.getByRole('checkbox', { name: field, exact: true }) }),
-          field
+        await ownershipStep(() =>
+          assertWholeWords(
+            page
+              .locator('label')
+              .filter({ has: page.getByRole('checkbox', { name: field, exact: true }) }),
+            field
+          )
         );
       }
     }
