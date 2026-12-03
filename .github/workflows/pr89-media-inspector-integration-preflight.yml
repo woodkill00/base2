@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   verify:
-    if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/build/pr89-media-inspector-integration' && !contains(github.event.head_commit.message, '[inspector-preflight]')
+    if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/build/pr89-media-inspector-integration' && !contains(github.event.head_commit.message, '[inspector-preflight]') && !contains(github.event.head_commit.message, '[diagnostics-only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 200
     steps:
@@ -378,6 +378,19 @@ jobs:
         working-directory: inspector-source
         run: python scripts/python/security_result_adapter.py --family dependency --format sarif --tool grype-media-inspector --source-commit "$(git rev-parse HEAD)" --input "${{ steps.inspector-grype.outputs.sarif }}" --output media-inspector-grype.normalized.json
 
+      - name: Preserve exact package attribution from the same Grype invocation
+        if: always() && steps.inspector-grype.outputs.sarif != ''
+        working-directory: inspector-source
+        env:
+          SARIF: ${{ steps.inspector-grype.outputs.sarif }}
+        run: |
+          set -euo pipefail
+          PYTHONPATH="$PWD/scripts/python" python3 "$GITHUB_WORKSPACE/scripts/ffmpeg-parity/inspector_grype_attribution.py" \
+            --sarif "$SARIF" --json media-inspector-grype.json \
+            --normalized media-inspector-grype.normalized.json --sbom media-inspector-sbom.cdx.json \
+            --image "$BASE2_INSPECTOR_IMAGE_ID" --source "$(git rev-parse HEAD)" \
+            --output media-inspector-grype.attribution.json
+
       - name: Preserve bounded sanitized evidence
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -398,6 +411,7 @@ jobs:
             ${{ runner.temp }}/base2-ffmpeg-receipts/codec-parity.json
             ${{ runner.temp }}/base2-ffmpeg-receipts/image-binaries.txt
             inspector-source/media-inspector-grype.normalized.json
+            inspector-source/media-inspector-grype.attribution.json
             inspector-source/media-inspector-grype-version.json
             ${{ runner.temp }}/base2-ffmpeg-receipts/versions.json
           if-no-files-found: warn
