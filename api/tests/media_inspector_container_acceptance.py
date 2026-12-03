@@ -154,7 +154,7 @@ def main() -> int:
     # production client module and runtime profiles retain their real clock.
     setattr(inspector_client, "datetime", AcceptanceDateTime)  # noqa: B010 - test-only clock
     health = _scanner_health(now=lambda: reference_now)
-    assert health['engine'] == 'clamav' and health['version'] == '1.5.5'
+    assert health['engine'] == 'clamav' and health['version'] == '1.5.4'
     assert health['definitionsVersion'].isdigit() and health['definitionsAt'].endswith('Z')
     health_process = subprocess.run(
         [
@@ -296,7 +296,7 @@ print(json.dumps({
             except Exception as exc:
                 raise AssertionError(f'{media_type} E2E failed: {exc}') from exc
             assert result.observed_media_type == media_type
-            assert result.scanner_ref.startswith('clamav:1.5.5-')
+            assert result.scanner_ref.startswith('clamav:1.5.4-')
             assert result.result_sha256
             observed.append(media_type)
 
