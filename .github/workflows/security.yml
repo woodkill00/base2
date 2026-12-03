@@ -103,17 +103,21 @@ jobs:
         env:
           SOURCE_SARIF: ${{ steps.grype.outputs.sarif }}
           INSPECTOR_SARIF: ${{ steps.inspector-grype.outputs.sarif }}
+          SOURCE_SCAN_OUTCOME: ${{ steps.grype.outcome }}
+          INSPECTOR_SCAN_OUTCOME: ${{ steps.inspector-grype.outcome }}
         run: |
           set -euo pipefail
           for label in source inspector; do
             case "$label" in
-              source) sarif="$SOURCE_SARIF"; norm=grype.normalized.json;;
-              inspector) sarif="$INSPECTOR_SARIF"; norm=media-inspector-grype.normalized.json;;
+              source) sarif="$SOURCE_SARIF"; norm=grype.normalized.json; outcome="$SOURCE_SCAN_OUTCOME";;
+              inspector) sarif="$INSPECTOR_SARIF"; norm=media-inspector-grype.normalized.json; outcome="$INSPECTOR_SCAN_OUTCOME";;
             esac
             if [ -n "$sarif" ]; then
               python3 scripts/python/ci_grype_evidence.py --sarif "$sarif" --normalized "$norm" --output "grype-$label.evidence.json"
-            else
+            elif [ "$outcome" = skipped ]; then
               python3 scripts/python/ci_grype_evidence.py --not-run --normalized "$norm" --output "grype-$label.evidence.json"
+            else
+              python3 scripts/python/ci_grype_evidence.py --normalized "$norm" --output "grype-$label.evidence.json"
             fi
           done
 

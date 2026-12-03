@@ -70,6 +70,8 @@ def collect(repo, run, attempt, rules, jobs, artifacts):
             item = {"step": number, "state": outcome, "url": f"{urls}/job/{jid}#step:{number}:1"}
             if name:
                 item["name"] = name
+            if rules["name"] == "ci-chaos" and name == "Print guidance":
+                item["checkExecution"] = "placeholder-no-chaos-executed"
             if name == "Perf smoke" and outcome == "skipped":
                 item["reason"] = "live-probe-not-executed"
             if name in expected:

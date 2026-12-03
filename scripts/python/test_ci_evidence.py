@@ -67,6 +67,11 @@ class EvidenceTests(unittest.TestCase):
         self.assertNotIn("unsafe-untrusted",json.dumps(a))
         self.assertEqual(a["jobs"][0]["steps"][0]["state"],"unknown")
 
+    def test_chaos_placeholder_is_not_a_chaos_pass(self):
+        a=collect("woodkill00/base2", RUN, 2, {"name":"ci-chaos","steps":["Print guidance"]},
+                  job("success",("Print guidance","success")),[])
+        self.assertEqual(a["jobs"][0]["steps"][0]["checkExecution"],"placeholder-no-chaos-executed")
+
     def test_expected_pr_distinguishes_missing_association(self):
         with patch("ci_evidence.api",side_effect=[{"number":2,"head":{"sha":"a"*40}},
                     [{"id":3,"head_sha":"a"*40,"path":".github/workflows/ci-e2e.yml","pull_requests":[{"number":2}]}]]):
