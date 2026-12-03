@@ -488,6 +488,15 @@ function WorkspaceContent({ locale = 'en', scopeKey, canEdit }) {
             grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
             gap: 1.25rem;
           }
+          /* Keep the established asymmetric list/detail layout when both panes fit.
+             Enlarged type and edit forms still use the existing reflow rules. */
+          @media (min-width: 80rem) {
+            @container workspace-detail-card (min-width: 37.25rem) {
+              .workspace-records-grid[data-editing="false"] {
+                grid-template-columns: minmax(15rem, 0.8fr) minmax(18rem, 1.2fr);
+              }
+            }
+          }
           .workspace-records-grid > * { min-inline-size: 0; }
           .workspace-records-grid[data-editing="true"] { grid-template-columns: minmax(0, 1fr); }
         `}</style>

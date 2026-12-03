@@ -95,11 +95,18 @@
 .volcano-layout {
   --volcano-movement-gutter: calc(clamp(14px, calc(2vw + 6px), 34px) + clamp(48px, calc(3.8vw + 18px), 68px) + 12px);
 }
-/* Preserve the original wide shell. Only reserve the larger movement
-   footprint when footer content reflows into the narrow grid. */
-@container (max-width: 60rem) {
+/* The fixed scroll buttons can cross footer text at any scroll position.
+   Keep the full-width frame; protect the contents, including the wide grid.
+   The home buttons add a 1rem inset to the dock's own physical edge offset. */
+.volcano-layout[data-movement-layout='sides'] .volcano-footer-frame .base2-footer-shell {
+  padding-inline: calc(var(--volcano-movement-gutter) + 1rem);
+}
+@container (max-width: 72rem) {
   .volcano-layout[data-movement-layout='sides'] .volcano-footer-frame .base2-footer-shell {
-    padding-inline: var(--volcano-movement-gutter);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .volcano-layout[data-movement-layout='sides'] .volcano-footer-frame .base2-footer-identity {
+    grid-column: 1 / -1;
   }
 }
 /* At narrow desktop widths, keep incident actions outside the floating

@@ -244,6 +244,8 @@ for (const scenario of [
   { name: 'compact', width: 320, height: 568 },
   { name: 'landscape', width: 844, height: 390 },
   { name: 'desktop', width: 1440, height: 900 },
+  { name: 'desktop-tight', width: 1025, height: 900 },
+  { name: 'desktop-standard', width: 1280, height: 900 },
   { name: 'rtl', width: 390, height: 844 },
   { name: 'rtl-large-text', width: 390, height: 844 },
   { name: 'forced', width: 390, height: 844 },
@@ -283,7 +285,7 @@ for (const scenario of [
       action: 'page-loaded',
     });
     const shell = page.locator('.volcano-layout');
-    const expectedMode = scenario.name === 'desktop' ? 'sides' : 'bottom';
+    const expectedMode = scenario.name.startsWith('desktop') ? 'sides' : 'bottom';
     await expect(shell).toHaveAttribute('data-movement-layout', expectedMode);
     const port = page.getByTestId('volcano-scrollport');
     await expect(page.locator('.volcano-header-frame')).toHaveCSS('position', 'sticky');
@@ -356,7 +358,7 @@ for (const scenario of [
               control.top < visible.bottom &&
               control.bottom > visible.top
           )
-            ? [index]
+            ? [{ index, tag: node.localName, area: node.closest('footer') ? 'footer' : 'main' }]
             : [];
         });
         return {

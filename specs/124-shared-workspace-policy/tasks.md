@@ -1525,3 +1525,18 @@ captures prove their observed fallback states, not populated content readiness.
   references. Run hosted checks on the exact source; don't infer a visual pass.
 - Wrap both compact authoring helper awaits in the existing ownership step so
   a revoked body cannot advance after the width probe. The guard remains strict.
+
+### Protect wide footer text and restore the Records inspection panes
+
+- On the hosted 1440px Signup fixture, the lower scroll buttons covered both
+  footer copy blocks at 50% scroll. Reserve their actual left and right
+  footprint inside the footer without narrowing its frame or moving the red
+  tabs. Exercise the original path and the narrower 1025px and 1280px desktop
+  layouts; retain the affected element and region in failed geometry receipts.
+- Restore the asymmetric Records list and inspector only when the non-editing
+  workspace container can fit both tracks. Keep single-column reflow for
+  narrow containers and large text and preserve the compact editor widths.
+- Native Chromium reproduced the original footer failure and passed all nine
+  movement checks after the correction. The immutable screenshot comparisons
+  and independently reviewed sequences are separate requirements. Do not
+  promote local screenshot output or treat diagnostic captures as approval.
