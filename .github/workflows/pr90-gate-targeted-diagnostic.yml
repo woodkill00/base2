@@ -13,6 +13,7 @@ jobs:
       EXACT_CANDIDATE: df51a4d9bb41765a90f40f2d972fdb303d5f73fc
       EXACT_BASE: e38b9f9733a05e6c2a05ab040647d40c008ff323
       CI: '1'
+      BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -34,22 +35,279 @@ jobs:
         run: |
           docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-api:latest api
           docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-django:latest django
-      - name: Apply only the reviewed attempt-sequence fixture correction
+      - name: Apply reviewed fixtures and native measurement adapter
         run: |
-          python3 - <<'PATCH'
-          from pathlib import Path
-          import hashlib
-          f = Path('scripts/python/run_media_postgres_checks.py')
-          old = "            # A crashed running attempt becomes claimable only after its exact\n            # lease expires. The old token remains unusable after recovery.\n            with worker, worker.cursor() as cursor:\n                cursor.execute(\"SELECT set_config('app.tenant_id', 'site-a', true)\")\n                cursor.execute(\n                    \"\"\"UPDATE sitecontent_mediajob\n                       SET status='running',available_at=NOW()-INTERVAL '1 minute',\n                           lease_expires_at=NOW()-INTERVAL '1 second'\n                       WHERE site_id=%s AND id=%s\"\"\",\n                    (site_id, job_id),\n                )\n                assert cursor.rowcount == 1\n            recovered = due_media_scans(limit=10)\n            assert len(recovered) == 1 and recovered[0][3] == 2, recovered\n            recovered_token = datetime.fromisoformat(recovered[0][4])\n            assert recovered_token != lease_token\n            assert not begin_media_scan_attempt(\n                site_id=site_id,\n                asset_id=UUID(asset_id),\n                job_id=UUID(job_id),\n                attempt=attempt,\n                lease_token=lease_token,\n            )\n            assert begin_media_scan_attempt(\n                site_id=site_id,\n                asset_id=UUID(asset_id),\n                job_id=UUID(job_id),\n                attempt=2,\n                lease_token=recovered_token,\n            )\n            finish_media_scan_attempt(\n                site_id=site_id,\n                job_id=UUID(job_id),\n                attempt=2,\n                lease_token=recovered_token,\n                result=\"scanned_infected\",\n            )\n            with owner, owner.cursor() as cursor:\n                cursor.execute(\n                    \"\"\"SELECT status,attempt,error_code,lease_expires_at\n                       FROM sitecontent_mediajob WHERE id=%s\"\"\",\n                    (job_id,),\n                )\n                assert cursor.fetchone() == (\"failed\", 2, \"media_inspection_rejected\", None)\n\n"
-          replacement = "            # Release the first attempt's backoff, then acquire and start a\n            # real second attempt before simulating a worker crash.\n            with worker, worker.cursor() as cursor:\n                cursor.execute(\"SELECT set_config('app.tenant_id', 'site-a', true)\")\n                cursor.execute(\n                    \"\"\"UPDATE sitecontent_mediajob SET available_at=NOW()-INTERVAL '1 second'\n                       WHERE site_id=%s AND id=%s AND status='retryable' AND attempt=1\"\"\",\n                    (site_id, job_id),\n                )\n                assert cursor.rowcount == 1\n            retried = due_media_scans(limit=10)\n            assert [row[:4] for row in retried] == [(site_id, asset_id, job_id, 2)]\n            retry_token = datetime.fromisoformat(retried[0][4])\n            assert retry_token != lease_token\n            assert begin_media_scan_attempt(\n                site_id=site_id,\n                asset_id=UUID(asset_id),\n                job_id=UUID(job_id),\n                attempt=2,\n                lease_token=retry_token,\n            )\n            assert due_media_scans(limit=10) == [], \"media_running_lease_was_reissued_early\"\n\n            # Expire only the running second attempt. Its token must not be\n            # accepted by the replacement third attempt.\n            with worker, worker.cursor() as cursor:\n                cursor.execute(\"SELECT set_config('app.tenant_id', 'site-a', true)\")\n                cursor.execute(\n                    \"\"\"UPDATE sitecontent_mediajob\n                       SET lease_expires_at=NOW()-INTERVAL '1 second'\n                       WHERE site_id=%s AND id=%s AND status='running'\n                         AND attempt=1 AND lease_expires_at=%s\"\"\",\n                    (site_id, job_id, retry_token),\n                )\n                assert cursor.rowcount == 1\n            recovered = due_media_scans(limit=10)\n            assert [row[:4] for row in recovered] == [(site_id, asset_id, job_id, 3)]\n            recovered_token = datetime.fromisoformat(recovered[0][4])\n            assert recovered_token not in (lease_token, retry_token)\n            for old_attempt, stale_token in ((1, lease_token), (2, retry_token)):\n                assert not begin_media_scan_attempt(\n                    site_id=site_id,\n                    asset_id=UUID(asset_id),\n                    job_id=UUID(job_id),\n                    attempt=old_attempt,\n                    lease_token=stale_token,\n                )\n            assert begin_media_scan_attempt(\n                site_id=site_id,\n                asset_id=UUID(asset_id),\n                job_id=UUID(job_id),\n                attempt=3,\n                lease_token=recovered_token,\n            )\n            finish_media_scan_attempt(\n                site_id=site_id,\n                job_id=UUID(job_id),\n                attempt=3,\n                lease_token=recovered_token,\n                result=\"scanned_infected\",\n            )\n            with owner, owner.cursor() as cursor:\n                cursor.execute(\n                    \"\"\"SELECT status,attempt,error_code,lease_expires_at\n                       FROM sitecontent_mediajob WHERE id=%s\"\"\",\n                    (job_id,),\n                )\n                assert cursor.fetchone() == (\"failed\", 3, \"media_inspection_rejected\", None)\n\n"
-          source = f.read_text()
-          assert source.count(old) == 1
-          f.write_text(source.replace(old, replacement))
-          compile(f.read_text(), str(f), 'exec')
-          print('fixture_sha256', hashlib.sha256(f.read_bytes()).hexdigest())
+          cat > "$RUNNER_TEMP/native-patch.diff" <<'PATCH'
+          diff --git a/scripts/python/run_media_postgres_checks.py b/scripts/python/run_media_postgres_checks.py
+          index c6102dc..c80d1d9 100644
+          --- a/scripts/python/run_media_postgres_checks.py
+          +++ b/scripts/python/run_media_postgres_checks.py
+          @@ -404,40 +404,64 @@ def main() -> None:
+                       )
+                       assert due_media_scans(limit=10) == [], "media_retry_backoff_was_not_enforced"
+           
+          -            # A crashed running attempt becomes claimable only after its exact
+          -            # lease expires. The old token remains unusable after recovery.
+          +            # Release the first attempt's backoff, then acquire and start a
+          +            # real second attempt before simulating a worker crash.
+                       with worker, worker.cursor() as cursor:
+                           cursor.execute("SELECT set_config('app.tenant_id', 'site-a', true)")
+                           cursor.execute(
+          -                    """UPDATE sitecontent_mediajob
+          -                       SET status='running',available_at=NOW()-INTERVAL '1 minute',
+          -                           lease_expires_at=NOW()-INTERVAL '1 second'
+          -                       WHERE site_id=%s AND id=%s""",
+          +                    """UPDATE sitecontent_mediajob SET available_at=NOW()-INTERVAL '1 second'
+          +                       WHERE site_id=%s AND id=%s AND status='retryable' AND attempt=1""",
+                               (site_id, job_id),
+                           )
+                           assert cursor.rowcount == 1
+          -            recovered = due_media_scans(limit=10)
+          -            assert len(recovered) == 1 and recovered[0][3] == 2, recovered
+          -            recovered_token = datetime.fromisoformat(recovered[0][4])
+          -            assert recovered_token != lease_token
+          -            assert not begin_media_scan_attempt(
+          +            retried = due_media_scans(limit=10)
+          +            assert [row[:4] for row in retried] == [(site_id, asset_id, job_id, 2)]
+          +            retry_token = datetime.fromisoformat(retried[0][4])
+          +            assert retry_token != lease_token
+          +            assert begin_media_scan_attempt(
+                           site_id=site_id,
+                           asset_id=UUID(asset_id),
+                           job_id=UUID(job_id),
+          -                attempt=attempt,
+          -                lease_token=lease_token,
+          +                attempt=2,
+          +                lease_token=retry_token,
+                       )
+          +            assert due_media_scans(limit=10) == [], "media_running_lease_was_reissued_early"
+          +
+          +            # Expire only the running second attempt. Its token must not be
+          +            # accepted by the replacement third attempt.
+          +            with worker, worker.cursor() as cursor:
+          +                cursor.execute("SELECT set_config('app.tenant_id', 'site-a', true)")
+          +                cursor.execute(
+          +                    """UPDATE sitecontent_mediajob
+          +                       SET lease_expires_at=NOW()-INTERVAL '1 second'
+          +                       WHERE site_id=%s AND id=%s AND status='running'
+          +                         AND attempt=1 AND lease_expires_at=%s""",
+          +                    (site_id, job_id, retry_token),
+          +                )
+          +                assert cursor.rowcount == 1
+          +            recovered = due_media_scans(limit=10)
+          +            assert [row[:4] for row in recovered] == [(site_id, asset_id, job_id, 3)]
+          +            recovered_token = datetime.fromisoformat(recovered[0][4])
+          +            assert recovered_token not in (lease_token, retry_token)
+          +            for old_attempt, stale_token in ((1, lease_token), (2, retry_token)):
+          +                assert not begin_media_scan_attempt(
+          +                    site_id=site_id,
+          +                    asset_id=UUID(asset_id),
+          +                    job_id=UUID(job_id),
+          +                    attempt=old_attempt,
+          +                    lease_token=stale_token,
+          +                )
+                       assert begin_media_scan_attempt(
+                           site_id=site_id,
+                           asset_id=UUID(asset_id),
+                           job_id=UUID(job_id),
+          -                attempt=2,
+          +                attempt=3,
+                           lease_token=recovered_token,
+                       )
+                       finish_media_scan_attempt(
+                           site_id=site_id,
+                           job_id=UUID(job_id),
+          -                attempt=2,
+          +                attempt=3,
+                           lease_token=recovered_token,
+                           result="scanned_infected",
+                       )
+          @@ -447,7 +471,7 @@ def main() -> None:
+                                  FROM sitecontent_mediajob WHERE id=%s""",
+                               (job_id,),
+                           )
+          -                assert cursor.fetchone() == ("failed", 2, "media_inspection_rejected", None)
+          +                assert cursor.fetchone() == ("failed", 3, "media_inspection_rejected", None)
+           
+                           cursor.execute(
+                               """INSERT INTO sitecontent_mediaasset
+          @@ -533,8 +557,9 @@ def main() -> None:
+           
+                       delayed_asset = UUID(int=613)
+                       delayed_version = 3
+          +            delayed_owner = f"user:{UUID(int=642)}"
+                       delayed_digest = hashlib.sha256(
+          -                f"site-a\0{delayed_asset}\0owner\0soft_deleted\0{delayed_version}".encode()
+          +                f"site-a\0{delayed_asset}\0{delayed_owner}\0soft_deleted\0{delayed_version}".encode()
+                       ).hexdigest()
+                       with owner, owner.cursor() as cursor:
+                           cursor.execute(
+          @@ -544,9 +569,9 @@ def main() -> None:
+                                   current_object_version,authorization_epoch,lock_version,deleted_at,
+                                   created_at,updated_at)
+                                  VALUES (%s,'site-a','purged.bin','purged.bin','application/octet-stream',
+          -                               1,%s,'purged','owner','','2099-01-01','{}','private',1,1,8,
+          +                               1,%s,'purged',%s,'','2099-01-01','{}','private',1,1,8,
+                                          NOW(),NOW(),NOW())""",
+          -                    (str(delayed_asset), "9" * 64),
+          +                    (str(delayed_asset), "9" * 64, delayed_owner),
+                           )
+                           cursor.execute(
+                               """INSERT INTO sitecontent_mediaoutboxevent
+          @@ -566,7 +591,7 @@ def main() -> None:
+                       assert media_repository.transition_asset(
+                           site_id="site-a",
+                           asset_id=delayed_asset,
+          -                actor_ref="owner",
+          +                actor_ref=delayed_owner,
+                           target="soft_deleted",
+                           expected_version=delayed_version,
+                           idempotency_key="delayed-delete",
+          @@ -580,7 +605,7 @@ def main() -> None:
+                           media_repository.transition_asset(
+                               site_id="site-a",
+                               asset_id=delayed_asset,
+          -                    actor_ref="owner",
+          +                    actor_ref=delayed_owner,
+                               target="archived",
+                               expected_version=delayed_version,
+                               idempotency_key="delayed-delete",
+          @@ -593,7 +618,7 @@ def main() -> None:
+                           media_repository.transition_asset(
+                               site_id="site-a",
+                               asset_id=delayed_asset,
+          -                    actor_ref="owner",
+          +                    actor_ref=delayed_owner,
+                               target="archived",
+                               expected_version=8,
+                               idempotency_key="new-after-purge",
+          diff --git a/scripts/python/run_workspace_postgres_acceptance.py b/scripts/python/run_workspace_postgres_acceptance.py
+          index 118da01..12e1276 100644
+          --- a/scripts/python/run_workspace_postgres_acceptance.py
+          +++ b/scripts/python/run_workspace_postgres_acceptance.py
+          @@ -9,6 +9,11 @@ import sys
+           import time
+           from pathlib import Path
+           
+          +if __package__:
+          +    from .workspace_native_coverage import report_path, save_report
+          +else:
+          +    from workspace_native_coverage import report_path, save_report
+          +
+           POSTGRES_IMAGE = (
+               "mirror.gcr.io/library/postgres@sha256:"
+               "075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571"
+          @@ -70,6 +75,9 @@ def main() -> None:
+                       'use_the_guarded_hosted_restore_acceptance_step'
+                   )
+               root = Path(__file__).resolve().parents[2]
+          +    coverage_run = os.environ.get("BASE2_WORKSPACE_COVERAGE_RUN")
+          +    if coverage_run is not None:
+          +        report_path(root, coverage_run).unlink(missing_ok=True)
+               name = f"base2-workspace-postgres-{os.getpid()}"
+               owner_password = secrets.token_urlsafe(32)
+               api_runtime_password = secrets.token_urlsafe(32)
+          @@ -573,7 +581,27 @@ def main() -> None:
+                       "api/tests/test_workspace_retention_assets_postgres.py",
+                   ]
+                   policy_check[3:3] = ["-e", "WORKSPACE_POLICY_DISPOSABLE=1"]
+          -        run(policy_check)
+          +        if coverage_run is None:
+          +            run(policy_check)
+          +        else:
+          +            # /workspace remains read-only, and the coverage database stays in
+          +            # the container's isolated tmpfs. Pytest output stays on stderr.
+          +            entry = policy_check.index("--entrypoint")
+          +            if policy_check[entry + 1:entry + 5] != ["python", api_image, "-m", "pytest"]:
+          +                raise RuntimeError("workspace_native_coverage_command_invalid")
+          +            pytest_args = policy_check[entry + 5:]
+          +            script = (
+          +                'set -eu; export COVERAGE_FILE=/tmp/.coverage.workspace-native; '
+          +                'python -m coverage run --rcfile=/dev/null --source=api -m pytest "$@" >&2; '
+          +                'python -m coverage json --rcfile=/dev/null -q -o /tmp/workspace-coverage.json; '
+          +                'cat /tmp/workspace-coverage.json'
+          +            )
+          +            coverage = run(
+          +                policy_check[:entry] + ["--entrypoint", "sh", api_image, "-ec", script, "workspace-coverage", *pytest_args],
+          +                stdout=subprocess.PIPE,
+          +                text=True,
+          +            ).stdout
+          +            save_report(root, coverage_run, coverage, [arg for arg in pytest_args if arg.startswith("api/tests/")])
+                   journey_check = api_migration[:-2] + [
+                       "scripts/python/run_recovery_journey_postgres_checks.py"
+                   ]
+          diff --git a/scripts/python/workspace_native_coverage.py b/scripts/python/workspace_native_coverage.py
+          new file mode 100644
+          index 0000000..c508256
+          --- /dev/null
+          +++ b/scripts/python/workspace_native_coverage.py
+          @@ -0,0 +1,61 @@
+          +"""Run-bound line evidence from disposable native workspace acceptance."""
+          +
+          +from __future__ import annotations
+          +
+          +import json
+          +import os
+          +from pathlib import Path
+          +import re
+          +import tempfile
+          +
+          +
+          +def report_path(root: Path, run: str) -> Path:
+          +    if not re.fullmatch(r"[1-9][0-9]{0,19}-[1-9][0-9]{0,3}", run):
+          +        raise ValueError("workspace_native_coverage_run_invalid")
+          +    return root / ".artifacts" / "coverage" / f"workspace-native-{run}.json"
+          +
+          +
+          +def project_files(files: dict) -> dict:
+          +    result = {}
+          +    for name, row in files.items():
+          +        normalized = name.removeprefix("/workspace/")
+          +        if not re.fullmatch(r"api/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.py", normalized):
+          +            continue
+          +        if normalized in result:
+          +            raise ValueError("workspace_native_coverage_duplicate_path")
+          +        values = {}
+          +        for key in ("executed_lines", "missing_lines"):
+          +            lines = row[key]
+          +            if not isinstance(lines, list) or any(type(x) is not int or x < 1 for x in lines):
+          +                raise ValueError("workspace_native_coverage_lines_invalid")
+          +            values[key] = sorted(set(lines))
+          +        if set(values["executed_lines"]) & set(values["missing_lines"]):
+          +            raise ValueError("workspace_native_coverage_lines_conflict")
+          +        result[normalized] = values
+          +    return result
+          +
+          +
+          +def save_report(root: Path, run: str, output: str, expected_fixtures: list[str]) -> None:
+          +    path = report_path(root, run)
+          +    files = project_files(json.loads(output)["files"])
+          +    if not expected_fixtures or any(not files.get(name, {}).get("executed_lines") for name in expected_fixtures):
+          +        raise ValueError("workspace_native_coverage_fixture_missing")
+          +    path.parent.mkdir(parents=True, exist_ok=True)
+          +    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as temporary:
+          +        temp_path = Path(temporary.name)
+          +        try:
+          +            json.dump({"run": run, "files": files}, temporary, sort_keys=True)
+          +        except BaseException:
+          +            temp_path.unlink(missing_ok=True)
+          +            raise
+          +    try:
+          +        os.replace(temp_path, path)
+          +    finally:
+          +        temp_path.unlink(missing_ok=True)
+          +
+          +
+          +def read_report(root: Path, run: str) -> dict:
+          +    report = json.loads(report_path(root, run).read_text(encoding="utf-8"))
+          +    if report.get("run") != run:
+          +        raise ValueError("workspace_native_coverage_run_mismatch")
+          +    return {"files": project_files(report["files"])}
           PATCH
-          test "$(git diff --name-only)" = scripts/python/run_media_postgres_checks.py
+          git apply --check "$RUNNER_TEMP/native-patch.diff"
+          git apply "$RUNNER_TEMP/native-patch.diff"
           git diff --check
+          python3 -m py_compile scripts/python/run_media_postgres_checks.py scripts/python/run_workspace_postgres_acceptance.py scripts/python/workspace_native_coverage.py
       - name: Run disposable PostgreSQL acceptance with bounded safe diagnostics
         run: |
           python3 - <<'PY'
@@ -132,3 +390,11 @@ jobs:
               print('targeted-postgres=failed; inspect the last failed non-cleanup stage')
               raise SystemExit(1) from None
           PY
+      - name: Retain only run-bound line coverage coordinates
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          path: .artifacts/coverage/workspace-native-${{ github.run_id }}-${{ github.run_attempt }}.json
+          name: targeted-native-coverage-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 7
