@@ -23,7 +23,7 @@ jobs:
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.head.ref == '124-shared-workspace-policy'
     runs-on: ubuntu-24.04
-    timeout-minutes: 38
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -54,7 +54,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-          ref: 9be73240fe2292bf29f3778ccaf4a63d2d1a0699
+          ref: bf4f3b94d13cf06a883335f4192e579336d87b6c
 
       - name: Verify exact candidate and tree
         id: source
@@ -62,8 +62,8 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "9be73240fe2292bf29f3778ccaf4a63d2d1a0699"
-          test "$(git rev-parse HEAD^{tree})" = "8c0f4c95faa5d812fd915bc8fb46c96174885be1"
+          test "$(git rev-parse HEAD)" = "bf4f3b94d13cf06a883335f4192e579336d87b6c"
+          test "$(git rev-parse HEAD^{tree})" = "b32f4df012f0b700032a34b23ba6e74b64c7c299"
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
           printf 'Verified source: %s; tree: %s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})"
 
@@ -280,5 +280,107 @@ jobs:
         with:
           name: reference-runner-outcomes-${{ matrix.slot }}
           path: ${{ runner.temp }}/reference-browser-stage-outcomes.tsv
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Run exact full Operations matrix without updating baselines
+        id: full_ops
+        if: always() && !cancelled() && steps.fonts.outcome == 'success'
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/pr90-operations"
+          export PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/pr90-operations/reporter-private.json"
+          rm -- ../specs/106-production-readiness-program/operations-visual-runner.json
+          status=0
+          npm run test:operations-release -- --update-snapshots=none --reporter=line,json,./e2e/operations/visual-receipt-reporter.mjs --output="$RUNNER_TEMP/pr90-operations/results" > "$RUNNER_TEMP/pr90-operations/native-private.log" 2>&1 || status=$?
+          printf '%s\n' "$status" > "$RUNNER_TEMP/pr90-operations/exit"
+          exit "$status"
+
+      - name: Run exact hermetic visual suite without updating baselines
+        id: hermetic
+        if: always() && !cancelled() && steps.fonts.outcome == 'success'
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/pr90-hermetic"
+          export PLAYWRIGHT_JSON_OUTPUT_NAME="$RUNNER_TEMP/pr90-hermetic/reporter-private.json"
+          status=0
+          npm run test:visual -- --update-snapshots=none --reporter=json --output="$RUNNER_TEMP/pr90-hermetic/results" > "$RUNNER_TEMP/pr90-hermetic/native-private.log" 2>&1 || status=$?
+          printf '%s\n' "$status" > "$RUNNER_TEMP/pr90-hermetic/exit"
+          exit "$status"
+
+      - name: Retain bounded synthetic Operations and hermetic images
+        id: extended_visual
+        if: always() && !cancelled() && steps.fonts.outcome == 'success'
+        working-directory: .
+        env:
+          OPS: ${{ steps.full_ops.outcome }}
+          HERMETIC: ${{ steps.hermetic.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, re, shutil, subprocess
+          from pathlib import Path
+
+          temp = Path(os.environ["RUNNER_TEMP"])
+          out = temp / "pr90-extended-visual"
+          out.mkdir()
+          verdict = {
+              "sourceCommit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+              "sourceTree": subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], text=True).strip(),
+              "kernel": subprocess.check_output(["uname", "-r"], text=True).strip(),
+              "runId": os.environ["GITHUB_RUN_ID"], "attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "suites": {},
+          }
+          total = 0
+          for name, step in (("operations", "OPS"), ("hermetic", "HERMETIC")):
+              base = temp / f"pr90-{name}"
+              results = base / "results"
+              section = {"outcome": os.environ[step], "exit": None, "stats": None, "inventory": []}
+              status = base / "exit"
+              if status.is_file():
+                  section["exit"] = int(status.read_text())
+              reporter = base / "reporter-private.json"
+              if reporter.is_file() and reporter.stat().st_size <= 16 * 1024 * 1024:
+                  data = json.loads(reporter.read_bytes())
+                  section["stats"] = {k: data["stats"].get(k) for k in ("expected", "unexpected", "skipped", "flaky", "duration")}
+              for file in sorted(results.rglob("*")):
+                  if not file.is_file() or file.is_symlink() or any(p.is_symlink() for p in file.parents):
+                      continue
+                  rel = file.relative_to(results).as_posix()
+                  if not re.fullmatch(r"[a-zA-Z0-9_./-]{1,300}", rel):
+                      continue
+                  is_ops_data = name == "operations" and re.fullmatch(r"(?:continuous|sequence)-[a-z0-9-]+\.json", file.name)
+                  is_ops_image = name == "operations" and re.fullmatch(r"(?:current-operations-center-|operations-center-.*-actual|sequence-.*-actual)[a-z0-9-]*\.png", file.name)
+                  is_harness_image = name == "hermetic" and re.fullmatch(r"(?:[a-z0-9-]+-actual|full-page-(?:first|second))\.png", file.name)
+                  if not (is_ops_data or is_ops_image or is_harness_image):
+                      continue
+                  limit = 262144 if is_ops_data else 28 * 1024 * 1024
+                  assert 0 < file.stat().st_size <= limit
+                  raw = file.read_bytes()
+                  total += len(raw)
+                  assert total <= 320 * 1024 * 1024 and len(section["inventory"]) < 430
+                  digest = hashlib.sha256(raw).hexdigest()
+                  dest = out / name / rel
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(raw)
+                  section["inventory"].append({"path": rel, "bytes": len(raw), "sha256": digest})
+              verdict["suites"][name] = section
+          receipt = Path("specs/106-production-readiness-program/operations-visual-runner.json")
+          if verdict["suites"]["operations"]["exit"] is not None and receipt.is_file() and receipt.stat().st_size < 131072:
+              shutil.copyfile(receipt, out / "native-operations-reporter.json")
+          (out / "verdict.json").write_text(json.dumps(verdict, indent=2) + "\n")
+          print({name: (s["outcome"], s["exit"], s["stats"], len(s["inventory"])) for name, s in verdict["suites"].items()})
+          PY
+
+      - name: Upload exact Operations and hermetic synthetic evidence
+        if: always() && !cancelled() && steps.extended_visual.outcome == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: release-expanded-visual-${{ matrix.slot }}
+          path: ${{ runner.temp }}/pr90-extended-visual
           if-no-files-found: error
           retention-days: 7
