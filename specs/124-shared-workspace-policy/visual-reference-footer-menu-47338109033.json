@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "scope": "Independently verified responsive footer and compact native utility-menu references",
+  "footers": {
+    "source": "7047e4bd320fced825eb36f61fc2a66d2c560dab",
+    "tree": "5bdfcc19ed5f5176dcc3f856cffeff1e13f70b19",
+    "runId": "47336169328",
+    "attempt": 1,
+    "archives": [
+      15842382152,
+      15842282606,
+      15841599170
+    ],
+    "sha256ByProfile": {
+      "desktop": "b4408631b32e4bedc1d4b56055c4cbd4fc283db26f9406ba803b8a9b82be86a2",
+      "mobile": "1981dfab8608f636761aff6336367c06fe63a83832482e625a8b234855b0e700",
+      "tablet": "cb4e71db44c5ef94fa73260239bb35d184a7c6083aa11a0166bbe9e280ee6856"
+    },
+    "identicalAcrossHosts": true
+  },
+  "mobileMenu": {
+    "source": "4b68ef5e44889b7816e5347cd8dedf7177033a13",
+    "tree": "aec681178b59655e9a959372cb20adca028326bc",
+    "runId": "47338109033",
+    "attempt": 1,
+    "archives": [
+      {
+        "id": 15844150044,
+        "sha256": "3bb696d1dd46428ccae1004c47fb6215e4fbb4024a34e6f12eca191a23e0ea34",
+        "kernel": "7.0.0-1020-azure",
+        "captureSha256": "011863fa1b031749018d79ab418c90096e204cef0089ea082d8226f7c257b528"
+      },
+      {
+        "id": 15842756186,
+        "sha256": "8e9999a325ca98506f1358752da5dab8fb5cc7c1fd9dd0b29c71feb98b704a12",
+        "kernel": "7.0.0-1018-aws",
+        "captureSha256": "f721eaef12add9eb041b436d1c6d039d0f7d0659bae6ca3ce4ccd57ab84ee7b2"
+      },
+      {
+        "id": 15842354179,
+        "sha256": "281c1faa68cb8e303a201d8f8ef670f8057716c4c062137f172d5c7de0211656",
+        "kernel": "7.0.0-1020-azure",
+        "captureSha256": "5e27d5c07679b7d62b46b8561270bfc617f596acd1a33a7dad908e42a864e3cb"
+      }
+    ],
+    "previousReferenceSha256": "8966d07bc49ad890e70cfbfa4fc22df770a998d5140a79859ad4e24e57e51d5c",
+    "referenceSha256": "011863fa1b031749018d79ab418c90096e204cef0089ea082d8226f7c257b528",
+    "dimensions": [
+      200,
+      480
+    ],
+    "policy": {
+      "threshold": 0.2,
+      "maxDiffPixels": 20
+    },
+    "pairwiseComparison": "All three pairwise comparisons match even with zero differing pixels at the original threshold.",
+    "nativeProbe": "Each runner passed desktop and tablet; mobile reached the expected old-reference mismatch only after two consecutive captures matched.",
+    "limitations": "Synthetic fixture only; approved panel, Tab position and trigger inside fixed viewport clip."
+  },
+  "sequenceBindings": {
+    "fingerprintInputCount": 807,
+    "soleChangedInput": "react-app/e2e/visual/obsidian-restoration.spec.ts",
+    "newInputSha256": "d82ef375dde7f699579274f99c5a1f655a1a9772135b68e1ea8f243165a0d771",
+    "previousDependencySha256": "87251d2c18ab38d1642d2863eff0b0f73b397b8b86de319d8d6642b5d46b26f6",
+    "newDependencySha256": "521b3805b916ce9f0538fb1d353e4b9e8e8163d4226e4af1c9a71d63bd272317",
+    "rebound": 154,
+    "sequenceImagesChanged": 0,
+    "comparisonPolicyChanges": 0
+  }
+}

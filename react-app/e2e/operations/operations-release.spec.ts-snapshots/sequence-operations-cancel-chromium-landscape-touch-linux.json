@@ -9,7 +9,7 @@
     "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "environmentHash": "c7019be9033e898729c9a1a5041416df2e8e3de3346cb91aab6f56db4d8f50fb",
     "fixtureVersion": "synthetic-v1",
-    "dependencyHash": "87251d2c18ab38d1642d2863eff0b0f73b397b8b86de319d8d6642b5d46b26f6",
+    "dependencyHash": "521b3805b916ce9f0538fb1d353e4b9e8e8163d4226e4af1c9a71d63bd272317",
     "geometryVersion": 1,
     "pixelPolicy": {
       "maxDiffPixelRatio": 0.02,
@@ -43,7 +43,7 @@
   "review": {
     "sourceCommit": "bf4f3b94d13cf06a883335f4192e579336d87b6c",
     "sourceTree": "b32f4df012f0b700032a34b23ba6e74b64c7c299",
-    "recordSha256": "2d91a371bcffaa7b503172ee1368fc174548c8f40081c8c94b0451b64cc40b6f"
+    "recordSha256": "2cc531284cb8a70c5c02467eb5e5709c163d526ea4782ccbb6450f6c4988b6b1"
   },
   "images": [
     {
