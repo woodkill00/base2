@@ -27,713 +27,112 @@ jobs:
       - name: Bind exact patch tree for changed-line proof
         run: |
           test "$(git rev-parse HEAD)" = df51a4d9bb41765a90f40f2d972fdb303d5f73fc
-          cat > "$RUNNER_TEMP/pr90-repair.diff" <<'PATCH'
-          diff --git a/.github/workflows/ci-complete-gate.yml b/.github/workflows/ci-complete-gate.yml
-          index 344a506..8eba0a9 100644
-          --- a/.github/workflows/ci-complete-gate.yml
-          +++ b/.github/workflows/ci-complete-gate.yml
-          @@ -104,6 +104,12 @@ jobs:
-                     docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-api:latest api
-                     docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-django:latest django
-                     docker image inspect --format '{{.Id}}' base2-local-api:latest base2-local-django:latest
-          +          # Use the same digest-pinned Redis as backend integration. The native
-          +          # harness resolves the preloaded tag to an image ID and never pulls.
-          +          redis_image='mirror.gcr.io/library/redis@sha256:b5dee736fa6758052556cc97b5d5423177dcd8e26ce9746e6e3d58484a5a4143'
-          +          docker pull "$redis_image"
-          +          docker tag "$redis_image" redis:7.2-alpine
-          +          test "$(docker image inspect --format '{{.Id}}' "$redis_image")" = "$(docker image inspect --format '{{.Id}}' redis:7.2-alpine)"
-           
-                 - name: Recheck immutable candidate after setup
-                   id: clean
-          @@ -125,6 +131,9 @@ jobs:
-           
-                 - name: Execute unchanged complete gate sequentially
-                   id: gate
-          +        env:
-          +          BASE2_COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          +          BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
-                   run: bash scripts/bash/complete-gate.sh
-           
-                 - name: Summarize setup and execution without environment disclosure
-          diff --git a/react-app/src/__tests__/modal-ownership.test.jsx b/react-app/src/__tests__/modal-ownership.test.jsx
-          index db658a3..4e7e70a 100644
-          --- a/react-app/src/__tests__/modal-ownership.test.jsx
-          +++ b/react-app/src/__tests__/modal-ownership.test.jsx
-          @@ -1,5 +1,7 @@
-          -import { acquireModalBackground } from '../components/glass/ModalOwnership';
-          -import { expect, test } from 'vitest';
-          +import ModalOwnership, { acquireModalBackground } from '../components/glass/ModalOwnership';
-          +import { fireEvent, render, screen } from '@testing-library/react';
-          +import { useRef } from 'react';
-          +import { expect, test, vi } from 'vitest';
-           
-           test('modal owners release out of order and restore authored inertness and stacking', () => {
-             const root = document.createElement('div');
-          @@ -20,3 +22,72 @@ test('modal owners release out of order and restore authored inertness and stack
-             expect(root.hasAttribute('inert')).toBe(true);
-             expect(root.style.isolation).toBe('auto');
-           });
-          +
-          +function DialogHarness({ active = true, empty = false, onClose, shell = false }) {
-          +  const dialogRef = useRef(null);
-          +  const initialFocusRef = useRef(null);
-          +  const returnFocusRef = useRef(null);
-          +  const dialog = (
-          +    <div ref={dialogRef} role="dialog" aria-label="Test dialog">
-          +      <h2 ref={initialFocusRef} tabIndex={-1}>
-          +        Dialog heading
-          +      </h2>
-          +      {!empty && (
-          +        <>
-          +          <button>First action</button>
-          +          <div inert>
-          +            <button>Inactive action</button>
-          +          </div>
-          +          <button>Last action</button>
-          +        </>
-          +      )}
-          +      <ModalOwnership {...{ dialogRef, initialFocusRef, returnFocusRef, onClose }} />
-          +    </div>
-          +  );
-          +  return (
-          +    <>
-          +      <div className="app-shell-root">
-          +        <button ref={returnFocusRef}>Open dialog</button>
-          +      </div>
-          +      {active && (shell ? <div className="app-shell-root">{dialog}</div> : dialog)}
-          +    </>
-          +  );
-          +}
-          +
-          +test('dialog wraps focus in both directions and ignores inert controls', () => {
-          +  const initialClose = vi.fn(),
-          +    latestClose = vi.fn();
-          +  const view = render(<DialogHarness onClose={initialClose} />);
-          +  const heading = screen.getByRole('heading');
-          +  const first = screen.getByRole('button', { name: 'First action' });
-          +  const last = screen.getByRole('button', { name: 'Last action' });
-          +  const opener = screen.getByRole('button', { name: 'Open dialog' });
-          +  expect(document.activeElement).toBe(heading);
-          +  expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(false);
-          +  expect(document.activeElement).toBe(first);
-          +  expect(fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })).toBe(false);
-          +  expect(document.activeElement).toBe(last);
-          +  expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(false);
-          +  expect(document.activeElement).toBe(first);
-          +  heading.focus();
-          +  expect(fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })).toBe(false);
-          +  expect(document.activeElement).toBe(last);
-          +  expect(fireEvent.keyDown(document, { key: 'ArrowRight' })).toBe(true);
-          +  opener.focus();
-          +  expect(document.activeElement).toBe(heading);
-          +  view.rerender(<DialogHarness onClose={latestClose} />);
-          +  expect(fireEvent.keyDown(document, { key: 'Escape' })).toBe(false);
-          +  expect(latestClose).toHaveBeenCalledOnce();
-          +  expect(initialClose).not.toHaveBeenCalled();
-          +  view.rerender(<DialogHarness active={false} onClose={latestClose} />);
-          +  expect(document.activeElement).toBe(opener);
-          +  expect(opener.closest('.app-shell-root').hasAttribute('inert')).toBe(false);
-          +});
-          +
-          +test('a dialog without interactive controls retains focus without inactivating its own shell', () => {
-          +  render(<DialogHarness empty shell onClose={() => {}} />);
-          +  const dialog = screen.getByRole('dialog');
-          +  expect(dialog.closest('.app-shell-root').hasAttribute('inert')).toBe(false);
-          +  expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(false);
-          +  expect(document.activeElement).toBe(screen.getByRole('heading'));
-          +});
-          diff --git a/scripts/python/run_coverage_policy.py b/scripts/python/run_coverage_policy.py
-          index 1d21f0a..d8fc618 100755
-          --- a/scripts/python/run_coverage_policy.py
-          +++ b/scripts/python/run_coverage_policy.py
-          @@ -4,12 +4,14 @@
-           from __future__ import annotations
-           
-           import json
-          +import os
-           from pathlib import Path
-           import re
-           import subprocess
-           import sys
-           
-           from coverage_policy import summarize_python_coverage, validate_policy
-          +from workspace_native_coverage import read_report
-           
-           
-           def ratio(covered: int, total: int) -> float:
-          @@ -115,7 +117,9 @@ def changed_line_result(changed: dict[str, set[int]], maps: list[dict[str, dict[
-               combined: dict[str, dict[int, bool]] = {}
-               for coverage_map in maps:
-                   for filename, lines in coverage_map.items():
-          -            combined.setdefault(filename, {}).update(lines)
-          +            combined_for_file = combined.setdefault(filename, {})
-          +            for line, hit in lines.items():
-          +                combined_for_file[line] = combined_for_file.get(line, False) or hit
-               measured = []
-               files = {}
-               for filename, lines in changed.items():
-          @@ -157,6 +161,17 @@ def evaluate(policy: dict, reports: dict[str, dict[str, float]], changed_lines:
-               return {"schemaVersion": 1, "status": "passed" if not findings else "failed", "changedLines": changed_lines, "surfaces": results, "findings": sorted(set(findings))}
-           
-           
-          +def resolve_coverage_merge_base(repo_root: Path, frozen_base: str | None) -> str:
-          +    """Use the triggering PR's exact base when CI checks out a detached head."""
-          +    if frozen_base is not None and not re.fullmatch(r"[0-9a-f]{40}", frozen_base):
-          +        raise ValueError("coverage_base_commit_invalid")
-          +    target = frozen_base if frozen_base is not None else "main"
-          +    return subprocess.run(
-          +        ["git", "merge-base", target, "HEAD"],
-          +        cwd=repo_root, text=True, capture_output=True, check=True,
-          +    ).stdout.strip()
-          +
-          +
-           def main() -> int:
-               repo_root = Path(__file__).resolve().parents[2]
-               artifact_root = repo_root / ".artifacts" / "coverage"
-          @@ -177,12 +192,21 @@ def main() -> int:
-                   "django-runtime": summarize_python_coverage(django_report, ["/tests/"]),
-                   "digitalocean-supported-runtime": summarize_python_coverage(digitalocean_report, ["/tests/"]),
-               }
-          -    target = "main"
-          -    merge_base = subprocess.run(["git", "merge-base", target, "HEAD"], cwd=repo_root, text=True, capture_output=True, check=True).stdout.strip()
-          +    merge_base = resolve_coverage_merge_base(repo_root, os.environ.get("BASE2_COVERAGE_BASE_SHA"))
-               diff = subprocess.run(["git", "diff", "--unified=0", f"{merge_base}...HEAD", "--", "scripts", "react-app/src", "api", "django", "digital_ocean/scripts/python"], cwd=repo_root, text=True, capture_output=True, check=True).stdout
-          +    line_maps = [
-          +        lcov_line_map(root_lcov, repo_root),
-          +        istanbul_line_map(istanbul, repo_root),
-          +        python_line_map(api_report, repo_root),
-          +        python_line_map(django_report, repo_root),
-          +        python_line_map(digitalocean_report, repo_root),
-          +    ]
-          +    native_run = os.environ.get("BASE2_WORKSPACE_COVERAGE_RUN")
-          +    if native_run is not None:
-          +        line_maps.append(python_line_map(read_report(repo_root, native_run), repo_root))
-               changed = changed_line_result(
-                   parse_changed_lines(diff),
-          -        [lcov_line_map(root_lcov, repo_root), istanbul_line_map(istanbul, repo_root), python_line_map(api_report, repo_root), python_line_map(django_report, repo_root), python_line_map(digitalocean_report, repo_root)],
-          +        line_maps,
-                   policy["changedLines"]["minimumPercent"],
-               )
-               result = evaluate(policy, reports, changed)
-          diff --git a/scripts/python/run_media_postgres_checks.py b/scripts/python/run_media_postgres_checks.py
-          index c6102dc..c80d1d9 100644
-          --- a/scripts/python/run_media_postgres_checks.py
-          +++ b/scripts/python/run_media_postgres_checks.py
-          @@ -404,40 +404,64 @@ def main() -> None:
-                       )
-                       assert due_media_scans(limit=10) == [], "media_retry_backoff_was_not_enforced"
-           
-          -            # A crashed running attempt becomes claimable only after its exact
-          -            # lease expires. The old token remains unusable after recovery.
-          +            # Release the first attempt's backoff, then acquire and start a
-          +            # real second attempt before simulating a worker crash.
-                       with worker, worker.cursor() as cursor:
-                           cursor.execute("SELECT set_config('app.tenant_id', 'site-a', true)")
-                           cursor.execute(
-          -                    """UPDATE sitecontent_mediajob
-          -                       SET status='running',available_at=NOW()-INTERVAL '1 minute',
-          -                           lease_expires_at=NOW()-INTERVAL '1 second'
-          -                       WHERE site_id=%s AND id=%s""",
-          +                    """UPDATE sitecontent_mediajob SET available_at=NOW()-INTERVAL '1 second'
-          +                       WHERE site_id=%s AND id=%s AND status='retryable' AND attempt=1""",
-                               (site_id, job_id),
-                           )
-                           assert cursor.rowcount == 1
-          -            recovered = due_media_scans(limit=10)
-          -            assert len(recovered) == 1 and recovered[0][3] == 2, recovered
-          -            recovered_token = datetime.fromisoformat(recovered[0][4])
-          -            assert recovered_token != lease_token
-          -            assert not begin_media_scan_attempt(
-          +            retried = due_media_scans(limit=10)
-          +            assert [row[:4] for row in retried] == [(site_id, asset_id, job_id, 2)]
-          +            retry_token = datetime.fromisoformat(retried[0][4])
-          +            assert retry_token != lease_token
-          +            assert begin_media_scan_attempt(
-                           site_id=site_id,
-                           asset_id=UUID(asset_id),
-                           job_id=UUID(job_id),
-          -                attempt=attempt,
-          -                lease_token=lease_token,
-          +                attempt=2,
-          +                lease_token=retry_token,
-                       )
-          +            assert due_media_scans(limit=10) == [], "media_running_lease_was_reissued_early"
-          +
-          +            # Expire only the running second attempt. Its token must not be
-          +            # accepted by the replacement third attempt.
-          +            with worker, worker.cursor() as cursor:
-          +                cursor.execute("SELECT set_config('app.tenant_id', 'site-a', true)")
-          +                cursor.execute(
-          +                    """UPDATE sitecontent_mediajob
-          +                       SET lease_expires_at=NOW()-INTERVAL '1 second'
-          +                       WHERE site_id=%s AND id=%s AND status='running'
-          +                         AND attempt=1 AND lease_expires_at=%s""",
-          +                    (site_id, job_id, retry_token),
-          +                )
-          +                assert cursor.rowcount == 1
-          +            recovered = due_media_scans(limit=10)
-          +            assert [row[:4] for row in recovered] == [(site_id, asset_id, job_id, 3)]
-          +            recovered_token = datetime.fromisoformat(recovered[0][4])
-          +            assert recovered_token not in (lease_token, retry_token)
-          +            for old_attempt, stale_token in ((1, lease_token), (2, retry_token)):
-          +                assert not begin_media_scan_attempt(
-          +                    site_id=site_id,
-          +                    asset_id=UUID(asset_id),
-          +                    job_id=UUID(job_id),
-          +                    attempt=old_attempt,
-          +                    lease_token=stale_token,
-          +                )
-                       assert begin_media_scan_attempt(
-                           site_id=site_id,
-                           asset_id=UUID(asset_id),
-                           job_id=UUID(job_id),
-          -                attempt=2,
-          +                attempt=3,
-                           lease_token=recovered_token,
-                       )
-                       finish_media_scan_attempt(
-                           site_id=site_id,
-                           job_id=UUID(job_id),
-          -                attempt=2,
-          +                attempt=3,
-                           lease_token=recovered_token,
-                           result="scanned_infected",
-                       )
-          @@ -447,7 +471,7 @@ def main() -> None:
-                                  FROM sitecontent_mediajob WHERE id=%s""",
-                               (job_id,),
-                           )
-          -                assert cursor.fetchone() == ("failed", 2, "media_inspection_rejected", None)
-          +                assert cursor.fetchone() == ("failed", 3, "media_inspection_rejected", None)
-           
-                           cursor.execute(
-                               """INSERT INTO sitecontent_mediaasset
-          @@ -533,8 +557,9 @@ def main() -> None:
-           
-                       delayed_asset = UUID(int=613)
-                       delayed_version = 3
-          +            delayed_owner = f"user:{UUID(int=642)}"
-                       delayed_digest = hashlib.sha256(
-          -                f"site-a\0{delayed_asset}\0owner\0soft_deleted\0{delayed_version}".encode()
-          +                f"site-a\0{delayed_asset}\0{delayed_owner}\0soft_deleted\0{delayed_version}".encode()
-                       ).hexdigest()
-                       with owner, owner.cursor() as cursor:
-                           cursor.execute(
-          @@ -544,9 +569,9 @@ def main() -> None:
-                                   current_object_version,authorization_epoch,lock_version,deleted_at,
-                                   created_at,updated_at)
-                                  VALUES (%s,'site-a','purged.bin','purged.bin','application/octet-stream',
-          -                               1,%s,'purged','owner','','2099-01-01','{}','private',1,1,8,
-          +                               1,%s,'purged',%s,'','2099-01-01','{}','private',1,1,8,
-                                          NOW(),NOW(),NOW())""",
-          -                    (str(delayed_asset), "9" * 64),
-          +                    (str(delayed_asset), "9" * 64, delayed_owner),
-                           )
-                           cursor.execute(
-                               """INSERT INTO sitecontent_mediaoutboxevent
-          @@ -566,7 +591,7 @@ def main() -> None:
-                       assert media_repository.transition_asset(
-                           site_id="site-a",
-                           asset_id=delayed_asset,
-          -                actor_ref="owner",
-          +                actor_ref=delayed_owner,
-                           target="soft_deleted",
-                           expected_version=delayed_version,
-                           idempotency_key="delayed-delete",
-          @@ -580,7 +605,7 @@ def main() -> None:
-                           media_repository.transition_asset(
-                               site_id="site-a",
-                               asset_id=delayed_asset,
-          -                    actor_ref="owner",
-          +                    actor_ref=delayed_owner,
-                               target="archived",
-                               expected_version=delayed_version,
-                               idempotency_key="delayed-delete",
-          @@ -593,7 +618,7 @@ def main() -> None:
-                           media_repository.transition_asset(
-                               site_id="site-a",
-                               asset_id=delayed_asset,
-          -                    actor_ref="owner",
-          +                    actor_ref=delayed_owner,
-                               target="archived",
-                               expected_version=8,
-                               idempotency_key="new-after-purge",
-          diff --git a/scripts/python/run_workspace_postgres_acceptance.py b/scripts/python/run_workspace_postgres_acceptance.py
-          index 118da01..12e1276 100644
-          --- a/scripts/python/run_workspace_postgres_acceptance.py
-          +++ b/scripts/python/run_workspace_postgres_acceptance.py
-          @@ -9,6 +9,11 @@ import sys
-           import time
-           from pathlib import Path
-           
-          +if __package__:
-          +    from .workspace_native_coverage import report_path, save_report
-          +else:
-          +    from workspace_native_coverage import report_path, save_report
-          +
-           POSTGRES_IMAGE = (
-               "mirror.gcr.io/library/postgres@sha256:"
-               "075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571"
-          @@ -70,6 +75,9 @@ def main() -> None:
-                       'use_the_guarded_hosted_restore_acceptance_step'
-                   )
-               root = Path(__file__).resolve().parents[2]
-          +    coverage_run = os.environ.get("BASE2_WORKSPACE_COVERAGE_RUN")
-          +    if coverage_run is not None:
-          +        report_path(root, coverage_run).unlink(missing_ok=True)
-               name = f"base2-workspace-postgres-{os.getpid()}"
-               owner_password = secrets.token_urlsafe(32)
-               api_runtime_password = secrets.token_urlsafe(32)
-          @@ -573,7 +581,27 @@ def main() -> None:
-                       "api/tests/test_workspace_retention_assets_postgres.py",
-                   ]
-                   policy_check[3:3] = ["-e", "WORKSPACE_POLICY_DISPOSABLE=1"]
-          -        run(policy_check)
-          +        if coverage_run is None:
-          +            run(policy_check)
-          +        else:
-          +            # /workspace remains read-only, and the coverage database stays in
-          +            # the container's isolated tmpfs. Pytest output stays on stderr.
-          +            entry = policy_check.index("--entrypoint")
-          +            if policy_check[entry + 1:entry + 5] != ["python", api_image, "-m", "pytest"]:
-          +                raise RuntimeError("workspace_native_coverage_command_invalid")
-          +            pytest_args = policy_check[entry + 5:]
-          +            script = (
-          +                'set -eu; export COVERAGE_FILE=/tmp/.coverage.workspace-native; '
-          +                'python -m coverage run --rcfile=/dev/null --source=api -m pytest "$@" >&2; '
-          +                'python -m coverage json --rcfile=/dev/null -q -o /tmp/workspace-coverage.json; '
-          +                'cat /tmp/workspace-coverage.json'
-          +            )
-          +            coverage = run(
-          +                policy_check[:entry] + ["--entrypoint", "sh", api_image, "-ec", script, "workspace-coverage", *pytest_args],
-          +                stdout=subprocess.PIPE,
-          +                text=True,
-          +            ).stdout
-          +            save_report(root, coverage_run, coverage, [arg for arg in pytest_args if arg.startswith("api/tests/")])
-                   journey_check = api_migration[:-2] + [
-                       "scripts/python/run_recovery_journey_postgres_checks.py"
-                   ]
-          diff --git a/scripts/tests/test_complete_gate_ci.py b/scripts/tests/test_complete_gate_ci.py
-          index 9a71b96..0f7142c 100644
-          --- a/scripts/tests/test_complete_gate_ci.py
-          +++ b/scripts/tests/test_complete_gate_ci.py
-          @@ -67,7 +67,18 @@ def test_prerequisites_and_repetitions_precede_unchanged_supported_gate():
-                   assert f'--tag base2-local-{service}:latest {service}' in images
-               assert by_id['repetitions']['run'] == '.venv/bin/python digital_ocean/scripts/python/feature_106_repetitions.py'
-               assert by_id['gate']['run'] == 'bash scripts/bash/complete-gate.sh'
-          +    assert by_id['gate']['env'] == {
-          +        'BASE2_COVERAGE_BASE_SHA': '${{ github.event.pull_request.base.sha }}',
-          +        'BASE2_WORKSPACE_COVERAGE_RUN': '${{ github.run_id }}-${{ github.run_attempt }}',
-          +    }
-               assert 'if' not in by_id['gate']
-          +    redis_mirror = workflow()['jobs']['complete-gate']['steps']
-          +    redis_mirror = next(step['run'] for step in redis_mirror if step.get('id') == 'images')
-          +    backend = yaml.safe_load((ROOT / '.github/workflows/ci-backend.yml').read_text())
-          +    pinned = backend['jobs']['backend-integration']['services']['redis']['image']
-          +    assert f"redis_image='{pinned}'" in redis_mirror
-          +    assert 'docker pull "$redis_image"' in redis_mirror
-          +    assert 'docker tag "$redis_image" redis:7.2-alpine' in redis_mirror
-               assert 'git status --porcelain=v1 --untracked-files=all' in by_id['clean']['run']
-           
-           
-          diff --git a/scripts/tests/test_coverage_policy.py b/scripts/tests/test_coverage_policy.py
-          index 68f5844..63e19a2 100644
-          --- a/scripts/tests/test_coverage_policy.py
-          +++ b/scripts/tests/test_coverage_policy.py
-          @@ -1,7 +1,10 @@
-           import copy
-           from datetime import date
-           import importlib.util
-          +import json
-           from pathlib import Path
-          +import subprocess
-          +import tempfile
-           import unittest
-           
-           
-          @@ -89,6 +92,53 @@ class CoveragePolicyTests(unittest.TestCase):
-                   self.assertEqual(66.67, result["percent"])
-                   self.assertEqual([7], result["files"]["api/main.py"]["missing"])
-           
-          +    def test_native_coverage_is_run_bound_and_does_not_erase_unit_hits(self):
-          +        from workspace_native_coverage import read_report, report_path, save_report
-          +
-          +        with tempfile.TemporaryDirectory() as workdir:
-          +            root = Path(workdir)
-          +            filename = "api/tests/test_native.py"
-          +            payload = json.dumps({"files": {f"/workspace/{filename}": {
-          +                "executed_lines": [2], "missing_lines": [1], "summary": {"ignored": True},
-          +            }}})
-          +            with self.assertRaisesRegex(ValueError, "fixture_missing"):
-          +                save_report(root, "12345-2", payload, ["api/tests/test_not_measured.py"])
-          +            save_report(root, "12345-2", payload, [filename])
-          +            with self.assertRaises(FileNotFoundError):
-          +                read_report(root, "12345-1")
-          +            with self.assertRaisesRegex(ValueError, "run_invalid"):
-          +                report_path(root, "../stale")
-          +            native = self.runner.python_line_map(read_report(root, "12345-2"), root)
-          +            unit = {filename: {1: True, 2: False, 3: False}}
-          +            result = self.runner.changed_line_result({filename: {1, 2, 3}}, [unit, native], 90)
-          +            self.assertEqual(result["files"][filename], {"covered": 2, "executable": 3, "missing": [3]})
-          +
-          +    def test_frozen_coverage_base_on_detached_ci_without_local_main(self):
-          +        with tempfile.TemporaryDirectory() as workdir:
-          +            root = Path(workdir)
-          +
-          +            def git(*args, check=True):
-          +                return subprocess.run(
-          +                    ["git", *args], cwd=root, text=True, capture_output=True, check=check,
-          +                )
-          +
-          +            git("init", "--initial-branch=fixture")
-          +            git("config", "user.name", "Coverage Fixture")
-          +            git("config", "user.email", "coverage@example.invalid")
-          +            git("commit", "--allow-empty", "-m", "base")
-          +            base = git("rev-parse", "HEAD").stdout.strip()
-          +            git("update-ref", "refs/remotes/origin/main", base)
-          +            git("checkout", "--detach")
-          +            git("commit", "--allow-empty", "-m", "candidate")
-          +            self.assertEqual(128, git("merge-base", "main", "HEAD", check=False).returncode)
-          +            self.assertEqual(base, self.runner.resolve_coverage_merge_base(root, base))
-          +            with self.assertRaisesRegex(ValueError, "coverage_base_commit_invalid"):
-          +                self.runner.resolve_coverage_merge_base(root, "refs/remotes/origin/main")
-          +            with self.assertRaises(subprocess.CalledProcessError):
-          +                self.runner.resolve_coverage_merge_base(root, "f" * 40)
-          +            git("update-ref", "refs/heads/main", base)
-          +            self.assertEqual(base, self.runner.resolve_coverage_merge_base(root, None))
-          +
-               def test_changed_line_floor_is_not_applicable_without_executable_lines(self):
-                   result = self.runner.changed_line_result({"docs/readme.md": {1}}, [{}], 90)
-                   self.assertEqual("not_applicable", result["status"])
-          diff --git a/scripts/python/workspace_native_coverage.py b/scripts/python/workspace_native_coverage.py
-          new file mode 100644
-          index 0000000..c508256
-          --- /dev/null
-          +++ b/scripts/python/workspace_native_coverage.py
-          @@ -0,0 +1,61 @@
-          +"""Run-bound line evidence from disposable native workspace acceptance."""
-          +
-          +from __future__ import annotations
-          +
-          +import json
-          +import os
-          +from pathlib import Path
-          +import re
-          +import tempfile
-          +
-          +
-          +def report_path(root: Path, run: str) -> Path:
-          +    if not re.fullmatch(r"[1-9][0-9]{0,19}-[1-9][0-9]{0,3}", run):
-          +        raise ValueError("workspace_native_coverage_run_invalid")
-          +    return root / ".artifacts" / "coverage" / f"workspace-native-{run}.json"
-          +
-          +
-          +def project_files(files: dict) -> dict:
-          +    result = {}
-          +    for name, row in files.items():
-          +        normalized = name.removeprefix("/workspace/")
-          +        if not re.fullmatch(r"api/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.py", normalized):
-          +            continue
-          +        if normalized in result:
-          +            raise ValueError("workspace_native_coverage_duplicate_path")
-          +        values = {}
-          +        for key in ("executed_lines", "missing_lines"):
-          +            lines = row[key]
-          +            if not isinstance(lines, list) or any(type(x) is not int or x < 1 for x in lines):
-          +                raise ValueError("workspace_native_coverage_lines_invalid")
-          +            values[key] = sorted(set(lines))
-          +        if set(values["executed_lines"]) & set(values["missing_lines"]):
-          +            raise ValueError("workspace_native_coverage_lines_conflict")
-          +        result[normalized] = values
-          +    return result
-          +
-          +
-          +def save_report(root: Path, run: str, output: str, expected_fixtures: list[str]) -> None:
-          +    path = report_path(root, run)
-          +    files = project_files(json.loads(output)["files"])
-          +    if not expected_fixtures or any(not files.get(name, {}).get("executed_lines") for name in expected_fixtures):
-          +        raise ValueError("workspace_native_coverage_fixture_missing")
-          +    path.parent.mkdir(parents=True, exist_ok=True)
-          +    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as temporary:
-          +        temp_path = Path(temporary.name)
-          +        try:
-          +            json.dump({"run": run, "files": files}, temporary, sort_keys=True)
-          +        except BaseException:
-          +            temp_path.unlink(missing_ok=True)
-          +            raise
-          +    try:
-          +        os.replace(temp_path, path)
-          +    finally:
-          +        temp_path.unlink(missing_ok=True)
-          +
-          +
-          +def read_report(root: Path, run: str) -> dict:
-          +    report = json.loads(report_path(root, run).read_text(encoding="utf-8"))
-          +    if report.get("run") != run:
-          +        raise ValueError("workspace_native_coverage_run_mismatch")
-          +    return {"files": project_files(report["files"])}
-          diff --git a/react-app/src/__tests__/home/volcano-layout-recovery.test.jsx b/react-app/src/__tests__/home/volcano-layout-recovery.test.jsx
-          new file mode 100644
-          index 0000000..4d34f7d
-          --- /dev/null
-          +++ b/react-app/src/__tests__/home/volcano-layout-recovery.test.jsx
-          @@ -0,0 +1,156 @@
-          +import { act, fireEvent, render, screen } from '@testing-library/react';
-          +import { MemoryRouter } from 'react-router-dom';
-          +import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-          +import VolcanoLayout from '../../components/glass/VolcanoLayout';
-          +
-          +const fixture = vi.hoisted(() => ({
-          +  capture: vi.fn(),
-          +  apply: vi.fn(),
-          +  verify: vi.fn(),
-          +  align: vi.fn(),
-          +}));
-          +vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
-          +vi.mock('../../components/home/HomeFooter', () => ({ default: () => null }));
-          +vi.mock('../../components/home/HomeObsidianNavigation', () => ({
-          +  default: ({ initialMovementEnabled, onMovementEnabledChange }) => (
-          +    <button onClick={() => onMovementEnabledChange(!initialMovementEnabled)}>
-          +      Toggle movement
-          +    </button>
-          +  ),
-          +}));
-          +vi.mock('../../lib/movementMigration', () => ({
-          +  captureMovementAnchor: fixture.capture,
-          +  applyMovementAnchor: fixture.apply,
-          +  verifyMovementAnchor: fixture.verify,
-          +  createMovementBookmark: () => null,
-          +  reusableMovementBookmark: () => false,
-          +  watchMovementBookmark: vi.fn(),
-          +}));
-          +vi.mock('../../lib/scrollTarget', async (load) => ({
-          +  ...(await load()),
-          +  createScrollTarget: (element, inset) => ({
-          +    element,
-          +    align: (node) => fixture.align(node.id, inset()),
-          +  }),
-          +  useScrollTargetHistory: () => false,
-          +}));
-          +
-          +let originalUrl, originalState, frames;
-          +function mount() {
-          +  const view = render(
-          +    <MemoryRouter>
-          +      <VolcanoLayout>
-          +        <h1 id="destination">Destination</h1>
-          +      </VolcanoLayout>
-          +    </MemoryRouter>
-          +  );
-          +  return view.container.querySelector('.volcano-layout');
-          +}
-          +function toggle() {
-          +  fireEvent.click(screen.getByRole('button', { name: 'Toggle movement' }));
-          +}
-          +function nextFrame() {
-          +  const [id, callback] = frames.entries().next().value;
-          +  frames.delete(id);
-          +  act(() => callback(0));
-          +}
-          +beforeEach(() => {
-          +  originalUrl = window.location.href;
-          +  originalState = window.history.state;
-          +  window.history.replaceState(null, '', '/');
-          +  frames = new Map();
-          +  let sequence = 0;
-          +  vi.stubGlobal('requestAnimationFrame', (callback) => {
-          +    frames.set(++sequence, callback);
-          +    return sequence;
-          +  });
-          +  vi.stubGlobal('cancelAnimationFrame', (id) => frames.delete(id));
-          +  vi.stubGlobal('matchMedia', () => ({ matches: false }));
-          +  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1280);
-          +  fixture.capture.mockReset().mockReturnValue({ id: 'destination' });
-          +  fixture.apply.mockReset().mockReturnValue({});
-          +  fixture.verify.mockReset().mockReturnValue({ valid: true });
-          +  fixture.align.mockReset();
-          +});
-          +afterEach(() => {
-          +  window.history.replaceState(originalState, '', originalUrl);
-          +  vi.restoreAllMocks();
-          +  vi.unstubAllGlobals();
-          +});
-          +
-          +test('missing anchor application is invalid and enabling desktop movement returns to side tabs', () => {
-          +  fixture.apply.mockReturnValue(null);
-          +  const shell = mount();
-          +  toggle();
-          +  expect(shell.dataset.movementMigration).toBe('invalid');
-          +  expect(shell.dataset.movementLayout).toBe('off');
-          +  toggle();
-          +  expect(shell.dataset.movementLayout).toBe('sides');
-          +  expect(shell.dataset.movementMigration).toBe('invalid');
-          +  expect(fixture.verify).not.toHaveBeenCalled();
-          +});
-          +
-          +test('a history change during application cannot overwrite the outgoing state', () => {
-          +  fixture.apply.mockImplementation(() => {
-          +    window.history.replaceState({ key: 'next' }, '', '/');
-          +    return {};
-          +  });
-          +  const shell = mount();
-          +  toggle();
-          +  expect(shell.dataset.movementMigration).toBe('pending');
-          +  expect(fixture.verify).not.toHaveBeenCalled();
-          +});
-          +
-          +test.each([
-          +  [{ fallback: true }, true, 'fallback'],
-          +  [{ clamp: true }, true, 'clamped'],
-          +  [{}, false, 'failed'],
-          +])('publishes the settled anchor outcome %s / %s as %s', (applied, valid, status) => {
-          +  fixture.apply.mockReturnValue(applied);
-          +  fixture.verify.mockReturnValue({ valid });
-          +  const shell = mount();
-          +  toggle();
-          +  expect(shell.dataset.movementMigration).toBe('settling');
-          +  nextFrame();
-          +  nextFrame();
-          +  expect(shell.dataset.movementMigration).toBe(status);
-          +});
-          +
-          +test('unstable geometry stops after its bounded observations', () => {
-          +  let sample = 0;
-          +  fixture.verify.mockImplementation(() => ({ valid: true, offset: ++sample }));
-          +  const shell = mount();
-          +  toggle();
-          +  for (let i = 0; i < 32; i++) nextFrame();
-          +  expect(shell.dataset.movementMigration).toBe('unsettled');
-          +  expect(fixture.verify).toHaveBeenCalledTimes(32);
-          +  expect(frames.size).toBe(0);
-          +});
-          +
-          +test('a queued frame cannot verify geometry after a native history change', () => {
-          +  const shell = mount();
-          +  toggle();
-          +  window.history.replaceState({ key: 'next' }, '', '/');
-          +  nextFrame();
-          +  expect(fixture.verify).not.toHaveBeenCalled();
-          +  expect(shell.dataset.movementMigration).toBe('settling');
-          +});
-          +
-          +test('hash events ignore stale URLs and malformed escapes, then apply the real header inset', () => {
-          +  const shell = mount();
-          +  const header = shell.querySelector('.volcano-header-frame');
-          +  Object.defineProperty(header, 'offsetHeight', { value: 48 });
-          +  window.history.replaceState(null, '', '/#destination');
-          +  window.dispatchEvent(
-          +    new HashChangeEvent('hashchange', { newURL: new URL('/#older', location.href).href })
-          +  );
-          +  expect(fixture.align).not.toHaveBeenCalled();
-          +  window.history.replaceState(null, '', '/#%');
-          +  expect(() =>
-          +    window.dispatchEvent(new HashChangeEvent('hashchange', { newURL: location.href }))
-          +  ).not.toThrow();
-          +  expect(fixture.align).not.toHaveBeenCalled();
-          +  window.history.replaceState(null, '', '/#destination');
-          +  window.dispatchEvent(new HashChangeEvent('hashchange', { newURL: location.href }));
-          +  expect(fixture.align).toHaveBeenCalledExactlyOnceWith('destination', 48);
-          +});
+          base64 -d <<'PATCH' | gzip -d > "$RUNNER_TEMP/pr90-repair.diff"
+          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
           PATCH
           git apply --check "$RUNNER_TEMP/pr90-repair.diff"
           git apply "$RUNNER_TEMP/pr90-repair.diff"
