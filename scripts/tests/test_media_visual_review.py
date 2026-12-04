@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -8,6 +9,40 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FEATURE = ROOT / "specs/105-universal-media-library"
 SNAPSHOTS = ROOT / "react-app/e2e/media/media-release.spec.ts-snapshots"
+
+
+def reviewed_sequences(directory):
+    """The continuous-media capture contract is separate from legacy page stills."""
+    sequence_images = set()
+    for path in sorted(directory.glob("sequence-*.json")):
+        if path.name.endswith(".review.json"):
+            continue
+        manifest = json.loads(path.read_text())
+        assert manifest["schemaVersion"] == 1
+        scope = manifest["binding"]
+        assert re.fullmatch(r"[a-z0-9-]{1,60}", scope["project"])
+        assert re.fullmatch(r"media-(?:detail-(?:ready|pending|deleted|restored)|picker|library)", scope["state"])
+        assert path.name.endswith(f"-{scope['project']}-linux.json")
+        approval_path = path.with_suffix(".review.json")
+        proof = approval_path.read_bytes()
+        assert hashlib.sha256(proof).hexdigest() == manifest["review"]["recordSha256"]
+        approval = json.loads(proof)
+        assert approval["decision"] == "approved-sequence"
+        assert (approval["sourceCommit"], approval["sourceTree"]) == (
+            manifest["review"]["sourceCommit"], manifest["review"]["sourceTree"]
+        )
+        encoded = json.dumps(manifest["images"], sort_keys=True, separators=(",", ":")).encode()
+        assert hashlib.sha256(encoded).hexdigest() == approval["imagesSha256"]
+        assert 1 <= len(manifest["images"]) <= 64
+        for entry in manifest["images"]:
+            name = entry["name"]
+            assert re.fullmatch(rf"sequence-{scope['state']}-(?:overview|[0-9]{{3}})\.png", name)
+            assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
+            file = directory / f"{name[:-4]}-{scope['project']}-linux.png"
+            assert not file.is_symlink() and file.is_file()
+            assert hashlib.sha256(file.read_bytes()).hexdigest() == entry["sha256"]
+            sequence_images.add(file.name)
+    return sequence_images
 
 
 def test_media_visual_review_is_schema_valid_exact_and_source_bound():
@@ -25,7 +60,10 @@ def test_media_visual_review_is_schema_valid_exact_and_source_bound():
     assert all(re.fullmatch(member_pattern, member) for member in review["screenshots"])
     assert review["status"] == "accepted"
     assert review["screenshots"] == sorted(review["screenshots"])
-    assert {path.name for path in SNAPSHOTS.glob("*.png")} == set(review["screenshots"])
+    pngs = {path.name for path in SNAPSHOTS.glob("*.png")}
+    static = {name for name in pngs if re.fullmatch(member_pattern, name)}
+    assert static == set(review["screenshots"])
+    assert pngs - static == reviewed_sequences(SNAPSHOTS), "unreviewed sequence reference inventory"
     subprocess.run(
         ["git", "cat-file", "-e", f'{review["sourceCommit"]}^{{commit}}'],
         cwd=ROOT,
