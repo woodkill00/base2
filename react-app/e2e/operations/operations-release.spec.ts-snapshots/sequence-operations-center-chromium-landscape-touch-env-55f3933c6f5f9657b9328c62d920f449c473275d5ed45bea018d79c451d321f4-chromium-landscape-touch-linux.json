@@ -1,0 +1,630 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-landscape-touch",
+    "test": "operations center is accessible responsive and visually stable",
+    "route": "/operations",
+    "state": "operations-center-chromium-landscape-touch",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "55f3933c6f5f9657b9328c62d920f449c473275d5ed45bea018d79c451d321f4",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "7c7252104c64ac8904c81db00beb8243aceeca9da150859beb551f12bb53ed6c",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 0,
+        "end": 210,
+        "next": 157.5
+      },
+      {
+        "offset": 158,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 158,
+        "end": 368,
+        "next": 315.5
+      },
+      {
+        "offset": 316,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 316,
+        "end": 526,
+        "next": 473.5
+      },
+      {
+        "offset": 474,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 474,
+        "end": 684,
+        "next": 631.5
+      },
+      {
+        "offset": 632,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 632,
+        "end": 842,
+        "next": 789.5
+      },
+      {
+        "offset": 790,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 790,
+        "end": 1000,
+        "next": 947.5
+      },
+      {
+        "offset": 948,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 948,
+        "end": 1158,
+        "next": 1105.5
+      },
+      {
+        "offset": 1106,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 1106,
+        "end": 1316,
+        "next": 1263.5
+      },
+      {
+        "offset": 1264,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 1264,
+        "end": 1474,
+        "next": 1421.5
+      },
+      {
+        "offset": 1422,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 1422,
+        "end": 1632,
+        "next": 1579.5
+      },
+      {
+        "offset": 1580,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 1580,
+        "end": 1790,
+        "next": 1737.5
+      },
+      {
+        "offset": 1738,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 1738,
+        "end": 1948,
+        "next": 1895.5
+      },
+      {
+        "offset": 1896,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 1896,
+        "end": 2106,
+        "next": 2053.5
+      },
+      {
+        "offset": 2054,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 2054,
+        "end": 2264,
+        "next": 2211.5
+      },
+      {
+        "offset": 2212,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 2212,
+        "end": 2422,
+        "next": 2369.5
+      },
+      {
+        "offset": 2370,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 2370,
+        "end": 2580,
+        "next": 2527.5
+      },
+      {
+        "offset": 2528,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 2528,
+        "end": 2738,
+        "next": 2685.5
+      },
+      {
+        "offset": 2686,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 2686,
+        "end": 2896,
+        "next": 2843.5
+      },
+      {
+        "offset": 2844,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 2844,
+        "end": 3054,
+        "next": 3001.5
+      },
+      {
+        "offset": 3002,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 3002,
+        "end": 3212,
+        "next": 3159.5
+      },
+      {
+        "offset": 3160,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 3160,
+        "end": 3370,
+        "next": 3317.5
+      },
+      {
+        "offset": 3318,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 3318,
+        "end": 3528,
+        "next": 3353
+      },
+      {
+        "offset": 3353,
+        "max": 3353,
+        "height": 274,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 3563,
+        "start": 3353,
+        "end": 3563,
+        "next": 3353
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "bf4f3b94d13cf06a883335f4192e579336d87b6c",
+    "sourceTree": "b32f4df012f0b700032a34b23ba6e74b64c7c299",
+    "recordSha256": "6e2bf4dd3d4f66ac7dfb7872446a00d2aff57532f853393c27e14dbbc2b05d15"
+  },
+  "images": [
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-overview.png",
+      "sha256": "f7fb0992113aa7479c5e4b47ce9becc14ac4a88ea581e96ae731cadd356cee3f"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-000.png",
+      "sha256": "f7fb0992113aa7479c5e4b47ce9becc14ac4a88ea581e96ae731cadd356cee3f"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-001.png",
+      "sha256": "2c33c5f12ba47623429bb347c91d6abbfa564fcfaf5073309b6b2a369b940e43"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-002.png",
+      "sha256": "5f43006526aebac5a371a3c0d0b50dabe172b4af6c888daea3274e659de1653c"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-003.png",
+      "sha256": "563e3ec7155929a558ec0e7edb94a538f0554ea324655c6524b3567e3bdb7ac4"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-004.png",
+      "sha256": "79a8d1276fc0432860a1c86e7d5f076bf0b563c423e81d82f64ef76314452867"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-005.png",
+      "sha256": "95f3489a647e532cacf89d194b0c4ab462d35d42b8b3a04c94972b93182e07cb"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-006.png",
+      "sha256": "408866789b0c18fd5281719d341f3a2326f38043837d9519ab6f72df2e45a1e8"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-007.png",
+      "sha256": "7b3a07b333442080621d1da2ec18193160ba11cce7b2b9d35a8cc5443d19bb0a"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-008.png",
+      "sha256": "e9b7f9ac6ab8f3241114c0a36bee9d5ee7dbfb89cbe7249ac127d44b52fbd49e"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-009.png",
+      "sha256": "3ebc60359b76ca1e0038f7a7d96e762180cd0eeb24edb92d1dea9ddce4e44820"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-010.png",
+      "sha256": "fc155fd30ee37d893609ce4ee8559230be70738ef6890d5e22fa9a374cff0ec9"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-011.png",
+      "sha256": "9bda926b3625bd9498b4be4235d8d528632e4c0af0944d501e3eb67fe92c4b17"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-012.png",
+      "sha256": "13a95c5f8c11da27a45047a4d47fcdd36143d037ba7d78b29ac5d53d55d67b56"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-013.png",
+      "sha256": "c7fa3c149239055b013f9611a3ee4066a39034d8bccdd3869084c9fe62ab2d3b"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-014.png",
+      "sha256": "b88aacc97552a7d803ae4309735aa9f79891b945a9a6566b59187774214a158c"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-015.png",
+      "sha256": "847e3b6d178ad6463a83922c99bc2fbe0aeac059a9c8cdd6ec3fec888ee7de5b"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-016.png",
+      "sha256": "02e927b3838d63b50c6d2a24201de6f9ce6e687ff61c107ad1cff53c8b395b4a"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-017.png",
+      "sha256": "462c7516462c09ad07f9a9bc801755b4ad6e71a5686d1e9fd98a89f5ed7e7453"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-018.png",
+      "sha256": "d7525a68994ff9765e9b4d7362ec70c6f154010d4b1dafcd8bf8cbac29756f51"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-019.png",
+      "sha256": "9ea9418e93c84020783b61c035d5139f789890a29d2902c9bbc72b1febefa1d2"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-020.png",
+      "sha256": "648c1ec12e1dd38eedf2178b398292bccd3895e6577bd6e580ab0277545de81e"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-021.png",
+      "sha256": "ae557ea0692ba53daa0ceb72bd2a9419292753ace0e85b738548d01acb1ff5db"
+    },
+    {
+      "name": "sequence-operations-center-chromium-landscape-touch-022.png",
+      "sha256": "6d239e6db6289f9b5475525630d052e09939ff1ee4e30dabc418ad0028e057b1"
+    }
+  ]
+}

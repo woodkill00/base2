@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-compact",
+    "test": "operations center exposes stale, reauthentication, and read-only recovery states",
+    "route": "/operations",
+    "state": "operations-center-read-only",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "7c7252104c64ac8904c81db00beb8243aceeca9da150859beb551f12bb53ed6c",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 0,
+        "end": 420.58895217909657,
+        "next": 315.4417141343224
+      },
+      {
+        "offset": 315,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 315,
+        "end": 735.5889521790966,
+        "next": 630.4417141343224
+      },
+      {
+        "offset": 630,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 630,
+        "end": 1050.5889521790966,
+        "next": 945.4417141343224
+      },
+      {
+        "offset": 945,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 945,
+        "end": 1365.5889521790966,
+        "next": 1260.4417141343224
+      },
+      {
+        "offset": 1260,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 1260,
+        "end": 1680.5889521790966,
+        "next": 1575.4417141343224
+      },
+      {
+        "offset": 1575,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 1575,
+        "end": 1995.5889521790966,
+        "next": 1890.4417141343224
+      },
+      {
+        "offset": 1890,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 1890,
+        "end": 2310.5889521790964,
+        "next": 2205.4417141343224
+      },
+      {
+        "offset": 2205,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 2205,
+        "end": 2625.5889521790964,
+        "next": 2520.4417141343224
+      },
+      {
+        "offset": 2520,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 2520,
+        "end": 2940.5889521790964,
+        "next": 2835.4417141343224
+      },
+      {
+        "offset": 2835,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 2835,
+        "end": 3255.5889521790964,
+        "next": 3150.4417141343224
+      },
+      {
+        "offset": 3150,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 3150,
+        "end": 3570.5889521790964,
+        "next": 3465.4417141343224
+      },
+      {
+        "offset": 3465,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 3465,
+        "end": 3885.5889521790964,
+        "next": 3586
+      },
+      {
+        "offset": 3586,
+        "max": 3586,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4006.5889521790964,
+        "start": 3586,
+        "end": 4006.5889521790964,
+        "next": 3586
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "bf4f3b94d13cf06a883335f4192e579336d87b6c",
+    "sourceTree": "b32f4df012f0b700032a34b23ba6e74b64c7c299",
+    "recordSha256": "88cee91f7f716a58fd8287e3bd6a33603b15a701bb2558b6120b067fd749aa00"
+  },
+  "images": [
+    {
+      "name": "sequence-operations-center-read-only-overview.png",
+      "sha256": "7f16574630d5257eb0739e2aef002e14b407ea06446bf87295404c7207d97386"
+    },
+    {
+      "name": "sequence-operations-center-read-only-000.png",
+      "sha256": "7f16574630d5257eb0739e2aef002e14b407ea06446bf87295404c7207d97386"
+    },
+    {
+      "name": "sequence-operations-center-read-only-001.png",
+      "sha256": "d85030d0cb58cbd94eca5c7f9e6fb0945b9e3f75967b34bdfd4d39c65c33849d"
+    },
+    {
+      "name": "sequence-operations-center-read-only-002.png",
+      "sha256": "3812f670c3cd08576d11a3f7170b732fa5363b0ea4e5a00d99722b0c0d8005cf"
+    },
+    {
+      "name": "sequence-operations-center-read-only-003.png",
+      "sha256": "0950c58111977bec00c2e0aef8f4f9874f58a13265b918d4000f57bc88b607ed"
+    },
+    {
+      "name": "sequence-operations-center-read-only-004.png",
+      "sha256": "775dea703883c43889efd3588123f621831a90eacebe99f415021cd13603c0e3"
+    },
+    {
+      "name": "sequence-operations-center-read-only-005.png",
+      "sha256": "6a5b47b5daa3b3371e09852e2005f873a4fc755381191cc623ddf1a37f77e622"
+    },
+    {
+      "name": "sequence-operations-center-read-only-006.png",
+      "sha256": "51728cf50334e6a71a2bcc1ba6171eb5ba49639801eb9723fdd08289816f614f"
+    },
+    {
+      "name": "sequence-operations-center-read-only-007.png",
+      "sha256": "49c39d5db74d4ab61e19212e3df3acc40d463e50cc7d6a0650c85b1aa55b9219"
+    },
+    {
+      "name": "sequence-operations-center-read-only-008.png",
+      "sha256": "64ec1e81ab589e1a0173a8cc6436029f93ec1311010f2479e9fce60a08a03d69"
+    },
+    {
+      "name": "sequence-operations-center-read-only-009.png",
+      "sha256": "b3821a8056bc46e55945270fe5a152089d75ed28249d40d3ac69bc69ba4759c6"
+    },
+    {
+      "name": "sequence-operations-center-read-only-010.png",
+      "sha256": "d3242ef04270b7b9fe226a7e9590dbdf89fe42ed3cfd6afc363e06422dfe5833"
+    },
+    {
+      "name": "sequence-operations-center-read-only-011.png",
+      "sha256": "94076da76b40c5c14a674beee8c7bc16953c1fe93ae5c288526d43dd46fbb27d"
+    },
+    {
+      "name": "sequence-operations-center-read-only-012.png",
+      "sha256": "aa0440052afec31131d578447275ee46b3ad7b7817198ec541908728a60aafea"
+    }
+  ]
+}

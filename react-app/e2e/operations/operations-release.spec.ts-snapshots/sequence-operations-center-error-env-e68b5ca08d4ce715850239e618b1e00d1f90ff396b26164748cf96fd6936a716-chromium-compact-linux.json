@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-compact",
+    "test": "operations center shows truthful empty and failure states",
+    "route": "/operations",
+    "state": "operations-center-error",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "7c7252104c64ac8904c81db00beb8243aceeca9da150859beb551f12bb53ed6c",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 1983,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 2403.5889521790964,
+        "start": 0,
+        "end": 420.58895217909657,
+        "next": 315.4417141343224
+      },
+      {
+        "offset": 315,
+        "max": 1983,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 2403.5889521790964,
+        "start": 315,
+        "end": 735.5889521790966,
+        "next": 630.4417141343224
+      },
+      {
+        "offset": 630,
+        "max": 1983,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 2403.5889521790964,
+        "start": 630,
+        "end": 1050.5889521790966,
+        "next": 945.4417141343224
+      },
+      {
+        "offset": 945,
+        "max": 1983,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 2403.5889521790964,
+        "start": 945,
+        "end": 1365.5889521790966,
+        "next": 1260.4417141343224
+      },
+      {
+        "offset": 1260,
+        "max": 1983,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 2403.5889521790964,
+        "start": 1260,
+        "end": 1680.5889521790966,
+        "next": 1575.4417141343224
+      },
+      {
+        "offset": 1575,
+        "max": 1983,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 2403.5889521790964,
+        "start": 1575,
+        "end": 1995.5889521790966,
+        "next": 1890.4417141343224
+      },
+      {
+        "offset": 1890,
+        "max": 1983,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 2403.5889521790964,
+        "start": 1890,
+        "end": 2310.5889521790964,
+        "next": 1983
+      },
+      {
+        "offset": 1983,
+        "max": 1983,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 2403.5889521790964,
+        "start": 1983,
+        "end": 2403.5889521790964,
+        "next": 1983
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "bf4f3b94d13cf06a883335f4192e579336d87b6c",
+    "sourceTree": "b32f4df012f0b700032a34b23ba6e74b64c7c299",
+    "recordSha256": "dd860293b5d732aaf47a79dc4a5d492327b2253388591f9c7c2336684945c22c"
+  },
+  "images": [
+    {
+      "name": "sequence-operations-center-error-overview.png",
+      "sha256": "574bbe5d6e5e89d219cbb036671d203bf866e948f5de181b2dbf8d80ddc93a4b"
+    },
+    {
+      "name": "sequence-operations-center-error-000.png",
+      "sha256": "574bbe5d6e5e89d219cbb036671d203bf866e948f5de181b2dbf8d80ddc93a4b"
+    },
+    {
+      "name": "sequence-operations-center-error-001.png",
+      "sha256": "c82cd5b9b56f3e4ce9dabd12e5c51a732ca923f9d615522856a785cc29a663af"
+    },
+    {
+      "name": "sequence-operations-center-error-002.png",
+      "sha256": "5bf2a307e43587fa2ac5597a8d9ee6b916d28f40727f88c1769a8501bce896ea"
+    },
+    {
+      "name": "sequence-operations-center-error-003.png",
+      "sha256": "8d6a3c9526fd1fad6f3d7100b9d608c691d5a4b46c36f5811e73c71b1b1dd9ca"
+    },
+    {
+      "name": "sequence-operations-center-error-004.png",
+      "sha256": "df3e618e04045eb7ec1ecec1d1b664a26921cf59b0965a5088de80ba5a513042"
+    },
+    {
+      "name": "sequence-operations-center-error-005.png",
+      "sha256": "070fcde4f072871394737278608304d8425960e41e85dd3477fbf66c043a3ff5"
+    },
+    {
+      "name": "sequence-operations-center-error-006.png",
+      "sha256": "4bfb9b0e50d63172b4992b40671d06eae7db323d6240da87bce7af9e8ad94f3c"
+    },
+    {
+      "name": "sequence-operations-center-error-007.png",
+      "sha256": "dfcc07239a63674ef473a3a8aec0c966c4a7eada54fe09da23213cc80463053b"
+    }
+  ]
+}
