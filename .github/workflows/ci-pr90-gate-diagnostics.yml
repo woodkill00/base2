@@ -1,0 +1,171 @@
+name: Scoped PR 90 release diagnostics
+on:
+  push:
+    branches: [124-shared-workspace-policy]
+    paths: ['.github/workflows/ci-pr90-gate-diagnostics.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: [1, 2]
+    env:
+      CI: '1'
+      HUSKY: '0'
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+      PYTHONHASHSEED: '0'
+      PYTHONMALLOC: malloc
+      BASE2_GATE_SHELL: bash
+    steps:
+      - name: Checkout exact failed product candidate
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: b907bd51793d7841efb062f2d528fa33789f4f51
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact source and record actual runner
+        run: |
+          test "$(git rev-parse HEAD)" = 'b907bd51793d7841efb062f2d528fa33789f4f51'
+          test "$(git rev-parse HEAD^{tree})" = 'c284abc6098aa12a4ce7bf8ed8b88a58c794f7a3'
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          install -m 700 -d "$RUNNER_TEMP/pr90-safe"
+          printf '%s\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" "$(uname -r)" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/pr90-safe/source.txt"
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+
+      - name: Set up repository-compatible Node
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+
+      - name: Install separate dependency environments
+        id: dependencies
+        run: |
+          # requirements-dev.txt combines incompatible pytest-cov pins. Keep the
+          # established service pins separate; supplements match existing pins.
+          python -m venv .venv-api
+          python -m venv .venv-django
+          python -m venv .venv
+          .venv-api/bin/python -m pip install -r requirements-dev-api.txt jsonschema==4.25.1
+          .venv-django/bin/python -m pip install -r requirements-dev-django.txt
+          .venv/bin/python -m pip install -r digital_ocean/requirements.txt cryptography==50.0.1 psycopg2-binary==2.9.12
+          .venv-api/bin/python -m pip check
+          .venv-django/bin/python -m pip check
+          .venv/bin/python -m pip check
+          # Bare python3 contracts import API modules; tokenized commands retain
+          # their own explicitly selected venv executables.
+          echo "$GITHUB_WORKSPACE/.venv-api/bin" >> "$GITHUB_PATH"
+          .venv/bin/python -c 'import azure.core.exceptions, cryptography, jsonschema, paramiko, psycopg2, pydo, pytest, coverage, yaml'
+          .venv-api/bin/python -c 'import celery, fastapi, httpx, jwt, passlib, PIL, pypdf, pydantic, pydantic_settings, psycopg2, redis, starlette, jsonschema, yaml'
+          .venv-django/bin/python -c 'import django, pytest, pytest_django, mypy, ruff'
+          test "$(node --version)" = v24.20.0
+          test "$(npm --version)" = 11.19.0
+          # Match the root lock install policy used by both security jobs.
+          npm ci --legacy-peer-deps
+          npm ci --prefix react-app --legacy-peer-deps
+          npm ci --prefix e2e
+
+      - name: Install each lockfile's browser revisions
+        id: browsers
+        run: |
+          npm --prefix react-app exec -- playwright install --with-deps chromium firefox webkit
+          npm --prefix e2e run install:browsers
+
+      - name: Install approved-reference fonts
+        id: fonts
+        run: |
+          sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+          dpkg-query -W fonts-ubuntu
+
+      - name: Reproduce only three failed release checks and project safe results
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, re, shutil, subprocess, time
+          root = pathlib.Path(os.environ['RUNNER_TEMP'])
+          dest = root/'pr90-safe'
+          checks = {
+              'feature-117-auth-journeys-browser': (['npm','--prefix','react-app','exec','--','playwright','test','--config=react-app/playwright.auth-journeys.config.mjs','--reporter=line,json'], 240),
+              'digitalocean-tests': (['.venv/bin/python','scripts/python/run_digitalocean_coverage.py'], 300),
+              'visual-harness': (['npm','--prefix','react-app','run','test:visual','--','--reporter=line,json'], 300),
+          }
+          def classify(s):
+              s=re.sub(r'\x1b\[[0-9;]*m','',s)
+              fields=[]
+              for k,rx in {
+                  'comparison':r'(\d+ pixels \(ratio [0-9.]+ of all image pixels\) are different)',
+                  'size':r'(Expected an image [0-9]+px by [0-9]+px, received [0-9]+px by [0-9]+px)',
+                  'expect':r'(expect\(.*?\)\.(?:toHaveScreenshot|toBeVisible|toContainText|toHaveText|toHaveURL|toBeEnabled|toBeHidden|toBeFocused|toHaveCount|toBeChecked|toEqual|toBe))',
+                  'reason':r'(TimeoutError|Test timeout of [0-9]+ms exceeded|net::ERR_[A-Z_]+|(?:EADDRINUSE|ECONNREFUSED)|Error: Process from config.webServer was not able to start|render input fingerprint budget)',
+                  'py': r'(digitalocean_coverage_(?:partition_failed:[0-9]+|failed):exit_-?[0-9]+|ModuleNotFoundError: No module named [\x27][a-zA-Z0-9_.]+[\x27])',
+              }.items():
+                  if k=='expect':
+                      matches=re.findall(r'\.(toHaveScreenshot|toBeVisible|toContainText|toHaveText|toHaveURL|toBeEnabled|toBeHidden|toBeFocused|toHaveCount|toBeChecked|toEqual|toBe)\(',s)
+                  else:
+                      matches=re.findall(rx,s)
+                  if matches: fields.append([k,sorted(set(matches))[:24]])
+              return fields
+          token = re.compile(r'^[a-zA-Z0-9_. /():%+&@,\x27-]{1,210}$')
+          def safe(value):
+              return value if isinstance(value,str) and token.fullmatch(value) else None
+          rows=[]
+          for name,(argv,limit) in checks.items():
+              report=root/(name+'.json')
+              log=root/(name+'.log')
+              started=time.time()
+              with open(log,'wb') as out:
+                  try:
+                      result=subprocess.run(argv,env={**os.environ,'PLAYWRIGHT_JSON_OUTPUT_FILE':str(report)},stdout=out,stderr=subprocess.STDOUT,timeout=limit)
+                      code=result.returncode; category='success' if not code else 'nonzero-exit'
+                  except subprocess.TimeoutExpired: code=124; category='command-timeout'
+                  except OSError: code=None; category='launch-failed'
+              msg=log.read_text(errors='replace')[-250000:]
+              row={'check':name,'exitCode':code,'category':category,'seconds':round(time.time()-started,2),'hints':classify(msg),'failedPytests':sorted(set(re.findall(r'FAILED (digital_ocean/tests/[a-zA-Z0-9_./]+\.py::[a-zA-Z0-9_:\[\]-]+)',msg)))[:80]}
+              if report.is_file() and report.stat().st_size < 15000000:
+                  p=json.loads(report.read_bytes())
+                  def specs(node):
+                      yield from node.get('specs',[])
+                      for x in node.get('suites',[]): yield from specs(x)
+                  row['stats']={k:p.get('stats',{}).get(k) for k in ('expected','unexpected','flaky','skipped')}
+                  row['failures']=[]
+                  for s in specs(p):
+                      for t in s.get('tests',[]):
+                          for r in t.get('results',[]):
+                              if r['status'] not in ('failed','timedOut','interrupted'): continue
+                              row['failures'].append({'file':safe(s.get('file')),'line':s.get('line'),'title':safe(s.get('title')),'project':safe(t.get('projectName')),'status':r['status'],'hints':[classify(err.get('message','')) for err in r.get('errors',[])]})
+              print(name,code,category)
+              rows.append(row)
+              (dest/'stages.json').write_text(json.dumps(rows,indent=2)+'\n')
+          # This suite uses only checked-in synthetic browser fixtures. Retain bounded
+          # named pixel mismatches, not traces, sessions, console, or other raw output.
+          snapshots=[]
+          for d in (pathlib.Path('react-app/test-results'),pathlib.Path('test-results')):
+              if not d.exists(): continue
+              for p in sorted(d.rglob('*.png')):
+                  if p.is_symlink() or len(snapshots)>=30 or not p.name.endswith(('-actual.png','-expected.png','-diff.png')) or p.stat().st_size>8000000: continue
+                  rel=p.relative_to(d)
+                  if not all(re.fullmatch(r'[A-Za-z0-9_.-]{1,220}',part) for part in rel.parts): continue
+                  (dest/'png').mkdir(exist_ok=True)
+                  filename=f'{len(snapshots):03d}-'+p.name
+                  shutil.copyfile(p,dest/'png'/filename)
+                  snapshots.append({'name':filename,'source':str(rel),'sha256':hashlib.sha256(p.read_bytes()).hexdigest()})
+          (dest/'pngs.json').write_text(json.dumps(snapshots,indent=2)+'\n')
+          raise SystemExit(1 if any(row['exitCode']!=0 for row in rows) else 0)
+          PY
+      - name: Retain only scoped safe diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: pr90-gate-diagnostics-${{ matrix.slot }}
+          path: ${{ runner.temp }}/pr90-safe/
+          if-no-files-found: error
+          retention-days: 7
