@@ -290,43 +290,73 @@ test('reader rejects parent symlinks', () => {
   );
 });
 
-test('verified review and ancestor bind expected bytes; matching frames have no invented diff', async () => {
-  const f = fixture();
-  const binding = sequenceBinding(f.input, f.context, 0.01);
-  const names = ['sequence-media-overview.png', 'sequence-media-000.png'];
-  const images = names.map((name) => ({ name, sha256: digest(f.raw) }));
-  const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-  const sourceTree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
-  const record = {
-    schemaVersion: 1,
-    decision: 'approved-sequence',
-    sourceCommit,
-    sourceTree,
-    bindingSha256: digest(canonical(binding)),
-    imagesSha256: digest(canonical(images)),
-    limitations: 'captured neutral state only; unrelated overlays and states excluded',
-  };
-  const reviewBytes = JSON.stringify(record);
-  const manifest = {
-    schemaVersion: 1,
-    binding,
-    images,
-    review: { sourceCommit, sourceTree, recordSha256: digest(reviewBytes) },
-  };
-  writeFileSync(join(f.refs, 'sequence-media.json'), JSON.stringify(manifest));
-  writeFileSync(join(f.refs, 'sequence-media.review.json'), reviewBytes);
-  names.forEach((name) => writeFileSync(join(f.refs, name), f.raw));
-  matcher.allow = true;
+test.each(['default set', 'explicit runtime variant'])(
+  'verified review and ancestor bind expected bytes: %s',
+  async (kind) => {
+    const f = fixture();
+    const binding = sequenceBinding(f.input, f.context, 0.01);
+    const names = ['sequence-media-overview.png', 'sequence-media-000.png'];
+    const images = names.map((name) => ({ name, sha256: digest(f.raw) }));
+    const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    const sourceTree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], {
+      encoding: 'utf8',
+    }).trim();
+    const record = {
+      schemaVersion: 1,
+      decision: 'approved-sequence',
+      sourceCommit,
+      sourceTree,
+      bindingSha256: digest(canonical(binding)),
+      imagesSha256: digest(canonical(images)),
+      limitations: 'captured neutral state only; unrelated overlays and states excluded',
+    };
+    const reviewBytes = JSON.stringify(record);
+    const manifest = {
+      schemaVersion: 1,
+      binding,
+      images,
+      review: { sourceCommit, sourceTree, recordSha256: digest(reviewBytes) },
+    };
+    const stem =
+      kind === 'default set' ? 'sequence-media' : `sequence-media-env-${f.context.environmentHash}`;
+    if (kind !== 'default set') writeFileSync(join(f.refs, 'sequence-media.json'), '{}');
+    writeFileSync(join(f.refs, `${stem}.json`), JSON.stringify(manifest));
+    writeFileSync(join(f.refs, `${stem}.review.json`), reviewBytes);
+    names.forEach((name) => writeFileSync(join(f.refs, name), f.raw));
+    matcher.allow = true;
+    await compareSequence(f.info as never, f.input, f.context, 0.01);
+    expect(matcher.calls).toBe(2);
+    expect(errors).toHaveLength(0);
+    const result = JSON.parse(readFileSync(join(f.out, 'sequence-media.json'), 'utf8'));
+    expect(
+      result.results.every(
+        (r: { status: string; diff: unknown }) => r.status === 'matched' && r.diff === null
+      )
+    ).toBe(true);
+    names.forEach((name) => expect(readFileSync(join(f.refs, name))).toEqual(f.raw));
+    expect(result.referenceManifest).toMatch(new RegExp(`${stem}\\.json$`));
+  }
+);
+
+test('an explicit runtime manifest cannot fall through to another environment or approval', async () => {
+  const f = fixture(),
+    stem = `sequence-media-env-${f.context.environmentHash}`;
+  writeFileSync(join(f.refs, 'sequence-media.json'), '{}');
+  writeFileSync(
+    join(f.refs, `${stem}.json`),
+    JSON.stringify({
+      schemaVersion: 1,
+      binding: { ...sequenceBinding(f.input, f.context, 0.01), environmentHash: 'f'.repeat(64) },
+      images: [],
+      review: {},
+    })
+  );
   await compareSequence(f.info as never, f.input, f.context, 0.01);
-  expect(matcher.calls).toBe(2);
-  expect(errors).toHaveLength(0);
+  expect(errors).toHaveLength(2);
+  expect(matcher.calls).toBe(0);
   const result = JSON.parse(readFileSync(join(f.out, 'sequence-media.json'), 'utf8'));
-  expect(
-    result.results.every(
-      (r: { status: string; diff: unknown }) => r.status === 'matched' && r.diff === null
-    )
-  ).toBe(true);
-  names.forEach((name) => expect(readFileSync(join(f.refs, name))).toEqual(f.raw));
+  expect(result.manifestError).toBe('invalid-reference-set');
+  expect(result.referenceManifest).toContain(stem);
 });
 
 test('arbitrary approval-shaped hashes cannot invoke pixel matcher', async () => {

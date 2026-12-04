@@ -5,7 +5,7 @@ const STEP = 0.05;
 const DRAG_THRESHOLD = 8;
 const clamp = (value) => Math.max(0, Math.min(1, value));
 
-export function useEdgeTabPlacement(side) {
+export function useEdgeTabPlacement(side, onTouchTap) {
   const key = `base2-edge-tab-position-v1-${side}`;
   const [position, setPosition] = useState(() => {
     try {
@@ -44,6 +44,7 @@ export function useEdgeTabPlacement(side) {
       center: (button.top + button.height / 2 - viewport.top) / viewport.height,
       prior: position,
       moved: false,
+      exceededTapSlop: false,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   }
@@ -55,9 +56,11 @@ export function useEdgeTabPlacement(side) {
   function onPointerMove(event) {
     const drag = active.current;
     if (!drag || drag.id !== event.pointerId) return;
+    const vertical = Math.abs(event.clientY - drag.y);
+    const horizontal = Math.abs(event.clientX - drag.x);
+    if (Math.max(vertical, horizontal) >= DRAG_THRESHOLD) drag.exceededTapSlop = true;
     if (!drag.moved) {
-      const vertical = Math.abs(event.clientY - drag.y);
-      if (vertical < DRAG_THRESHOLD || vertical < Math.abs(event.clientX - drag.x)) return;
+      if (vertical < DRAG_THRESHOLD || vertical < horizontal) return;
       drag.moved = true;
     }
     setPosition(pointerPosition(event, drag));
@@ -67,9 +70,29 @@ export function useEdgeTabPlacement(side) {
     const drag = active.current;
     if (!drag || drag.id !== event.pointerId) return;
     active.current = null;
-    if (!drag.moved) return;
+    if (drag.moved) {
+      suppressPointerClick.current = true;
+      save(pointerPosition(event, drag));
+      return;
+    }
+    if (event.pointerType !== 'touch') return;
+    // Chromium can omit the synthesized click on the first touch after a resize.
+    // Activate a stationary touch release inside the button, at most once.
     suppressPointerClick.current = true;
-    save(pointerPosition(event, drag));
+    if (
+      drag.exceededTapSlop ||
+      Math.max(Math.abs(event.clientX - drag.x), Math.abs(event.clientY - drag.y)) >= DRAG_THRESHOLD
+    )
+      return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (
+      event.clientX < rect.left ||
+      event.clientX >= rect.right ||
+      event.clientY < rect.top ||
+      event.clientY >= rect.bottom
+    )
+      return;
+    onTouchTap();
   }
 
   function cancel(event) {
@@ -100,7 +123,8 @@ export function useEdgeTabPlacement(side) {
         }
       },
       onKeyDown(event) {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || active.current) return;
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || active.current)
+          return;
         let step;
         if (event.key === 'Home') step = 0;
         else if (event.key === 'ArrowUp') step = -1;

@@ -279,7 +279,14 @@ export async function compareSequence(
   const frames = [input.segments[0], ...input.segments]; // Overview is the exact first neutral viewport.
   const labels = ['overview', ...input.segments.map((_, i) => String(i).padStart(3, '0'))];
   const names = labels.map((label) => `sequence-${input.state}-${label}.png`);
-  const manifestPath = info.snapshotPath(`sequence-${input.state}.json`);
+  const defaultManifest = info.snapshotPath(`sequence-${input.state}.json`);
+  // An additional runner identity may use the same reviewed image bytes, but
+  // only with its own exact binding and independent review record. Never
+  // normalize, drop, or silently substitute runtime fields.
+  const exactManifest = info.snapshotPath(
+    `sequence-${input.state}-env-${binding.environmentHash}.json`
+  );
+  const manifestPath = referencePresent(exactManifest) ? exactManifest : defaultManifest;
   let manifest: any = null,
     manifestError: string | null = null,
     manifestSha: string | null = null;
@@ -293,6 +300,22 @@ export async function compareSequence(
     manifestError = referencePresent(manifestPath)
       ? 'invalid-reference-set'
       : 'missing-reference-set';
+    const saved = manifest?.binding?.environmentHash;
+    if (
+      typeof saved === 'string' &&
+      /^[a-f0-9]{64}$/.test(saved) &&
+      saved !== binding.environmentHash
+    ) {
+      console.log(
+        'sequence-reference-environment-mismatch',
+        JSON.stringify({
+          schemaVersion: 1,
+          state: input.state,
+          expectedEnvironment: saved,
+          actualEnvironment: binding.environmentHash,
+        })
+      );
+    }
   }
   const results: any[] = [];
   let bytes = input.segments.reduce((total, frame) => total + frame.bytes, 0);
