@@ -99,17 +99,7 @@ jobs:
               if result.returncode and cid not in ('docker-exec-postgres-ready', 'docker-exec-redis-ready'):
                   error = result.stderr if isinstance(result.stderr, bytes) else (result.stderr or '').encode()
                   for path, line, func in re.findall(rb'File "([^"\r\n]+)", line ([0-9]+), in ([A-Za-z0-9_<>]+)', error)[-14:]:
-                      known = re.search(rb'(?:/workspace/|/site-packages/)((?:api|django|psycopg2|pydantic|pydantic_core|scripts|jose)/[A-Za-z0-9_./-]+\.py)                  raise subprocess.CalledProcessError(result.returncode, [cid])
-              return subprocess.CompletedProcess([cid], result.returncode, result.stdout if restore_out else None, result.stderr if restore_err else None)
-          # Replace only the subprocess call surface, never change a checked argv or exit.
-          target.subprocess.run = traced
-          try:
-              target.main()
-          except (RuntimeError, subprocess.CalledProcessError):
-              print('targeted-postgres=failed; inspect the last failed non-cleanup stage')
-              raise SystemExit(1) from None
-          PY
-, path)
+                      known = re.search(rb'(?:/workspace/|/site-packages/)((?:api|django|psycopg2|pydantic|pydantic_core|scripts|jose)/[A-Za-z0-9_./-]+\.py)$', path)
                       if known:
                           print('trace-frame', known.group(1).decode(), line.decode(), func.decode())
                   for mark in (b'debug_malloc', b'_PyMem_DebugRawFree', b'PyObject_Malloc', b'Fatal Python error', b'AssertionError', b'api_migration_ledger_incomplete'):
