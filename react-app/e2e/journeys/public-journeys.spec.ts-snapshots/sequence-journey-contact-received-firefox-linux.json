@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "firefox",
+    "test": "contact missing service fails visibly and retry sends exactly once",
+    "route": "/contact",
+    "state": "journey-contact-received",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "889b683f96e1bed91b5b3c30dbe50b911cd855a6bcd0559a8371c8b4f33775ad",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "cf2cfea94b45167d46e03a80a750538115ddfa3044b8849d11c470750c520ae5",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.001,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 772,
+        "height": 796,
+        "inset": 56.29293280183193,
+        "scale": 1.0001255974697707,
+        "viewport": [
+          390,
+          900,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          796.0999755859375
+        ],
+        "extent": 1511.707067198168,
+        "start": 0,
+        "end": 739.707067198168,
+        "next": 554.780300398626
+      },
+      {
+        "offset": 555,
+        "max": 772,
+        "height": 796,
+        "inset": 56.29293280183193,
+        "scale": 1.0001255974697707,
+        "viewport": [
+          390,
+          900,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          796.0999755859375
+        ],
+        "extent": 1511.707067198168,
+        "start": 555,
+        "end": 1294.707067198168,
+        "next": 772
+      },
+      {
+        "offset": 772,
+        "max": 772,
+        "height": 796,
+        "inset": 56.29293280183193,
+        "scale": 1.0001255974697707,
+        "viewport": [
+          390,
+          900,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          796.0999755859375
+        ],
+        "extent": 1511.707067198168,
+        "start": 772,
+        "end": 1511.707067198168,
+        "next": 772
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "2b4b11e082d6a7490c8ea350a24a534287ac1815",
+    "sourceTree": "0ff5a30009a80e82993bc7e890ab31da91975a3a",
+    "recordSha256": "32f6d5b119a35020eea94268ce5de4d07a08f9fd3b3cb14f2c73fca3880d552b"
+  },
+  "images": [
+    {
+      "name": "sequence-journey-contact-received-overview.png",
+      "sha256": "c8c9be3381b4b23caaae1d13e34659e86ecc48d9c6e38989b75802646753a812"
+    },
+    {
+      "name": "sequence-journey-contact-received-000.png",
+      "sha256": "c8c9be3381b4b23caaae1d13e34659e86ecc48d9c6e38989b75802646753a812"
+    },
+    {
+      "name": "sequence-journey-contact-received-001.png",
+      "sha256": "487529310d57772f075b621d1079d349274759b129c2e36e81105cf4642ec3f8"
+    },
+    {
+      "name": "sequence-journey-contact-received-002.png",
+      "sha256": "4cc8682d359114cb1f6ae425254772cb70190d9c0eb8e1dc3c079f8a377e0a51"
+    }
+  ]
+}
