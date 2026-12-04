@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "status": "accepted",
   "sources": {
-    "react-app/package-lock.json": "46971fed97257d4af8042bfd68d7b1e32d57835ad8305bdf343fc331c11079c7",
+    "react-app/package-lock.json": "9a5d0851098b76b9e4cb61aa3179a8c602f6173055fa8a31479e14a32d57b720",
     "react-app/postcss.config.js": "b55bcf7b3c18139e4c6d35eaa3501057b55f4ef3d56ce621b7709fb4efb1287e",
     "react-app/tailwind.config.js": "06e98c91c73a4ac9c8fcfac5c085837f6a88e4095dfa2b1861e206dc9e2daab8",
     "react-app/src/pages/OperationsCenter.jsx": "8a2bdc231dc6cb0509962f0ba89e8540bf4a54b142aaf107a3dcf1af02642f82",
