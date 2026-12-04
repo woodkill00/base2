@@ -194,33 +194,55 @@ test('navigation and footer retain approved responsive visual states', async ({ 
   await rightToggle.click();
   await expect(rightToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(rightMenu.getByText('Tab position', { exact: true })).toBeVisible();
-  let previousTranslate: string | undefined;
   if (compact) {
-    previousTranslate = await rightMenu.evaluate(async (menu) => {
-      await document.fonts.ready;
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      );
-      const rect = menu.getBoundingClientRect();
-      const original = menu.style.translate;
-      // Snap only the capture origin, by less than one CSS pixel. The native
-      // control, panel dimensions, contents, and pixel comparison stay intact.
-      menu.style.translate = `${Math.floor(rect.x) - rect.x}px ${Math.round(rect.y) - rect.y}px`;
-      return original;
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error('Viewport required for compact utility capture');
+    const rect = await rightMenu.boundingBox();
+    if (!rect) throw new Error('Visible utility menu required for compact capture');
+    const clip = {
+      x: viewport.width - 200,
+      y: Math.round(rect.y + rect.height / 2 - 240),
+      width: 200,
+      height: 480,
+    };
+    expect(rect.x).toBeGreaterThanOrEqual(clip.x);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(rect.y).toBeGreaterThanOrEqual(clip.y);
+    expect(rect.y + rect.height).toBeLessThanOrEqual(clip.y + clip.height);
+    const isolation = await page.addStyleTag({
+      content: `html { background: #131313 !important; }
+        body { visibility: hidden !important; }
+        [data-testid="base2-right-utility-menu"] { visibility: visible !important; }`,
     });
-  }
-  try {
-    await expect.soft(rightMenu).toHaveScreenshot('base2-right-utility-menu.png', {
+    try {
+      await rightMenu.evaluate(async (menu) => {
+        await document.fonts.ready;
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        );
+        const view = menu.getBoundingClientRect();
+        // Snap only the vertical raster origin. The fixed-width viewport clip
+        // keeps the entire native panel and trigger, without fractional bounds.
+        menu.style.translate = `0px ${Math.round(view.y) - view.y}px`;
+      });
+      const screenshot = () =>
+        page.screenshot({ clip, animations: 'disabled', scale: 'css', caret: 'hide' });
+      const captured = await screenshot();
+      expect((await screenshot()).equals(captured)).toBe(true);
+      expect.soft(captured).toMatchSnapshot('base2-right-utility-menu.png', {
+        maxDiffPixels: 20,
+        threshold: 0.2,
+      });
+    } finally {
+      await isolation.evaluate((node) => node.remove());
+      await rightMenu.evaluate((menu) => menu.style.removeProperty('translate'));
+    }
+  } else {
+    await expect(rightMenu).toHaveScreenshot('base2-right-utility-menu.png', {
       animations: 'disabled',
       scale: 'css',
       maxDiffPixels: 20,
     });
-  } finally {
-    if (previousTranslate !== undefined) {
-      await rightMenu.evaluate((menu, value) => {
-        menu.style.translate = value;
-      }, previousTranslate);
-    }
   }
   await rightToggle.click();
   await expect(rightToggle).toHaveAttribute('aria-expanded', 'false');
@@ -235,14 +257,9 @@ test('navigation and footer retain approved responsive visual states', async ({ 
   expect(footerBounds).not.toBeNull();
   expect(footerBounds!.x).toBeGreaterThanOrEqual(0);
   expect(footerBounds!.x + footerBounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
-  // The fixed side rails are tested separately and can overlap a tall compact
-  // footer at different viewport offsets. Retain the footer's own controls.
   await expect(footer).toHaveScreenshot('base2-footer.png', {
     animations: 'disabled',
     scale: 'css',
-    ...(compact && {
-      style: '.home-left-menu-toggle, .home-right-utility-menu { visibility: hidden !important; }',
-    }),
   });
 });
 
