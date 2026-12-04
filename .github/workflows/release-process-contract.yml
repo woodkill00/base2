@@ -1,0 +1,41 @@
+name: Release process contract
+on:
+  pull_request:
+    paths:
+      - 'AGENTS.md'
+      - 'docs/release-process-standard.md'
+      - 'scripts/python/release_process_evidence.py'
+      - 'scripts/tests/test_release_process_evidence.py'
+      - '.github/workflows/release-process-contract.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'AGENTS.md'
+      - 'docs/release-process-standard.md'
+      - 'scripts/python/release_process_evidence.py'
+      - 'scripts/tests/test_release_process_evidence.py'
+      - '.github/workflows/release-process-contract.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Verify process contracts and exercise failure receipts
+        run: |
+          python3 -m unittest scripts.tests.test_release_process_evidence
+          python3 -m scripts.python.release_process_evidence \
+            --source "$(git rev-parse HEAD)" --tree "$(git rev-parse HEAD^{tree})" \
+            --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --out "$RUNNER_TEMP/process-contract"
+      - name: Retain safe process evidence for this exact attempt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: release-process-contract-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/process-contract/release-process-canary.json
+          if-no-files-found: error
+          retention-days: 14
