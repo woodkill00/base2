@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "30387860b95cf333686458adb45fd4cca3be2451",
+  "sourceTree": "f90b05bd1d2be81a911b708a0828d85dad20194b",
+  "runId": "47441959851",
+  "runAttempt": 1,
+  "reviewedOn": "2026-12-04",
+  "scope": "Only hosted runtime contexts observed on the exact patched dependency graph; no approved PNG replacement, applicability change, or visual threshold change.",
+  "toolchain": "Playwright 1.58.2 PNG comparator, original threshold, zero counted pixel differences allowed; repo lock integrity verified.",
+  "receipts": 5,
+  "distinctManifests": 5,
+  "frameAppearances": 14,
+  "exactBytes": 5,
+  "zeroCountedDifferences": 9,
+  "artifacts": [
+    {
+      "lane": "media-hc",
+      "id": "15898314203",
+      "sha": "e862df58ff97107f607b00e217986919c9323079f97af57749281871163d2473",
+      "receipts": 5,
+      "stats": {
+        "expected": 1,
+        "unexpected": 2,
+        "skipped": 0,
+        "flaky": 0
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "lane": "media-hc",
+      "artifactId": "15898314203",
+      "receipt": "media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-deleted.json",
+      "reference": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-high-contrast-linux.json",
+      "priorReferenceSha256": "01d2b35ff973aa04e32535ef855e6ded81d5ee07598d658dabd5dfc1980c5ca1",
+      "environment": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "ffd757cc5396ca51b45e5c1fe51dc4c4010bc499d11d76c8b61d0c1bc918c391",
+          "approved": "005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "000",
+          "observed": "ffd757cc5396ca51b45e5c1fe51dc4c4010bc499d11d76c8b61d0c1bc918c391",
+          "approved": "005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "001",
+          "observed": "b4c8067697d5c801e865ccae2906e6b049a502ab09ba366372db9a3a43881589",
+          "approved": "690e8fd0fdf868457a0c634b98879c6aafbe9f0076b49e1d31c5d9d6d90cd8e7",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        }
+      ]
+    },
+    {
+      "lane": "media-hc",
+      "artifactId": "15898314203",
+      "receipt": "media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-pending.json",
+      "reference": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-high-contrast-linux.json",
+      "priorReferenceSha256": "fdc27334fd99a97f29df098f3bd7e790f6fa582045cb5c943fdf442fe787d622",
+      "environment": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf",
+          "approved": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf",
+          "approved": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "0f0dcc0467d816a6293fbbd1e88ac7162d24fdeda28d7a8570180cd4497ba6f0",
+          "approved": "a96408ed24b6cb5d088e548b7c9bb297655c6cb26fdc8835c61fdc2ee619b026",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        }
+      ]
+    },
+    {
+      "lane": "media-hc",
+      "artifactId": "15898314203",
+      "receipt": "media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-ready.json",
+      "reference": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-high-contrast-linux.json",
+      "priorReferenceSha256": "0471fedc7318ecdf23f0a2123105f215462f02cd980b9aa5606580b679b29cc3",
+      "environment": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "ef1f2e7f4105192bf3832f5b8a99aad76cffba3b22a0e31478e285ebc001f141",
+          "approved": "ef1f2e7f4105192bf3832f5b8a99aad76cffba3b22a0e31478e285ebc001f141",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "ef1f2e7f4105192bf3832f5b8a99aad76cffba3b22a0e31478e285ebc001f141",
+          "approved": "ef1f2e7f4105192bf3832f5b8a99aad76cffba3b22a0e31478e285ebc001f141",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "34347e700ba597a84e62fa5a90486b0f3645712fdda2b8a1f60e1763957fa790",
+          "approved": "34347e700ba597a84e62fa5a90486b0f3645712fdda2b8a1f60e1763957fa790",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "media-hc",
+      "artifactId": "15898314203",
+      "receipt": "media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-restored.json",
+      "reference": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-high-contrast-linux.json",
+      "priorReferenceSha256": "0d14b8039494fc6562f1a684a811f1329abfb7914f1bb64bc76d3c65527c0bce",
+      "environment": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "01fb2554cae4e398d11407409e1cd78d722066bf6ba99529da74dc452928fe74",
+          "approved": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "000",
+          "observed": "01fb2554cae4e398d11407409e1cd78d722066bf6ba99529da74dc452928fe74",
+          "approved": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "001",
+          "observed": "e1bbe10d14679812c5df001b8bb28e062a2c14f4b36d2bd86f401fb15cd19646",
+          "approved": "ae0ada0d66a56ba86f364a69b01f4dedcf05bccecf6627136ee962610e981549",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        }
+      ]
+    },
+    {
+      "lane": "media-hc",
+      "artifactId": "15898314203",
+      "receipt": "media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-high-contrast/sequence-media-picker.json",
+      "reference": "e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-high-contrast-linux.json",
+      "priorReferenceSha256": "99741f7c4315c8923d18b78c5e276f39759fc191ec70fc975585b7639cb63bd3",
+      "environment": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "f054d53963396e8f5fab706ce83f982d70e7e60cb2875c3c5a4aa94b3a9d3e38",
+          "approved": "fcfea6aa08005ee9d91220b9d4b4f9247bfd288e03cda95ffb65661d4d034b60",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "000",
+          "observed": "f054d53963396e8f5fab706ce83f982d70e7e60cb2875c3c5a4aa94b3a9d3e38",
+          "approved": "fcfea6aa08005ee9d91220b9d4b4f9247bfd288e03cda95ffb65661d4d034b60",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        }
+      ]
+    }
+  ]
+}
