@@ -1,0 +1,61 @@
+name: Base2 critical frontend coverage detail
+on:
+  push:
+    branches: [diagnostics/pr90-gate-47344992755]
+    paths: [.github/workflows/pr90-critical-frontend-coverage.yml]
+permissions:
+  contents: read
+jobs:
+  frontend-critical:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CI: '1'
+      HUSKY: '0'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: df51a4d9bb41765a90f40f2d972fdb303d5f73fc
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - run: npm ci --prefix react-app --legacy-peer-deps
+      - name: Run actual test coverage
+        run: |
+          log="$(mktemp)"; rc=0
+          npm --prefix react-app run test:ci >"$log" 2>&1 || rc=$?
+          rm -f "$log"
+          echo "frontend_test_exit=$rc"
+          exit "$rc"
+      - name: Project only source coordinates for uncovered statements and branches
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path, PurePosixPath
+          root = Path.cwd()
+          data = json.loads((root/'react-app/coverage/coverage-final.json').read_text())
+          for filename, item in sorted(data.items()):
+              p = Path(filename)
+              if p.is_absolute():
+                  if not p.is_relative_to(root):
+                      continue
+                  p = p.relative_to(root)
+              key = p.as_posix()
+              if not key.startswith('react-app/src/') or not any(x in key for x in ('/components/glass/', '/services/glass/', '/services/theme/')):
+                  continue
+              if not all(c.isalnum() or c in ('/', '.', '-','_') for c in key):
+                  continue
+              s = sorted(set((item['statementMap'][i]['start']['line'], item['statementMap'][i]['start']['column']) for i, n in item['s'].items() if not n))
+              b = []
+              for i, counts in item['b'].items():
+                  locs = item['branchMap'][i]['locations']
+                  for j, n in enumerate(counts):
+                      if not n:
+                          v = locs[j].get('start', {})
+                          if 'line' in v and 'column' in v:
+                              b.append((v['line'], v['column']))
+              if s or b:
+                  print('frontend-gap', key, 'statements=', s, 'branches=', sorted(set(b)))
+          PY
