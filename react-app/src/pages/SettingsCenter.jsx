@@ -1463,7 +1463,7 @@ const SettingsContent = () => {
     resourceAvailability.notifications === false ? (
       <GlassCard>
         <div className="space-y-4 p-6">
-          <p className="text-sm text-amber-100" role="alert">
+          <p className="text-sm text-amber-900 dark:text-amber-100" role="alert">
             {detail.notificationsUnavailable}
           </p>
           <GlassButton disabled={saving} onClick={reloadNotifications}>
@@ -1591,7 +1591,7 @@ const SettingsContent = () => {
       <GlassCard>
         <form onSubmit={requestDeactivation} className="space-y-4 border border-amber-400/20 p-6">
           <div>
-            <h2 className="font-semibold text-amber-100">{detail.deactivate}</h2>
+            <h2 className="font-semibold text-amber-900 dark:text-amber-100">{detail.deactivate}</h2>
             <p className="mt-2 text-sm opacity-75">{detail.deactivateHelp}</p>
           </div>
           <Field label={detail.deactivateConfirmation} htmlFor="deactivate-confirmation">
@@ -1610,7 +1610,7 @@ const SettingsContent = () => {
       <GlassCard>
         <form onSubmit={requestDeletion} className="space-y-4 border border-red-400/20 p-6">
           <div>
-            <h2 className="font-semibold text-red-200">{detail.deleteData}</h2>
+            <h2 className="font-semibold text-red-900 dark:text-red-200">{detail.deleteData}</h2>
             <p className="mt-2 text-sm opacity-75">{detail.deleteHelp}</p>
           </div>
           <Field label={detail.confirmation} htmlFor="delete-confirmation">
@@ -1632,7 +1632,7 @@ const SettingsContent = () => {
       </GlassCard>
       {resourceAvailability.privacy === false ? (
         <GlassCard>
-          <p className="p-6 text-sm text-amber-100" role="alert">
+          <p className="p-6 text-sm text-amber-900 dark:text-amber-100" role="alert">
             {detail.privacyHistoryUnavailable}
           </p>
         </GlassCard>
@@ -1679,7 +1679,7 @@ const SettingsContent = () => {
             organization administration for scoped audit history.
           </p>
           {resourceAvailability.security === false ? (
-            <p className="mt-2 text-sm text-amber-100" role="alert">
+            <p className="mt-2 text-sm text-amber-900 dark:text-amber-100" role="alert">
               {detail.securityEventsUnavailable}
             </p>
           ) : securityEvents.length ? (

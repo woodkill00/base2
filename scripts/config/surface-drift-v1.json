@@ -32,7 +32,7 @@
       "shared/config/operations-probes-v1.json": "85b92aacfff06818581b7460aa1471843e969a5fd32da369a5f0e05b2bc5ff36",
       "shared/config/optional-search-v1.json": "06adbb1bfe9cf53e06ee915ea6be40161a12bc9241cf91e95b4f325f0bc0edd8",
       "shared/config/production-assurance-v1.json": "f30d479da1085e6035a56e408c789c9cc3bba9145d314c52c6422463ab12d3e9",
-      "shared/config/production-readiness-v1.json": "b87278a7cc9e59d42bda9c2edcb744b7c80820137a06e6ce6c307b29a64e008f",
+      "shared/config/production-readiness-v1.json": "7948e5b37e5d986545b3cb80963ccfb0055e6b95c8a74089c212eee831691fe4",
       "shared/config/production-workflows-v1.json": "8ca4178b783c73f3be8019844fd4af8646619e5041f98811d39a6818d41a25b2",
       "shared/config/tenant-security.json": "ff35fd89e50fc66a0dd504bf631a297b52c8f9f888d030201ac3cff6896d117e"
     },
@@ -106,7 +106,7 @@
       "api/main.py": "cda0bc4e11029cbb6e88edcd89bc1020efdfdc350ee2152c76f3f026df2d847c",
       "api/routes/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "api/routes/auth.py": "2660fdd89848db5b902e50344515e16453392acbebec5e7d6b1c811f892c7efb",
-      "api/routes/content_workspace.py": "9639a0f53bc73c7105a840bdb899cc0e3319db9ff5bde2da1fe1dbec8f1b86ed",
+      "api/routes/content_workspace.py": "a2a6ba1ea2fba7a348a841385eab8df2099c2d1269d7d0540363dc9eed126591",
       "api/routes/engagement.py": "f26e86d78daab93ef74a8d547b2b4ec1a3035ebf2f13e9a886a2accd772f016e",
       "api/routes/identity.py": "55207b0e831cc42bd28795f3ed65b00fd2a764a00bdc707b5d4a6802b6ec8f43",
       "api/routes/media_library.py": "732e73377e3068c8b52b2df3beee352e1eab17ac0b66ad54bbd6cdd51fad6065",

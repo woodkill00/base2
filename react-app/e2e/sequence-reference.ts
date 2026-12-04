@@ -9,6 +9,13 @@ import { PNG } from 'pngjs';
 import { parseDocument } from 'yaml';
 import { GEOMETRY_VERSION, scheduleRow, type Geometry } from './sequence-geometry';
 
+// The complete gate can launch Playwright from the repository root.
+// Sequence labels and render inputs are always relative to react-app.
+const SEQUENCE_PROJECT_ROOT = resolve(
+  execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8', timeout: 10_000 }).trim(),
+  'react-app'
+);
+
 export const SEQUENCE_LIMITS = Object.freeze({
   segments: 64,
   pngBytes: 28 * 1024 * 1024,
@@ -199,11 +206,13 @@ export function verifyReview(manifest: any, manifestPath: string) {
   )
     throw new Error('review record binding');
   const tree = execFileSync('git', ['rev-parse', `${record.sourceCommit}^{tree}`], {
+    cwd: SEQUENCE_PROJECT_ROOT,
     encoding: 'utf8',
     timeout: 10_000,
   }).trim();
   if (tree !== record.sourceTree) throw new Error('review source tree');
   execFileSync('git', ['merge-base', '--is-ancestor', record.sourceCommit, 'HEAD'], {
+    cwd: SEQUENCE_PROJECT_ROOT,
     timeout: 10_000,
   });
 }
@@ -406,7 +415,7 @@ export async function compareSequence(
     attempt: input.attempt,
     binding,
     manifestError,
-    referenceManifest: relative(process.cwd(), manifestPath).split('\\').join('/'),
+    referenceManifest: relative(SEQUENCE_PROJECT_ROOT, manifestPath).split('\\').join('/'),
     referenceManifestSha256: manifestSha,
     overlayScope:
       'neutral-focus; known Skip overlay checked; independent unobscured review required',
@@ -440,7 +449,7 @@ export function sequenceDependencies() {
         '../e2e/support',
         '../scripts',
       ],
-      { encoding: 'utf8', timeout: 10_000, maxBuffer: 2 * 1024 * 1024 }
+      { cwd: SEQUENCE_PROJECT_ROOT, encoding: 'utf8', timeout: 10_000, maxBuffer: 2 * 1024 * 1024 }
     )
       .split('\0')
       .filter((p) => p && !p.includes('-snapshots/'))
@@ -451,7 +460,7 @@ export function sequenceDependencies() {
     dependencyHash = digest(
       files
         .map((p) => {
-          const raw = safeRead(p, 32 * 1024 * 1024);
+          const raw = safeRead(resolve(SEQUENCE_PROJECT_ROOT, p), 32 * 1024 * 1024);
           bytes += raw.length;
           if (bytes > 256 * 1024 * 1024 || Date.now() - started > 10_000)
             throw new Error('render input fingerprint budget');
