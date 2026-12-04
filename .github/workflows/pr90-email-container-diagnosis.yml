@@ -1,4 +1,4 @@
-name: Base2 exact email container diagnosis
+name: Base2 exact email container user-site proof
 on:
   push:
     branches: [diagnostics/pr90-gate-47344992755]
@@ -36,7 +36,7 @@ jobs:
             fi
             exit "$code"
           fi
-      - name: Run unchanged isolated synthetic email contract with bounded failure attribution
+      - name: Prove the explicit Python dependency location under the same non-root restrictions
         run: |
           python3 - <<'PY'
           import json, re, runpy, subprocess, sys, time, traceback
@@ -62,6 +62,10 @@ jobs:
                   return real(argv, *a, **kw)
               op = 'isolated-probe' if argv[1]=='run' else 'cleanup'
               phase = argv[-1] if op == 'isolated-probe' and argv[-1] in stages else None
+              if op == 'isolated-probe':
+                  assert argv[argv.index('--network') + 1] == 'none' and '--read-only' in argv
+                  assert int(argv[argv.index('--user') + 1].split(':')[0]) > 0
+                  argv = argv[:2] + ['--env', 'PYTHONUSERBASE=/home/appuser/.local'] + argv[2:]
               started = time.monotonic()
               try:
                   response = real(argv, *a, **kw)
