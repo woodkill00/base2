@@ -1,0 +1,106 @@
+name: Base2 exact email container diagnosis
+on:
+  push:
+    branches: [diagnostics/pr90-gate-47344992755]
+    paths: ['.github/workflows/pr90-email-container-diagnosis.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - name: Check out exact failed gate source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: b0bb22c58066fc43db88cab42d082d54f95d712d
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Bind source and rebuild the gate API image from the observed pinned base
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "b0bb22c58066fc43db88cab42d082d54f95d712d"
+          test "$(git rev-parse HEAD^{tree})" = "38d66ed2062f5b5864b5f541ed38883059f9e143"
+          test -z "$(git status --porcelain)"
+          o="$RUNNER_TEMP/api-build-private.log"
+          if docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 --tag base2-local-api:latest api >"$o" 2>&1; then
+            docker image inspect --format '{{.Id}}' base2-local-api:latest
+          else
+            code=$?
+            if grep -qiE '429 Too Many Requests|toomanyrequests|quota exceeded' "$o"; then
+              echo "exact email API image build: registry-quota exit=$code"
+            else
+              echo "exact email API image build: unclassified exit=$code"
+            fi
+            exit "$code"
+          fi
+      - name: Run unchanged isolated synthetic email contract with bounded failure attribution
+        run: |
+          python3 - <<'PY'
+          import json, re, runpy, subprocess, sys, time, traceback
+          from pathlib import Path
+
+          real = subprocess.run
+          stages = {'first', 'restart', 'second', 'exhausted', 'expired', 'corrupt',
+                    'public-key', 'public-budget', 'hardlink-key', 'hardlink-budget'}
+          bounded_frames = {'run_email_container_checks.py','mail_trial_config.py',
+                            'email_service.py','transactional_email.py'}
+          labels = (
+              (r"ModuleNotFoundError: No module named ['\"]httpx['\"]", "httpx-unavailable"),
+              (r"ModuleNotFoundError: No module named", "required-python-module-unavailable"),
+              (r"permission denied|PermissionError", "permission-denied"),
+              (r"429 Too Many Requests|toomanyrequests|quota exceeded", "registry-quota"),
+              (r"unable to find image|no such image", "expected-image-unavailable"),
+              (r"guard_did_not_block", "synthetic-guard-did-not-block"),
+              (r"AssertionError", "assertion"),
+          )
+
+          def monitored(argv, *a, **kw):
+              if argv[:2] not in (["docker", "run"], ["docker", "rm"]):
+                  return real(argv, *a, **kw)
+              op = 'isolated-probe' if argv[1]=='run' else 'cleanup'
+              phase = argv[-1] if op == 'isolated-probe' and argv[-1] in stages else None
+              started = time.monotonic()
+              try:
+                  response = real(argv, *a, **kw)
+              except (OSError, subprocess.TimeoutExpired) as exc:
+                  print(json.dumps({'operation':op,'phase':phase,
+                         'state':'timeout' if isinstance(exc,subprocess.TimeoutExpired)
+                         else 'launch-blocked','elapsedMs':round((time.monotonic()-started)*1000)}), flush=True)
+                  raise
+              private = (str(response.stdout or '') + '\n' + str(response.stderr or ''))[-64000:]
+              reason = ('completed' if response.returncode == 0 else
+                        next((name for pattern,name in labels if re.search(pattern,private,re.I)), 'unclassified'))
+              frames = [
+                  {'file':name,'line':int(line)} for name,line in
+                  re.findall(r'File "[^"\n]*/([^/"\n]+)", line (\d{1,6})', private)
+                  if name in bounded_frames
+              ][:10]
+              print(json.dumps({'operation':op,'phase':phase,'exitCode':response.returncode,
+                    'reason':reason,'elapsedMs':round((time.monotonic()-started)*1000),
+                    'frames':frames}),flush=True)
+              return response
+
+          subprocess.run = monitored
+          target = 'scripts/python/run_email_container_checks.py'
+          sys.argv = [target,'--image','base2-local-api:latest']
+          try:
+              runpy.run_path(target,run_name='__main__')
+          except Exception as exc:
+              allowed = {'email_container_check_failed_'+p for p in stages}
+              allowed |= {'email_container_check_timeout_'+p for p in stages}
+              allowed |= {'email_container_cleanup_failed','email_container_receipt_invalid',
+                          'mail_trial_budget_already_exists','mail_trial_private_input_invalid',
+                          'mail_trial_schema_invalid','mail_trial_scope_or_expiry_invalid'}
+              reason = str(exc) if str(exc) in allowed else 'host-check-failed'
+              frames = [
+                  {'file':Path(t.filename).name,'line':t.lineno}
+                  for t in traceback.extract_tb(exc.__traceback__)
+                  if Path(t.filename).name in bounded_frames
+              ][-10:]
+              print(json.dumps({'operation':'email-container-contract','exitCode':1,
+                              'reason':reason,'frames':frames}),flush=True)
+              raise SystemExit(1) from None
+          PY
