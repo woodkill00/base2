@@ -188,12 +188,42 @@ test('navigation and footer retain approved responsive visual states', async ({ 
   );
   await page.getByTestId('base2-left-menu-close').click();
 
-  await page.getByTestId('base2-right-utility-toggle').click();
-  await expect(page.getByTestId('base2-right-utility-menu')).toHaveScreenshot(
-    'base2-right-utility-menu.png',
-    { animations: 'disabled', scale: 'css', maxDiffPixels: 20 }
-  );
-  await page.getByTestId('base2-right-utility-toggle').click();
+  const rightToggle = page.getByTestId('base2-right-utility-toggle');
+  const rightMenu = page.getByTestId('base2-right-utility-menu');
+  const compact = (page.viewportSize()?.width ?? 0) <= 720;
+  await rightToggle.click();
+  await expect(rightToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(rightMenu.getByText('Tab position', { exact: true })).toBeVisible();
+  let previousTranslate: string | undefined;
+  if (compact) {
+    previousTranslate = await rightMenu.evaluate(async (menu) => {
+      await document.fonts.ready;
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      );
+      const rect = menu.getBoundingClientRect();
+      const original = menu.style.translate;
+      // Snap only the capture origin, by less than one CSS pixel. The native
+      // control, panel dimensions, contents, and pixel comparison stay intact.
+      menu.style.translate = `${Math.floor(rect.x) - rect.x}px ${Math.round(rect.y) - rect.y}px`;
+      return original;
+    });
+  }
+  try {
+    await expect.soft(rightMenu).toHaveScreenshot('base2-right-utility-menu.png', {
+      animations: 'disabled',
+      scale: 'css',
+      maxDiffPixels: 20,
+    });
+  } finally {
+    if (previousTranslate !== undefined) {
+      await rightMenu.evaluate((menu, value) => {
+        menu.style.translate = value;
+      }, previousTranslate);
+    }
+  }
+  await rightToggle.click();
+  await expect(rightToggle).toHaveAttribute('aria-expanded', 'false');
 
   const footer = page.getByTestId('base2-footer');
   await footer.scrollIntoViewIfNeeded();
@@ -205,9 +235,14 @@ test('navigation and footer retain approved responsive visual states', async ({ 
   expect(footerBounds).not.toBeNull();
   expect(footerBounds!.x).toBeGreaterThanOrEqual(0);
   expect(footerBounds!.x + footerBounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+  // The fixed side rails are tested separately and can overlap a tall compact
+  // footer at different viewport offsets. Retain the footer's own controls.
   await expect(footer).toHaveScreenshot('base2-footer.png', {
     animations: 'disabled',
     scale: 'css',
+    ...(compact && {
+      style: '.home-left-menu-toggle, .home-right-utility-menu { visibility: hidden !important; }',
+    }),
   });
 });
 
