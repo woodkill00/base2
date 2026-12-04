@@ -1,12 +1,17 @@
 name: Scoped PR 90 release diagnostics
 on:
-  push:
-    branches: [124-shared-workspace-policy]
+  pull_request:
+    types: [synchronize]
+    branches: [main]
     paths: ['.github/workflows/ci-pr90-gate-diagnostics.yml']
 permissions:
   contents: read
 jobs:
   diagnose:
+    if: >-
+      github.event.pull_request.number == 90
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.head.ref == '124-shared-workspace-policy'
     runs-on: ubuntu-24.04
     timeout-minutes: 28
     strategy:
