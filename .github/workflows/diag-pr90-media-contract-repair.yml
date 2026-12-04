@@ -1,4 +1,4 @@
-name: Diagnostic (Base2 AWS Media and Volcano allocation)
+name: Diagnostic (Base2 AWS Volcano route allocation)
 
 on:
   push:
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [media-hc, volcano]
+        lane: [volcano]
     runs-on: ubuntu-24.04
     timeout-minutes: 38
     defaults:
@@ -91,7 +91,7 @@ jobs:
               args=('operations-release' '--project=chromium-high-contrast' '--grep' '(^| )operations center is accessible responsive and visually stable$')
               ;;
             volcano)
-              args=('volcano')
+              args=('volcano' '--grep' 'Volcano guest route ')
               ;;
             journeys)
               args=('journeys' '--grep' 'contact missing service fails visibly and retry sends exactly once$')
