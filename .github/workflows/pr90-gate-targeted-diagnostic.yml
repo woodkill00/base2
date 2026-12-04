@@ -35,6 +35,12 @@ jobs:
         run: |
           docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-api:latest api
           docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-django:latest django
+      - name: Preload digest-pinned Redis used by regular backend CI
+        run: |
+          redis_image='mirror.gcr.io/library/redis@sha256:b5dee736fa6758052556cc97b5d5423177dcd8e26ce9746e6e3d58484a5a4143'
+          docker pull "$redis_image"
+          docker tag "$redis_image" redis:7.2-alpine
+          test "$(docker image inspect --format '{{.Id}}' "$redis_image")" = "$(docker image inspect --format '{{.Id}}' redis:7.2-alpine)"
       - name: Apply reviewed fixtures and native measurement adapter
         run: |
           cat > "$RUNNER_TEMP/native-patch.diff" <<'PATCH'
