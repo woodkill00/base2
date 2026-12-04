@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "status": "accepted",
   "sources": {
-    "react-app/package-lock.json": "3b90b94b1c07a8a321db5c93550add8c849eeae909b9540e710247d0ed04d371",
+    "react-app/package-lock.json": "46971fed97257d4af8042bfd68d7b1e32d57835ad8305bdf343fc331c11079c7",
     "react-app/postcss.config.js": "b55bcf7b3c18139e4c6d35eaa3501057b55f4ef3d56ce621b7709fb4efb1287e",
     "react-app/tailwind.config.js": "06e98c91c73a4ac9c8fcfac5c085837f6a88e4095dfa2b1861e206dc9e2daab8",
-    "react-app/src/pages/OperationsCenter.jsx": "d3918f1ad18b8e6183eb32973cf16390a196adb8dbe9b2428582f62cc3720504",
+    "react-app/src/pages/OperationsCenter.jsx": "8a2bdc231dc6cb0509962f0ba89e8540bf4a54b142aaf107a3dcf1af02642f82",
     "react-app/src/services/operations.js": "7bb0edb231daf7255973c885dabf0b93d7664c02ac0eb51a8b00d599c7209418",
     "react-app/src/components/glass/AppShell.tsx": "d6745057fb1054068b18a016b2edc29af14c993dc0536413aa19b2df8f150d56",
     "react-app/src/components/ReauthenticationNotice.jsx": "103586a46cff8c55d976d67fc7334c87f2fb3fa6e4ad6e66a85d39334fd733d0",
@@ -13,176 +13,281 @@
     "react-app/src/contexts/AuthContext.js": "0cb882641d79e806d8ac9e68bf55aede9d276d46829a3ea37ccf979375e841c3",
     "react-app/src/lib/apiClient.js": "177b3e4a2d81b080593782dcc4d141ab3b95ee2190e11f5d00cd60c9b771038f",
     "react-app/src/lib/authSession.js": "b0b8433d333f0424cdc1301dae9904c2be0134a056ac3aa4c611719345b05d82",
-    "react-app/src/components/glass/VolcanoLayout.jsx": "71088c5b18f234a887c16b58f47e539c08c99d266e3218a144943074ab9a6be0",
-    "react-app/src/components/glass/volcano-layout.css": "b9cd7f78a92ea71247e37baf8ab7971e593baddb30826bf0f6e34181b0ae259e",
-    "react-app/src/components/home/HomeObsidianNavigation.jsx": "beed864d9ce3edd7c4154c110f06dfdcf91760bec2f0351fa61fece4190e6455",
-    "react-app/src/components/home/HomeFooter.jsx": "7593a12d5d2d90a5f6bd79710aab56c5f379e864605b56fd045b81a6178c36ff",
-    "react-app/src/styles/home.css": "ceef65538c50dbf59507c280f603cc639c248d32477c5b7ef2c00b823a802b32",
+    "react-app/src/components/glass/VolcanoLayout.jsx": "e4eff8d28536eb6bd7dc030bcff09e68e862d878ac61561ad47d81a0a1eb5672",
+    "react-app/src/components/glass/volcano-layout.css": "9a6c1c812a455281a3fbcd121a63deaf906f1fbe5fb394f7e641564860023633",
+    "react-app/src/components/home/HomeObsidianNavigation.jsx": "32971a7399c64ea2891ac8c67277851670e77871e68365e3e55d085fdd9be817",
+    "react-app/src/components/home/HomeFooter.jsx": "8bf0ea9d20ac7df5c7ae57a2da76331ad896ce15aa302a8d7ab899db861552ff",
+    "react-app/src/styles/home.css": "975ed60ba00a4c19fe710305644b6ccc43b337836784aea3b930ef53c150d99c",
     "react-app/src/components/glass/unified-layout.css": "ea51a38fb1b61f1976c0c884327c993bb71317a2d8c6e7a6e9b09368a21588e8",
     "react-app/src/config/layoutPolicy.ts": "e01ab543150f1398dce6ff83879951dbe779f543e2abc9ce3adf2ba62d7030cd",
     "react-app/src/config/siteRuntime.ts": "9cf3807ab4834ebda0d66f4e23b87dafd0617eb37a2ed98b50e14233d8edbb3b",
     "react-app/src/config/generated/base2-obsidian.json": "a246a9831ad8feeca1dcde97fb32a03469e30a4e62e4661a0e088fc819264722",
     "react-app/src/components/glass/GlassButton.tsx": "069ec10f03986d04f88f8b16ce8e18fd058ef9a1298361c7ad02f6fec995222b",
     "react-app/src/components/glass/GlassCard.tsx": "9c1afc1902a4ad288a9a0b38f51a99da3677b727b0ef2fdf9f21cf3018d07b50",
-    "react-app/src/components/glass/GlassHeader.tsx": "06ea607fb9644f9046fad6cdd16405a99c9c5c96eb9514dea926a2f6e73f74e0",
-    "react-app/src/components/glass/GlassSidebar.tsx": "313c0dda606c8843fe95064d6e5d3e3c8606aa9d2f3d0ca51808b37f7f3cc9ca",
-    "react-app/src/components/glass/ThemeToggle.tsx": "18344be1e4af139d12931c3ed0d1917915eac3f6fe8f66c7965b8c1b52290b08",
-    "react-app/src/components/Navigation.js": "90d9980f4c3c1d2dd9b3137c7a64a85b61eb264d96389e513930fd8d45d7210c",
+    "react-app/src/components/glass/GlassHeader.tsx": "9971a0fe094fb127a9e6a192107df4952d4a9a9101358bbd43446dc8000145b2",
+    "react-app/src/components/glass/GlassSidebar.tsx": "ea2ec8a62040b60e036bbc06dec98f2a4899de63162b5f5dbc408dcfa541f565",
+    "react-app/src/components/glass/ThemeToggle.tsx": "039d574db94ca99d4783473a79f798106470e9809fcbacbc75a11f32e66e498c",
+    "react-app/src/components/Navigation.js": "b65cd488be6623f0ff73fcc9f9a2c0bce2bb06d2079d0beb506559f99f2cbb1e",
     "react-app/src/index.css": "76e9e62141db22f64cf185c0f4dc1b1ff4928ea82c76b27d6d6149a1f14b2622",
     "react-app/src/styles/tokens.css": "e24be02e8566105d48554df4fb878781cd176ea9830758dc1289f0eac100b69a",
-    "react-app/src/styles/experience.css": "9b92d6e1abdc45acf8672a3401def587ac61a142e4edbef3d71fde490a1d2179",
-    "react-app/src/App.css": "9767fbe8163fb687a0a15713a5a7f6f0b85a5f0fcdd508dec74e2fabbb7bc416",
-    "react-app/src/contexts/ThemeContext.js": "0aef0fdd80ec887f35803469ee82503b4f4b1879c76f1faad556d099c5b4227b",
-    "react-app/src/services/theme/persistence.ts": "322e41c67b85ae90738674c2da3ecef3fd56258fe3ae03712621f0b6711b732e",
-    "react-app/e2e/operations/operations-release.spec.ts": "072a1ce426e0ba46945c8dfd126c52e11f17bbefd8b9f895bd0f7eecbb74c06b",
-    "react-app/playwright.operations-release.config.mjs": "e3ae51413ef1379750e0a06bf8e733fdbe3e1d71a3ccd0426256998ea2d37397",
+    "react-app/src/styles/experience.css": "4e11593ee28044bfbd983ab65d1ba23d83e4faec67e88172e877fca039156be5",
+    "react-app/src/App.css": "4d05d522aec70b71b78ff4308a5aafc7d252525158146f3ab50851dbd8aa9e1e",
+    "react-app/src/contexts/ThemeContext.js": "7bc471b089d6d8426187eedddfae37a8ea053b9195677d9b888e63045a99f50f",
+    "react-app/src/services/theme/persistence.ts": "dd0e7eda5289b97e2ad23839f40779f2da8817f1309af7eec6489ef8981d77f5",
+    "react-app/e2e/operations/operations-release.spec.ts": "3471ee39ff2204e2b6cff28587f5895fc575e50272532ecf3b03d0e5345c0a4c",
+    "react-app/playwright.operations-release.config.mjs": "dc7b647ef24c12c9c7d2a077643b6cdcaabbf4a46f7eef232defdf02b2b8af70",
     "react-app/e2e/operations/visual-receipt-reporter.mjs": "2a231b5946a65f18196cfc0a7aeab412c5f00990efa9acc797fbf04e7eff166e"
   },
   "screenshots": {
     "operations-center-cancel-confirmation-chromium-desktop-linux.png": {
       "sha256": "1325d1e08bc97fb996fcb8cba4210b4084b4ee2e5d1764692dfb46c08c3db50b",
-      "pixels": [1440, 3040]
+      "pixels": [
+        1440,
+        3040
+      ]
     },
     "operations-center-chromium-400-zoom-chromium-400-zoom-linux.png": {
-      "sha256": "6e1b815ffe2b93971339240c6a6a2cf774841fbe83bdd46a80184898fc3e6942",
-      "pixels": [320, 4005]
+      "sha256": "fc88143bafae89abce232ae2d39e47836e694c8a01095c5386a80ba0ea3408e9",
+      "pixels": [
+        320,
+        720
+      ]
     },
     "operations-center-chromium-compact-chromium-compact-linux.png": {
-      "sha256": "1907582b2709f28198d91e111eab82580202b17803192406b961524bb95b05c7",
-      "pixels": [320, 4005]
+      "sha256": "870a792881eceb7494586abe03867ab6210e5023af3da612fa6cacc9519109cf",
+      "pixels": [
+        320,
+        568
+      ]
     },
     "operations-center-chromium-desktop-chromium-desktop-linux.png": {
       "sha256": "7171b2cc03efee2906963f072245f4278ad1d8dbd4b1ad68d38621be9e7289d5",
-      "pixels": [1440, 2950]
+      "pixels": [
+        1440,
+        2950
+      ]
     },
     "operations-center-chromium-german-chromium-german-linux.png": {
-      "sha256": "8baca809c8fc24f5ec50a0009530baedaa5fe7f31104283287dbcb078f8501f0",
-      "pixels": [1280, 2987]
+      "sha256": "0d8e6b599ba2ba59e9a0dd0bb6a3388a2b82a15a90c415d1ed6222fa14751bad",
+      "pixels": [
+        1280,
+        3144
+      ]
     },
     "operations-center-chromium-high-contrast-chromium-high-contrast-linux.png": {
-      "sha256": "e7bf415494ea5411276be0a4b532f27c3567c7d69ac11173112b7d640817eafe",
-      "pixels": [1280, 2949]
+      "sha256": "f5b5100c0a4e661f286220bdaf572662046be7b061d99fc3e76b20a13121834c",
+      "pixels": [
+        1280,
+        3175
+      ]
     },
     "operations-center-chromium-landscape-touch-chromium-landscape-touch-linux.png": {
-      "sha256": "50bbd336227643bb90112b527340bbd0a188465bb76abb15f38c32ed10296389",
-      "pixels": [844, 3618]
+      "sha256": "f7fb0992113aa7479c5e4b47ce9becc14ac4a88ea581e96ae731cadd356cee3f",
+      "pixels": [
+        844,
+        390
+      ]
     },
     "operations-center-chromium-large-text-chromium-large-text-linux.png": {
-      "sha256": "eeded87bd5855d0714b39ceee2deb7aa5a417b03c0dc7f06f3a0246424335212",
-      "pixels": [1280, 5813]
+      "sha256": "6e4f7ebfc2272bc029307061223836fe4de1243de363c7d09fb129fc670dbf3b",
+      "pixels": [
+        1280,
+        6341
+      ]
     },
     "operations-center-chromium-light-chromium-light-linux.png": {
-      "sha256": "ef61d67b2780a6255dfe40cdb745a457205d180e7eb8d951ef950b6fd741f81d",
-      "pixels": [1280, 2949]
+      "sha256": "9505086118631302e3c6475b72631de37a2f4e8bf378c7c85c20c8b7d5f0f3a3",
+      "pixels": [
+        1280,
+        3175
+      ]
     },
     "operations-center-chromium-reduced-motion-chromium-reduced-motion-linux.png": {
-      "sha256": "953059595ab6f82214a71ba3fff4f61753362d43faf8003d390d234eab50ea1f",
-      "pixels": [1280, 2949]
+      "sha256": "ccbddd7fc19a62df4af12475cfc9141b24d7a75dfa6cb19cdd98c67b67a99c7e",
+      "pixels": [
+        1280,
+        3175
+      ]
     },
     "operations-center-chromium-rtl-chromium-rtl-linux.png": {
-      "sha256": "6d956dbc372443c8117b7af2091181e8fc17110c7bcaad0d8109bdccca1f24d1",
-      "pixels": [1280, 2896]
+      "sha256": "2a6acd96fb05d72617aa4b46c49bcdb32344735b6806cfb3c79d9f450417abe3",
+      "pixels": [
+        1280,
+        3053
+      ]
     },
     "operations-center-chromium-tablet-chromium-tablet-linux.png": {
-      "sha256": "5a789f501af5626cf1edf97b3f9a2885a080bca4594220df934ae964c28b383e",
-      "pixels": [1024, 3116]
+      "sha256": "a7b0e06f8ade83a82bcfc6e72acbc4fa258a8858c6f1d074540c37af3d9c0628",
+      "pixels": [
+        1024,
+        768
+      ]
     },
     "operations-center-chromium-ultrawide-chromium-ultrawide-linux.png": {
       "sha256": "e6d7066303670c73c573330da3185c72b53123036e40f4cd6935208fee7fdc2f",
-      "pixels": [2560, 2916]
+      "pixels": [
+        2560,
+        2916
+      ]
     },
     "operations-center-empty-chromium-compact-linux.png": {
-      "sha256": "05afd268630b390fd49e461a6bf13dc897bb9f44ee46795f2208f0aa6583949c",
-      "pixels": [320, 2890]
+      "sha256": "6e2a896d5ee2929e7d7ce7210a7e0af7f876b1c19aa1e2d40dd25d82f8593968",
+      "pixels": [
+        320,
+        568
+      ]
     },
     "operations-center-empty-chromium-desktop-linux.png": {
       "sha256": "f317be4c5f1268f70857c8dffce78999d4f64930ba29c870c6713baa98f8749d",
-      "pixels": [1440, 2255]
+      "pixels": [
+        1440,
+        2255
+      ]
     },
     "operations-center-empty-firefox-desktop-linux.png": {
       "sha256": "4c78c9d3387a5712fb94a8b313259afdeef01cc2d47bb7b1c73d1bfb3186c98e",
-      "pixels": [1440, 2255]
+      "pixels": [
+        1440,
+        2255
+      ]
     },
     "operations-center-empty-webkit-desktop-linux.png": {
       "sha256": "745a6b367e5132042b67f60e00a24fa3b200c439a1befb0aa0d1d2f093d71807",
-      "pixels": [1430, 2240]
+      "pixels": [
+        1430,
+        2240
+      ]
     },
     "operations-center-error-chromium-compact-linux.png": {
-      "sha256": "81ff6f71c8f4c243e22120580070ef0b00fe29baf0c0a73610e855ddc407c6ac",
-      "pixels": [320, 2269]
+      "sha256": "574bbe5d6e5e89d219cbb036671d203bf866e948f5de181b2dbf8d80ddc93a4b",
+      "pixels": [
+        320,
+        568
+      ]
     },
     "operations-center-error-chromium-desktop-linux.png": {
       "sha256": "45dcf6daa4c006a44b60dc87480d88c298d967d3e8e2b07ff8c05917c25ae960",
-      "pixels": [1440, 2088]
+      "pixels": [
+        1440,
+        2088
+      ]
     },
     "operations-center-error-firefox-desktop-linux.png": {
       "sha256": "bd7bf9433f80f19045fcd17299d83c1215556d0db35877392e79234b12ecb685",
-      "pixels": [1440, 2089]
+      "pixels": [
+        1440,
+        2089
+      ]
     },
     "operations-center-error-webkit-desktop-linux.png": {
       "sha256": "d113391f6f87b41a10723cc53be63273fca915121f90f68a9a4fb55f8db88051",
-      "pixels": [1430, 2076]
+      "pixels": [
+        1430,
+        2076
+      ]
     },
     "operations-center-firefox-desktop-firefox-desktop-linux.png": {
       "sha256": "a094ae700e522cda919684a716238dc95496a9bb0cd610dcf8d9cf9e2535a043",
-      "pixels": [1440, 2950]
+      "pixels": [
+        1440,
+        2950
+      ]
     },
     "operations-center-partial-chromium-compact-linux.png": {
-      "sha256": "5be4b1662b63e3e46653609ff711a2636b7021fa5b83ce1ffe98361ee1b38531",
-      "pixels": [320, 4164]
+      "sha256": "043de7c12b74c6fec62e90045e226fbccb1f97d854a0f4feb08ada3a85dfcc5b",
+      "pixels": [
+        320,
+        568
+      ]
     },
     "operations-center-partial-chromium-desktop-linux.png": {
       "sha256": "0228ba9ab17d774af6a3fa4796274190887ab15047aa9e376df9d7d65e04cbc8",
-      "pixels": [1440, 3137]
+      "pixels": [
+        1440,
+        3137
+      ]
     },
     "operations-center-partial-firefox-desktop-linux.png": {
       "sha256": "74c254bfe1ac1e3ef3c5c9e655965db0aa33ce849ddeb54ce9947c6a1b241ca0",
-      "pixels": [1440, 3138]
+      "pixels": [
+        1440,
+        3138
+      ]
     },
     "operations-center-partial-webkit-desktop-linux.png": {
       "sha256": "ddd87bc1b577c6d12932fd13c2fb0c9c9dd62a243f1b1eab66ba83d8295d6385",
-      "pixels": [1430, 3112]
+      "pixels": [
+        1430,
+        3112
+      ]
     },
     "operations-center-read-only-chromium-compact-linux.png": {
-      "sha256": "1ffe6605af04070faa7224ded72b4290b518623ceae06b87a21435e700a9110b",
-      "pixels": [320, 3787]
+      "sha256": "7f16574630d5257eb0739e2aef002e14b407ea06446bf87295404c7207d97386",
+      "pixels": [
+        320,
+        568
+      ]
     },
     "operations-center-read-only-chromium-desktop-linux.png": {
       "sha256": "d7e6412f2a9ea106e5b90dc0f9e5432cd859cc3df269f12e45c0476abe465e2e",
-      "pixels": [1440, 2890]
+      "pixels": [
+        1440,
+        2890
+      ]
     },
     "operations-center-read-only-firefox-desktop-linux.png": {
       "sha256": "349733628a5bb172bbc1fb89f212692aeb44a3018d6952ddb915d004912b727b",
-      "pixels": [1440, 2890]
+      "pixels": [
+        1440,
+        2890
+      ]
     },
     "operations-center-read-only-webkit-desktop-linux.png": {
       "sha256": "fbfd55961d274beedf660de9f3e5e40289043f2b5d99e40fe502867e70990d1d",
-      "pixels": [1430, 2866]
+      "pixels": [
+        1430,
+        2866
+      ]
     },
     "operations-center-reauth-chromium-compact-linux.png": {
-      "sha256": "ad3bfe59ca79de001291d61d9120e267fe09d51e514048fb86443e1122603261",
-      "pixels": [320, 4164]
+      "sha256": "5ba8789465ad47a2de1ed1a1e4a0c342d0f9c9c501f8f15931f2f432a913a11f",
+      "pixels": [
+        320,
+        568
+      ]
     },
     "operations-center-reauth-chromium-desktop-linux.png": {
       "sha256": "4092d751bd0e40b83b1728aae8c08fce0d2a3bf101004da06b9959db29b88219",
-      "pixels": [1440, 3137]
+      "pixels": [
+        1440,
+        3137
+      ]
     },
     "operations-center-reauth-firefox-desktop-linux.png": {
       "sha256": "e80e19b0b79281d4a416459f871c98b1de3c0e601cbd485d049a3ecbab9a4ab9",
-      "pixels": [1440, 3138]
+      "pixels": [
+        1440,
+        3138
+      ]
     },
     "operations-center-reauth-webkit-desktop-linux.png": {
       "sha256": "592be231f7c4cebf64a99b696a5399a711ef8f916e98835a59ccda111c20927d",
-      "pixels": [1430, 3112]
+      "pixels": [
+        1430,
+        3112
+      ]
     },
     "operations-center-webkit-desktop-webkit-desktop-linux.png": {
       "sha256": "a0464fe78f5b306d5729abf61f501166a3b0919fb45a420e71889619db6f7fb9",
-      "pixels": [1430, 2925]
+      "pixels": [
+        1430,
+        2925
+      ]
     }
   },
   "runnerReceipt": {
-    "sha256": "2ab8fe705f0640ee47a09cd5ed0d247da64abba3262bfb5be670b7112ed31d89",
-    "digest": "1ca1ba6b0fc99063405de38cf12ace128ba7c6d8e245c3eca3673e706355d516"
+    "sha256": "7f28c1ae845b9c18776039118990ded140c5b1f5dde4670825d429c73ef0db85",
+    "digest": "572bc37c7218f95678750722149272cdd6f44a1c46f824e78172a328b05f1328"
   },
   "assertions": {
     "accessibility": "pass",

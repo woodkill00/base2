@@ -713,5 +713,6 @@ def test_owned_capture_inventory_binds_delegates_and_render_dependency():
         "export function sequenceDependencies()", 1
     )[1].split("let fontsHash", 1)[0]
     assert "'e2e'" in fingerprint
-    assert "safeRead(p, 32 * 1024 * 1024)" in fingerprint
+    assert "safeRead(resolve(SEQUENCE_PROJECT_ROOT, p), 32 * 1024 * 1024)" in fingerprint
+    assert "cwd: SEQUENCE_PROJECT_ROOT" in fingerprint
     assert "p + ':' + digest(raw)" in fingerprint
