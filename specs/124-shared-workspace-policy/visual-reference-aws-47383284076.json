@@ -1,0 +1,424 @@
+{
+  "schemaVersion": 1,
+  "scope": "metadata-only renewal; existing approved image bytes and pixel policy unchanged",
+  "captureRun": 47383284076,
+  "captureAttempt": 1,
+  "sourceCommit": "40174b1646627e631dd735b356907476db1b16d8",
+  "sourceTree": "a27794f823bffa444d4b5ac17f5a9fd401a20554",
+  "syntheticFrontendCommit": "cea8ff92f23728730db1f1d0793799aa92ec2403",
+  "baseCommit": "e38b9f9733a05e6c2a05ab040647d40c008ff323",
+  "comparison": "Actual Playwright 1.58.2 PNG comparator with existing binding policy, or bounding all raw unequal pixels when decisive",
+  "artifactSha256": {
+    "a15868515402.zip": "de7bfd6b0d09e3608a9b82b09144e356ea0dfd7532eb4bca1c0de5d73db9d0e6",
+    "a15866902004.zip": "c70da4a2404a97d74b3a6841f8294d88c68a3942ede37ab528006ea3e1692013",
+    "a15868781769.zip": "102be053b6c60224c74316c2209e0eca0f34decd88909e6a21d5d0ff93647a87",
+    "a15867577556.zip": "5344b0650b0f18895d0d33380cd418dee3b0b496ba3d5590092f28d03826f343"
+  },
+  "summary": {
+    "a15868781769.zip": {
+      "receipts": 22,
+      "byte-exact": 75,
+      "playwright-matched": 13,
+      "validated": 22
+    },
+    "a15867577556.zip": {
+      "receipts": 3,
+      "byte-exact": 11,
+      "raw-below-policy": 1,
+      "validated": 3
+    },
+    "a15868515402.zip": {
+      "receipts": 24,
+      "byte-exact": 164,
+      "raw-below-policy": 32,
+      "validated": 24
+    },
+    "a15866902004.zip": {
+      "receipts": 6,
+      "raw-below-policy": 3,
+      "validated": 5,
+      "byte-exact": 11,
+      "already-matched": 1
+    }
+  },
+  "receipts": [
+    {
+      "manifest": "react-app/e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-chromium-linux.json",
+      "archive": "a15867577556.zip",
+      "receiptSha256": "f199855307060d2c05d62341aa42823f7f2da0358666ddf8825ec5253548d191",
+      "oldReferenceSha256": "579a06d03f6249ca527089f56075c3f6f10002b531095be198a03fcde6c95ec4",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-firefox-linux.json",
+      "archive": "a15867577556.zip",
+      "receiptSha256": "a69c19ad93f4bfc1aaaa39388ebf12691ff5351643e1657b93150243719d7e36",
+      "oldReferenceSha256": "7ae5ffb4b85788ee9bbc39cf952024e1089aeaf9dddcdf7d95cb8d1cb59119e5",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-webkit-linux.json",
+      "archive": "a15867577556.zip",
+      "receiptSha256": "bf89bc031d3fdedd5157073a4ca0102fec8be92463b9d2171c10cd993075433d",
+      "oldReferenceSha256": "e8019347860dbc66bc2a470de74d1f8576423588a8dfd9838e4ea30625ad4d7f",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-0436a064b4de1a0d07f8-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "d72c77af9249200ba5591a6b793a2fc6f7a33512f476b8e1f637708767755c52",
+      "oldReferenceSha256": "c7a8611848e12ba9c4449f7b47e7fe2bfd2b77a9753371cf64265484d5d9d642",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-14370549087703f0ca01-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "e9d6227e8ef4ecc0d5fcc4cc567311095c9425a0f49934eff56b1e1a5c9ea46c",
+      "oldReferenceSha256": "38632fec72e5902bfc439ff8dc6d9971a0ab543447f18a165e48aba009518f61",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-2aa5c997e4995f694a54-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "58e9b9b9481b68e068beaf5b277ea007e464f9da56aa60eb95e06cba28527611",
+      "oldReferenceSha256": "8e20397b4871b723a0be855577308f36dd3da022f19c569d70bedcef9e752fb9",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-2e685d2b8e7fc79b9944-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "e97ffef826b2abf709c67db173c434468fd33638bcc3c3a15c1f7af50302c6d4",
+      "oldReferenceSha256": "68c49c11fcc0ba52d1871131124908a9cac7eba8ae22e102b7c9637c3e0a5c35",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-394e169e90e7991322fa-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "ba638c3d4ba58ac52722ebbd9c794ec8951a1500813ca75762c1945d4712e8dd",
+      "oldReferenceSha256": "f75b2649a137ac7e71a0e6a5e771ccccf927de625c566d9510d234ec1b466185",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-3ae6406381cdafdc810e-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "eec69d8168fa48cdcd6f5bedf7372b21190d97debaea65eedb65d73557671794",
+      "oldReferenceSha256": "21ddb9b700ce37740acce7d7a1968f3d0fc5c80e28262507ece49744a29a0c00",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-4003d36313951caf14f2-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "fe2ea3002dae009a8c565082060f31f9c4482be32113327288299af178a30909",
+      "oldReferenceSha256": "c982aae7d806e32ee30dd4ddee3ece299628453a92a4478213cb4f335202ee04",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-4aca76737b8f900cafe4-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "047698050f5bf384e08cc4a57e6d2a4f1edee26328ef2899bbfc9a973b03437e",
+      "oldReferenceSha256": "37c32511d06ad3340206d1eb3f110c7b9af9eff17b77f85a353c58b53a4774f5",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-5b9b05fa7be2ba003577-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "5ff7ae911fec6d91341fe451d16372e8e9787bf04cb69a381c61947f6b9bf1f9",
+      "oldReferenceSha256": "6b25338a967fbc40efa34e26babe7b65a5fa928a2104cf9b3cfa441dc4862e2f",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-6092aecc9dd934790ecf-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "7caaeef3a01a8d43cf25fe52e5dd1b708e79566014856a5c52cf3b84bfa27c98",
+      "oldReferenceSha256": "78215df08b7baecd4cae209c472bbd54bb91a547394870c514d631ed967e9691",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-6cdaab07273cd758264a-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "44263f1060d5255de38be6104f684a261c50bb81c81c28fbab4d885d3adc1fe9",
+      "oldReferenceSha256": "93471a6333b2c3b5f4b30d11ca0d66e8b07218c00bde8f59c7e91359bdf091ca",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-7e05bc3bb6752043a915-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "24256df76ab558263f0059de7f65846be5e62909fc2fa00cb14550255556719b",
+      "oldReferenceSha256": "f60ee19e5e226e606b45d871d84d0153f5c7f26ee5490c755f1fd21488de7bf4",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-a977f50adfa95def099d-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "c8c474f6ad085994cbddc478b70432b7605ab31b51746e496413f362bfa2b3df",
+      "oldReferenceSha256": "defc735397554725382324e2e00383e29c4108c08ff66c5c1de43e3af98a3780",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-b25d57560c6e51994488-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "848c04fdb08faacf0fed0c750a18eb30cb75a08539b316d0fb0aef4dbdd2eb52",
+      "oldReferenceSha256": "df400edb9fcf2f7c05b252f7ae800bf76a251c78a82d523ac22c8695e1f6f8f4",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-b91e07934cb26d2f9fa3-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "4ef76127f3af72d13770e8d9ff1ccde8a446c4e09c2a18174b41bff4200bff9f",
+      "oldReferenceSha256": "2b60345f73e0f927e3007344f251eca9f83452521de433efc1b58aca82029db4",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-c4e95e553d69d90894be-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "8c6d41feb358e57bf9ed9aeb073b8169cb3243342bf4729bc1c6d61d4810d771",
+      "oldReferenceSha256": "1549282ce635cb53eacd76f7adc484903c7a19420cafe08290e820673455378e",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-c77aed43f6c0c86d0e8d-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "295ee3909500aa52d4fa0a8e9322d38b087ea63a1348508b064756564cb7f20a",
+      "oldReferenceSha256": "2bdae5e16dbc3272380d92d71897b2c3816ad71e7bc46d60c42218bd874f1c04",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-cd04141e4f853c3bd1ab-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "eff976c06ec69fd7c6a355ed6ba04a5a5b4681e98ba0148d6a81d4d8b58a2e87",
+      "oldReferenceSha256": "7e652289ceb50a042b3b4ef4a7e1347c62469c93f84c64b62575963eb868187d",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ce5dbdee604655ff1766-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "aa72f32c1e437b382f127a9b45e0fa3c5c97b5d1c3ab6e050a387aecfe8f0908",
+      "oldReferenceSha256": "5493c6f58cd0b15956ee27844791cbe855f8938d1de3758c688c7cadbfed2e73",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ea43fe553b5f4cacddc1-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "eecbd98c65034f4ec392c1b0bacfac493bd69a1ee12ec5642d4f48639b002a98",
+      "oldReferenceSha256": "ba9ea09d04a8f002ef1fb50eeabf43573f8ed83d10311fa60a0e6c38f702936c",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ec0324e8d6729a898933-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "c063a6c444d954819b83ba7c610e8c9d2825fb47565a13eea1f33b20a8c3f4fd",
+      "oldReferenceSha256": "6051cae9474f6ef6f60b4094d33506a6544ffcb45396c7af47f369bf6ed74c89",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-f07688a6603ccb2cfb12-chromium-linux.json",
+      "archive": "a15868781769.zip",
+      "receiptSha256": "6922add1afd988b5f53e2476a52b6438f8a8e4f10ad408b0de54b5cdb81dce56",
+      "oldReferenceSha256": "f020779023dacc5e2aa92a760d0d393aa5bcc7a02aabcd489c27446f324a814b",
+      "frames": 4
+    },
+    {
+      "manifest": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-high-contrast-linux.json",
+      "archive": "a15866902004.zip",
+      "receiptSha256": "c2f325af75f4f2151c5ebf8e8a802ae91733f7555f419b483793be3d17e93642",
+      "oldReferenceSha256": "e55d7f932860a31ba14cb94fcde6c2780346ddc2c08de9bd3b7a5436704a2432",
+      "frames": 3
+    },
+    {
+      "manifest": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-high-contrast-linux.json",
+      "archive": "a15866902004.zip",
+      "receiptSha256": "c277a7792b4e36801ea106103bca405e684fa851be33df0244456ccee6e6c41d",
+      "oldReferenceSha256": "22fe0564d49962a2f77e398450f249de2152f77b8d7a9552558304d90d10a048",
+      "frames": 3
+    },
+    {
+      "manifest": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-high-contrast-linux.json",
+      "archive": "a15866902004.zip",
+      "receiptSha256": "e80ec170a81aaa2e17ba920446a5cbdfc5de50707c16b6b781e83c786d36cc85",
+      "oldReferenceSha256": "daa1111ca21e8b09f216efe0631f79863c110b1e6e219bfd97d8ac4b57d10d0f",
+      "frames": 3
+    },
+    {
+      "manifest": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-high-contrast-linux.json",
+      "archive": "a15866902004.zip",
+      "receiptSha256": "bd5716b73e565178ca100ee4419350a88d1c01856e595b0d2c825ace6f1bae0d",
+      "oldReferenceSha256": "fd1bb47ba3d2c70d31164739d151b160bbbef57407449afd71ca326d5fb93612",
+      "frames": 3
+    },
+    {
+      "manifest": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-high-contrast-linux.json",
+      "archive": "a15866902004.zip",
+      "receiptSha256": "6d13dfa02c929eeb43bc5b0e0a977765d76271b4cc329542e14030e5883011fd",
+      "oldReferenceSha256": "70b2f777bdbe3ed9e2e7c3989fb2b4dee2839973986a3b410937a049a9005c18",
+      "frames": 2
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-400-zoom-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "3b16940ab035424f196c28dbcbecb90e09b2aefa769538441ebdde3faf35ea6a",
+      "oldReferenceSha256": "71b694a4fa051de72a78c520c8ed404fdb7e1dd58152b7ce972aa014d5d94e8d",
+      "frames": 7
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-compact-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "827a47b84c09d1dd0b217a517c4d6bb9854d9e1e6345669e78a3dfb2135abe42",
+      "oldReferenceSha256": "d6bb5a1595bd432e11bcd36486a410f80ccee5d117b2a251ed625f67ae3fca21",
+      "frames": 9
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-landscape-touch-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "ed1e9378eb7492afadeb1ed1dda123f951bc46586a1c496f08a17657bcf683ba",
+      "oldReferenceSha256": "c7affe72fa5d7f2f5cbe7ca244cce40c1d7cb97cfefbebf011493c619ba121d1",
+      "frames": 12
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-phone-dpr3-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "abca6a6849ae04648f41b73e25e5ad7534e4c52d73fc7ccb7369c212bedbc5e6",
+      "oldReferenceSha256": "0dcc8b76b6b60e1ca88259bd5a6edf03a818320fa22e67b06f7fc0e0986c1702",
+      "frames": 6
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-tablet-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "e0d000b8e47f361c4bea7deacffef684225bf2003bdb9a85d7351acce1db4255",
+      "oldReferenceSha256": "01b08ce9cdb3f8413de5523dddd95d3fa1e5bef6faf46f0dc2045abb43026880",
+      "frames": 5
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-webkit-mobile-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "4fafaa30140f2fea98bc485e22c736ac64f2ad56f44442b7e527ee6f30f7f747",
+      "oldReferenceSha256": "7511ca6345b71b62ad6c24c7f1cf529dbad1e2c26e197670dbf0fef5c2b98e4f",
+      "frames": 6
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-400-zoom-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "24553fb3ce0291b6704ca5f0e8599aead45f12f1c1c7c3d016738b362ed85f25",
+      "oldReferenceSha256": "81f21a7cea2dd1f899d4abadeff4bd8d419e1a8cbae4bcd1677a97193e2f8b2c",
+      "frames": 6
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-compact-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "e255283dcebf0cb0c22628de7b85e1bdff2665b50129e093e66e9bd528776cc3",
+      "oldReferenceSha256": "b4b496686964fca50c921f1f0b07b31301e1047f4725bffb044bdb3bc1d817e5",
+      "frames": 7
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-landscape-touch-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "bda199af4899bb1c23a5ae267e33027c1a8a62b11aa1e518cacdb79f489b1bc3",
+      "oldReferenceSha256": "2de52c60fbd71f78e7bcdaf0566a4d0b93aeed04557af682e6043de766a0e5fd",
+      "frames": 11
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-phone-dpr3-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "f38a8c1b7dcd30748693b06e01f75cdcab4e035fc81c172dc25d3e155dc69572",
+      "oldReferenceSha256": "18719c02cd2a23fc1340c7c2c2aa2ff86a5892abd01d5e30facb842ea59d9761",
+      "frames": 5
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-tablet-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "4f015080d1496fa4aee5673cb7f8dae105e96b99d538aa8707879c97b88cdf39",
+      "oldReferenceSha256": "6c54c1db73c5bc7f8f4846adad9a081c25d9bf6de6f572bbdafff4d6c2787a17",
+      "frames": 5
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-webkit-mobile-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "66f722b7f4898582495c9272c0b02c9b13af8c3502231efec434efa9f4a6ee51",
+      "oldReferenceSha256": "56a1d23060cf162255d1905cfded9f61ac568f74c385cee86e955b04344ee21c",
+      "frames": 5
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-400-zoom-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "451093623940e40bf3241d1f874e72485646a44bbd65c6db2abb64d1f8d56433",
+      "oldReferenceSha256": "356fe15f1d162b168675bec7c50279de51cc675a9c2f345caf31b4ffa928602f",
+      "frames": 7
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-compact-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "545a6387c26d2d33c84e97d1030c6c7169f4d52aa700925c826468b8df7a857f",
+      "oldReferenceSha256": "6f5ec6efedd0baeae41021024b9bc93e7bdebfbb862982c3132143758f88682f",
+      "frames": 9
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-landscape-touch-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "8a82f4aedb56582cf21b0279e104767fce9403b78e5dc27c12e969dd0136f1ac",
+      "oldReferenceSha256": "1f78af2e2f120828152db3e1158cbe8bbef09bec3ff5f4d9590cfbcba5362864",
+      "frames": 14
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-phone-dpr3-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "d4962ce9a287bc198d477b619858b753c7e6a9dab176305fbb4e3c6013018ec3",
+      "oldReferenceSha256": "10a03793940ec730a2b068faacd635c06a4c1a3f059587b79a92a6e4352f222b",
+      "frames": 6
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-tablet-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "c74d118ab80a4e6679a03eafbc8d38b3abba8a81852617f351fb910cff97fe12",
+      "oldReferenceSha256": "3d6b20f1522e30779a17eb336546ead2b1cb2c0f2b5ef7270fa611e89d7cca96",
+      "frames": 6
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-webkit-mobile-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "d12fd869c51f941b3e78eaa06acb11006cad4ec45befc8e68f320e8bf291259e",
+      "oldReferenceSha256": "6faa9817268fd169f61ed74a1826295f2a4f862fbf6bace4d4cee472e273da3f",
+      "frames": 6
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-400-zoom-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "c35777e8dd93e5276fa963ac5aa988550ecd158da047ef5e1181c9336bf8bfbf",
+      "oldReferenceSha256": "5fc82ccdea4186c6828239d6ba766151e3b178be7d964cc7901f726cc4024f9f",
+      "frames": 10
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-compact-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "f723683bbcbde430936c8902c8d5a0e1e16054a28af3ecde25053f440fa1507d",
+      "oldReferenceSha256": "74fb880b03b940ed2531b68a8ce9f7642e8856fa9b5019300d8d0c391c88c759",
+      "frames": 13
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-landscape-touch-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "0c9a77759d9ea823f7c6a6d299890b8afa14d61507a94168ff2757ee8f71ac12",
+      "oldReferenceSha256": "9c159ff09761923a7248583c3e5f46a502c687feb0b2f8bb671cf9f8b1ed66f9",
+      "frames": 16
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-phone-dpr3-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "9820e2caa2944745554baefcf3135e1c9cde5aa50413270dd09e33e59b7acb1c",
+      "oldReferenceSha256": "4eeae2470456e31af0fa4937767824ac7083a85efea14696c43594c5d92055a3",
+      "frames": 9
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-tablet-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "6f21b02e4171c951043a63a043807c104997a0a5d64fdbe3121322ce4023d47d",
+      "oldReferenceSha256": "c54e675fd643b07663fded163e645193758a93a042ba49b5306261aa1b81d40d",
+      "frames": 7
+    },
+    {
+      "manifest": "react-app/e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-webkit-mobile-linux.json",
+      "archive": "a15868515402.zip",
+      "receiptSha256": "59ec9d587248873383cd0fee54d2212a619822e2bf34bff2e6ff2481eb18d81a",
+      "oldReferenceSha256": "ea9065141cc0c12933f853a41043f554d4f2488dae755bfb700b910ff43486b0",
+      "frames": 9
+    }
+  ]
+}
