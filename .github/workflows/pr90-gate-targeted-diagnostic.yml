@@ -361,6 +361,7 @@ jobs:
               if 'manage.py' in argv: cid += '-django-migrate'
               if 'api.scripts.migrate' in argv: cid += '-api-migrate'
               if 'pytest' in argv: cid += '-pytest'
+              if 'scripts/python/run_recovery_journey_postgres_checks.py' in argv: cid += '-recovery-journey'
               start = time.monotonic()
               print(f'postgres stage={stage} operation={cid} started', flush=True)
               check = kwargs.pop('check', False)
@@ -376,6 +377,12 @@ jobs:
               out_category, out_fixtures = classify_output(result.stdout)
               err_category, err_fixtures = classify_output(result.stderr)
               print(f'postgres stage={stage} operation={cid} exit={result.returncode} elapsed={time.monotonic()-start:.2f}s stdout-category={out_category} stderr-category={err_category} fixture-candidates={out_fixtures}/{err_fixtures}', flush=True)
+              if result.returncode and cid.endswith('-recovery-journey'):
+                  observed = result.stdout if isinstance(result.stdout, bytes) else (result.stdout or '').encode()
+                  for row in observed.splitlines():
+                      code = re.fullmatch(rb'Recovery journey failed: ([a-z][a-z_]+|recovery_journey_failed:[A-Za-z][A-Za-z0-9_]*:line_[0-9]{1,5})', row)
+                      if code:
+                          print('recovery-journey-safe-code', code.group(1).decode(), flush=True)
               if result.returncode and cid not in ('docker-exec-postgres-ready', 'docker-exec-redis-ready'):
                   error = result.stderr if isinstance(result.stderr, bytes) else (result.stderr or '').encode()
                   for path, line, func in re.findall(rb'File "([^"\r\n]+)", line ([0-9]+), in ([A-Za-z0-9_<>]+)', error)[-14:]:
