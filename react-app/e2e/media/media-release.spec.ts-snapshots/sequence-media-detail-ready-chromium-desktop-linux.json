@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-desktop",
+    "test": "media detail preserves safe preview usage and consequence context",
+    "route": "/media",
+    "state": "media-detail-ready",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "a13e7c415d0c0377af484762d55d549c6a04d677ceb6bdad02f07b3614e99e07",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "75854321bcb7793bfdd26fe9da220631c92f3adc86ea3a126c9c2bdeaffb1f7b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 254,
+        "height": 962,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1440,
+          1000,
+          1
+        ],
+        "rect": [
+          252,
+          18,
+          936,
+          964
+        ],
+        "extent": 1216,
+        "start": 0,
+        "end": 964,
+        "next": 254
+      },
+      {
+        "offset": 254,
+        "max": 254,
+        "height": 962,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1440,
+          1000,
+          1
+        ],
+        "rect": [
+          252,
+          18,
+          936,
+          964
+        ],
+        "extent": 1216,
+        "start": 254,
+        "end": 1216,
+        "next": 254
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "4c0b5a17a836ab6139780bbfb8c8a87039a1117c",
+    "sourceTree": "a4299ee5760db5d60eabca94727a6eb83ca1cec6",
+    "recordSha256": "46a1b9a74c7452260f745615423b6dd2e1998930f9d3afb08e8d9374156cb382"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-ready-overview.png",
+      "sha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3"
+    },
+    {
+      "name": "sequence-media-detail-ready-000.png",
+      "sha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3"
+    },
+    {
+      "name": "sequence-media-detail-ready-001.png",
+      "sha256": "a1978bde1a251b13f3dedaf98579b0316611db6a751ed9fc35130f20d740ba9b"
+    }
+  ]
+}

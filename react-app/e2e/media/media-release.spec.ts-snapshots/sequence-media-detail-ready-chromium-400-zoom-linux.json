@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-400-zoom",
+    "test": "media detail preserves safe preview usage and consequence context",
+    "route": "/media",
+    "state": "media-detail-ready",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "75854321bcb7793bfdd26fe9da220631c92f3adc86ea3a126c9c2bdeaffb1f7b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 308,
+        "height": 689,
+        "inset": 0,
+        "scale": 1.0002713458755428,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          691.1875
+        ],
+        "extent": 997,
+        "start": 0,
+        "end": 690.9999999999999,
+        "next": 308
+      },
+      {
+        "offset": 308,
+        "max": 308,
+        "height": 689,
+        "inset": 0,
+        "scale": 1.0002713458755428,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          691.1875
+        ],
+        "extent": 997,
+        "start": 308,
+        "end": 997,
+        "next": 308
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "4c0b5a17a836ab6139780bbfb8c8a87039a1117c",
+    "sourceTree": "a4299ee5760db5d60eabca94727a6eb83ca1cec6",
+    "recordSha256": "18a6ef478c9f918a0552ba32411e657c675b2fa7095d864ca7532bae7a29d6a1"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-ready-overview.png",
+      "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"
+    },
+    {
+      "name": "sequence-media-detail-ready-000.png",
+      "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"
+    },
+    {
+      "name": "sequence-media-detail-ready-001.png",
+      "sha256": "93e8bb2f317905b4f547dde3b5b4c2bdeff50c0583b2897e4192ca5d085efcb2"
+    }
+  ]
+}

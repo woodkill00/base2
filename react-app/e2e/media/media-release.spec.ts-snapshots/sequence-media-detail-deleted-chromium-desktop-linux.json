@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-desktop",
+    "test": "media detail preserves safe preview usage and consequence context",
+    "route": "/media",
+    "state": "media-detail-deleted",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "a13e7c415d0c0377af484762d55d549c6a04d677ceb6bdad02f07b3614e99e07",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "75854321bcb7793bfdd26fe9da220631c92f3adc86ea3a126c9c2bdeaffb1f7b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 285,
+        "height": 962,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1440,
+          1000,
+          1
+        ],
+        "rect": [
+          252,
+          18,
+          936,
+          964
+        ],
+        "extent": 1247,
+        "start": 0,
+        "end": 964,
+        "next": 285
+      },
+      {
+        "offset": 285,
+        "max": 285,
+        "height": 962,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1440,
+          1000,
+          1
+        ],
+        "rect": [
+          252,
+          18,
+          936,
+          964
+        ],
+        "extent": 1247,
+        "start": 285,
+        "end": 1247,
+        "next": 285
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "4c0b5a17a836ab6139780bbfb8c8a87039a1117c",
+    "sourceTree": "a4299ee5760db5d60eabca94727a6eb83ca1cec6",
+    "recordSha256": "62b3284cc13d3d77127922bcea0cb0dab70ddf97b4a744869fbcc711b57b9438"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-deleted-overview.png",
+      "sha256": "c2c06f38beee062e1c29ea3f2efe75ee4975a261acba2799213a1676b607a5c1"
+    },
+    {
+      "name": "sequence-media-detail-deleted-000.png",
+      "sha256": "c2c06f38beee062e1c29ea3f2efe75ee4975a261acba2799213a1676b607a5c1"
+    },
+    {
+      "name": "sequence-media-detail-deleted-001.png",
+      "sha256": "dac36d2d869911daa60a761af33fec5994b58e1f134eef9d24af475ba394e05a"
+    }
+  ]
+}

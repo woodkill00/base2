@@ -9,7 +9,7 @@
     "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "environmentHash": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
     "fixtureVersion": "synthetic-v1",
-    "dependencyHash": "7d99a1d2dcb77d6dd02a66b55bd0271408033e5bf231598f226c0348d8c62c08",
+    "dependencyHash": "75854321bcb7793bfdd26fe9da220631c92f3adc86ea3a126c9c2bdeaffb1f7b",
     "geometryVersion": 1,
     "pixelPolicy": {
       "maxDiffPixelRatio": 0.01,
@@ -63,22 +63,22 @@
     ]
   },
   "review": {
-    "sourceCommit": "40174b1646627e631dd735b356907476db1b16d8",
-    "sourceTree": "a27794f823bffa444d4b5ac17f5a9fd401a20554",
-    "recordSha256": "fbb458b6649a2fc446e425a4a541abd6257f627b777b93234696f70d73e50abe"
+    "sourceCommit": "4c0b5a17a836ab6139780bbfb8c8a87039a1117c",
+    "sourceTree": "a4299ee5760db5d60eabca94727a6eb83ca1cec6",
+    "recordSha256": "4dba6364938d8929ce5a63ea5d5f5ca4cf48dc762806b071ad49b43063e1b125"
   },
   "images": [
     {
       "name": "sequence-media-detail-pending-overview.png",
-      "sha256": "5915ee45bdf00ec9fb51250ca0ea3ab41c3b47e2917e618068326771d3db6b5f"
+      "sha256": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf"
     },
     {
       "name": "sequence-media-detail-pending-000.png",
-      "sha256": "5915ee45bdf00ec9fb51250ca0ea3ab41c3b47e2917e618068326771d3db6b5f"
+      "sha256": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf"
     },
     {
       "name": "sequence-media-detail-pending-001.png",
-      "sha256": "05fa72b5499ccc12abbe88959f5cfa87a9f51befb854fc80a09a975814ba7a13"
+      "sha256": "a96408ed24b6cb5d088e548b7c9bb297655c6cb26fdc8835c61fdc2ee619b026"
     }
   ]
 }
