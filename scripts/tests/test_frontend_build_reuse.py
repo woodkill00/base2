@@ -53,6 +53,13 @@ class FrontendReuseTests(unittest.TestCase):
                     reuse.inventory(archive)
             self.assertFalse((root / "outside").exists())
 
+    def test_missing_vite_output_is_a_stable_non_path_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            with patch.object(reuse, "build_identity", return_value=self.binding()):
+                with self.assertRaisesRegex(ValueError, "^vite-output-missing$"):
+                    reuse.package(root / "react-app/build", root / "bundle")
+
     def test_index_refs_must_exist(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

@@ -13,6 +13,8 @@ on:
       - Option1 Guard
       - security
       - Sync Environment Configuration
+      - Frontend build reuse shadow
+      - Release process contract
       - ci-chaos
       - ci-load
     types: [completed]

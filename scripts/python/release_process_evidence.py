@@ -21,6 +21,7 @@ KNOWN_ERRORS = (
     (rb"429 Too Many Requests|toomanyrequests|quota exceeded", "registry-quota"),
     (rb"no such image|pull access denied", "image-unavailable"),
     (rb"AssertionError", "assertion"),
+    (rb"(?m)^frontend reuse failed: vite-output-missing\s*$", "vite-output-missing"),
 )
 REASONS = {"completed", "nonzero-exit", "command-timeout", "launch-error"} | ABSENT | {
     label for _, label in KNOWN_ERRORS

@@ -20,6 +20,10 @@ WORKFLOWS = {
     ".github/workflows/security.yml": "security",
     ".github/workflows/sync-config.yml": "Sync Environment Configuration",
 }
+PATH_FILTERED_WORKFLOWS = {
+    ".github/workflows/frontend-build-reuse-shadow.yml": "Frontend build reuse shadow",
+    ".github/workflows/release-process-contract.yml": "Release process contract",
+}
 MANUAL_WORKFLOWS = {
     ".github/workflows/ci-chaos.yml": "ci-chaos",
     ".github/workflows/ci-load.yml": "ci-load",
@@ -130,7 +134,7 @@ def single_run_report(repo, ident, attempt=None):
     if ident < 1:
         raise ValueError("invalid run ID")
     run = api(repo, f"actions/runs/{ident}")
-    workflow = (WORKFLOWS | MANUAL_WORKFLOWS).get(run["path"].split("@", 1)[0])
+    workflow = (WORKFLOWS | PATH_FILTERED_WORKFLOWS | MANUAL_WORKFLOWS).get(run["path"].split("@", 1)[0])
     if not workflow or int(run["id"]) != ident or run.get("event") not in RUN_EVENTS:
         raise ValueError("run is outside the registered Base2 CI workflows")
     return {"repository": repo, "run_event": run["event"], "workflows": {
@@ -144,7 +148,8 @@ def pr_report(repo, number):
         raise ValueError("invalid PR head")
     records = api(repo, f"actions/runs?event=pull_request&head_sha={sha}&per_page=100",
                   "workflow_runs")
-    by_path = {path: [] for path in WORKFLOWS}
+    known = WORKFLOWS | PATH_FILTERED_WORKFLOWS
+    by_path = {path: [] for path in known}
     allow_fallback = False
     branch_association_unverified = False
     if any(not r.get("pull_requests") and matches(r, pr) for r in records):
@@ -169,9 +174,11 @@ def pr_report(repo, number):
         if path in by_path and matches(run, pr, allow_branch_fallback=allow_fallback):
             by_path[path].append(run)
     workflows = {}
-    for path, name in WORKFLOWS.items():
+    for path, name in known.items():
         runs = sorted(by_path[path], key=lambda r: r["id"], reverse=True)
         if not runs:
+            if path in PATH_FILTERED_WORKFLOWS:
+                continue
             workflows[name] = {"state": "not_observed"}
             continue
         workflows[name] = run_report(repo, runs[0], all_attempts=True)

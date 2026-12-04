@@ -191,6 +191,20 @@
       "Upload compose logs on failure": "smoke-compose-logs"
     }
   },
+  ".github/workflows/frontend-build-reuse-shadow.yml": {
+    "expectPr": false,
+    "name": "Frontend build reuse shadow",
+    "steps": [
+      "Validate archive boundaries and build receipt contract",
+      "Build the exact frontend once and retain bounded outcomes",
+      "Preserve producer stage receipts",
+      "Publish same-run build to read-only consumers",
+      "Check the same build without installing app dependencies",
+      "Report exact run outcome without treating a skip as a pass",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
+  },
   ".github/workflows/option1-guard.yml": {
     "expectPr": true,
     "name": "Option1 Guard",
@@ -211,6 +225,16 @@
     "steps": [
       "Classify execution and retained evidence on this attempt",
       "Retain classified run evidence",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/release-process-contract.yml": {
+    "expectPr": false,
+    "name": "Release process contract",
+    "steps": [
+      "Verify process contracts and exercise failure receipts",
+      "Retain safe process evidence for this exact attempt",
       "Retain job evidence receipt"
     ],
     "uploads": {}

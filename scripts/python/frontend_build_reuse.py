@@ -54,9 +54,13 @@ def build_identity():
 
 
 def file_names(dist):
+    if dist.is_symlink():
+        raise ValueError("vite-output-not-directory")
+    if not dist.exists():
+        raise ValueError("vite-output-missing")
+    if not dist.is_dir():
+        raise ValueError("vite-output-not-directory")
     root = dist.resolve(strict=True)
-    if not root.is_dir() or dist.is_symlink():
-        raise ValueError("dist-not-directory")
     files = []
     size = 0
     for path in sorted(root.rglob("*")):

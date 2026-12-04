@@ -5,6 +5,8 @@ on:
       - '.github/workflows/frontend-build-reuse-shadow.yml'
       - 'scripts/python/frontend_build_reuse.py'
       - 'scripts/tests/test_frontend_build_reuse.py'
+      - 'scripts/python/release_process_evidence.py'
+      - 'react-app/vite.config.mjs'
 permissions:
   contents: read
 env:
@@ -42,7 +44,13 @@ jobs:
           build = (run_stage(binding, "build", "frontend-vite-build", shlex.split(COMMANDS[1]), 360,
                              dependency="install") if install["state"] == "passed" else
                    observation(binding, "build", "blocked", dependency="install"))
-          stages = [install, build]
+          os.chdir(root)
+          package = (run_stage(binding, "package", "vite-build-directory", [
+                        "python3", "-m", "scripts.python.frontend_build_reuse", "package",
+                        str(root / "react-app/build"), str(target / "frontend-build")
+                     ], 120, dependency="build") if build["state"] == "passed" else
+                     observation(binding, "package", "blocked", dependency="build"))
+          stages = [install, build, package]
           evidence.write_text(json.dumps(stages, indent=2) + "\n", encoding="utf-8")
           for stage in stages:
               print(stage["stage"], stage["state"], stage["reason"], stage["exitCode"],
@@ -50,8 +58,6 @@ jobs:
           if any(row["state"] != "passed" for row in stages):
               raise SystemExit(1)
           PY
-      - name: Package the verified build after a successful producer
-        run: python3 -m scripts.python.frontend_build_reuse package react-app/dist "$RUNNER_TEMP/frontend-build"
       - name: Preserve producer stage receipts
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -65,6 +71,21 @@ jobs:
         with:
           name: frontend-build-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/frontend-build/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
           if-no-files-found: error
           retention-days: 7
   consume:
@@ -91,6 +112,21 @@ jobs:
           CHECK: ${{ matrix.check }}
         run: |
           python3 -m scripts.python.frontend_build_reuse consume "$RUNNER_TEMP/frontend-build" "$CHECK"
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
   shadow-verdict:
     needs: [build, consume]
     if: ${{ always() && !cancelled() }}
@@ -104,3 +140,22 @@ jobs:
         run: |
           echo "build=${BUILD_RESULT} independent-consumers=${CONSUMER_RESULT}" >> "$GITHUB_STEP_SUMMARY"
           test "$BUILD_RESULT" = success && test "$CONSUMER_RESULT" = success
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: ${{ always() && !cancelled() }}
+        with:
+          persist-credentials: false
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
