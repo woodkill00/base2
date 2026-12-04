@@ -78,11 +78,28 @@ test('repeated home captures are byte stable under frozen inputs', async ({ page
   });
   await expect(page.locator('[data-testid="base2-obsidian-ops"]')).toBeVisible();
   await expect(page.locator('[data-testid="base2-thermal-security"]')).toBeVisible();
-  await expect(page).toHaveScreenshot('base2-obsidian-full-page.png', {
-    animations: 'disabled',
-    fullPage: true,
-    scale: 'css',
+  // A hero-element screenshot can leave mobile scrolled. Full-page Chromium
+  // captures at that offset can repaint the sticky header mid-document.
+  await page.evaluate(() => {
+    const origin = { left: 0, top: 0, behavior: 'instant' } as const;
+    window.scrollTo(origin);
+    document.querySelector('.volcano-content-scrollport')?.scrollTo(origin);
   });
+  await expect
+    .poll(() => page.evaluate(() => [
+      window.scrollX,
+      window.scrollY,
+      document.querySelector('.volcano-content-scrollport')?.scrollLeft ?? 0,
+      document.querySelector('.volcano-content-scrollport')?.scrollTop ?? 0,
+    ]))
+    .toEqual([0, 0, 0, 0]);
+  const fullPageOptions = { animations: 'disabled', fullPage: true, scale: 'css' } as const;
+  const firstFullPage = await page.screenshot(fullPageOptions);
+  const secondFullPage = await page.screenshot(fullPageOptions);
+  writeFileSync(testInfo.outputPath('full-page-first.png'), firstFullPage);
+  writeFileSync(testInfo.outputPath('full-page-second.png'), secondFullPage);
+  expect(firstFullPage.equals(secondFullPage), 'full page is stable at the scroll origin').toBe(true);
+  await expect(page).toHaveScreenshot('base2-obsidian-full-page.png', fullPageOptions);
 });
 
 test('harness blocks non-local assets and fixes environment identity', async ({ page }) => {
