@@ -4,11 +4,19 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
 
-const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const digest = (content) => crypto.createHash('sha256').update(content).digest('hex');
+const sha256 = (file) => digest(fs.readFileSync(file));
 
-function inspectCompatibility(root, { allowUnpatched = false, allowOmitted = false } = {}) {
+// Only the three reviewed import adaptations are permitted. The original
+// patch files remain checked and both exact npm file digests stay unchanged.
+const replacements = Object.freeze({
+  '@eslint/eslintrc': ['import minimatch from "minimatch";', 'import * as minimatch from "minimatch";'],
+  '@redocly/openapi-core': ['const minimatch = require("minimatch");', 'const { minimatch } = require("minimatch");'],
+  'eslint-plugin-react': ["const minimatch = require('minimatch');", "const { minimatch } = require('minimatch');"],
+});
+
+function inspect(root, { allowUnpatched = false, allowOmitted = false } = {}) {
   const manifest = JSON.parse(
     fs.readFileSync(path.join(root, 'scripts/tooling-compatibility.json'))
   );
@@ -32,7 +40,7 @@ function inspectCompatibility(root, { allowUnpatched = false, allowOmitted = fal
     directory: path.join(root, 'node_modules', target.name),
     present: fs.existsSync(path.join(root, 'node_modules', target.name, 'package.json')),
   }));
-  if (allowOmitted && installed.every((target) => !target.present)) return { omitted: true };
+  if (allowOmitted && installed.every((target) => !target.present)) return { omitted: true, installed };
   for (const target of installed) {
     assert.ok(target.present, `Missing tooling target: ${target.name}`);
     const pkg = JSON.parse(fs.readFileSync(path.join(target.directory, 'package.json')));
@@ -46,19 +54,37 @@ function inspectCompatibility(root, { allowUnpatched = false, allowOmitted = fal
       );
     }
   }
-  return { omitted: false };
+  return { omitted: false, installed };
+}
+
+function inspectCompatibility(root, options) {
+  return { omitted: inspect(root, options).omitted };
 }
 
 function applyCompatibility(root, { allowOmitted = false } = {}) {
-  if (inspectCompatibility(root, { allowOmitted, allowUnpatched: true }).omitted) return;
-  const patcher = path.join(root, 'node_modules/patch-package/index.js');
-  assert.ok(fs.existsSync(patcher), 'Development targets present but patch-package is missing');
-  const result = spawnSync(process.execPath, [patcher, '--error-on-fail'], {
-    cwd: root,
-    stdio: 'inherit',
-  });
-  if (result.error) throw result.error;
-  assert.equal(result.status, 0, 'Tooling compatibility patches failed');
+  const { omitted, installed } = inspect(root, { allowOmitted, allowUnpatched: true });
+  if (omitted) return;
+  const writes = [];
+  for (const target of installed) {
+    for (const file of target.files) {
+      const destination = path.join(target.directory, file.path);
+      const expectedLocation = path.join(fs.realpathSync(root), 'node_modules', target.name, file.path);
+      assert.equal(fs.realpathSync(destination), expectedLocation, 'Cannot adapt linked tooling files');
+      assert.ok(fs.lstatSync(destination).isFile(), 'Expected a regular tooling file');
+      const original = fs.readFileSync(destination);
+      if (digest(original) === file.after) continue;
+      assert.equal(digest(original), file.before, 'Tooling source changed during adaptation');
+      assert.ok(Object.hasOwn(replacements, target.name), 'Unsupported tooling adaptation');
+      const [from, to] = replacements[target.name];
+      const text = original.toString('utf8');
+      const onlyMatch = text.indexOf(from);
+      assert.ok(onlyMatch >= 0 && onlyMatch === text.lastIndexOf(from), 'Expected one reviewed import');
+      const changed = Buffer.from(text.replace(from, to));
+      assert.equal(digest(changed), file.after, 'Tooling adaptation differs from reviewed result');
+      writes.push([destination, changed]);
+    }
+  }
+  for (const [destination, changed] of writes) fs.writeFileSync(destination, changed);
   inspectCompatibility(root);
 }
 
