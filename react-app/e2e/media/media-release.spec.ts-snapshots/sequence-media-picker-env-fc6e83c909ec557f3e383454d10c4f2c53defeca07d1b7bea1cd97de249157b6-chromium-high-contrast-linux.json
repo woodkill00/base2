@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-high-contrast",
+    "test": "media picker is visually and keyboard contained in a real workflow",
+    "route": "/media",
+    "state": "media-picker",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "cf6a696934c8f726bdc620f4e832d7ee754d9613140b0d3ed020ec5e647afa0b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 0,
+        "height": 818,
+        "inset": 0,
+        "scale": 0.999390243902439,
+        "viewport": [
+          1280,
+          900,
+          1
+        ],
+        "rect": [
+          262,
+          40.25,
+          756,
+          819.5
+        ],
+        "extent": 818,
+        "start": 0,
+        "end": 818,
+        "next": 0
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "9359d0f094ff8b1049d36175673d8f8e624bc5cd",
+    "sourceTree": "ddc79a2c2f22dd6ff7086d362c5149c5ce5b5d6b",
+    "recordSha256": "317bbe87f9a8892f0a4ea338ea4ca4872aa3a6d7a6a3811892f0c249a9ea2333"
+  },
+  "images": [
+    {
+      "name": "sequence-media-picker-overview.png",
+      "sha256": "f054d53963396e8f5fab706ce83f982d70e7e60cb2875c3c5a4aa94b3a9d3e38"
+    },
+    {
+      "name": "sequence-media-picker-000.png",
+      "sha256": "f054d53963396e8f5fab706ce83f982d70e7e60cb2875c3c5a4aa94b3a9d3e38"
+    }
+  ]
+}

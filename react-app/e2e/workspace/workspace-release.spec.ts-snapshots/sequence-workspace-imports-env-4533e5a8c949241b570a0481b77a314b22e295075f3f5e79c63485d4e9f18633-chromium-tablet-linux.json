@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-tablet",
+    "test": "workspace imports and exports are accessible, responsive, and visually stable",
+    "route": "/workspace",
+    "state": "workspace-imports",
+    "target": "content-scrollport",
+    "routeStateHash": "5d82c3f9311b61b83661b0ddddabfcf15f53e512d4c382f13d04840068972153",
+    "environmentHash": "4533e5a8c949241b570a0481b77a314b22e295075f3f5e79c63485d4e9f18633",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "cf6a696934c8f726bdc620f4e832d7ee754d9613140b0d3ed020ec5e647afa0b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 1222,
+        "height": 652,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 1874,
+        "start": 0,
+        "end": 652,
+        "next": 489
+      },
+      {
+        "offset": 489,
+        "max": 1222,
+        "height": 652,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 1874,
+        "start": 489,
+        "end": 1141,
+        "next": 978
+      },
+      {
+        "offset": 978,
+        "max": 1222,
+        "height": 652,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 1874,
+        "start": 978,
+        "end": 1630,
+        "next": 1222
+      },
+      {
+        "offset": 1222,
+        "max": 1222,
+        "height": 652,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 1874,
+        "start": 1222,
+        "end": 1874,
+        "next": 1222
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "9359d0f094ff8b1049d36175673d8f8e624bc5cd",
+    "sourceTree": "ddc79a2c2f22dd6ff7086d362c5149c5ce5b5d6b",
+    "recordSha256": "e7cf782198cbe1024d5fcd7c22c46dd0872989ebb04f1c2bd5561ce9786a3080"
+  },
+  "images": [
+    {
+      "name": "sequence-workspace-imports-overview.png",
+      "sha256": "5e185ac3bb74c3b1ef3a211d21923fb5defc5f5c73b9042baf9e2998f15cdc5f"
+    },
+    {
+      "name": "sequence-workspace-imports-000.png",
+      "sha256": "5e185ac3bb74c3b1ef3a211d21923fb5defc5f5c73b9042baf9e2998f15cdc5f"
+    },
+    {
+      "name": "sequence-workspace-imports-001.png",
+      "sha256": "7d473b56347df8ca8cd055c314ba248fa0045123f2e9afb7799bafa77dbf9c46"
+    },
+    {
+      "name": "sequence-workspace-imports-002.png",
+      "sha256": "2463e15fe4e8432e276d26a3bd1be419914f42f4e4f6f88c632ac21a06ad9d7c"
+    },
+    {
+      "name": "sequence-workspace-imports-003.png",
+      "sha256": "53601b96720860f1cb3caa3e6918d72a982c46b9722adac6da3c3f6903fc4b91"
+    }
+  ]
+}
