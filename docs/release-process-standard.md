@@ -38,3 +38,14 @@ against changed input and tampered bytes. This pilot does **not** change the
 current Base2 qualification manifest, coverage/security thresholds, or existing
 workflow prerequisites. Its report is not evidence that other workflows have
 adopted the contract or that release checks passed.
+
+### Frontend shadow slice
+
+The shadow reproduces the frontend workflow's Node 20, locked dependency install
+and production Vite build. It builds once and hands the same-run tarball and
+receipt to two independent validation jobs (compiled entrypoints and archive
+inventory). Consumers verify source/tree, run and attempt, toolchain, platform,
+trust scope and bytes before reading it in place; neither consumer runs the build.
+A separately observed failed or missing producer blocks consumption. The shadow
+does not replace browser, lint, security, or release acceptance. Adoption in live
+workflows requires exact successful hosted evidence and a measured comparison.
