@@ -1,0 +1,2479 @@
+{
+  "run": "47276870399",
+  "sourceCommit": "57f226e87634effcf9243acc59b17f82c0897172",
+  "sourceTree": "33b2ffab6e319f78df52e2515132d92b1f2488fa",
+  "slot": "1",
+  "stats": {
+    "byteExact": 229,
+    "pixelMatch": 83,
+    "mismatch": 0,
+    "oldImageDelta": 2
+  },
+  "misses": [],
+  "sets": [
+    {
+      "receipt": "forced-colors-ci-47276870399-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-deleted.json",
+      "receiptSha256": "e030650931229775ecf35c5e7d9b7ddb6b64b0910b29477f62663e01700cf0cc",
+      "archive": "azure-forced-color-diagnostics-1.zip",
+      "manifest": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+      "environmentHash": "fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6",
+      "oldManifestSha256": "2a6b7d93aabcbb03247f440684d9c461b8e3275ceb5d5867f6b1751e366524d1",
+      "frames": [
+        {
+          "name": "sequence-media-detail-deleted-overview.png",
+          "actualSha256": "244d7d7a8cd770377f07c5b3cb96a76e97d4a6822d58a8996e6adf90d07c4c52",
+          "expectedSha256": "8842c9092d0c0ec68cdc052ce6d1360c5335087842ccf865f14ed802afafbed3",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-media-detail-deleted-000.png",
+          "actualSha256": "244d7d7a8cd770377f07c5b3cb96a76e97d4a6822d58a8996e6adf90d07c4c52",
+          "expectedSha256": "8842c9092d0c0ec68cdc052ce6d1360c5335087842ccf865f14ed802afafbed3",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-media-detail-deleted-001.png",
+          "actualSha256": "3b67185e35edbc582e064d45b4df6413f958db0102ab358b056753ffd39af14b",
+          "expectedSha256": "47f8f81c768cc317b37c0c46d4625d3cab232e0e7ee746ca745b5437501f948b",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "forced-colors-ci-47276870399-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-pending.json",
+      "receiptSha256": "95df922866ca88ea3742707d0cad051c9ea098d938fe21335ca2b455bad6c2d3",
+      "archive": "azure-forced-color-diagnostics-1.zip",
+      "manifest": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+      "environmentHash": "fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6",
+      "oldManifestSha256": "3b30ff2efb84f7c15fd5110b541549ccbe68a157c92b037ee50aee670ffff8fc",
+      "frames": [
+        {
+          "name": "sequence-media-detail-pending-overview.png",
+          "actualSha256": "424c3675983130ee0183681a777a0b7da79630b0dd171c3aa94494a6c0e2f7e1",
+          "expectedSha256": "5915ee45bdf00ec9fb51250ca0ea3ab41c3b47e2917e618068326771d3db6b5f",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-media-detail-pending-000.png",
+          "actualSha256": "424c3675983130ee0183681a777a0b7da79630b0dd171c3aa94494a6c0e2f7e1",
+          "expectedSha256": "5915ee45bdf00ec9fb51250ca0ea3ab41c3b47e2917e618068326771d3db6b5f",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-media-detail-pending-001.png",
+          "actualSha256": "05fa72b5499ccc12abbe88959f5cfa87a9f51befb854fc80a09a975814ba7a13",
+          "expectedSha256": "05fa72b5499ccc12abbe88959f5cfa87a9f51befb854fc80a09a975814ba7a13",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "forced-colors-ci-47276870399-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-ready.json",
+      "receiptSha256": "9f0187059856f0c5665dd66ffea6b1dd6fb96faacbc0a1d88d9ae68960469185",
+      "archive": "azure-forced-color-diagnostics-1.zip",
+      "manifest": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+      "environmentHash": "fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6",
+      "oldManifestSha256": "27840b7594081d6a36b12e7cec2079b9875dd559e1e78a88f47689b35ee766ae",
+      "frames": [
+        {
+          "name": "sequence-media-detail-ready-overview.png",
+          "actualSha256": "0fba7e99f557a505feccb03848731e2a4ed8708e4abde9520b23feca67a64498",
+          "expectedSha256": "0fba7e99f557a505feccb03848731e2a4ed8708e4abde9520b23feca67a64498",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-media-detail-ready-000.png",
+          "actualSha256": "0fba7e99f557a505feccb03848731e2a4ed8708e4abde9520b23feca67a64498",
+          "expectedSha256": "0fba7e99f557a505feccb03848731e2a4ed8708e4abde9520b23feca67a64498",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-media-detail-ready-001.png",
+          "actualSha256": "76bfc312a7fc2993f4995150d564ea9143fe812a1b9301220abfa811778421a4",
+          "expectedSha256": "76bfc312a7fc2993f4995150d564ea9143fe812a1b9301220abfa811778421a4",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "forced-colors-ci-47276870399-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-restored.json",
+      "receiptSha256": "ce6d2885b2f702453ad0c38835b9f79ace77d47d874ea9822f2753435e2405f1",
+      "archive": "azure-forced-color-diagnostics-1.zip",
+      "manifest": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+      "environmentHash": "fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6",
+      "oldManifestSha256": "b7fb361c744a2c85b81d94b26a90ce4d95ca19e85d2af7b838b5854e4f4bb8d1",
+      "frames": [
+        {
+          "name": "sequence-media-detail-restored-overview.png",
+          "actualSha256": "615d6625a4fd466fc0f906a5723d1d4019fbbedb3c311cdb7ece732afa219e7e",
+          "expectedSha256": "615d6625a4fd466fc0f906a5723d1d4019fbbedb3c311cdb7ece732afa219e7e",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-media-detail-restored-000.png",
+          "actualSha256": "615d6625a4fd466fc0f906a5723d1d4019fbbedb3c311cdb7ece732afa219e7e",
+          "expectedSha256": "615d6625a4fd466fc0f906a5723d1d4019fbbedb3c311cdb7ece732afa219e7e",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-media-detail-restored-001.png",
+          "actualSha256": "7a3d4f1328864ad9b9ca2e04e08a59524483144cebe332d6bf8c323dd2b4465c",
+          "expectedSha256": "7a3d4f1328864ad9b9ca2e04e08a59524483144cebe332d6bf8c323dd2b4465c",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "forced-colors-ci-47276870399-1-media/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-high-contrast/sequence-media-picker.json",
+      "receiptSha256": "70704a02154028e609facb8599ceda27c12e53e436bdad9cd72a08d162093186",
+      "archive": "azure-forced-color-diagnostics-1.zip",
+      "manifest": "e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+      "environmentHash": "fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6",
+      "oldManifestSha256": "fbac254de0ea633b4850655a8a7546d269b07c8212a7dfa280cc71b152acc163",
+      "frames": [
+        {
+          "name": "sequence-media-picker-overview.png",
+          "actualSha256": "1c981292e226ad1f74fa47ffeffbe92a20a070eabb34d4af647bc9315dc41d2e",
+          "expectedSha256": "f054d53963396e8f5fab706ce83f982d70e7e60cb2875c3c5a4aa94b3a9d3e38",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-media-picker-000.png",
+          "actualSha256": "1c981292e226ad1f74fa47ffeffbe92a20a070eabb34d4af647bc9315dc41d2e",
+          "expectedSha256": "f054d53963396e8f5fab706ce83f982d70e7e60cb2875c3c5a4aa94b3a9d3e38",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "forced-colors-ci-47276870399-1-operations/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-high-contrast/sequence-operations-cancel.json",
+      "receiptSha256": "219561b01ee7d83c8e7ca4c4c560b27029ae456c19ba2a2e226ec6051fadaf08",
+      "archive": "azure-forced-color-diagnostics-1.zip",
+      "manifest": "e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+      "environmentHash": "fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6",
+      "oldManifestSha256": "98f0b889076f4184271ab5dcbe52a969f082b85cc609ac9e5737a4868fd8de1d",
+      "frames": [
+        {
+          "name": "sequence-operations-cancel-overview.png",
+          "actualSha256": "5c0c7ec19b5e06b9a3f56f739233b83a4a6b3fe2351474b92ff6788ea743ffdc",
+          "expectedSha256": "d1a9f71b29a2fdcc7deb621e4ea22c6f70e357ec0895b6015fedf4a75f5a972d",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-operations-cancel-000.png",
+          "actualSha256": "5c0c7ec19b5e06b9a3f56f739233b83a4a6b3fe2351474b92ff6788ea743ffdc",
+          "expectedSha256": "d1a9f71b29a2fdcc7deb621e4ea22c6f70e357ec0895b6015fedf4a75f5a972d",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volca-02683-route-verify-email-at-390px-chromium/sequence-named-route-6092aecc9dd934790ecf.json",
+      "receiptSha256": "27cc283567ea5863751aa8ebfb3fb4c8531e493dfb287a6b9a448d1a5f088c2f",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-6092aecc9dd934790ecf-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "3fe153c0cf26e6f9b8be2953b448db883ec36de2331fa6b2bd737f8b4ddbc853",
+      "frames": [
+        {
+          "name": "sequence-named-route-6092aecc9dd934790ecf-overview.png",
+          "actualSha256": "161459ae13f6d57feb145c1758a22fdb7969ceac7fdae609a047e97df019fa58",
+          "expectedSha256": "161459ae13f6d57feb145c1758a22fdb7969ceac7fdae609a047e97df019fa58",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-6092aecc9dd934790ecf-000.png",
+          "actualSha256": "161459ae13f6d57feb145c1758a22fdb7969ceac7fdae609a047e97df019fa58",
+          "expectedSha256": "161459ae13f6d57feb145c1758a22fdb7969ceac7fdae609a047e97df019fa58",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-6092aecc9dd934790ecf-001.png",
+          "actualSha256": "0bcb04c3d398568bb8988abf096540157fe9a67cc5c4ec7769cdc185e880d9a8",
+          "expectedSha256": "4e8d1213c243d787c61f07e87358b50aad3a315d451c21a6a552e5e94c6c66c5",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-6092aecc9dd934790ecf-002.png",
+          "actualSha256": "7cd1f6c8a82d9736b5b648fc6de98f247eebd4fb966689726555cd44ec41e22c",
+          "expectedSha256": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volca-22d84-oute-accessibility-at-390px-chromium/sequence-named-route-14370549087703f0ca01.json",
+      "receiptSha256": "2fbfe0d2e0787c452bab659428dee1ef893c67060128ea5f54011b4077b4649a",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-14370549087703f0ca01-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "2884eebdc1da00e9745e465da213152c3cb4457665ceed21fa14dec34c530a3b",
+      "frames": [
+        {
+          "name": "sequence-named-route-14370549087703f0ca01-overview.png",
+          "actualSha256": "fc8de4f4f99c6dfa5febc8a080eb382a5205735b45e135786b83d56b6b9ae6e2",
+          "expectedSha256": "fc8de4f4f99c6dfa5febc8a080eb382a5205735b45e135786b83d56b6b9ae6e2",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-14370549087703f0ca01-000.png",
+          "actualSha256": "fc8de4f4f99c6dfa5febc8a080eb382a5205735b45e135786b83d56b6b9ae6e2",
+          "expectedSha256": "fc8de4f4f99c6dfa5febc8a080eb382a5205735b45e135786b83d56b6b9ae6e2",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-14370549087703f0ca01-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-14370549087703f0ca01-002.png",
+          "actualSha256": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volca-3722e-route-blog-example-at-390px-chromium/sequence-named-route-c4e95e553d69d90894be.json",
+      "receiptSha256": "57200c548464d96e5e4be63ae69de5dcb9cd567ecfc9c53b99c8390214c1f1f7",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-c4e95e553d69d90894be-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "823d8c22e516c561a52f0fe4502ca832911f7d0b6e1644d04b8c21c5059d952a",
+      "frames": [
+        {
+          "name": "sequence-named-route-c4e95e553d69d90894be-overview.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-c4e95e553d69d90894be-000.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-c4e95e553d69d90894be-001.png",
+          "actualSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "expectedSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-c4e95e553d69d90894be-002.png",
+          "actualSha256": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e",
+          "expectedSha256": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volca-41937-ute-reset-password-at-390px-chromium/sequence-named-route-394e169e90e7991322fa.json",
+      "receiptSha256": "d5d3c46ed28124fcef91728cde21fba51ca7f680ae17cd02fee322db881e94f6",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-394e169e90e7991322fa-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "de4d14a6f1c6a9a8024ea2257ad313daaab1d9342ecd4866fce06d3d6ba23a6f",
+      "frames": [
+        {
+          "name": "sequence-named-route-394e169e90e7991322fa-overview.png",
+          "actualSha256": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8",
+          "expectedSha256": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-394e169e90e7991322fa-000.png",
+          "actualSha256": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8",
+          "expectedSha256": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-394e169e90e7991322fa-001.png",
+          "actualSha256": "231891a8e6a1a98dbce4128c8c3a549a9778fe48e42f50869c0506015a599061",
+          "expectedSha256": "181e019c9ff67eb07cd5a68fa6c18fb46e9211467c274c91be4d1f46164830ed",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-394e169e90e7991322fa-002.png",
+          "actualSha256": "32d166a3b93057046837ae0b63e92ef340aa04f3b5b927537797c412c6953bc1",
+          "expectedSha256": "6a654eb2dd300fffbe8d9c945a54bca7820e68dabc9c054f51d3d2038116930e",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volca-53998-te-not-a-real-page-at-390px-chromium/sequence-named-route-3ae6406381cdafdc810e.json",
+      "receiptSha256": "a79945202079c3ec11139044106278969798dd59d55d3ec028321d4e6e344550",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-3ae6406381cdafdc810e-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "09524f939119a533f3e0cf29f3bb2ff9d47ee48ef00186374d809625db42fde3",
+      "frames": [
+        {
+          "name": "sequence-named-route-3ae6406381cdafdc810e-overview.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-3ae6406381cdafdc810e-000.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-3ae6406381cdafdc810e-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-3ae6406381cdafdc810e-002.png",
+          "actualSha256": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e",
+          "expectedSha256": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volca-5b4fa--portfolio-example-at-390px-chromium/sequence-named-route-a977f50adfa95def099d.json",
+      "receiptSha256": "dadf7a54cef0e37b1fb4c37765d40509e71d9d8c327a25ecf48c478915e7326e",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-a977f50adfa95def099d-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "5fb01e668eb82c931a424719a0213f0704b049b74f6b7cc54f0961ee4d1fb6ef",
+      "frames": [
+        {
+          "name": "sequence-named-route-a977f50adfa95def099d-overview.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-a977f50adfa95def099d-000.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-a977f50adfa95def099d-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-a977f50adfa95def099d-002.png",
+          "actualSha256": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volca-d61a5-route-docs-example-at-390px-chromium/sequence-named-route-2e685d2b8e7fc79b9944.json",
+      "receiptSha256": "82f3154e481a1fb3d56342c9442809faae4587f47598a5715a37f1eb87d7c145",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-2e685d2b8e7fc79b9944-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "fb7f5b53f96f0f273f186bcc65b5cbd543926cee945affbf3d962e2c93258f62",
+      "frames": [
+        {
+          "name": "sequence-named-route-2e685d2b8e7fc79b9944-overview.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-2e685d2b8e7fc79b9944-000.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-2e685d2b8e7fc79b9944-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-2e685d2b8e7fc79b9944-002.png",
+          "actualSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volca-e7a44-te-forgot-password-at-390px-chromium/sequence-named-route-0436a064b4de1a0d07f8.json",
+      "receiptSha256": "59a3bba0d3a32ee24bf4f6f1a5e3f80cefbdda37f35ec7a8e78df243db7c020c",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-0436a064b4de1a0d07f8-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "57d5c9dc7fdd4df50e2691c346793daa959d8ef5533b09ce2c81decd0ef3534f",
+      "frames": [
+        {
+          "name": "sequence-named-route-0436a064b4de1a0d07f8-overview.png",
+          "actualSha256": "5244f6fad279fde6bb0da211d3c01c667bbb4443486733887fd98a2b42e8f78f",
+          "expectedSha256": "5244f6fad279fde6bb0da211d3c01c667bbb4443486733887fd98a2b42e8f78f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-0436a064b4de1a0d07f8-000.png",
+          "actualSha256": "5244f6fad279fde6bb0da211d3c01c667bbb4443486733887fd98a2b42e8f78f",
+          "expectedSha256": "5244f6fad279fde6bb0da211d3c01c667bbb4443486733887fd98a2b42e8f78f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-0436a064b4de1a0d07f8-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-0436a064b4de1a0d07f8-002.png",
+          "actualSha256": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "expectedSha256": "7cd1f6c8a82d9736b5b648fc6de98f247eebd4fb966689726555cd44ec41e22c",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-about-at-390px-chromium/sequence-named-route-7e05bc3bb6752043a915.json",
+      "receiptSha256": "7b32daf45b62b68f16c1b8834838458c473ea0d5fd042b50ff85712f52d5bd48",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-7e05bc3bb6752043a915-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "8eef87455b2845688a20b91f815f41fc4ed58279c6e83d120741d60c653bfcb5",
+      "frames": [
+        {
+          "name": "sequence-named-route-7e05bc3bb6752043a915-overview.png",
+          "actualSha256": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "expectedSha256": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-7e05bc3bb6752043a915-000.png",
+          "actualSha256": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "expectedSha256": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-7e05bc3bb6752043a915-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-7e05bc3bb6752043a915-002.png",
+          "actualSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-ar-about-at-390px-chromium/sequence-named-route-ce5dbdee604655ff1766.json",
+      "receiptSha256": "f8bf3e93e50961512c090c416c034fd3f48d25e108ec8fb532dd5d839e301d24",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ce5dbdee604655ff1766-env-d8cddf7dcb48d86d683ea105ba4733f26a4346249e9ebc80057d3778a255f7e4-chromium-linux.json",
+      "environmentHash": "d8cddf7dcb48d86d683ea105ba4733f26a4346249e9ebc80057d3778a255f7e4",
+      "oldManifestSha256": "c0f0c52d35330173d0c9733597893f5e4d8ba0d1dbc85df528cc6d91cdce3b4f",
+      "frames": [
+        {
+          "name": "sequence-named-route-ce5dbdee604655ff1766-overview.png",
+          "actualSha256": "13758fc6f32088a0fc157ee5c1cc538e00e15ae67f2e1794b91dbdf0178ad038",
+          "expectedSha256": "13758fc6f32088a0fc157ee5c1cc538e00e15ae67f2e1794b91dbdf0178ad038",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-ce5dbdee604655ff1766-000.png",
+          "actualSha256": "13758fc6f32088a0fc157ee5c1cc538e00e15ae67f2e1794b91dbdf0178ad038",
+          "expectedSha256": "13758fc6f32088a0fc157ee5c1cc538e00e15ae67f2e1794b91dbdf0178ad038",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-ce5dbdee604655ff1766-001.png",
+          "actualSha256": "99904f4471366855fd08076aae103b381de6a3467a42c1178c31d7737c121302",
+          "expectedSha256": "32884f45b2bb5702cf35f6f3abab42134b55740752fb20abf16f7c7b48d45af7",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-ce5dbdee604655ff1766-002.png",
+          "actualSha256": "d8a5c0d7c3cf36eca66001d06261df2d0ebd007053405a3a054b4f27b0e91c48",
+          "expectedSha256": "d8a5c0d7c3cf36eca66001d06261df2d0ebd007053405a3a054b4f27b0e91c48",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-blog-at-390px-chromium/sequence-named-route-4003d36313951caf14f2.json",
+      "receiptSha256": "b376d36cb98f79b137c3cc298b3dfacf1b83347b069d0eaa288ad1fae4bbc340",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-4003d36313951caf14f2-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "30dc0629bc6bd6f6f726f9971d0fdfad07126f17184681321e1f22e6618000ba",
+      "frames": [
+        {
+          "name": "sequence-named-route-4003d36313951caf14f2-overview.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-4003d36313951caf14f2-000.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-4003d36313951caf14f2-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-4003d36313951caf14f2-002.png",
+          "actualSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-contact-at-390px-chromium/sequence-named-route-f07688a6603ccb2cfb12.json",
+      "receiptSha256": "547c21b171b83bd6582da232ce96c5722f26d3170568523061ec7f6e0fdb10e3",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-f07688a6603ccb2cfb12-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "5c660b9eeea21cfafc0bd1caef86e152486d0117175fa5b99d733971f5efdf3f",
+      "frames": [
+        {
+          "name": "sequence-named-route-f07688a6603ccb2cfb12-overview.png",
+          "actualSha256": "7408933f7ff48a1e86d0b2337f74e85cf2a4c0aba81b03b3f7c2d3dbe19dccca",
+          "expectedSha256": "7408933f7ff48a1e86d0b2337f74e85cf2a4c0aba81b03b3f7c2d3dbe19dccca",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-f07688a6603ccb2cfb12-000.png",
+          "actualSha256": "7408933f7ff48a1e86d0b2337f74e85cf2a4c0aba81b03b3f7c2d3dbe19dccca",
+          "expectedSha256": "7408933f7ff48a1e86d0b2337f74e85cf2a4c0aba81b03b3f7c2d3dbe19dccca",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-f07688a6603ccb2cfb12-001.png",
+          "actualSha256": "920bdd5cfca7acfac01cecec8f3d4f7428a6b3d794db697bbbeec694de1bb6e1",
+          "expectedSha256": "71cd92f5ae11461b99f177cd6e35575434e5439682a74a9e46651cea9fa9218c",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-f07688a6603ccb2cfb12-002.png",
+          "actualSha256": "7cd1f6c8a82d9736b5b648fc6de98f247eebd4fb966689726555cd44ec41e22c",
+          "expectedSha256": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-de-about-at-390px-chromium/sequence-named-route-ec0324e8d6729a898933.json",
+      "receiptSha256": "63e82cbf1c691ca1a0e1cbad32e5d5a9d0c12140847fd5066b9ce9d3c04a0785",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ec0324e8d6729a898933-env-59b9286872fb9db7151a14ac3e140f3d4f69d0eace81ce414302a51c29fa10af-chromium-linux.json",
+      "environmentHash": "59b9286872fb9db7151a14ac3e140f3d4f69d0eace81ce414302a51c29fa10af",
+      "oldManifestSha256": "a8f2f9fefbec00bede316c2f275b3009d09951fc541034d17f8ec50935b1660b",
+      "frames": [
+        {
+          "name": "sequence-named-route-ec0324e8d6729a898933-overview.png",
+          "actualSha256": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "expectedSha256": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-ec0324e8d6729a898933-000.png",
+          "actualSha256": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "expectedSha256": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-ec0324e8d6729a898933-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-ec0324e8d6729a898933-002.png",
+          "actualSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-docs-at-390px-chromium/sequence-named-route-c77aed43f6c0c86d0e8d.json",
+      "receiptSha256": "2cee26c2c4e112af180e1cea58f45178a3053db167e58d67b9c9440428a3b143",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-c77aed43f6c0c86d0e8d-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "4671cd7393dc53651a80245e30429e1319d1abba235b1c6d9c5dc0028df15ad8",
+      "frames": [
+        {
+          "name": "sequence-named-route-c77aed43f6c0c86d0e8d-overview.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-c77aed43f6c0c86d0e8d-000.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-c77aed43f6c0c86d0e8d-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-c77aed43f6c0c86d0e8d-002.png",
+          "actualSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-events-at-390px-chromium/sequence-named-route-5b9b05fa7be2ba003577.json",
+      "receiptSha256": "3519fa4e8c43851c609bde74ed03ec530ac1279c7894eae3f0f0b7801db99bc8",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-5b9b05fa7be2ba003577-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "a9c7d57f20d2fbad54d7bed1b08df754ec642eb3b77badde626ee19dfc97308a",
+      "frames": [
+        {
+          "name": "sequence-named-route-5b9b05fa7be2ba003577-overview.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-5b9b05fa7be2ba003577-000.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-5b9b05fa7be2ba003577-001.png",
+          "actualSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "expectedSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-5b9b05fa7be2ba003577-002.png",
+          "actualSha256": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-journal-at-390px-chromium/sequence-named-route-b25d57560c6e51994488.json",
+      "receiptSha256": "d75b66b82cdabe185ad88df796a282650f88c31b63b3abf2751be210d0b2d5bf",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-b25d57560c6e51994488-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "c7e2db7c77261b7b0c82665de22dfb3c96e459792f25e2d33092858790a45d2e",
+      "frames": [
+        {
+          "name": "sequence-named-route-b25d57560c6e51994488-overview.png",
+          "actualSha256": "39c8efe4636e0d9bf7c909adecfa1ef5ff1e83b2224f020af8dcd830ed4a1994",
+          "expectedSha256": "39c8efe4636e0d9bf7c909adecfa1ef5ff1e83b2224f020af8dcd830ed4a1994",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-b25d57560c6e51994488-000.png",
+          "actualSha256": "39c8efe4636e0d9bf7c909adecfa1ef5ff1e83b2224f020af8dcd830ed4a1994",
+          "expectedSha256": "39c8efe4636e0d9bf7c909adecfa1ef5ff1e83b2224f020af8dcd830ed4a1994",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-b25d57560c6e51994488-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-b25d57560c6e51994488-002.png",
+          "actualSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-login-at-390px-chromium/sequence-named-route-6cdaab07273cd758264a.json",
+      "receiptSha256": "ae9e7bda7b9616097d58b0409b9f74eadfc9d443da09614bb4719592d26dcd70",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-6cdaab07273cd758264a-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "f966fcc994866542867cd6bdd32b3e554bde36c022a82957faf149a757b3ed92",
+      "frames": [
+        {
+          "name": "sequence-named-route-6cdaab07273cd758264a-overview.png",
+          "actualSha256": "661353169c3d429a762e04f0d0a95280b7bdcd784db400524e57da0832b2c03b",
+          "expectedSha256": "661353169c3d429a762e04f0d0a95280b7bdcd784db400524e57da0832b2c03b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-6cdaab07273cd758264a-000.png",
+          "actualSha256": "661353169c3d429a762e04f0d0a95280b7bdcd784db400524e57da0832b2c03b",
+          "expectedSha256": "661353169c3d429a762e04f0d0a95280b7bdcd784db400524e57da0832b2c03b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-6cdaab07273cd758264a-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-6cdaab07273cd758264a-002.png",
+          "actualSha256": "7cd1f6c8a82d9736b5b648fc6de98f247eebd4fb966689726555cd44ec41e22c",
+          "expectedSha256": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-portfolio-at-390px-chromium/sequence-named-route-2aa5c997e4995f694a54.json",
+      "receiptSha256": "c6583391851464adad99f0dac9f0e030a97104985a8c52014b40541c85fbd819",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-2aa5c997e4995f694a54-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "8aca74c780aec8f0b2f4a3446b7c4fa757ed2100d55c58f292bfca79e66f0596",
+      "frames": [
+        {
+          "name": "sequence-named-route-2aa5c997e4995f694a54-overview.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-2aa5c997e4995f694a54-000.png",
+          "actualSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "expectedSha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-2aa5c997e4995f694a54-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-2aa5c997e4995f694a54-002.png",
+          "actualSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-privacy-at-390px-chromium/sequence-named-route-b91e07934cb26d2f9fa3.json",
+      "receiptSha256": "5f5e14e424758788b94f392bec13cba2079f393fd9b3cef5df60e786df938560",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-b91e07934cb26d2f9fa3-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "5146fc54d2c4c23da1242146d1888dcd80eda6e2225e70c637e1e565332adf97",
+      "frames": [
+        {
+          "name": "sequence-named-route-b91e07934cb26d2f9fa3-overview.png",
+          "actualSha256": "0e7f878b59cee381fa4c97a766a1696d684374e21275857dc8e8ea577263a5b6",
+          "expectedSha256": "0e7f878b59cee381fa4c97a766a1696d684374e21275857dc8e8ea577263a5b6",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-b91e07934cb26d2f9fa3-000.png",
+          "actualSha256": "0e7f878b59cee381fa4c97a766a1696d684374e21275857dc8e8ea577263a5b6",
+          "expectedSha256": "0e7f878b59cee381fa4c97a766a1696d684374e21275857dc8e8ea577263a5b6",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-b91e07934cb26d2f9fa3-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-b91e07934cb26d2f9fa3-002.png",
+          "actualSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-search-at-390px-chromium/sequence-named-route-cd04141e4f853c3bd1ab.json",
+      "receiptSha256": "ffbab2cda79529093cdc802aa30ce257d5fda8d37b546e59958c8edc02a77c0b",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-cd04141e4f853c3bd1ab-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "7e7217856b1a8de4f961e3fd091b8e4aa719441c188d32b74bfd26e44ca4e5cf",
+      "frames": [
+        {
+          "name": "sequence-named-route-cd04141e4f853c3bd1ab-overview.png",
+          "actualSha256": "7d54a4dff32eab20bdeaa051d5df034d02f0a3d3de618394ff675816150e6ce8",
+          "expectedSha256": "7d54a4dff32eab20bdeaa051d5df034d02f0a3d3de618394ff675816150e6ce8",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-cd04141e4f853c3bd1ab-000.png",
+          "actualSha256": "7d54a4dff32eab20bdeaa051d5df034d02f0a3d3de618394ff675816150e6ce8",
+          "expectedSha256": "7d54a4dff32eab20bdeaa051d5df034d02f0a3d3de618394ff675816150e6ce8",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-cd04141e4f853c3bd1ab-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-cd04141e4f853c3bd1ab-002.png",
+          "actualSha256": "7cd1f6c8a82d9736b5b648fc6de98f247eebd4fb966689726555cd44ec41e22c",
+          "expectedSha256": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-signup-at-390px-chromium/sequence-named-route-4aca76737b8f900cafe4.json",
+      "receiptSha256": "126da5ad3981b4a08e77a7b6587c3ab72a7842dd31c8783acb4203bc936b2c51",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-4aca76737b8f900cafe4-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "88112dc761658d796d5b4ca90c42df6cb3edcb0af393b19a029f54d3d04fb75c",
+      "frames": [
+        {
+          "name": "sequence-named-route-4aca76737b8f900cafe4-overview.png",
+          "actualSha256": "c378cc9ecc9f3e07a1c67ad85021f60167ab84e8bfa7c0320e04a2a93ed2bca9",
+          "expectedSha256": "c378cc9ecc9f3e07a1c67ad85021f60167ab84e8bfa7c0320e04a2a93ed2bca9",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-4aca76737b8f900cafe4-000.png",
+          "actualSha256": "c378cc9ecc9f3e07a1c67ad85021f60167ab84e8bfa7c0320e04a2a93ed2bca9",
+          "expectedSha256": "c378cc9ecc9f3e07a1c67ad85021f60167ab84e8bfa7c0320e04a2a93ed2bca9",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-4aca76737b8f900cafe4-001.png",
+          "actualSha256": "c717b180a42b693b7378ba01ceb531ef5281bd5b0289c3827ab67a625ca058e3",
+          "expectedSha256": "7ece484bdd5f34854b72b2c38f7b9bde709389528ee9f5022a13bb028c6de822",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-named-route-4aca76737b8f900cafe4-002.png",
+          "actualSha256": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "expectedSha256": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "ci-47276870399-1-volcano/volcano-preservation-Volcano-guest-route-terms-at-390px-chromium/sequence-named-route-ea43fe553b5f4cacddc1.json",
+      "receiptSha256": "cac18e2cde9c432a7cb6d487012e4f3c5c4b09c6c9f61780ee3f0f245207aadb",
+      "archive": "azure-layout-109-1.zip",
+      "manifest": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ea43fe553b5f4cacddc1-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "ec777f51f4e59ad16129cab7b80bb539d2ee2804ff23ace5f313719338ca0eba",
+      "frames": [
+        {
+          "name": "sequence-named-route-ea43fe553b5f4cacddc1-overview.png",
+          "actualSha256": "ccd087d67e2202a43be010acd247d836d7107e174b26a79ab067647055f2d295",
+          "expectedSha256": "ccd087d67e2202a43be010acd247d836d7107e174b26a79ab067647055f2d295",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-ea43fe553b5f4cacddc1-000.png",
+          "actualSha256": "ccd087d67e2202a43be010acd247d836d7107e174b26a79ab067647055f2d295",
+          "expectedSha256": "ccd087d67e2202a43be010acd247d836d7107e174b26a79ab067647055f2d295",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-ea43fe553b5f4cacddc1-001.png",
+          "actualSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "expectedSha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-named-route-ea43fe553b5f4cacddc1-002.png",
+          "actualSha256": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e",
+          "expectedSha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "journeys-ci-47276870399-1-journeys/public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-chromium/sequence-journey-contact-received.json",
+      "receiptSha256": "a51494ca08ca7c9bebde84e2dc049e19f3efb12ab529da6cc8c3481ffa68dcfe",
+      "archive": "azure-user-journeys-113-1.zip",
+      "manifest": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-env-7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487-chromium-linux.json",
+      "environmentHash": "7257df1edf4ab1d13a0808f63d36efb3b6432dd47dd0aab589b4f6a368b05487",
+      "oldManifestSha256": "d96e5b46f652786bc33bbd222ae6ea2353fb7232b4adb88bddaeaee84b0b5b9a",
+      "frames": [
+        {
+          "name": "sequence-journey-contact-received-overview.png",
+          "actualSha256": "5be5c412898d08ed5e987905df021fe7dd843b604a0381acecf2925d4731a035",
+          "expectedSha256": "5be5c412898d08ed5e987905df021fe7dd843b604a0381acecf2925d4731a035",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-journey-contact-received-000.png",
+          "actualSha256": "5be5c412898d08ed5e987905df021fe7dd843b604a0381acecf2925d4731a035",
+          "expectedSha256": "5be5c412898d08ed5e987905df021fe7dd843b604a0381acecf2925d4731a035",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-journey-contact-received-001.png",
+          "actualSha256": "ce0f596288e607985a712e536a9f754123683dabad3683d9f61365ef404ebb42",
+          "expectedSha256": "870779b24b980a7d0ca1f26dadb95b5a1dd865e3473bb89faf4bfb80d6a2fa53",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-journey-contact-received-002.png",
+          "actualSha256": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "expectedSha256": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "journeys-ci-47276870399-1-journeys/public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-firefox/sequence-journey-contact-received.json",
+      "receiptSha256": "93afcc6ee135b87ec866b3beb8b7662ff2912375cbcee7b18bf7feb13996aa03",
+      "archive": "azure-user-journeys-113-1.zip",
+      "manifest": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-env-1486f119fef957b377e23f27b31457581e541c3449ea45d9db5b1ee667b578a5-firefox-linux.json",
+      "environmentHash": "1486f119fef957b377e23f27b31457581e541c3449ea45d9db5b1ee667b578a5",
+      "oldManifestSha256": "04bfd51b894baa65c87dd6e690a8b53be7cf50658d9610c633ac4e69def277e7",
+      "frames": [
+        {
+          "name": "sequence-journey-contact-received-overview.png",
+          "actualSha256": "c8c9be3381b4b23caaae1d13e34659e86ecc48d9c6e38989b75802646753a812",
+          "expectedSha256": "c8c9be3381b4b23caaae1d13e34659e86ecc48d9c6e38989b75802646753a812",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-journey-contact-received-000.png",
+          "actualSha256": "c8c9be3381b4b23caaae1d13e34659e86ecc48d9c6e38989b75802646753a812",
+          "expectedSha256": "c8c9be3381b4b23caaae1d13e34659e86ecc48d9c6e38989b75802646753a812",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-journey-contact-received-001.png",
+          "actualSha256": "487529310d57772f075b621d1079d349274759b129c2e36e81105cf4642ec3f8",
+          "expectedSha256": "487529310d57772f075b621d1079d349274759b129c2e36e81105cf4642ec3f8",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-journey-contact-received-002.png",
+          "actualSha256": "4cc8682d359114cb1f6ae425254772cb70190d9c0eb8e1dc3c079f8a377e0a51",
+          "expectedSha256": "4cc8682d359114cb1f6ae425254772cb70190d9c0eb8e1dc3c079f8a377e0a51",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "journeys-ci-47276870399-1-journeys/public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-webkit/sequence-journey-contact-received.json",
+      "receiptSha256": "c37ab7b5f62166425e8d4e973e478d05d58e9c31b7335e25d3dd88bbc5257f5b",
+      "archive": "azure-user-journeys-113-1.zip",
+      "manifest": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-env-db3b09767b340610a5819838f4e49ce0b0ef8845a098e2f27fddcf880bacffff-webkit-linux.json",
+      "environmentHash": "db3b09767b340610a5819838f4e49ce0b0ef8845a098e2f27fddcf880bacffff",
+      "oldManifestSha256": "620cca2476ea625aefe59fce96523dfd96e2cc9e30ef21728bf96cab20ffdde6",
+      "frames": [
+        {
+          "name": "sequence-journey-contact-received-overview.png",
+          "actualSha256": "f274dd5cf8a985807df1a69cd42b49bf59616dd7beabbaf0ffda887171b4a6d1",
+          "expectedSha256": "f274dd5cf8a985807df1a69cd42b49bf59616dd7beabbaf0ffda887171b4a6d1",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-journey-contact-received-000.png",
+          "actualSha256": "f274dd5cf8a985807df1a69cd42b49bf59616dd7beabbaf0ffda887171b4a6d1",
+          "expectedSha256": "f274dd5cf8a985807df1a69cd42b49bf59616dd7beabbaf0ffda887171b4a6d1",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-journey-contact-received-001.png",
+          "actualSha256": "c24e03d173eee594511dc6f26448100dc288c2cddb971028958b61d1386ec23c",
+          "expectedSha256": "c24e03d173eee594511dc6f26448100dc288c2cddb971028958b61d1386ec23c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-journey-contact-received-002.png",
+          "actualSha256": "94e27250746cf6cc152d76b6fc2d26bf7cebccec0f951d7590d127341d8c226a",
+          "expectedSha256": "94e27250746cf6cc152d76b6fc2d26bf7cebccec0f951d7590d127341d8c226a",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-records.json",
+      "receiptSha256": "dfee38f7d62d48fa423b49dcef08c1d789543b116112b4a289198a2133a074c9",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-env-6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e-chromium-400-zoom-linux.json",
+      "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
+      "oldManifestSha256": "244a827109db8ca09fd26681a3b3773fa4a80bd2db5449fb6f879a700be81b78",
+      "frames": [
+        {
+          "name": "sequence-workspace-records-overview.png",
+          "actualSha256": "a0134818364c2c9f22b48b0e8c791daec5c8365d78c7afaae2720ff6e6d3a06f",
+          "expectedSha256": "a0134818364c2c9f22b48b0e8c791daec5c8365d78c7afaae2720ff6e6d3a06f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-000.png",
+          "actualSha256": "a0134818364c2c9f22b48b0e8c791daec5c8365d78c7afaae2720ff6e6d3a06f",
+          "expectedSha256": "a0134818364c2c9f22b48b0e8c791daec5c8365d78c7afaae2720ff6e6d3a06f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-001.png",
+          "actualSha256": "f5db288da402c70dce95aee2c9042056ee7b952d3d31262a6e8c89d94b9a5090",
+          "expectedSha256": "f5db288da402c70dce95aee2c9042056ee7b952d3d31262a6e8c89d94b9a5090",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-002.png",
+          "actualSha256": "33025427db068c6eabf28f03e0e9e3ec8e2db7c34f6c0831e2d249573cf029b9",
+          "expectedSha256": "1486945ee6f90fc33e0e62ad35179dad3eebaa930854dafa20058ba8f53a8da4",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-records-003.png",
+          "actualSha256": "644e7b402aceb7a2306f4eebb0e08f216655b20fa5a02263e73693af8436ebdd",
+          "expectedSha256": "cfa4730edefb849cbac43089d6fc88328f85d7da995c0a4630f50a4dce5bc4c7",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-records-004.png",
+          "actualSha256": "c4a17ce44bbc131a5fe61922b48cd450e6de07f915c94efaca6411e765952df3",
+          "expectedSha256": "b259b7031f1ac29a09bc0f13147c51f6f26a59f36bb2499e32f8295d01b52a9d",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-records-005.png",
+          "actualSha256": "a53ced02557d7b9632f34b82e5a3e136d57f62ccd135fecaf53c9415da71aa11",
+          "expectedSha256": "c5aeec079707920f5321d9fb7b410353ebbf8b7a6f0388ac2466a905a13ebcc3",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-schema.json",
+      "receiptSha256": "f2a3139570b7614feed5d912b5a758fcc6753d4067b3bfb738265fa66d558407",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-env-6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e-chromium-400-zoom-linux.json",
+      "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
+      "oldManifestSha256": "7d7309b79893ff55f36de33b38b8717d0e1ba1110e1e54b2585ed384ca84acdf",
+      "frames": [
+        {
+          "name": "sequence-workspace-schema-overview.png",
+          "actualSha256": "2007ad39e957698e5706c5ef2af6a90c5eb3e061c6193cde2f703a0aaf5c19ce",
+          "expectedSha256": "2007ad39e957698e5706c5ef2af6a90c5eb3e061c6193cde2f703a0aaf5c19ce",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-000.png",
+          "actualSha256": "2007ad39e957698e5706c5ef2af6a90c5eb3e061c6193cde2f703a0aaf5c19ce",
+          "expectedSha256": "2007ad39e957698e5706c5ef2af6a90c5eb3e061c6193cde2f703a0aaf5c19ce",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-001.png",
+          "actualSha256": "bf1c54a0f9bdf2d14b495bf19d6b06878f819225e85577862bf464e81003929b",
+          "expectedSha256": "57ba01b9c83ad5a1737738f7f1801b4fa7dee26cf644e5f73eebd9ae1309bf04",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-002.png",
+          "actualSha256": "919f8b43dc5636c7ebc90cdf64a73c5533b99a85b2227d5a528c97291eadeeb5",
+          "expectedSha256": "33b88305a89a0642c393adec29a3b0fc3829c5636ab21613e03c618b94ecd073",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-003.png",
+          "actualSha256": "be082d76ac8f55e3ac0d7270c8c0b78a14539f0d0a1c8d244a78a813b2934bec",
+          "expectedSha256": "be082d76ac8f55e3ac0d7270c8c0b78a14539f0d0a1c8d244a78a813b2934bec",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-004.png",
+          "actualSha256": "c50792af905f146a11d022f54a8a67f849f3529214c96cbd0b7156d1707b3252",
+          "expectedSha256": "26a719705c0bac65071836fe651618edb242f987de83387dbe1060532f42a292",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-005.png",
+          "actualSha256": "9c33eec14a51ac3aef6b0eb80e8ab69b99a8900014f64c68fd4fd22c4bdef18e",
+          "expectedSha256": "c91494d0681044b64398f77a596fb8485a83c9fd280591378eb60ce3c963fa35",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-006.png",
+          "actualSha256": "418136ee075fe9bbecc4f26b6967f2c5657625ad47d40c4bb81edd8989c1e9ad",
+          "expectedSha256": "98bb4294f87fb8b7b32ad4f6ef11df60d0de4592df0b59ba6e85c1ceb25dc024",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-007.png",
+          "actualSha256": "f1ea547c036966723b69f7ca4538519bad79e79fd46de9796c6a1732599f96c1",
+          "expectedSha256": "3492407f288e8b1a5c1fcd1a072249f47eb0dbc89ae18228118e2cf596f0b064",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-008.png",
+          "actualSha256": "bb2757e5d41f7eb5cb2b12b4e2c4f4a441d9d5dc4a0388de411904b23576e4ec",
+          "expectedSha256": "bb2757e5d41f7eb5cb2b12b4e2c4f4a441d9d5dc4a0388de411904b23576e4ec",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-compact/sequence-workspace-records.json",
+      "receiptSha256": "c1d8ef896b86303951446e25b41ac11bf73132ecc37d3d9ee34a7e1e699b32b4",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-env-6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e-chromium-compact-linux.json",
+      "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
+      "oldManifestSha256": "526a53e8aeaed6e2c24a52aef57f1a0158dbe9650d0544ad9a0944a589471069",
+      "frames": [
+        {
+          "name": "sequence-workspace-records-overview.png",
+          "actualSha256": "dfa8260d1a07b284f1f91df1234ff5da0d81ff65dd72af98816814fb2a5bc45d",
+          "expectedSha256": "dfa8260d1a07b284f1f91df1234ff5da0d81ff65dd72af98816814fb2a5bc45d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-000.png",
+          "actualSha256": "dfa8260d1a07b284f1f91df1234ff5da0d81ff65dd72af98816814fb2a5bc45d",
+          "expectedSha256": "dfa8260d1a07b284f1f91df1234ff5da0d81ff65dd72af98816814fb2a5bc45d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-001.png",
+          "actualSha256": "e3f3aebb8be6164beecb46a3b751f4056c85400e372e111b90cef8a2c5a066b8",
+          "expectedSha256": "f665886030dc90a44f4fb07c7bca3d256b3f87ded698e10cbba65ca19952832c",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-records-002.png",
+          "actualSha256": "f02b16f629938ee956632122af31b3efeb14cbd6d524261cbbd8ff1ede4ffb3c",
+          "expectedSha256": "08f5fc5872d8b0ea8dc1ab6c3a2a20804713a5c639d76a3d65f52b3875ba9ad4",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-records-003.png",
+          "actualSha256": "24dbef898e4550593779b586beec020474f7d028971180f4a07fdf1808b81db2",
+          "expectedSha256": "552c114b9de9f8fd93bcf22367f6ede3e796d0bddca922d576319a3bf55acb44",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-records-004.png",
+          "actualSha256": "204a39622899641d65fcea8a61766c51053373321ff97e106f1ffceb9162d698",
+          "expectedSha256": "437e4c92f43fc56a3b05c399ecb64387332e329611054b39a9c0f8e41722eb2d",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-records-005.png",
+          "actualSha256": "1f58cde8f6269e4377023c13dd59d6c19f750f7c7fb4e1fc90e97360a5ac6fb8",
+          "expectedSha256": "1f58cde8f6269e4377023c13dd59d6c19f750f7c7fb4e1fc90e97360a5ac6fb8",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-006.png",
+          "actualSha256": "7a657cfd0ea605932dbbf66536f0ecf9dc484e21a86473b0b1dfbab9062186bb",
+          "expectedSha256": "7a657cfd0ea605932dbbf66536f0ecf9dc484e21a86473b0b1dfbab9062186bb",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-007.png",
+          "actualSha256": "58ce49a6149d07e17a99e977571da6c54d1005f4229442d26dda55e79ea1e0b0",
+          "expectedSha256": "5992d2faf398ab6944d43db22d4e0778be1f9b89a1df48051c28bd630474e486",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-compact/sequence-workspace-schema.json",
+      "receiptSha256": "9bd5849662dff48c359c6dfc3ef4eb384c9f8bc99b00754f580ba2cf26c92f9e",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-env-6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e-chromium-compact-linux.json",
+      "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
+      "oldManifestSha256": "d88e13349635258a6f41dace3b0a59cf1f0669035a11e15544db05e39ac9651d",
+      "frames": [
+        {
+          "name": "sequence-workspace-schema-overview.png",
+          "actualSha256": "0757601895f5e260b362e4705ca613c066eb32588143532685562369712c2d92",
+          "expectedSha256": "0757601895f5e260b362e4705ca613c066eb32588143532685562369712c2d92",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-000.png",
+          "actualSha256": "0757601895f5e260b362e4705ca613c066eb32588143532685562369712c2d92",
+          "expectedSha256": "0757601895f5e260b362e4705ca613c066eb32588143532685562369712c2d92",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-001.png",
+          "actualSha256": "5426103d91c21f1c1ecab6b46234fd2d62fc7590ecb0e896efb0163db0fc3836",
+          "expectedSha256": "5426103d91c21f1c1ecab6b46234fd2d62fc7590ecb0e896efb0163db0fc3836",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-002.png",
+          "actualSha256": "3e9d179e8906fcd36863168a24e8a5ff0c37a4485811b6650a7f4676e253b36f",
+          "expectedSha256": "e98a5be70d2fa314ea04afda3a0b2446171b4ad0a12d5b282928936e457b6acd",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-003.png",
+          "actualSha256": "a1cacbb3971e64eeded24174600acc426113a446cca9abd00a57ffa215ce465e",
+          "expectedSha256": "a1cacbb3971e64eeded24174600acc426113a446cca9abd00a57ffa215ce465e",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-004.png",
+          "actualSha256": "048fa518faa14e53f876dc5d738bab4ea30cc26110ce86dc1dd9d7e22e4b937f",
+          "expectedSha256": "11e2f9c1444cfc5515a511ff0c19f491051341fc7f6df08091c45c8e9e32be96",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-005.png",
+          "actualSha256": "d699e3a9f8f98f1a56b30a0870ff5c9323537bba1430aa934f31a67b31c2bcd8",
+          "expectedSha256": "c708c0aeb07d6713a6288d27abcfac95addca6f11ab6f4f92453880bb75e1ebc",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-006.png",
+          "actualSha256": "b6691a1cec920fbdda560eacb4089b614b42779c6ac4a03a146b44329fabcf24",
+          "expectedSha256": "2e84714a6e5f50b0b7264205b957c69f2cbbc9c03de094d6aafc7384fd65a580",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-007.png",
+          "actualSha256": "ef9bffd64157ca79b393432ffcba05005ceac00d9333d6bd0fd402eed11017ae",
+          "expectedSha256": "ef9bffd64157ca79b393432ffcba05005ceac00d9333d6bd0fd402eed11017ae",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-008.png",
+          "actualSha256": "0b34180bad5dd91ba93832829ab3c703fe17920e75cd5f6cfa2b99a8f5359d3a",
+          "expectedSha256": "0e3ee977999d6e015d3feda6eb92503c5a4ec608934df10fc80ce3a4b785a2c9",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-009.png",
+          "actualSha256": "c84ee77d9f3862a9355273aebf53664c2736263b361fd265647f84fbf9f7ca06",
+          "expectedSha256": "e78e662b04b37c5ba3fb9e95f85f7f10fa8b1e84c74468fb7a1f21457752eb07",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-010.png",
+          "actualSha256": "0c22aebf44e741d76b39a2fbd99a0aed8d0c941f081f2033bfa6aee903a77649",
+          "expectedSha256": "cab0ad210db4d09a850ef8b62d6181298fe6fc5e1abfcdbf1619af0c161f0194",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-011.png",
+          "actualSha256": "517d35d83b1fe9d9aaefce7f096effff12e481c066eb0573787a21a92f09b7d3",
+          "expectedSha256": "895e67e891d46b28e03f61d6c8a1acdf4345dd94d91241b605868b88afbea02f",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-records.json",
+      "receiptSha256": "1ef5cc167bbcfdb80e52629dc633b674570dd7d5148c1d05cdfccf1e7fa3109b",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-env-5bab8acbc4105fee71931d98c3ab621e1e44da834a38635f9e21335499d1e7e1-chromium-landscape-touch-linux.json",
+      "environmentHash": "5bab8acbc4105fee71931d98c3ab621e1e44da834a38635f9e21335499d1e7e1",
+      "oldManifestSha256": "ff5c5f5f6e4246a343c7ee0e39a4a578599f5ce39db23a0603e1e51bcc03cf5e",
+      "frames": [
+        {
+          "name": "sequence-workspace-records-overview.png",
+          "actualSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "expectedSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-000.png",
+          "actualSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "expectedSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-001.png",
+          "actualSha256": "9a4f794ae885beccc459b89b43d80966f5c93d4516db7c431ae3f403c9ab6047",
+          "expectedSha256": "9a4f794ae885beccc459b89b43d80966f5c93d4516db7c431ae3f403c9ab6047",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-002.png",
+          "actualSha256": "5a7b742f164e7e845d13dcd01a9d28d81d6c97665ea24b3f6608cc804bc272cf",
+          "expectedSha256": "5a7b742f164e7e845d13dcd01a9d28d81d6c97665ea24b3f6608cc804bc272cf",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-003.png",
+          "actualSha256": "fda4b7e13f76ed30b9d4966da8ed7d2743a70715dc19dc6c8e06da019da1bc19",
+          "expectedSha256": "fda4b7e13f76ed30b9d4966da8ed7d2743a70715dc19dc6c8e06da019da1bc19",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-004.png",
+          "actualSha256": "78b937f4334b7f335eed7555b4b4ed9bc9a40aadf820ad661d4ff9fbd2c88c62",
+          "expectedSha256": "78b937f4334b7f335eed7555b4b4ed9bc9a40aadf820ad661d4ff9fbd2c88c62",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-005.png",
+          "actualSha256": "c25306d4a90de2517102e5b723f4c93d0d945be724b539a2057775f857360b19",
+          "expectedSha256": "c25306d4a90de2517102e5b723f4c93d0d945be724b539a2057775f857360b19",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-006.png",
+          "actualSha256": "f32881669e2eb764f8c53406b226f2f27aceada02c96141d45f991f749e6b872",
+          "expectedSha256": "f32881669e2eb764f8c53406b226f2f27aceada02c96141d45f991f749e6b872",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-007.png",
+          "actualSha256": "9e29838f1adc13d5791729d5b8a73dd997c7534ae720f63529776d3824ecc3cc",
+          "expectedSha256": "9e29838f1adc13d5791729d5b8a73dd997c7534ae720f63529776d3824ecc3cc",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-008.png",
+          "actualSha256": "afa973aef75acee3bd8251cef3aff90aafef2c6893a0851ca85ae202cbfe62de",
+          "expectedSha256": "afa973aef75acee3bd8251cef3aff90aafef2c6893a0851ca85ae202cbfe62de",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-009.png",
+          "actualSha256": "817187d5a234def2448a4ce5a84d226351fc7d691d1c153c6318fb0e2aca3f54",
+          "expectedSha256": "817187d5a234def2448a4ce5a84d226351fc7d691d1c153c6318fb0e2aca3f54",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-010.png",
+          "actualSha256": "1552ff2b7af7dd515748b3aefb872ec980b33095fcae2f5f95bd39677afade69",
+          "expectedSha256": "1552ff2b7af7dd515748b3aefb872ec980b33095fcae2f5f95bd39677afade69",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-011.png",
+          "actualSha256": "446ad93d55e05b6ff812f23fcaaf7f3592542164c2f724268eee7a5ef4ef8e9d",
+          "expectedSha256": "446ad93d55e05b6ff812f23fcaaf7f3592542164c2f724268eee7a5ef4ef8e9d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-012.png",
+          "actualSha256": "33d220edee73d644cfb1fde02ee8ccb25edca843d4d576ba6d242ccd11212967",
+          "expectedSha256": "33d220edee73d644cfb1fde02ee8ccb25edca843d4d576ba6d242ccd11212967",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-schema.json",
+      "receiptSha256": "051c0bb88e1dbf2dfb22b70eeffd2e3e13516901870d0a46d1d19640d7e3776b",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-env-5bab8acbc4105fee71931d98c3ab621e1e44da834a38635f9e21335499d1e7e1-chromium-landscape-touch-linux.json",
+      "environmentHash": "5bab8acbc4105fee71931d98c3ab621e1e44da834a38635f9e21335499d1e7e1",
+      "oldManifestSha256": "b4ced92864c28ef3f784883c4b86863fe7832b001d09f4b71ceb105f19a78eb7",
+      "frames": [
+        {
+          "name": "sequence-workspace-schema-overview.png",
+          "actualSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "expectedSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-000.png",
+          "actualSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "expectedSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-001.png",
+          "actualSha256": "29e7c6a90cac317f8a6dd76bbb8478fbbe096a2360bbd0cacc5f071837deee8b",
+          "expectedSha256": "29e7c6a90cac317f8a6dd76bbb8478fbbe096a2360bbd0cacc5f071837deee8b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-002.png",
+          "actualSha256": "e034ff43647676781d34cf21aacc70bb3de6f0b6a4f85a02ea142f0b23fe09f2",
+          "expectedSha256": "e034ff43647676781d34cf21aacc70bb3de6f0b6a4f85a02ea142f0b23fe09f2",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-003.png",
+          "actualSha256": "89f85761784a6f04d46fd794ea4ea71f18b59e1915f37018a914ba030011a9aa",
+          "expectedSha256": "89f85761784a6f04d46fd794ea4ea71f18b59e1915f37018a914ba030011a9aa",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-004.png",
+          "actualSha256": "85aa3d8f9d91d55d30587435a4fdc546b5ca1eed01edba975dd43446d1b77617",
+          "expectedSha256": "85aa3d8f9d91d55d30587435a4fdc546b5ca1eed01edba975dd43446d1b77617",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-005.png",
+          "actualSha256": "6aea1642aa60cb7c0262fa7ca4086b76ada663365af113c940624854aab1a3f5",
+          "expectedSha256": "6aea1642aa60cb7c0262fa7ca4086b76ada663365af113c940624854aab1a3f5",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-006.png",
+          "actualSha256": "76f706a4d6e14e705197d01937f2a588a8a2bdf8216435d0e1d4d29e82c49b12",
+          "expectedSha256": "76f706a4d6e14e705197d01937f2a588a8a2bdf8216435d0e1d4d29e82c49b12",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-007.png",
+          "actualSha256": "fb7850327667079023f89dac599681644608eeb00acddab44c48f0bf2d045009",
+          "expectedSha256": "fb7850327667079023f89dac599681644608eeb00acddab44c48f0bf2d045009",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-008.png",
+          "actualSha256": "a661706cb8f66dd9f2ba715d50b46a75d00e69797fe82bd0bf0dbe6672e32fc2",
+          "expectedSha256": "a661706cb8f66dd9f2ba715d50b46a75d00e69797fe82bd0bf0dbe6672e32fc2",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-009.png",
+          "actualSha256": "d4af19e3ba0af86333e4724bbfbfb04541aae55f491b738fa20d2549c678daa5",
+          "expectedSha256": "d4af19e3ba0af86333e4724bbfbfb04541aae55f491b738fa20d2549c678daa5",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-010.png",
+          "actualSha256": "14727962ed9b16ed4d945ca34c29a6ca3c0e3925161f48fe49e3ae1f05702f87",
+          "expectedSha256": "14727962ed9b16ed4d945ca34c29a6ca3c0e3925161f48fe49e3ae1f05702f87",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-011.png",
+          "actualSha256": "3b13c38ed62cf73396ab79103240d32bad1ca60557568d234afdab11e429b82e",
+          "expectedSha256": "3b13c38ed62cf73396ab79103240d32bad1ca60557568d234afdab11e429b82e",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-012.png",
+          "actualSha256": "5ec6c154c00640d31136b4f217d3e8564ffd76db9830d750790036fbce981d8d",
+          "expectedSha256": "5ec6c154c00640d31136b4f217d3e8564ffd76db9830d750790036fbce981d8d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-013.png",
+          "actualSha256": "069eb78c002195ac935b484aef89f26a25ca1f7e68ca35ac481c3bfc1217ae3e",
+          "expectedSha256": "069eb78c002195ac935b484aef89f26a25ca1f7e68ca35ac481c3bfc1217ae3e",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-014.png",
+          "actualSha256": "28ccfaa8f24334a5a2742038185e362124f12075ca3eadff735ff6dd409404aa",
+          "expectedSha256": "28ccfaa8f24334a5a2742038185e362124f12075ca3eadff735ff6dd409404aa",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-records.json",
+      "receiptSha256": "d079d92cbd8bcf03600773d7c75128db4861d78019d17942834ed1bfbc4c0a75",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-env-96844e1767d77e7b2ad7a5d389e92cb86c337fe483d3c7a6d302a987755239ba-chromium-phone-dpr3-linux.json",
+      "environmentHash": "96844e1767d77e7b2ad7a5d389e92cb86c337fe483d3c7a6d302a987755239ba",
+      "oldManifestSha256": "e205cce342544b881d3fba693840bf761abe326250cd20199ee91150951048bd",
+      "frames": [
+        {
+          "name": "sequence-workspace-records-overview.png",
+          "actualSha256": "ec5b3585c9b9d0250d5525379cd911fd5533c7c2ee4a75451c43aacfd712fe74",
+          "expectedSha256": "ec5b3585c9b9d0250d5525379cd911fd5533c7c2ee4a75451c43aacfd712fe74",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-000.png",
+          "actualSha256": "ec5b3585c9b9d0250d5525379cd911fd5533c7c2ee4a75451c43aacfd712fe74",
+          "expectedSha256": "ec5b3585c9b9d0250d5525379cd911fd5533c7c2ee4a75451c43aacfd712fe74",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-001.png",
+          "actualSha256": "b915c577964577d24d9aec80fcec308b1baca6706276d23dc7cfc7d53397e33a",
+          "expectedSha256": "b915c577964577d24d9aec80fcec308b1baca6706276d23dc7cfc7d53397e33a",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-002.png",
+          "actualSha256": "fb7821fd4f7627e4e9b5a51ac6315bab6ffb74b321f3b8c682f4f393e094df71",
+          "expectedSha256": "fb7821fd4f7627e4e9b5a51ac6315bab6ffb74b321f3b8c682f4f393e094df71",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-003.png",
+          "actualSha256": "ef9dcdac5c74c817f74f9ab3ff513b70d2b461bf4ecfe4eac6a8c1fcf3ec053e",
+          "expectedSha256": "ef9dcdac5c74c817f74f9ab3ff513b70d2b461bf4ecfe4eac6a8c1fcf3ec053e",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-004.png",
+          "actualSha256": "5d1d9e4947e3d6e7c8cbcc3f9cd2a981301b9e639cf3959e309678cbcb5ae557",
+          "expectedSha256": "5d1d9e4947e3d6e7c8cbcc3f9cd2a981301b9e639cf3959e309678cbcb5ae557",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-schema.json",
+      "receiptSha256": "52c9f0e0e2debe6bcd4a82823567b6cc5251b07c81ddc8600bb95a2219837923",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-env-96844e1767d77e7b2ad7a5d389e92cb86c337fe483d3c7a6d302a987755239ba-chromium-phone-dpr3-linux.json",
+      "environmentHash": "96844e1767d77e7b2ad7a5d389e92cb86c337fe483d3c7a6d302a987755239ba",
+      "oldManifestSha256": "e29bb626c16bc53cbd5073447ce390033d1b8094f985074ccc5c01741ad77663",
+      "frames": [
+        {
+          "name": "sequence-workspace-schema-overview.png",
+          "actualSha256": "6de4ff33d68e6ad0fd667ef9f269024c034350d8c87e90f2a5baa78a9dad320f",
+          "expectedSha256": "6de4ff33d68e6ad0fd667ef9f269024c034350d8c87e90f2a5baa78a9dad320f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-000.png",
+          "actualSha256": "6de4ff33d68e6ad0fd667ef9f269024c034350d8c87e90f2a5baa78a9dad320f",
+          "expectedSha256": "6de4ff33d68e6ad0fd667ef9f269024c034350d8c87e90f2a5baa78a9dad320f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-001.png",
+          "actualSha256": "67557b367e7ceeea364e6c3f848cf3d5403d0c9fac534645088d31a6197d62a3",
+          "expectedSha256": "67557b367e7ceeea364e6c3f848cf3d5403d0c9fac534645088d31a6197d62a3",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-002.png",
+          "actualSha256": "05177fbaa81e0fcca4eef05fdc18537c647217790eb320dcc5567a373d13bd8b",
+          "expectedSha256": "05177fbaa81e0fcca4eef05fdc18537c647217790eb320dcc5567a373d13bd8b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-003.png",
+          "actualSha256": "f090362c194a6eba0d43083b88180532e44744c0e2d61a197b32731f0636f557",
+          "expectedSha256": "f090362c194a6eba0d43083b88180532e44744c0e2d61a197b32731f0636f557",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-004.png",
+          "actualSha256": "112c43da802cac1e7c145512f640c0fd67abb7bd6c39e78bbb87b164ad03fca4",
+          "expectedSha256": "112c43da802cac1e7c145512f640c0fd67abb7bd6c39e78bbb87b164ad03fca4",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-005.png",
+          "actualSha256": "6d5aeae63094c427104a233c285b1201ba034013790d908843352215c17426a3",
+          "expectedSha256": "6d5aeae63094c427104a233c285b1201ba034013790d908843352215c17426a3",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-006.png",
+          "actualSha256": "42bda616ca328c6d094b187ae63a5e048449b4a9860200679114cf330f73198c",
+          "expectedSha256": "42bda616ca328c6d094b187ae63a5e048449b4a9860200679114cf330f73198c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-007.png",
+          "actualSha256": "3b9c42d6b58a3d4328b670f7c52d6f16c62843ea464bb8324685b98ae56c2dd1",
+          "expectedSha256": "3b9c42d6b58a3d4328b670f7c52d6f16c62843ea464bb8324685b98ae56c2dd1",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-records.json",
+      "receiptSha256": "83865fe21c6549e4679c4e11775fdbab7abaad1fa283e284a8d5217e177b8b51",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-env-4533e5a8c949241b570a0481b77a314b22e295075f3f5e79c63485d4e9f18633-chromium-tablet-linux.json",
+      "environmentHash": "4533e5a8c949241b570a0481b77a314b22e295075f3f5e79c63485d4e9f18633",
+      "oldManifestSha256": "9e131a87aacf99c1895f4ca7b7b0727130482fe3a175d65242e54c8dfa831443",
+      "frames": [
+        {
+          "name": "sequence-workspace-records-overview.png",
+          "actualSha256": "c9400ae68a089dd2f854357a9746e9e170ed84e2a66617798ee90ae3cdcaa80d",
+          "expectedSha256": "c9400ae68a089dd2f854357a9746e9e170ed84e2a66617798ee90ae3cdcaa80d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-000.png",
+          "actualSha256": "c9400ae68a089dd2f854357a9746e9e170ed84e2a66617798ee90ae3cdcaa80d",
+          "expectedSha256": "c9400ae68a089dd2f854357a9746e9e170ed84e2a66617798ee90ae3cdcaa80d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-001.png",
+          "actualSha256": "be7f29509c84dfcd7e3252c6eabf1a9383e65626c3fff0b063166d9b66fddae5",
+          "expectedSha256": "af1d5277f184bd6ea4b64e83451cbf146c9e19d01ea7168205c1b9a92d2c626c",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-records-002.png",
+          "actualSha256": "74dfe3aa2d9e325f417bada5e30b5b956d4aa2645c49446abb2691424094653f",
+          "expectedSha256": "74dfe3aa2d9e325f417bada5e30b5b956d4aa2645c49446abb2691424094653f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-003.png",
+          "actualSha256": "a1028e6785e7b6bd01f2f12c2b19dccd689f15b57ca3fe93c1e0ea10402bd9f3",
+          "expectedSha256": "db58b17008a46ebb0077533a8bf854ddf5c17803fa7c881a0c47486ded31cde7",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-records-004.png",
+          "actualSha256": "dc2708a1bff14eee53bb2c48a285c0929b5b8c5e9bac9df223ef23f619633cf2",
+          "expectedSha256": "dc2708a1bff14eee53bb2c48a285c0929b5b8c5e9bac9df223ef23f619633cf2",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-schema.json",
+      "receiptSha256": "64bfe507d768e2604c40c3932d13af01992823f34922e8005ef29cbb84b30803",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-env-4533e5a8c949241b570a0481b77a314b22e295075f3f5e79c63485d4e9f18633-chromium-tablet-linux.json",
+      "environmentHash": "4533e5a8c949241b570a0481b77a314b22e295075f3f5e79c63485d4e9f18633",
+      "oldManifestSha256": "1af0245d8368aa3994450ebe4fcee444f21aa16b02865d78f54c0ca05f4a5090",
+      "frames": [
+        {
+          "name": "sequence-workspace-schema-overview.png",
+          "actualSha256": "79fda27bcde49a4752cd5775715457f7307727007e46b0651e5be49557ff6b9d",
+          "expectedSha256": "79fda27bcde49a4752cd5775715457f7307727007e46b0651e5be49557ff6b9d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-000.png",
+          "actualSha256": "79fda27bcde49a4752cd5775715457f7307727007e46b0651e5be49557ff6b9d",
+          "expectedSha256": "79fda27bcde49a4752cd5775715457f7307727007e46b0651e5be49557ff6b9d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-001.png",
+          "actualSha256": "02e14cf7c2dbbbe36f83a7a94f67f69006714575f04fa4f2a7dc1876066e4b69",
+          "expectedSha256": "200bf1f3969a3994e5f56c44bf781daccf9f11081601c9a320493000ff4fb84f",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-002.png",
+          "actualSha256": "0f58951e9c3623076b299c22c77029acaf40b0b969e6fcaa791200ca3a5571b3",
+          "expectedSha256": "d6e85a184314e109f88215aac65ae4b8750fd1c3ce8d3b2d57c0d45ad96c46b2",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-003.png",
+          "actualSha256": "d8e8774eb9021f77d5ed3f209b9677170ea1a53e4a29065611aab6adca5cd404",
+          "expectedSha256": "d8e8774eb9021f77d5ed3f209b9677170ea1a53e4a29065611aab6adca5cd404",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-004.png",
+          "actualSha256": "5c20c999375c648f35a01351e85080655e07657f2132a09df71f0783fb1de0cb",
+          "expectedSha256": "e51284e37af0a1eb034feb1d52d7c0a98f2a4c32d68486e1caf1f15d292e0732",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-schema-005.png",
+          "actualSha256": "019d6fe51d989bd7761b6b9845c4508996521b96da5225ce15587e301e1ce18d",
+          "expectedSha256": "019d6fe51d989bd7761b6b9845c4508996521b96da5225ce15587e301e1ce18d",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-records.json",
+      "receiptSha256": "2de486b43b13be19c244335ed985c7c37b853527f4615cade6575a6556fdd0a7",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-env-24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197-webkit-mobile-linux.json",
+      "environmentHash": "24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197",
+      "oldManifestSha256": "ad3bc1048abc7d5feb5b006ea2fc72026d897746c4f2b1d76636b67e57218d41",
+      "frames": [
+        {
+          "name": "sequence-workspace-records-overview.png",
+          "actualSha256": "b6c527b57e427a16c14aab6e02acf3a0b0ef6ff3a45870666089fcc6e4170a1b",
+          "expectedSha256": "b6c527b57e427a16c14aab6e02acf3a0b0ef6ff3a45870666089fcc6e4170a1b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-000.png",
+          "actualSha256": "b6c527b57e427a16c14aab6e02acf3a0b0ef6ff3a45870666089fcc6e4170a1b",
+          "expectedSha256": "b6c527b57e427a16c14aab6e02acf3a0b0ef6ff3a45870666089fcc6e4170a1b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-001.png",
+          "actualSha256": "2f1d77603b2e279f8ca48c83277eb389c7a091c5766851e4e80fc0c888326957",
+          "expectedSha256": "2f1d77603b2e279f8ca48c83277eb389c7a091c5766851e4e80fc0c888326957",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-002.png",
+          "actualSha256": "c4eef2a0d5d5f2470e000c848129e7d123b1a06d9698b0344ecf4a2026f0e45d",
+          "expectedSha256": "c4eef2a0d5d5f2470e000c848129e7d123b1a06d9698b0344ecf4a2026f0e45d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-003.png",
+          "actualSha256": "c41959e8da73bd45f6e274686e3faa0bb63d020fa2a7b83feb780829a5236622",
+          "expectedSha256": "c41959e8da73bd45f6e274686e3faa0bb63d020fa2a7b83feb780829a5236622",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-records-004.png",
+          "actualSha256": "64860ec9eda30814c6480d29b9eed01ed831d29a41bd30ede548d9d811ef7925",
+          "expectedSha256": "64860ec9eda30814c6480d29b9eed01ed831d29a41bd30ede548d9d811ef7925",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-schema.json",
+      "receiptSha256": "6883be8306c6beabcbadf8085d388bd412002c9798a82207d48d4b97ce349fc9",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-env-24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197-webkit-mobile-linux.json",
+      "environmentHash": "24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197",
+      "oldManifestSha256": "bfd357782e0a53a127ca27364ffb8206ab44afcd5adb44e210b82ee8ebc41f42",
+      "frames": [
+        {
+          "name": "sequence-workspace-schema-overview.png",
+          "actualSha256": "ded89df751652ffcabc3f20c63aba582a2366526b31d7a79ae55bc9700067cea",
+          "expectedSha256": "ded89df751652ffcabc3f20c63aba582a2366526b31d7a79ae55bc9700067cea",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-000.png",
+          "actualSha256": "ded89df751652ffcabc3f20c63aba582a2366526b31d7a79ae55bc9700067cea",
+          "expectedSha256": "ded89df751652ffcabc3f20c63aba582a2366526b31d7a79ae55bc9700067cea",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-001.png",
+          "actualSha256": "800ff2630ad24256ccd5d80a79d69fd0af7088e0bd4f4812f2e62c257dc20e6a",
+          "expectedSha256": "800ff2630ad24256ccd5d80a79d69fd0af7088e0bd4f4812f2e62c257dc20e6a",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-002.png",
+          "actualSha256": "ed6337adba1b5ed5ed4543a6b281a71531b6d8385bca02871bd306767b8c6d5c",
+          "expectedSha256": "ed6337adba1b5ed5ed4543a6b281a71531b6d8385bca02871bd306767b8c6d5c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-003.png",
+          "actualSha256": "83ca5c1059c6d7a99e2ce1af35047e9fe375f8e0a5e26ad66e8e5cdfeee84853",
+          "expectedSha256": "83ca5c1059c6d7a99e2ce1af35047e9fe375f8e0a5e26ad66e8e5cdfeee84853",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-004.png",
+          "actualSha256": "92b16bcd6f9484867e019deb2766f93b5f9dbb2d1b3068504eacf6005bff2eb0",
+          "expectedSha256": "92b16bcd6f9484867e019deb2766f93b5f9dbb2d1b3068504eacf6005bff2eb0",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-005.png",
+          "actualSha256": "e5cd68bdf73fb24270cc81cfae50e3fcb3e6c72d3b27638d181382b169635cb8",
+          "expectedSha256": "e5cd68bdf73fb24270cc81cfae50e3fcb3e6c72d3b27638d181382b169635cb8",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-006.png",
+          "actualSha256": "56198072627a06dffbb0cc9cc3cce54152e749592cb4753cd8f7921407116c2b",
+          "expectedSha256": "56198072627a06dffbb0cc9cc3cce54152e749592cb4753cd8f7921407116c2b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-schema-007.png",
+          "actualSha256": "3b813bcea91ad4d0ab066da5ab054a4ba2f089858736a7f55c8063230cf60a88",
+          "expectedSha256": "3b813bcea91ad4d0ab066da5ab054a4ba2f089858736a7f55c8063230cf60a88",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-exports.json",
+      "receiptSha256": "0e226ea089ec390d51b9fc1cbf0fd6528449f7ab8413d58e027a0acf6a5efb3b",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-env-6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e-chromium-400-zoom-linux.json",
+      "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
+      "oldManifestSha256": "994ce65f6d00ba804c2501710ea694082f08452c32120d3ae001b387a2e5212f",
+      "frames": [
+        {
+          "name": "sequence-workspace-exports-overview.png",
+          "actualSha256": "42fce77fa16d5a1b51a282fa989f034a82391cfb9824485e6fd018cf5e6ddba2",
+          "expectedSha256": "42fce77fa16d5a1b51a282fa989f034a82391cfb9824485e6fd018cf5e6ddba2",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-000.png",
+          "actualSha256": "42fce77fa16d5a1b51a282fa989f034a82391cfb9824485e6fd018cf5e6ddba2",
+          "expectedSha256": "42fce77fa16d5a1b51a282fa989f034a82391cfb9824485e6fd018cf5e6ddba2",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-001.png",
+          "actualSha256": "8417de09566eb7f032ef28b81a0935fb1b68fe4c455c67b17621e97ebebc21be",
+          "expectedSha256": "0efff1cc05a77389a4c498bef13b023fc372847bf003a4058029e4cee9df58e2",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-exports-002.png",
+          "actualSha256": "46003ec0363110c11c058ce6846682e5eaad178c287a2404c9ecbdb72040800b",
+          "expectedSha256": "46003ec0363110c11c058ce6846682e5eaad178c287a2404c9ecbdb72040800b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-003.png",
+          "actualSha256": "d6fbdadce9873e0cecd33bc57d3444e52924ef8ab4ed5164326718de7a12deb3",
+          "expectedSha256": "8488876a373831b35fd91f25c293af6f8faf0c69f2a974a9198908b23cc8bc9d",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-exports-004.png",
+          "actualSha256": "ea86ec444caf45842a11a1111dcfc422345dc18da75a52a08afc614ef25e4665",
+          "expectedSha256": "ac5d8b2843af51dbc80cd71d524c5cb1914b0c70f172d96c1e6aa9cf7c3654c9",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-exports-005.png",
+          "actualSha256": "94fec3275ee1ed401ca159e0da035e7e0db9821cd26f603c39b29875d86e448b",
+          "expectedSha256": "82a950aa69133322b82c1bd4904459212e23f8344d07ad3881ddac6960cd40a7",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-imports.json",
+      "receiptSha256": "5284393f333313380e85562ceab639a282c60feb0e08d84176cd97865eba442d",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-env-6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e-chromium-400-zoom-linux.json",
+      "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
+      "oldManifestSha256": "28b03bde3d2f76432ca76c3b840a076b2e6039607c6de68f7dad98203f3bfc9e",
+      "frames": [
+        {
+          "name": "sequence-workspace-imports-overview.png",
+          "actualSha256": "cbdf1df7173bedb183830bce0db0425b209b470c692bbfbf7a0a88138183ffb2",
+          "expectedSha256": "cbdf1df7173bedb183830bce0db0425b209b470c692bbfbf7a0a88138183ffb2",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-000.png",
+          "actualSha256": "cbdf1df7173bedb183830bce0db0425b209b470c692bbfbf7a0a88138183ffb2",
+          "expectedSha256": "cbdf1df7173bedb183830bce0db0425b209b470c692bbfbf7a0a88138183ffb2",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-001.png",
+          "actualSha256": "4191b23cd3e9cde6d588301fcc9ab8c60eecee640536c38c7ef765ee01e4e0f6",
+          "expectedSha256": "0b9b23dd4b4a6a77aa4594f165b723972551d79e3abcc7fcf8f3fb22f5ce4160",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-imports-002.png",
+          "actualSha256": "c0655affed54c933bd03a1813ed6631b8e8f5925b6be539afcd1989a9bf130d1",
+          "expectedSha256": "cae88adab9bc75f4192452bbd09f9532962fafddaaa0eeaa239b5c55a121cd8c",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-imports-003.png",
+          "actualSha256": "e057c890611aaf751d8d3033357e1e7c65312be4209ecbf3a4af123aa8a8d4fb",
+          "expectedSha256": "0bfb7fd9783a0823019e018fa5a0f0ab5c4412d92e19768d723eca7951bb5827",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-imports-004.png",
+          "actualSha256": "7505b4145bc5ed910620ead9b61076ecc096357af9b78e09ff0462603afb36d7",
+          "expectedSha256": "bb2757e5d41f7eb5cb2b12b4e2c4f4a441d9d5dc4a0388de411904b23576e4ec",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-compact/sequence-workspace-exports.json",
+      "receiptSha256": "e979c68944013eef376930c3f6b46fa9db81a3ed5f11a75bb97e588fecfc7a2b",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-env-6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e-chromium-compact-linux.json",
+      "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
+      "oldManifestSha256": "0e256354a05b9e60a13db8bbbb65e5d79888babcc8948e494c5384c282853e64",
+      "frames": [
+        {
+          "name": "sequence-workspace-exports-overview.png",
+          "actualSha256": "7c059551c4b073f85ee0648716f889c755b40fca7e6cf7d2662be08b6522b20d",
+          "expectedSha256": "7c059551c4b073f85ee0648716f889c755b40fca7e6cf7d2662be08b6522b20d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-000.png",
+          "actualSha256": "7c059551c4b073f85ee0648716f889c755b40fca7e6cf7d2662be08b6522b20d",
+          "expectedSha256": "7c059551c4b073f85ee0648716f889c755b40fca7e6cf7d2662be08b6522b20d",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-001.png",
+          "actualSha256": "3029e268e9011e08547eefec295820c6adc349154fb8654e66e0f6c1ad2ec9eb",
+          "expectedSha256": "3a65476c987f04307a888f27aeb4e04eced42c481b5e24663b4a5906b6e1e1f0",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-exports-002.png",
+          "actualSha256": "25422972c0ab8d9836ccb39dabf2ab8df5ab7fca7809dec32fbabb2a12b520b1",
+          "expectedSha256": "a0a6dc54db6ea5a207a56f6eeb697277ff66e64ceb0961df2b3430e96afed635",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-exports-003.png",
+          "actualSha256": "8a06ed8de5b9432f1599441d559ee351fbcf4a0a0ba57d737e9a179607703565",
+          "expectedSha256": "285f6efcf6fe5e295c86a74985eae8dcf51b47ef6ea2faaa7a580b62e88137f7",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-exports-004.png",
+          "actualSha256": "ed51770609807e290851ebe0dffe644bff9986a40c63ffc1366f990419a8259c",
+          "expectedSha256": "ed51770609807e290851ebe0dffe644bff9986a40c63ffc1366f990419a8259c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-005.png",
+          "actualSha256": "fc1071fc73c59e4898df3cce01b754eb1015b2fbda46e61bcf0727b38aa04315",
+          "expectedSha256": "6d312f33f13241778961455476f8ac2d3c69b37d37677689fc797ba858f60a98",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-exports-006.png",
+          "actualSha256": "fd61123fa8c79bf8d0bb27216d4b6d4505aead5caa6bdf17f9e7e9800dbaf671",
+          "expectedSha256": "fd61123fa8c79bf8d0bb27216d4b6d4505aead5caa6bdf17f9e7e9800dbaf671",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-007.png",
+          "actualSha256": "6ab3950368cfb0c3c0eda6ba422b95c4c4ff4aa6781e7ac358e75415d67f1087",
+          "expectedSha256": "46b86a758d55feb5012fea2e230b853be7d45cfa635c020201093c6cdd8d0fea",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-compact/sequence-workspace-imports.json",
+      "receiptSha256": "23236f94eca3e919e9b1130892d44644104e7f1c192fa4c710ebdf54f2cd1fa7",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-env-6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e-chromium-compact-linux.json",
+      "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
+      "oldManifestSha256": "1eb656a8131a3e574c52ba5011fda29311dddf5e17336a28a6faeaa3d9fbe162",
+      "frames": [
+        {
+          "name": "sequence-workspace-imports-overview.png",
+          "actualSha256": "f0afb74618e0d24f6a369d9c8b1988ab5fa34bd10a6956e5204a4a1483c62836",
+          "expectedSha256": "f0afb74618e0d24f6a369d9c8b1988ab5fa34bd10a6956e5204a4a1483c62836",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-000.png",
+          "actualSha256": "f0afb74618e0d24f6a369d9c8b1988ab5fa34bd10a6956e5204a4a1483c62836",
+          "expectedSha256": "f0afb74618e0d24f6a369d9c8b1988ab5fa34bd10a6956e5204a4a1483c62836",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-001.png",
+          "actualSha256": "22676c2ef99e432598e314b48102733377e69e737c15304338f4d15fa6dfadbb",
+          "expectedSha256": "22676c2ef99e432598e314b48102733377e69e737c15304338f4d15fa6dfadbb",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-002.png",
+          "actualSha256": "d334fbc2a08f713668fef9b740a6a7ec4ceda134406edc4d91fe4c592795a624",
+          "expectedSha256": "0479594018adfe8df8e0dc108fe2604ea1a48ae4ab6b56ef1aafc9228e7e2f97",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-imports-003.png",
+          "actualSha256": "1677268bf70a94de75d861f58895add0fec7ce62de407e58ed7c951cc0df1e9e",
+          "expectedSha256": "1677268bf70a94de75d861f58895add0fec7ce62de407e58ed7c951cc0df1e9e",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-004.png",
+          "actualSha256": "2c3b544a9f5f32b0b962615a1910bb4297a91ee6c123d9690a3bffc0d52db9cb",
+          "expectedSha256": "2c3b544a9f5f32b0b962615a1910bb4297a91ee6c123d9690a3bffc0d52db9cb",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-005.png",
+          "actualSha256": "517d35d83b1fe9d9aaefce7f096effff12e481c066eb0573787a21a92f09b7d3",
+          "expectedSha256": "7eb8c7bd4d9b8dc4eaacc0a2c8a8d02401f1eae42204919392196b1d8f74703a",
+          "outcome": "pixelMatch"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-exports.json",
+      "receiptSha256": "a87f553e05c233404ea9c71ab61bb4ce11a3d43bd220074e92cd7e7eeedb3126",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-env-5bab8acbc4105fee71931d98c3ab621e1e44da834a38635f9e21335499d1e7e1-chromium-landscape-touch-linux.json",
+      "environmentHash": "5bab8acbc4105fee71931d98c3ab621e1e44da834a38635f9e21335499d1e7e1",
+      "oldManifestSha256": "f33e4e77a214a65d43327c7b3446fc3d6f886e430978679f0732ec0bd65975a6",
+      "frames": [
+        {
+          "name": "sequence-workspace-exports-overview.png",
+          "actualSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "expectedSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-000.png",
+          "actualSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "expectedSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-001.png",
+          "actualSha256": "1681eec11e6cd825b308e969a62a9f8f7e5fd79b3c66ec956b7bce59805d65b4",
+          "expectedSha256": "1681eec11e6cd825b308e969a62a9f8f7e5fd79b3c66ec956b7bce59805d65b4",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-002.png",
+          "actualSha256": "9644e37dbc017741017d1fdd56cc38701a18f23910dd2f9754164167e823fffe",
+          "expectedSha256": "9644e37dbc017741017d1fdd56cc38701a18f23910dd2f9754164167e823fffe",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-003.png",
+          "actualSha256": "822e090ff85dd054f4a06566954d44700e6a4b82eb90565d060a10529bc27ce9",
+          "expectedSha256": "822e090ff85dd054f4a06566954d44700e6a4b82eb90565d060a10529bc27ce9",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-004.png",
+          "actualSha256": "53202fed704406a64a1d668239004b7c3403871cb29711f308792c88400c9fa0",
+          "expectedSha256": "53202fed704406a64a1d668239004b7c3403871cb29711f308792c88400c9fa0",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-005.png",
+          "actualSha256": "cfa19c98182ea7f6b8963ec25f2d3d9a31ec1ff7ef5a4ca360c37911fa4c2c2e",
+          "expectedSha256": "cfa19c98182ea7f6b8963ec25f2d3d9a31ec1ff7ef5a4ca360c37911fa4c2c2e",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-006.png",
+          "actualSha256": "bd7bc35672d542e8bd062072dd09c87a54961d084989b9a37bd173f3c313a729",
+          "expectedSha256": "bd7bc35672d542e8bd062072dd09c87a54961d084989b9a37bd173f3c313a729",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-007.png",
+          "actualSha256": "af1b85daf93610b1245ef27bef99c2c70b5e1b7f4d5e3f6c523aa61c4eb4565b",
+          "expectedSha256": "af1b85daf93610b1245ef27bef99c2c70b5e1b7f4d5e3f6c523aa61c4eb4565b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-008.png",
+          "actualSha256": "0440560158558c25ea4e815b248a2d13d1fd0ee2b0b7db81c1eba7d1a0656058",
+          "expectedSha256": "0440560158558c25ea4e815b248a2d13d1fd0ee2b0b7db81c1eba7d1a0656058",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-009.png",
+          "actualSha256": "908d13dbd810c99eec699e67df9584b19d9c32da228fd79031188e7c4a755296",
+          "expectedSha256": "908d13dbd810c99eec699e67df9584b19d9c32da228fd79031188e7c4a755296",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-010.png",
+          "actualSha256": "602f2e44631269f79d82c04400ebbf73dbbbcff8412e1a017175125386dbf0cd",
+          "expectedSha256": "602f2e44631269f79d82c04400ebbf73dbbbcff8412e1a017175125386dbf0cd",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-imports.json",
+      "receiptSha256": "94fde92b081a8dce8c38582c177a69546549c6284c45ca4323eb6743f9c9ce7c",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-env-5bab8acbc4105fee71931d98c3ab621e1e44da834a38635f9e21335499d1e7e1-chromium-landscape-touch-linux.json",
+      "environmentHash": "5bab8acbc4105fee71931d98c3ab621e1e44da834a38635f9e21335499d1e7e1",
+      "oldManifestSha256": "0863749014c569d3497e9b0d4872a09a7539ded1911446f014ecb753e2e22c81",
+      "frames": [
+        {
+          "name": "sequence-workspace-imports-overview.png",
+          "actualSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "expectedSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-000.png",
+          "actualSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "expectedSha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-001.png",
+          "actualSha256": "7ac23a54b50068d7540b1d92a40826929ac2f4dbb9e75a2cedfa54a0bb1927a3",
+          "expectedSha256": "7ac23a54b50068d7540b1d92a40826929ac2f4dbb9e75a2cedfa54a0bb1927a3",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-002.png",
+          "actualSha256": "eff2b822a80bd9433cbc6e067103be4f1727ad2d1c3609186046b67e406e0a40",
+          "expectedSha256": "eff2b822a80bd9433cbc6e067103be4f1727ad2d1c3609186046b67e406e0a40",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-003.png",
+          "actualSha256": "387f4c48b615089b20c4d5586dff762db1551500ed5635631294bb62386c4094",
+          "expectedSha256": "387f4c48b615089b20c4d5586dff762db1551500ed5635631294bb62386c4094",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-004.png",
+          "actualSha256": "c75f6ac71b466d8255b08bfc768a3f8cec1b6c852ce45216d3c8baa1d2408412",
+          "expectedSha256": "c75f6ac71b466d8255b08bfc768a3f8cec1b6c852ce45216d3c8baa1d2408412",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-005.png",
+          "actualSha256": "7f9e2c9dbfe98c4a2e221f3a0e8fcf96ff85734f6aae75e4c7e060543b01f2e6",
+          "expectedSha256": "7f9e2c9dbfe98c4a2e221f3a0e8fcf96ff85734f6aae75e4c7e060543b01f2e6",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-006.png",
+          "actualSha256": "07bdae9b451a4c5f5ae5fdc82e14e216aef4661e10ac47f7cc72fe7a6cbf8c1a",
+          "expectedSha256": "07bdae9b451a4c5f5ae5fdc82e14e216aef4661e10ac47f7cc72fe7a6cbf8c1a",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-007.png",
+          "actualSha256": "dd2695b1d3da63545eadbd4a0d0491dcc72adf8110825f5c18ea36c2b925b21b",
+          "expectedSha256": "dd2695b1d3da63545eadbd4a0d0491dcc72adf8110825f5c18ea36c2b925b21b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-008.png",
+          "actualSha256": "a6455ce481ecd6a8f45eacafadf36f54f546888414eee88f1fe2384d01581201",
+          "expectedSha256": "a6455ce481ecd6a8f45eacafadf36f54f546888414eee88f1fe2384d01581201",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-009.png",
+          "actualSha256": "f500a6ff92770788a304269d0a435713f0413948f376d5a61f3a5026c7e61724",
+          "expectedSha256": "f500a6ff92770788a304269d0a435713f0413948f376d5a61f3a5026c7e61724",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-exports.json",
+      "receiptSha256": "ef5e3f73e636d2888e1fcd6b32ae3fcf00dd98e95caa144217a0cc925fab3ac8",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-env-96844e1767d77e7b2ad7a5d389e92cb86c337fe483d3c7a6d302a987755239ba-chromium-phone-dpr3-linux.json",
+      "environmentHash": "96844e1767d77e7b2ad7a5d389e92cb86c337fe483d3c7a6d302a987755239ba",
+      "oldManifestSha256": "cee2b9c7a5c46b82af639c4100de2b77e8590797d4742a4ccedcf9d402055013",
+      "frames": [
+        {
+          "name": "sequence-workspace-exports-overview.png",
+          "actualSha256": "599ce9c1a0f38a8f1fd9c34442fb773e00a12911128107266cb1fd31cd9c8273",
+          "expectedSha256": "599ce9c1a0f38a8f1fd9c34442fb773e00a12911128107266cb1fd31cd9c8273",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-000.png",
+          "actualSha256": "599ce9c1a0f38a8f1fd9c34442fb773e00a12911128107266cb1fd31cd9c8273",
+          "expectedSha256": "599ce9c1a0f38a8f1fd9c34442fb773e00a12911128107266cb1fd31cd9c8273",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-001.png",
+          "actualSha256": "61e37df9b8444268e0e9782a23028519fc5661637f26c747c665a2a14514cfa2",
+          "expectedSha256": "61e37df9b8444268e0e9782a23028519fc5661637f26c747c665a2a14514cfa2",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-002.png",
+          "actualSha256": "0939219ac60f7e3552916b7ee6c381c98b8020410bba41b1429c5373aac18bf6",
+          "expectedSha256": "0939219ac60f7e3552916b7ee6c381c98b8020410bba41b1429c5373aac18bf6",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-003.png",
+          "actualSha256": "fb320ba613a8360253ef3f3599f20b19238669afb5c32a0d41eb59b3606bdaf3",
+          "expectedSha256": "fb320ba613a8360253ef3f3599f20b19238669afb5c32a0d41eb59b3606bdaf3",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-004.png",
+          "actualSha256": "0042076677ece13d2dd2888a93fe6504910ba5625022a220d54af7a2e4ee3b2a",
+          "expectedSha256": "0042076677ece13d2dd2888a93fe6504910ba5625022a220d54af7a2e4ee3b2a",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-imports.json",
+      "receiptSha256": "c2689919a46cbf1bdfeb25a62e8007fdd9e05f8f11aa2a4ca5195dc4c618aedf",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-env-96844e1767d77e7b2ad7a5d389e92cb86c337fe483d3c7a6d302a987755239ba-chromium-phone-dpr3-linux.json",
+      "environmentHash": "96844e1767d77e7b2ad7a5d389e92cb86c337fe483d3c7a6d302a987755239ba",
+      "oldManifestSha256": "3519e653bbd2f85a01362d00b196f207dac8d37eadd64ff65caad11a11c3192a",
+      "frames": [
+        {
+          "name": "sequence-workspace-imports-overview.png",
+          "actualSha256": "20af165ae207c65fc2523049da2e3649153085a138468683f204f255329d58b9",
+          "expectedSha256": "20af165ae207c65fc2523049da2e3649153085a138468683f204f255329d58b9",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-000.png",
+          "actualSha256": "20af165ae207c65fc2523049da2e3649153085a138468683f204f255329d58b9",
+          "expectedSha256": "20af165ae207c65fc2523049da2e3649153085a138468683f204f255329d58b9",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-001.png",
+          "actualSha256": "7e55b917f02635f6f4a551f7f3fab139212aa821c11253951788426f6a7897af",
+          "expectedSha256": "7e55b917f02635f6f4a551f7f3fab139212aa821c11253951788426f6a7897af",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-002.png",
+          "actualSha256": "5488f54a940212f81bfcfe4114e5616cb06b772deda57d98cae1339d9c6669d0",
+          "expectedSha256": "5488f54a940212f81bfcfe4114e5616cb06b772deda57d98cae1339d9c6669d0",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-003.png",
+          "actualSha256": "9e3770e3686818e396ae07396fe19d690e365a1324ab4a3a7e1182e42c48b101",
+          "expectedSha256": "9e3770e3686818e396ae07396fe19d690e365a1324ab4a3a7e1182e42c48b101",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-exports.json",
+      "receiptSha256": "23bdf4f7df0f3d5c921b27ea4dafafa46e2ac3ffb42ba8a9c6a9f4073ec0691b",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-env-4533e5a8c949241b570a0481b77a314b22e295075f3f5e79c63485d4e9f18633-chromium-tablet-linux.json",
+      "environmentHash": "4533e5a8c949241b570a0481b77a314b22e295075f3f5e79c63485d4e9f18633",
+      "oldManifestSha256": "a4a324e90c9b6792ed1ab5b3859e20ec7abe23428eef374f37e5e6ec5d9a3a19",
+      "frames": [
+        {
+          "name": "sequence-workspace-exports-overview.png",
+          "actualSha256": "9eb2919fe4fc7b039789cac8b064c3942d44fdc98c9ff466b8cf3ab2f7cb257a",
+          "expectedSha256": "9eb2919fe4fc7b039789cac8b064c3942d44fdc98c9ff466b8cf3ab2f7cb257a",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-000.png",
+          "actualSha256": "9eb2919fe4fc7b039789cac8b064c3942d44fdc98c9ff466b8cf3ab2f7cb257a",
+          "expectedSha256": "9eb2919fe4fc7b039789cac8b064c3942d44fdc98c9ff466b8cf3ab2f7cb257a",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-001.png",
+          "actualSha256": "3916c8e0a7123dc743896ca089912da11534e26174b15535ec6e6ad8c895dedd",
+          "expectedSha256": "cf94fd72f308f5901e7b55f1bed2552017eba0d12daa0aca1fbeb56482d4f404",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-exports-002.png",
+          "actualSha256": "d35b283699c085b777aca2af15ae0039f8c3808afccdcde07fd61340bc7f2a1b",
+          "expectedSha256": "2550915373f2976b394d47af81a080d418eb4117e0490df7ae2f43631b2e227f",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-exports-003.png",
+          "actualSha256": "53601b96720860f1cb3caa3e6918d72a982c46b9722adac6da3c3f6903fc4b91",
+          "expectedSha256": "53601b96720860f1cb3caa3e6918d72a982c46b9722adac6da3c3f6903fc4b91",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-imports.json",
+      "receiptSha256": "812f70193cf42b4c73c3d05c0f4d585351457dd19f8340db62f7c970a5a47a48",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-env-4533e5a8c949241b570a0481b77a314b22e295075f3f5e79c63485d4e9f18633-chromium-tablet-linux.json",
+      "environmentHash": "4533e5a8c949241b570a0481b77a314b22e295075f3f5e79c63485d4e9f18633",
+      "oldManifestSha256": "f249541ab803a2ee035ffbe486eda7577ea9cc2c2cb34a068596f15918a4c9c3",
+      "frames": [
+        {
+          "name": "sequence-workspace-imports-overview.png",
+          "actualSha256": "c4b903232d9d9a6f96255d0a81b712c7a073af256429f532a16d24c9f140dbb0",
+          "expectedSha256": "5e185ac3bb74c3b1ef3a211d21923fb5defc5f5c73b9042baf9e2998f15cdc5f",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-imports-000.png",
+          "actualSha256": "c4b903232d9d9a6f96255d0a81b712c7a073af256429f532a16d24c9f140dbb0",
+          "expectedSha256": "5e185ac3bb74c3b1ef3a211d21923fb5defc5f5c73b9042baf9e2998f15cdc5f",
+          "outcome": "pixelMatch"
+        },
+        {
+          "name": "sequence-workspace-imports-001.png",
+          "actualSha256": "7d473b56347df8ca8cd055c314ba248fa0045123f2e9afb7799bafa77dbf9c46",
+          "expectedSha256": "7d473b56347df8ca8cd055c314ba248fa0045123f2e9afb7799bafa77dbf9c46",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-002.png",
+          "actualSha256": "2463e15fe4e8432e276d26a3bd1be419914f42f4e4f6f88c632ac21a06ad9d7c",
+          "expectedSha256": "2463e15fe4e8432e276d26a3bd1be419914f42f4e4f6f88c632ac21a06ad9d7c",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-003.png",
+          "actualSha256": "53601b96720860f1cb3caa3e6918d72a982c46b9722adac6da3c3f6903fc4b91",
+          "expectedSha256": "53601b96720860f1cb3caa3e6918d72a982c46b9722adac6da3c3f6903fc4b91",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-exports.json",
+      "receiptSha256": "44fb8085fd3f220096f88523b2806a49feb9b7fe3482fcf7e48b12393f30336c",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-env-24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197-webkit-mobile-linux.json",
+      "environmentHash": "24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197",
+      "oldManifestSha256": "e7224671380fa49febc539c4288ac6ec3ac3963d5bf7b1712d8b3ae82f9729b9",
+      "frames": [
+        {
+          "name": "sequence-workspace-exports-overview.png",
+          "actualSha256": "559a60060b2b3dda52588d1e2813881cf9792a4729266ba728221b7743cd4e55",
+          "expectedSha256": "559a60060b2b3dda52588d1e2813881cf9792a4729266ba728221b7743cd4e55",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-000.png",
+          "actualSha256": "559a60060b2b3dda52588d1e2813881cf9792a4729266ba728221b7743cd4e55",
+          "expectedSha256": "559a60060b2b3dda52588d1e2813881cf9792a4729266ba728221b7743cd4e55",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-001.png",
+          "actualSha256": "9ff91cf21c42a6cb1c2924b81353f2c6d5a2fdf195dba0c258b8d2e320e1edf2",
+          "expectedSha256": "9ff91cf21c42a6cb1c2924b81353f2c6d5a2fdf195dba0c258b8d2e320e1edf2",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-002.png",
+          "actualSha256": "b89fb85acf5553489a773840d72f872dc87bb96ad985b4dbb3a9890a5e6be599",
+          "expectedSha256": "b89fb85acf5553489a773840d72f872dc87bb96ad985b4dbb3a9890a5e6be599",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-003.png",
+          "actualSha256": "d96e6895999b3ee367a13fbfed1249c4fe69d59e8a7b77429eb7100662a29504",
+          "expectedSha256": "d96e6895999b3ee367a13fbfed1249c4fe69d59e8a7b77429eb7100662a29504",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-exports-004.png",
+          "actualSha256": "4d0cb248def14da1703669ffa6b3026de24b88e58bf6fed2ec8705bca64315d5",
+          "expectedSha256": "4d0cb248def14da1703669ffa6b3026de24b88e58bf6fed2ec8705bca64315d5",
+          "outcome": "byteExact"
+        }
+      ]
+    },
+    {
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-imports.json",
+      "receiptSha256": "3953b643829cfd33071290c95883e5c48918852ac67340c5cf22bb10675563da",
+      "archive": "azure-workspace-124-1.zip",
+      "manifest": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-env-24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197-webkit-mobile-linux.json",
+      "environmentHash": "24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197",
+      "oldManifestSha256": "07b1caaa172ebd0f063f83e608dbeb2f85f8913340f158045b0b7a0444b6666a",
+      "frames": [
+        {
+          "name": "sequence-workspace-imports-overview.png",
+          "actualSha256": "58925f7b845229628757383440472e08bd439248dcce97ca217c4830061df8f4",
+          "expectedSha256": "58925f7b845229628757383440472e08bd439248dcce97ca217c4830061df8f4",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-000.png",
+          "actualSha256": "58925f7b845229628757383440472e08bd439248dcce97ca217c4830061df8f4",
+          "expectedSha256": "58925f7b845229628757383440472e08bd439248dcce97ca217c4830061df8f4",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-001.png",
+          "actualSha256": "0e5980c2581dbf006ed5f3efefb249007c72bbf8f89718de39132cd5223dd425",
+          "expectedSha256": "0e5980c2581dbf006ed5f3efefb249007c72bbf8f89718de39132cd5223dd425",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-002.png",
+          "actualSha256": "1564825de19cf802489b7e34e61fca14efaa67246f6592c36401044c92c9829b",
+          "expectedSha256": "1564825de19cf802489b7e34e61fca14efaa67246f6592c36401044c92c9829b",
+          "outcome": "byteExact"
+        },
+        {
+          "name": "sequence-workspace-imports-003.png",
+          "actualSha256": "2149f4c1ad8cece45add1f1b1029efc80fd24a4b497c7c958fb6d13b5c8bbeb4",
+          "expectedSha256": "2149f4c1ad8cece45add1f1b1029efc80fd24a4b497c7c958fb6d13b5c8bbeb4",
+          "outcome": "byteExact"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1,
+  "runId": 47276870399,
+  "jobId": 144852639496,
+  "attempt": 1,
+  "runner": {
+    "cloud": "Azure",
+    "kernel": "7.0.0-1020-azure"
+  },
+  "artifacts": [
+    {
+      "artifactId": 15815186631,
+      "name": "azure-layout-109-1",
+      "sha256": "d3620843bf390595a7a05f548e65d9ee588f8e05b20f51c56cb1304f4746e181"
+    },
+    {
+      "artifactId": 15815027009,
+      "name": "azure-runner-outcomes-1",
+      "sha256": "4921347f67f13c8b7d08aeca386e23721b77bc02da73b0303509849350cfa576"
+    },
+    {
+      "artifactId": 15814877220,
+      "name": "azure-user-journeys-113-1",
+      "sha256": "2f8478cce0011119bf39116d3c53df23e6a0384bb2d91b205255ff938645b94c"
+    },
+    {
+      "artifactId": 15814231811,
+      "name": "azure-workspace-124-1",
+      "sha256": "a07cf9b8ffbadc448138711cecfe66f7d593e6d1c503cc3bf428060b1179e74b"
+    },
+    {
+      "artifactId": 15814119167,
+      "name": "azure-forced-color-diagnostics-1",
+      "sha256": "22a381400a0f9a2d55a00082575f38f37ae83f5613132725cf19cc43b17fa275"
+    }
+  ],
+  "comparator": {
+    "package": "playwright-core",
+    "version": "1.58.2",
+    "thresholds": "original per-sequence policy; unchanged"
+  },
+  "verifiedDependency": "cd3c0409e51daddd87bd18c1c7d39097231c042245ee994a601ea52ddf2d1b9e",
+  "diagnosticConclusion": "Five native visual stages exited 1 on stale exact-reference bindings. Setup, shared layout and module journeys passed. The 55 Azure bindings and 312 frames were reverified; AWS bindings and PNGs were retained unchanged."
+}
