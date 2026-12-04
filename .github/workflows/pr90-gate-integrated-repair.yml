@@ -1,0 +1,831 @@
+name: Base2 integrated release repair verification
+on:
+  push:
+    branches: [diagnostics/pr90-gate-47344992755]
+    paths: [.github/workflows/pr90-gate-integrated-repair.yml]
+permissions:
+  contents: read
+jobs:
+  repair-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: '1'
+      HUSKY: '0'
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+      BASE2_COVERAGE_BASE_SHA: e38b9f9733a05e6c2a05ab040647d40c008ff323
+      BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: df51a4d9bb41765a90f40f2d972fdb303d5f73fc
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind exact patch tree for changed-line proof
+        run: |
+          test "$(git rev-parse HEAD)" = df51a4d9bb41765a90f40f2d972fdb303d5f73fc
+          cat > "$RUNNER_TEMP/pr90-repair.diff" <<'PATCH'
+          diff --git a/.github/workflows/ci-complete-gate.yml b/.github/workflows/ci-complete-gate.yml
+          index 344a506..8eba0a9 100644
+          --- a/.github/workflows/ci-complete-gate.yml
+          +++ b/.github/workflows/ci-complete-gate.yml
+          @@ -104,6 +104,12 @@ jobs:
+                     docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-api:latest api
+                     docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-django:latest django
+                     docker image inspect --format '{{.Id}}' base2-local-api:latest base2-local-django:latest
+          +          # Use the same digest-pinned Redis as backend integration. The native
+          +          # harness resolves the preloaded tag to an image ID and never pulls.
+          +          redis_image='mirror.gcr.io/library/redis@sha256:b5dee736fa6758052556cc97b5d5423177dcd8e26ce9746e6e3d58484a5a4143'
+          +          docker pull "$redis_image"
+          +          docker tag "$redis_image" redis:7.2-alpine
+          +          test "$(docker image inspect --format '{{.Id}}' "$redis_image")" = "$(docker image inspect --format '{{.Id}}' redis:7.2-alpine)"
+           
+                 - name: Recheck immutable candidate after setup
+                   id: clean
+          @@ -125,6 +131,9 @@ jobs:
+           
+                 - name: Execute unchanged complete gate sequentially
+                   id: gate
+          +        env:
+          +          BASE2_COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          +          BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+                   run: bash scripts/bash/complete-gate.sh
+           
+                 - name: Summarize setup and execution without environment disclosure
+          diff --git a/react-app/src/__tests__/modal-ownership.test.jsx b/react-app/src/__tests__/modal-ownership.test.jsx
+          index db658a3..4e7e70a 100644
+          --- a/react-app/src/__tests__/modal-ownership.test.jsx
+          +++ b/react-app/src/__tests__/modal-ownership.test.jsx
+          @@ -1,5 +1,7 @@
+          -import { acquireModalBackground } from '../components/glass/ModalOwnership';
+          -import { expect, test } from 'vitest';
+          +import ModalOwnership, { acquireModalBackground } from '../components/glass/ModalOwnership';
+          +import { fireEvent, render, screen } from '@testing-library/react';
+          +import { useRef } from 'react';
+          +import { expect, test, vi } from 'vitest';
+           
+           test('modal owners release out of order and restore authored inertness and stacking', () => {
+             const root = document.createElement('div');
+          @@ -20,3 +22,72 @@ test('modal owners release out of order and restore authored inertness and stack
+             expect(root.hasAttribute('inert')).toBe(true);
+             expect(root.style.isolation).toBe('auto');
+           });
+          +
+          +function DialogHarness({ active = true, empty = false, onClose, shell = false }) {
+          +  const dialogRef = useRef(null);
+          +  const initialFocusRef = useRef(null);
+          +  const returnFocusRef = useRef(null);
+          +  const dialog = (
+          +    <div ref={dialogRef} role="dialog" aria-label="Test dialog">
+          +      <h2 ref={initialFocusRef} tabIndex={-1}>
+          +        Dialog heading
+          +      </h2>
+          +      {!empty && (
+          +        <>
+          +          <button>First action</button>
+          +          <div inert>
+          +            <button>Inactive action</button>
+          +          </div>
+          +          <button>Last action</button>
+          +        </>
+          +      )}
+          +      <ModalOwnership {...{ dialogRef, initialFocusRef, returnFocusRef, onClose }} />
+          +    </div>
+          +  );
+          +  return (
+          +    <>
+          +      <div className="app-shell-root">
+          +        <button ref={returnFocusRef}>Open dialog</button>
+          +      </div>
+          +      {active && (shell ? <div className="app-shell-root">{dialog}</div> : dialog)}
+          +    </>
+          +  );
+          +}
+          +
+          +test('dialog wraps focus in both directions and ignores inert controls', () => {
+          +  const initialClose = vi.fn(),
+          +    latestClose = vi.fn();
+          +  const view = render(<DialogHarness onClose={initialClose} />);
+          +  const heading = screen.getByRole('heading');
+          +  const first = screen.getByRole('button', { name: 'First action' });
+          +  const last = screen.getByRole('button', { name: 'Last action' });
+          +  const opener = screen.getByRole('button', { name: 'Open dialog' });
+          +  expect(document.activeElement).toBe(heading);
+          +  expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(false);
+          +  expect(document.activeElement).toBe(first);
+          +  expect(fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })).toBe(false);
+          +  expect(document.activeElement).toBe(last);
+          +  expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(false);
+          +  expect(document.activeElement).toBe(first);
+          +  heading.focus();
+          +  expect(fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })).toBe(false);
+          +  expect(document.activeElement).toBe(last);
+          +  expect(fireEvent.keyDown(document, { key: 'ArrowRight' })).toBe(true);
+          +  opener.focus();
+          +  expect(document.activeElement).toBe(heading);
+          +  view.rerender(<DialogHarness onClose={latestClose} />);
+          +  expect(fireEvent.keyDown(document, { key: 'Escape' })).toBe(false);
+          +  expect(latestClose).toHaveBeenCalledOnce();
+          +  expect(initialClose).not.toHaveBeenCalled();
+          +  view.rerender(<DialogHarness active={false} onClose={latestClose} />);
+          +  expect(document.activeElement).toBe(opener);
+          +  expect(opener.closest('.app-shell-root').hasAttribute('inert')).toBe(false);
+          +});
+          +
+          +test('a dialog without interactive controls retains focus without inactivating its own shell', () => {
+          +  render(<DialogHarness empty shell onClose={() => {}} />);
+          +  const dialog = screen.getByRole('dialog');
+          +  expect(dialog.closest('.app-shell-root').hasAttribute('inert')).toBe(false);
+          +  expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(false);
+          +  expect(document.activeElement).toBe(screen.getByRole('heading'));
+          +});
+          diff --git a/scripts/python/run_coverage_policy.py b/scripts/python/run_coverage_policy.py
+          index 1d21f0a..d8fc618 100755
+          --- a/scripts/python/run_coverage_policy.py
+          +++ b/scripts/python/run_coverage_policy.py
+          @@ -4,12 +4,14 @@
+           from __future__ import annotations
+           
+           import json
+          +import os
+           from pathlib import Path
+           import re
+           import subprocess
+           import sys
+           
+           from coverage_policy import summarize_python_coverage, validate_policy
+          +from workspace_native_coverage import read_report
+           
+           
+           def ratio(covered: int, total: int) -> float:
+          @@ -115,7 +117,9 @@ def changed_line_result(changed: dict[str, set[int]], maps: list[dict[str, dict[
+               combined: dict[str, dict[int, bool]] = {}
+               for coverage_map in maps:
+                   for filename, lines in coverage_map.items():
+          -            combined.setdefault(filename, {}).update(lines)
+          +            combined_for_file = combined.setdefault(filename, {})
+          +            for line, hit in lines.items():
+          +                combined_for_file[line] = combined_for_file.get(line, False) or hit
+               measured = []
+               files = {}
+               for filename, lines in changed.items():
+          @@ -157,6 +161,17 @@ def evaluate(policy: dict, reports: dict[str, dict[str, float]], changed_lines:
+               return {"schemaVersion": 1, "status": "passed" if not findings else "failed", "changedLines": changed_lines, "surfaces": results, "findings": sorted(set(findings))}
+           
+           
+          +def resolve_coverage_merge_base(repo_root: Path, frozen_base: str | None) -> str:
+          +    """Use the triggering PR's exact base when CI checks out a detached head."""
+          +    if frozen_base is not None and not re.fullmatch(r"[0-9a-f]{40}", frozen_base):
+          +        raise ValueError("coverage_base_commit_invalid")
+          +    target = frozen_base if frozen_base is not None else "main"
+          +    return subprocess.run(
+          +        ["git", "merge-base", target, "HEAD"],
+          +        cwd=repo_root, text=True, capture_output=True, check=True,
+          +    ).stdout.strip()
+          +
+          +
+           def main() -> int:
+               repo_root = Path(__file__).resolve().parents[2]
+               artifact_root = repo_root / ".artifacts" / "coverage"
+          @@ -177,12 +192,21 @@ def main() -> int:
+                   "django-runtime": summarize_python_coverage(django_report, ["/tests/"]),
+                   "digitalocean-supported-runtime": summarize_python_coverage(digitalocean_report, ["/tests/"]),
+               }
+          -    target = "main"
+          -    merge_base = subprocess.run(["git", "merge-base", target, "HEAD"], cwd=repo_root, text=True, capture_output=True, check=True).stdout.strip()
+          +    merge_base = resolve_coverage_merge_base(repo_root, os.environ.get("BASE2_COVERAGE_BASE_SHA"))
+               diff = subprocess.run(["git", "diff", "--unified=0", f"{merge_base}...HEAD", "--", "scripts", "react-app/src", "api", "django", "digital_ocean/scripts/python"], cwd=repo_root, text=True, capture_output=True, check=True).stdout
+          +    line_maps = [
+          +        lcov_line_map(root_lcov, repo_root),
+          +        istanbul_line_map(istanbul, repo_root),
+          +        python_line_map(api_report, repo_root),
+          +        python_line_map(django_report, repo_root),
+          +        python_line_map(digitalocean_report, repo_root),
+          +    ]
+          +    native_run = os.environ.get("BASE2_WORKSPACE_COVERAGE_RUN")
+          +    if native_run is not None:
+          +        line_maps.append(python_line_map(read_report(repo_root, native_run), repo_root))
+               changed = changed_line_result(
+                   parse_changed_lines(diff),
+          -        [lcov_line_map(root_lcov, repo_root), istanbul_line_map(istanbul, repo_root), python_line_map(api_report, repo_root), python_line_map(django_report, repo_root), python_line_map(digitalocean_report, repo_root)],
+          +        line_maps,
+                   policy["changedLines"]["minimumPercent"],
+               )
+               result = evaluate(policy, reports, changed)
+          diff --git a/scripts/python/run_media_postgres_checks.py b/scripts/python/run_media_postgres_checks.py
+          index c6102dc..c80d1d9 100644
+          --- a/scripts/python/run_media_postgres_checks.py
+          +++ b/scripts/python/run_media_postgres_checks.py
+          @@ -404,40 +404,64 @@ def main() -> None:
+                       )
+                       assert due_media_scans(limit=10) == [], "media_retry_backoff_was_not_enforced"
+           
+          -            # A crashed running attempt becomes claimable only after its exact
+          -            # lease expires. The old token remains unusable after recovery.
+          +            # Release the first attempt's backoff, then acquire and start a
+          +            # real second attempt before simulating a worker crash.
+                       with worker, worker.cursor() as cursor:
+                           cursor.execute("SELECT set_config('app.tenant_id', 'site-a', true)")
+                           cursor.execute(
+          -                    """UPDATE sitecontent_mediajob
+          -                       SET status='running',available_at=NOW()-INTERVAL '1 minute',
+          -                           lease_expires_at=NOW()-INTERVAL '1 second'
+          -                       WHERE site_id=%s AND id=%s""",
+          +                    """UPDATE sitecontent_mediajob SET available_at=NOW()-INTERVAL '1 second'
+          +                       WHERE site_id=%s AND id=%s AND status='retryable' AND attempt=1""",
+                               (site_id, job_id),
+                           )
+                           assert cursor.rowcount == 1
+          -            recovered = due_media_scans(limit=10)
+          -            assert len(recovered) == 1 and recovered[0][3] == 2, recovered
+          -            recovered_token = datetime.fromisoformat(recovered[0][4])
+          -            assert recovered_token != lease_token
+          -            assert not begin_media_scan_attempt(
+          +            retried = due_media_scans(limit=10)
+          +            assert [row[:4] for row in retried] == [(site_id, asset_id, job_id, 2)]
+          +            retry_token = datetime.fromisoformat(retried[0][4])
+          +            assert retry_token != lease_token
+          +            assert begin_media_scan_attempt(
+                           site_id=site_id,
+                           asset_id=UUID(asset_id),
+                           job_id=UUID(job_id),
+          -                attempt=attempt,
+          -                lease_token=lease_token,
+          +                attempt=2,
+          +                lease_token=retry_token,
+                       )
+          +            assert due_media_scans(limit=10) == [], "media_running_lease_was_reissued_early"
+          +
+          +            # Expire only the running second attempt. Its token must not be
+          +            # accepted by the replacement third attempt.
+          +            with worker, worker.cursor() as cursor:
+          +                cursor.execute("SELECT set_config('app.tenant_id', 'site-a', true)")
+          +                cursor.execute(
+          +                    """UPDATE sitecontent_mediajob
+          +                       SET lease_expires_at=NOW()-INTERVAL '1 second'
+          +                       WHERE site_id=%s AND id=%s AND status='running'
+          +                         AND attempt=1 AND lease_expires_at=%s""",
+          +                    (site_id, job_id, retry_token),
+          +                )
+          +                assert cursor.rowcount == 1
+          +            recovered = due_media_scans(limit=10)
+          +            assert [row[:4] for row in recovered] == [(site_id, asset_id, job_id, 3)]
+          +            recovered_token = datetime.fromisoformat(recovered[0][4])
+          +            assert recovered_token not in (lease_token, retry_token)
+          +            for old_attempt, stale_token in ((1, lease_token), (2, retry_token)):
+          +                assert not begin_media_scan_attempt(
+          +                    site_id=site_id,
+          +                    asset_id=UUID(asset_id),
+          +                    job_id=UUID(job_id),
+          +                    attempt=old_attempt,
+          +                    lease_token=stale_token,
+          +                )
+                       assert begin_media_scan_attempt(
+                           site_id=site_id,
+                           asset_id=UUID(asset_id),
+                           job_id=UUID(job_id),
+          -                attempt=2,
+          +                attempt=3,
+                           lease_token=recovered_token,
+                       )
+                       finish_media_scan_attempt(
+                           site_id=site_id,
+                           job_id=UUID(job_id),
+          -                attempt=2,
+          +                attempt=3,
+                           lease_token=recovered_token,
+                           result="scanned_infected",
+                       )
+          @@ -447,7 +471,7 @@ def main() -> None:
+                                  FROM sitecontent_mediajob WHERE id=%s""",
+                               (job_id,),
+                           )
+          -                assert cursor.fetchone() == ("failed", 2, "media_inspection_rejected", None)
+          +                assert cursor.fetchone() == ("failed", 3, "media_inspection_rejected", None)
+           
+                           cursor.execute(
+                               """INSERT INTO sitecontent_mediaasset
+          @@ -533,8 +557,9 @@ def main() -> None:
+           
+                       delayed_asset = UUID(int=613)
+                       delayed_version = 3
+          +            delayed_owner = f"user:{UUID(int=642)}"
+                       delayed_digest = hashlib.sha256(
+          -                f"site-a\0{delayed_asset}\0owner\0soft_deleted\0{delayed_version}".encode()
+          +                f"site-a\0{delayed_asset}\0{delayed_owner}\0soft_deleted\0{delayed_version}".encode()
+                       ).hexdigest()
+                       with owner, owner.cursor() as cursor:
+                           cursor.execute(
+          @@ -544,9 +569,9 @@ def main() -> None:
+                                   current_object_version,authorization_epoch,lock_version,deleted_at,
+                                   created_at,updated_at)
+                                  VALUES (%s,'site-a','purged.bin','purged.bin','application/octet-stream',
+          -                               1,%s,'purged','owner','','2099-01-01','{}','private',1,1,8,
+          +                               1,%s,'purged',%s,'','2099-01-01','{}','private',1,1,8,
+                                          NOW(),NOW(),NOW())""",
+          -                    (str(delayed_asset), "9" * 64),
+          +                    (str(delayed_asset), "9" * 64, delayed_owner),
+                           )
+                           cursor.execute(
+                               """INSERT INTO sitecontent_mediaoutboxevent
+          @@ -566,7 +591,7 @@ def main() -> None:
+                       assert media_repository.transition_asset(
+                           site_id="site-a",
+                           asset_id=delayed_asset,
+          -                actor_ref="owner",
+          +                actor_ref=delayed_owner,
+                           target="soft_deleted",
+                           expected_version=delayed_version,
+                           idempotency_key="delayed-delete",
+          @@ -580,7 +605,7 @@ def main() -> None:
+                           media_repository.transition_asset(
+                               site_id="site-a",
+                               asset_id=delayed_asset,
+          -                    actor_ref="owner",
+          +                    actor_ref=delayed_owner,
+                               target="archived",
+                               expected_version=delayed_version,
+                               idempotency_key="delayed-delete",
+          @@ -593,7 +618,7 @@ def main() -> None:
+                           media_repository.transition_asset(
+                               site_id="site-a",
+                               asset_id=delayed_asset,
+          -                    actor_ref="owner",
+          +                    actor_ref=delayed_owner,
+                               target="archived",
+                               expected_version=8,
+                               idempotency_key="new-after-purge",
+          diff --git a/scripts/python/run_workspace_postgres_acceptance.py b/scripts/python/run_workspace_postgres_acceptance.py
+          index 118da01..12e1276 100644
+          --- a/scripts/python/run_workspace_postgres_acceptance.py
+          +++ b/scripts/python/run_workspace_postgres_acceptance.py
+          @@ -9,6 +9,11 @@ import sys
+           import time
+           from pathlib import Path
+           
+          +if __package__:
+          +    from .workspace_native_coverage import report_path, save_report
+          +else:
+          +    from workspace_native_coverage import report_path, save_report
+          +
+           POSTGRES_IMAGE = (
+               "mirror.gcr.io/library/postgres@sha256:"
+               "075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571"
+          @@ -70,6 +75,9 @@ def main() -> None:
+                       'use_the_guarded_hosted_restore_acceptance_step'
+                   )
+               root = Path(__file__).resolve().parents[2]
+          +    coverage_run = os.environ.get("BASE2_WORKSPACE_COVERAGE_RUN")
+          +    if coverage_run is not None:
+          +        report_path(root, coverage_run).unlink(missing_ok=True)
+               name = f"base2-workspace-postgres-{os.getpid()}"
+               owner_password = secrets.token_urlsafe(32)
+               api_runtime_password = secrets.token_urlsafe(32)
+          @@ -573,7 +581,27 @@ def main() -> None:
+                       "api/tests/test_workspace_retention_assets_postgres.py",
+                   ]
+                   policy_check[3:3] = ["-e", "WORKSPACE_POLICY_DISPOSABLE=1"]
+          -        run(policy_check)
+          +        if coverage_run is None:
+          +            run(policy_check)
+          +        else:
+          +            # /workspace remains read-only, and the coverage database stays in
+          +            # the container's isolated tmpfs. Pytest output stays on stderr.
+          +            entry = policy_check.index("--entrypoint")
+          +            if policy_check[entry + 1:entry + 5] != ["python", api_image, "-m", "pytest"]:
+          +                raise RuntimeError("workspace_native_coverage_command_invalid")
+          +            pytest_args = policy_check[entry + 5:]
+          +            script = (
+          +                'set -eu; export COVERAGE_FILE=/tmp/.coverage.workspace-native; '
+          +                'python -m coverage run --rcfile=/dev/null --source=api -m pytest "$@" >&2; '
+          +                'python -m coverage json --rcfile=/dev/null -q -o /tmp/workspace-coverage.json; '
+          +                'cat /tmp/workspace-coverage.json'
+          +            )
+          +            coverage = run(
+          +                policy_check[:entry] + ["--entrypoint", "sh", api_image, "-ec", script, "workspace-coverage", *pytest_args],
+          +                stdout=subprocess.PIPE,
+          +                text=True,
+          +            ).stdout
+          +            save_report(root, coverage_run, coverage, [arg for arg in pytest_args if arg.startswith("api/tests/")])
+                   journey_check = api_migration[:-2] + [
+                       "scripts/python/run_recovery_journey_postgres_checks.py"
+                   ]
+          diff --git a/scripts/tests/test_complete_gate_ci.py b/scripts/tests/test_complete_gate_ci.py
+          index 9a71b96..0f7142c 100644
+          --- a/scripts/tests/test_complete_gate_ci.py
+          +++ b/scripts/tests/test_complete_gate_ci.py
+          @@ -67,7 +67,18 @@ def test_prerequisites_and_repetitions_precede_unchanged_supported_gate():
+                   assert f'--tag base2-local-{service}:latest {service}' in images
+               assert by_id['repetitions']['run'] == '.venv/bin/python digital_ocean/scripts/python/feature_106_repetitions.py'
+               assert by_id['gate']['run'] == 'bash scripts/bash/complete-gate.sh'
+          +    assert by_id['gate']['env'] == {
+          +        'BASE2_COVERAGE_BASE_SHA': '${{ github.event.pull_request.base.sha }}',
+          +        'BASE2_WORKSPACE_COVERAGE_RUN': '${{ github.run_id }}-${{ github.run_attempt }}',
+          +    }
+               assert 'if' not in by_id['gate']
+          +    redis_mirror = workflow()['jobs']['complete-gate']['steps']
+          +    redis_mirror = next(step['run'] for step in redis_mirror if step.get('id') == 'images')
+          +    backend = yaml.safe_load((ROOT / '.github/workflows/ci-backend.yml').read_text())
+          +    pinned = backend['jobs']['backend-integration']['services']['redis']['image']
+          +    assert f"redis_image='{pinned}'" in redis_mirror
+          +    assert 'docker pull "$redis_image"' in redis_mirror
+          +    assert 'docker tag "$redis_image" redis:7.2-alpine' in redis_mirror
+               assert 'git status --porcelain=v1 --untracked-files=all' in by_id['clean']['run']
+           
+           
+          diff --git a/scripts/tests/test_coverage_policy.py b/scripts/tests/test_coverage_policy.py
+          index 68f5844..63e19a2 100644
+          --- a/scripts/tests/test_coverage_policy.py
+          +++ b/scripts/tests/test_coverage_policy.py
+          @@ -1,7 +1,10 @@
+           import copy
+           from datetime import date
+           import importlib.util
+          +import json
+           from pathlib import Path
+          +import subprocess
+          +import tempfile
+           import unittest
+           
+           
+          @@ -89,6 +92,53 @@ class CoveragePolicyTests(unittest.TestCase):
+                   self.assertEqual(66.67, result["percent"])
+                   self.assertEqual([7], result["files"]["api/main.py"]["missing"])
+           
+          +    def test_native_coverage_is_run_bound_and_does_not_erase_unit_hits(self):
+          +        from workspace_native_coverage import read_report, report_path, save_report
+          +
+          +        with tempfile.TemporaryDirectory() as workdir:
+          +            root = Path(workdir)
+          +            filename = "api/tests/test_native.py"
+          +            payload = json.dumps({"files": {f"/workspace/{filename}": {
+          +                "executed_lines": [2], "missing_lines": [1], "summary": {"ignored": True},
+          +            }}})
+          +            with self.assertRaisesRegex(ValueError, "fixture_missing"):
+          +                save_report(root, "12345-2", payload, ["api/tests/test_not_measured.py"])
+          +            save_report(root, "12345-2", payload, [filename])
+          +            with self.assertRaises(FileNotFoundError):
+          +                read_report(root, "12345-1")
+          +            with self.assertRaisesRegex(ValueError, "run_invalid"):
+          +                report_path(root, "../stale")
+          +            native = self.runner.python_line_map(read_report(root, "12345-2"), root)
+          +            unit = {filename: {1: True, 2: False, 3: False}}
+          +            result = self.runner.changed_line_result({filename: {1, 2, 3}}, [unit, native], 90)
+          +            self.assertEqual(result["files"][filename], {"covered": 2, "executable": 3, "missing": [3]})
+          +
+          +    def test_frozen_coverage_base_on_detached_ci_without_local_main(self):
+          +        with tempfile.TemporaryDirectory() as workdir:
+          +            root = Path(workdir)
+          +
+          +            def git(*args, check=True):
+          +                return subprocess.run(
+          +                    ["git", *args], cwd=root, text=True, capture_output=True, check=check,
+          +                )
+          +
+          +            git("init", "--initial-branch=fixture")
+          +            git("config", "user.name", "Coverage Fixture")
+          +            git("config", "user.email", "coverage@example.invalid")
+          +            git("commit", "--allow-empty", "-m", "base")
+          +            base = git("rev-parse", "HEAD").stdout.strip()
+          +            git("update-ref", "refs/remotes/origin/main", base)
+          +            git("checkout", "--detach")
+          +            git("commit", "--allow-empty", "-m", "candidate")
+          +            self.assertEqual(128, git("merge-base", "main", "HEAD", check=False).returncode)
+          +            self.assertEqual(base, self.runner.resolve_coverage_merge_base(root, base))
+          +            with self.assertRaisesRegex(ValueError, "coverage_base_commit_invalid"):
+          +                self.runner.resolve_coverage_merge_base(root, "refs/remotes/origin/main")
+          +            with self.assertRaises(subprocess.CalledProcessError):
+          +                self.runner.resolve_coverage_merge_base(root, "f" * 40)
+          +            git("update-ref", "refs/heads/main", base)
+          +            self.assertEqual(base, self.runner.resolve_coverage_merge_base(root, None))
+          +
+               def test_changed_line_floor_is_not_applicable_without_executable_lines(self):
+                   result = self.runner.changed_line_result({"docs/readme.md": {1}}, [{}], 90)
+                   self.assertEqual("not_applicable", result["status"])
+          diff --git a/scripts/python/workspace_native_coverage.py b/scripts/python/workspace_native_coverage.py
+          new file mode 100644
+          index 0000000..c508256
+          --- /dev/null
+          +++ b/scripts/python/workspace_native_coverage.py
+          @@ -0,0 +1,61 @@
+          +"""Run-bound line evidence from disposable native workspace acceptance."""
+          +
+          +from __future__ import annotations
+          +
+          +import json
+          +import os
+          +from pathlib import Path
+          +import re
+          +import tempfile
+          +
+          +
+          +def report_path(root: Path, run: str) -> Path:
+          +    if not re.fullmatch(r"[1-9][0-9]{0,19}-[1-9][0-9]{0,3}", run):
+          +        raise ValueError("workspace_native_coverage_run_invalid")
+          +    return root / ".artifacts" / "coverage" / f"workspace-native-{run}.json"
+          +
+          +
+          +def project_files(files: dict) -> dict:
+          +    result = {}
+          +    for name, row in files.items():
+          +        normalized = name.removeprefix("/workspace/")
+          +        if not re.fullmatch(r"api/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.py", normalized):
+          +            continue
+          +        if normalized in result:
+          +            raise ValueError("workspace_native_coverage_duplicate_path")
+          +        values = {}
+          +        for key in ("executed_lines", "missing_lines"):
+          +            lines = row[key]
+          +            if not isinstance(lines, list) or any(type(x) is not int or x < 1 for x in lines):
+          +                raise ValueError("workspace_native_coverage_lines_invalid")
+          +            values[key] = sorted(set(lines))
+          +        if set(values["executed_lines"]) & set(values["missing_lines"]):
+          +            raise ValueError("workspace_native_coverage_lines_conflict")
+          +        result[normalized] = values
+          +    return result
+          +
+          +
+          +def save_report(root: Path, run: str, output: str, expected_fixtures: list[str]) -> None:
+          +    path = report_path(root, run)
+          +    files = project_files(json.loads(output)["files"])
+          +    if not expected_fixtures or any(not files.get(name, {}).get("executed_lines") for name in expected_fixtures):
+          +        raise ValueError("workspace_native_coverage_fixture_missing")
+          +    path.parent.mkdir(parents=True, exist_ok=True)
+          +    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as temporary:
+          +        temp_path = Path(temporary.name)
+          +        try:
+          +            json.dump({"run": run, "files": files}, temporary, sort_keys=True)
+          +        except BaseException:
+          +            temp_path.unlink(missing_ok=True)
+          +            raise
+          +    try:
+          +        os.replace(temp_path, path)
+          +    finally:
+          +        temp_path.unlink(missing_ok=True)
+          +
+          +
+          +def read_report(root: Path, run: str) -> dict:
+          +    report = json.loads(report_path(root, run).read_text(encoding="utf-8"))
+          +    if report.get("run") != run:
+          +        raise ValueError("workspace_native_coverage_run_mismatch")
+          +    return {"files": project_files(report["files"])}
+          diff --git a/react-app/src/__tests__/home/volcano-layout-recovery.test.jsx b/react-app/src/__tests__/home/volcano-layout-recovery.test.jsx
+          new file mode 100644
+          index 0000000..4d34f7d
+          --- /dev/null
+          +++ b/react-app/src/__tests__/home/volcano-layout-recovery.test.jsx
+          @@ -0,0 +1,156 @@
+          +import { act, fireEvent, render, screen } from '@testing-library/react';
+          +import { MemoryRouter } from 'react-router-dom';
+          +import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+          +import VolcanoLayout from '../../components/glass/VolcanoLayout';
+          +
+          +const fixture = vi.hoisted(() => ({
+          +  capture: vi.fn(),
+          +  apply: vi.fn(),
+          +  verify: vi.fn(),
+          +  align: vi.fn(),
+          +}));
+          +vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+          +vi.mock('../../components/home/HomeFooter', () => ({ default: () => null }));
+          +vi.mock('../../components/home/HomeObsidianNavigation', () => ({
+          +  default: ({ initialMovementEnabled, onMovementEnabledChange }) => (
+          +    <button onClick={() => onMovementEnabledChange(!initialMovementEnabled)}>
+          +      Toggle movement
+          +    </button>
+          +  ),
+          +}));
+          +vi.mock('../../lib/movementMigration', () => ({
+          +  captureMovementAnchor: fixture.capture,
+          +  applyMovementAnchor: fixture.apply,
+          +  verifyMovementAnchor: fixture.verify,
+          +  createMovementBookmark: () => null,
+          +  reusableMovementBookmark: () => false,
+          +  watchMovementBookmark: vi.fn(),
+          +}));
+          +vi.mock('../../lib/scrollTarget', async (load) => ({
+          +  ...(await load()),
+          +  createScrollTarget: (element, inset) => ({
+          +    element,
+          +    align: (node) => fixture.align(node.id, inset()),
+          +  }),
+          +  useScrollTargetHistory: () => false,
+          +}));
+          +
+          +let originalUrl, originalState, frames;
+          +function mount() {
+          +  const view = render(
+          +    <MemoryRouter>
+          +      <VolcanoLayout>
+          +        <h1 id="destination">Destination</h1>
+          +      </VolcanoLayout>
+          +    </MemoryRouter>
+          +  );
+          +  return view.container.querySelector('.volcano-layout');
+          +}
+          +function toggle() {
+          +  fireEvent.click(screen.getByRole('button', { name: 'Toggle movement' }));
+          +}
+          +function nextFrame() {
+          +  const [id, callback] = frames.entries().next().value;
+          +  frames.delete(id);
+          +  act(() => callback(0));
+          +}
+          +beforeEach(() => {
+          +  originalUrl = window.location.href;
+          +  originalState = window.history.state;
+          +  window.history.replaceState(null, '', '/');
+          +  frames = new Map();
+          +  let sequence = 0;
+          +  vi.stubGlobal('requestAnimationFrame', (callback) => {
+          +    frames.set(++sequence, callback);
+          +    return sequence;
+          +  });
+          +  vi.stubGlobal('cancelAnimationFrame', (id) => frames.delete(id));
+          +  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+          +  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1280);
+          +  fixture.capture.mockReset().mockReturnValue({ id: 'destination' });
+          +  fixture.apply.mockReset().mockReturnValue({});
+          +  fixture.verify.mockReset().mockReturnValue({ valid: true });
+          +  fixture.align.mockReset();
+          +});
+          +afterEach(() => {
+          +  window.history.replaceState(originalState, '', originalUrl);
+          +  vi.restoreAllMocks();
+          +  vi.unstubAllGlobals();
+          +});
+          +
+          +test('missing anchor application is invalid and enabling desktop movement returns to side tabs', () => {
+          +  fixture.apply.mockReturnValue(null);
+          +  const shell = mount();
+          +  toggle();
+          +  expect(shell.dataset.movementMigration).toBe('invalid');
+          +  expect(shell.dataset.movementLayout).toBe('off');
+          +  toggle();
+          +  expect(shell.dataset.movementLayout).toBe('sides');
+          +  expect(shell.dataset.movementMigration).toBe('invalid');
+          +  expect(fixture.verify).not.toHaveBeenCalled();
+          +});
+          +
+          +test('a history change during application cannot overwrite the outgoing state', () => {
+          +  fixture.apply.mockImplementation(() => {
+          +    window.history.replaceState({ key: 'next' }, '', '/');
+          +    return {};
+          +  });
+          +  const shell = mount();
+          +  toggle();
+          +  expect(shell.dataset.movementMigration).toBe('pending');
+          +  expect(fixture.verify).not.toHaveBeenCalled();
+          +});
+          +
+          +test.each([
+          +  [{ fallback: true }, true, 'fallback'],
+          +  [{ clamp: true }, true, 'clamped'],
+          +  [{}, false, 'failed'],
+          +])('publishes the settled anchor outcome %s / %s as %s', (applied, valid, status) => {
+          +  fixture.apply.mockReturnValue(applied);
+          +  fixture.verify.mockReturnValue({ valid });
+          +  const shell = mount();
+          +  toggle();
+          +  expect(shell.dataset.movementMigration).toBe('settling');
+          +  nextFrame();
+          +  nextFrame();
+          +  expect(shell.dataset.movementMigration).toBe(status);
+          +});
+          +
+          +test('unstable geometry stops after its bounded observations', () => {
+          +  let sample = 0;
+          +  fixture.verify.mockImplementation(() => ({ valid: true, offset: ++sample }));
+          +  const shell = mount();
+          +  toggle();
+          +  for (let i = 0; i < 32; i++) nextFrame();
+          +  expect(shell.dataset.movementMigration).toBe('unsettled');
+          +  expect(fixture.verify).toHaveBeenCalledTimes(32);
+          +  expect(frames.size).toBe(0);
+          +});
+          +
+          +test('a queued frame cannot verify geometry after a native history change', () => {
+          +  const shell = mount();
+          +  toggle();
+          +  window.history.replaceState({ key: 'next' }, '', '/');
+          +  nextFrame();
+          +  expect(fixture.verify).not.toHaveBeenCalled();
+          +  expect(shell.dataset.movementMigration).toBe('settling');
+          +});
+          +
+          +test('hash events ignore stale URLs and malformed escapes, then apply the real header inset', () => {
+          +  const shell = mount();
+          +  const header = shell.querySelector('.volcano-header-frame');
+          +  Object.defineProperty(header, 'offsetHeight', { value: 48 });
+          +  window.history.replaceState(null, '', '/#destination');
+          +  window.dispatchEvent(
+          +    new HashChangeEvent('hashchange', { newURL: new URL('/#older', location.href).href })
+          +  );
+          +  expect(fixture.align).not.toHaveBeenCalled();
+          +  window.history.replaceState(null, '', '/#%');
+          +  expect(() =>
+          +    window.dispatchEvent(new HashChangeEvent('hashchange', { newURL: location.href }))
+          +  ).not.toThrow();
+          +  expect(fixture.align).not.toHaveBeenCalled();
+          +  window.history.replaceState(null, '', '/#destination');
+          +  window.dispatchEvent(new HashChangeEvent('hashchange', { newURL: location.href }));
+          +  expect(fixture.align).toHaveBeenCalledExactlyOnceWith('destination', 48);
+          +});
+          PATCH
+          git apply --check "$RUNNER_TEMP/pr90-repair.diff"
+          git apply "$RUNNER_TEMP/pr90-repair.diff"
+          git diff --check
+          git add .github/workflows/ci-complete-gate.yml react-app/src/__tests__ scripts/python scripts/tests
+          git -c user.name=Base2-Validation -c user.email=validation@example.invalid commit -qm 'Ephemeral exact repair candidate'
+          git rev-parse HEAD^{tree}
+          git diff --exit-code HEAD^ HEAD -- scripts/config/complete-gate-v1.json scripts/config/coverage-policy.json
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+
+      - name: Set up repository-compatible Node
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+
+      - name: Install separate dependency environments
+        id: dependencies
+        run: |
+          # requirements-dev.txt combines incompatible pytest-cov pins. Keep the
+          # established service pins separate; supplements match existing pins.
+          python -m venv .venv-api
+          python -m venv .venv-django
+          python -m venv .venv
+          .venv-api/bin/python -m pip install -r requirements-dev-api.txt jsonschema==4.25.1
+          .venv-django/bin/python -m pip install -r requirements-dev-django.txt
+          .venv/bin/python -m pip install -r digital_ocean/requirements.txt cryptography==50.0.1 psycopg2-binary==2.9.12
+          .venv-api/bin/python -m pip check
+          .venv-django/bin/python -m pip check
+          .venv/bin/python -m pip check
+          # Bare python3 contracts import API modules; tokenized commands retain
+          # their own explicitly selected venv executables.
+          echo "$GITHUB_WORKSPACE/.venv-api/bin" >> "$GITHUB_PATH"
+          .venv/bin/python -c 'import azure.core.exceptions, cryptography, jsonschema, paramiko, psycopg2, pydo, pytest, coverage, yaml'
+          .venv-api/bin/python -c 'import celery, fastapi, httpx, jwt, passlib, PIL, pypdf, pydantic, pydantic_settings, psycopg2, redis, starlette, jsonschema, yaml'
+          .venv-django/bin/python -c 'import django, pytest, pytest_django, mypy, ruff'
+          test "$(node --version)" = v24.20.0
+          test "$(npm --version)" = 11.19.0
+          # Match the root lock install policy used by both security jobs.
+          npm ci --legacy-peer-deps
+          npm ci --prefix react-app --legacy-peer-deps
+          npm ci --prefix e2e
+
+      - name: Build exact-source images and pinned Redis prerequisite
+        run: |
+          docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-api:latest api
+          docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-django:latest django
+          redis_image='mirror.gcr.io/library/redis@sha256:b5dee736fa6758052556cc97b5d5423177dcd8e26ce9746e6e3d58484a5a4143'
+          docker pull "$redis_image"
+          docker tag "$redis_image" redis:7.2-alpine
+      - name: Run actual native and standard coverage inputs and gate contracts
+        run: |
+          run_private() {
+            local stage="$1"; shift
+            local log rc started
+            log="$(mktemp)"
+            started="$(date +%s)"
+            echo "$stage started"
+            if "$@" >"$log" 2>&1; then rc=0; else rc=$?; fi
+            rm -f "$log"
+            echo "$stage finished exit=$rc elapsed=$(( $(date +%s) - started ))s"
+            return "$rc"
+          }
+          run_private coverage-contracts .venv-api/bin/python -m pytest -q -o addopts= scripts/tests/test_complete_gate_ci.py scripts/tests/test_coverage_policy.py
+          run_private workspace-postgres-acceptance python3 scripts/python/run_workspace_postgres_acceptance.py
+          run_private env-tools node scripts/run-root-coverage.js
+          run_private frontend-test npm --prefix react-app run test:ci
+          run_private api-tests .venv-api/bin/python scripts/python/run_api_coverage.py
+          run_private django-tests .venv-django/bin/python scripts/python/run_django_coverage.py
+          run_private digitalocean-tests .venv/bin/python scripts/python/run_digitalocean_coverage.py
+      - name: Evaluate unchanged policy and retain safe summary
+        run: |
+          tmp="$(mktemp)"; rc=0
+          python3 scripts/python/run_coverage_policy.py >"$tmp" 2>&1 || rc=$?
+          rm -f "$tmp"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('.artifacts/coverage/result.json')
+          if not p.is_file():
+              raise SystemExit('coverage policy did not produce its structured result')
+          r = json.loads(p.read_text())
+          print('coverage-status:', r['status'])
+          for s in r['surfaces']:
+              print(s['id'], s['status'], s['actual'], s['floors'])
+          changed = r['changedLines']
+          print('changed executable lines:', {k:changed[k] for k in ('status','covered','executable','percent','floor')})
+          for f in r['findings']:
+              print(f)
+          PY
+          exit "$rc"
