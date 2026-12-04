@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 import sys
 
 from coverage_policy import summarize_python_coverage, validate_policy
+from workspace_native_coverage import read_report
 
 
 def ratio(covered: int, total: int) -> float:
@@ -115,7 +117,9 @@ def changed_line_result(changed: dict[str, set[int]], maps: list[dict[str, dict[
     combined: dict[str, dict[int, bool]] = {}
     for coverage_map in maps:
         for filename, lines in coverage_map.items():
-            combined.setdefault(filename, {}).update(lines)
+            combined_for_file = combined.setdefault(filename, {})
+            for line, hit in lines.items():
+                combined_for_file[line] = combined_for_file.get(line, False) or hit
     measured = []
     files = {}
     for filename, lines in changed.items():
@@ -157,6 +161,17 @@ def evaluate(policy: dict, reports: dict[str, dict[str, float]], changed_lines: 
     return {"schemaVersion": 1, "status": "passed" if not findings else "failed", "changedLines": changed_lines, "surfaces": results, "findings": sorted(set(findings))}
 
 
+def resolve_coverage_merge_base(repo_root: Path, frozen_base: str | None) -> str:
+    """Use the triggering PR's exact base when CI checks out a detached head."""
+    if frozen_base is not None and not re.fullmatch(r"[0-9a-f]{40}", frozen_base):
+        raise ValueError("coverage_base_commit_invalid")
+    target = frozen_base if frozen_base is not None else "main"
+    return subprocess.run(
+        ["git", "merge-base", target, "HEAD"],
+        cwd=repo_root, text=True, capture_output=True, check=True,
+    ).stdout.strip()
+
+
 def main() -> int:
     repo_root = Path(__file__).resolve().parents[2]
     artifact_root = repo_root / ".artifacts" / "coverage"
@@ -177,12 +192,21 @@ def main() -> int:
         "django-runtime": summarize_python_coverage(django_report, ["/tests/"]),
         "digitalocean-supported-runtime": summarize_python_coverage(digitalocean_report, ["/tests/"]),
     }
-    target = "main"
-    merge_base = subprocess.run(["git", "merge-base", target, "HEAD"], cwd=repo_root, text=True, capture_output=True, check=True).stdout.strip()
+    merge_base = resolve_coverage_merge_base(repo_root, os.environ.get("BASE2_COVERAGE_BASE_SHA"))
     diff = subprocess.run(["git", "diff", "--unified=0", f"{merge_base}...HEAD", "--", "scripts", "react-app/src", "api", "django", "digital_ocean/scripts/python"], cwd=repo_root, text=True, capture_output=True, check=True).stdout
+    line_maps = [
+        lcov_line_map(root_lcov, repo_root),
+        istanbul_line_map(istanbul, repo_root),
+        python_line_map(api_report, repo_root),
+        python_line_map(django_report, repo_root),
+        python_line_map(digitalocean_report, repo_root),
+    ]
+    native_run = os.environ.get("BASE2_WORKSPACE_COVERAGE_RUN")
+    if native_run is not None:
+        line_maps.append(python_line_map(read_report(repo_root, native_run), repo_root))
     changed = changed_line_result(
         parse_changed_lines(diff),
-        [lcov_line_map(root_lcov, repo_root), istanbul_line_map(istanbul, repo_root), python_line_map(api_report, repo_root), python_line_map(django_report, repo_root), python_line_map(digitalocean_report, repo_root)],
+        line_maps,
         policy["changedLines"]["minimumPercent"],
     )
     result = evaluate(policy, reports, changed)

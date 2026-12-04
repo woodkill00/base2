@@ -104,6 +104,12 @@ jobs:
           docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-api:latest api
           docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-django:latest django
           docker image inspect --format '{{.Id}}' base2-local-api:latest base2-local-django:latest
+          # Use the same digest-pinned Redis as backend integration. The native
+          # harness resolves the preloaded tag to an image ID and never pulls.
+          redis_image='mirror.gcr.io/library/redis@sha256:b5dee736fa6758052556cc97b5d5423177dcd8e26ce9746e6e3d58484a5a4143'
+          docker pull "$redis_image"
+          docker tag "$redis_image" redis:7.2-alpine
+          test "$(docker image inspect --format '{{.Id}}' "$redis_image")" = "$(docker image inspect --format '{{.Id}}' redis:7.2-alpine)"
 
       - name: Recheck immutable candidate after setup
         id: clean
@@ -125,6 +131,9 @@ jobs:
 
       - name: Execute unchanged complete gate sequentially
         id: gate
+        env:
+          BASE2_COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
         run: bash scripts/bash/complete-gate.sh
 
       - name: Summarize setup and execution without environment disclosure

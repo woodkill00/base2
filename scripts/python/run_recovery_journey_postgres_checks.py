@@ -227,14 +227,26 @@ def main() -> None:
             ),
             "preferences_not_persisted",
         )
-        marketing = {"event_family": "marketing", "channel": "email", "delivery": "disabled"}
-        notification = client.put(
-            "/api/settings/notifications", headers=headers, json={"preferences": [marketing]}
+        current_notification_options = client.get("/api/settings/notifications", headers=headers)
+        require(current_notification_options.status_code == 200, "notifications_initial_read_failed")
+        notification_version = current_notification_options.json().get("version")
+        require(
+            type(notification_version) is int and notification_version >= 0,
+            "notification_version_missing",
         )
+        marketing = {"event_family": "marketing", "channel": "email", "delivery": "disabled"}
+        notification_body = {"expected_version": notification_version, "preferences": [marketing]}
+        notification = client.put("/api/settings/notifications", headers=headers, json=notification_body)
         require(notification.status_code == 200, "notifications_write_failed")
+        stale = client.put("/api/settings/notifications", headers=headers, json=notification_body)
+        require(
+            stale.status_code == 409 and stale.json().get("detail") == "settings_version_conflict",
+            "notification_stale_version_accepted",
+        )
         notifications = client.get("/api/settings/notifications", headers=headers)
         require(
             notifications.status_code == 200
+            and notifications.json().get("version") == notification_version + 1
             and any(
                 all(item.get(key) == value for key, value in marketing.items())
                 for item in notifications.json()["preferences"]
@@ -242,11 +254,14 @@ def main() -> None:
             "notifications_not_persisted",
         )
         forbidden = {"event_family": "security", "channel": "email", "delivery": "disabled"}
+        forbidden_response = client.put(
+            "/api/settings/notifications",
+            headers=headers,
+            json={"expected_version": notifications.json()["version"], "preferences": [forbidden]},
+        )
         require(
-            client.put(
-                "/api/settings/notifications", headers=headers, json={"preferences": [forbidden]}
-            ).status_code
-            == 422,
+            forbidden_response.status_code == 422
+            and forbidden_response.json().get("detail") == "settings_notification_mandatory",
             "mandatory_notifications_disabled",
         )
         # Production clamps TTL to at least one minute. Backdate only fixture

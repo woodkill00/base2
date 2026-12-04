@@ -1,7 +1,10 @@
 import copy
 from datetime import date
 import importlib.util
+import json
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
 
@@ -88,6 +91,53 @@ class CoveragePolicyTests(unittest.TestCase):
         self.assertEqual("failed", result["status"])
         self.assertEqual(66.67, result["percent"])
         self.assertEqual([7], result["files"]["api/main.py"]["missing"])
+
+    def test_native_coverage_is_run_bound_and_does_not_erase_unit_hits(self):
+        from workspace_native_coverage import read_report, report_path, save_report
+
+        with tempfile.TemporaryDirectory() as workdir:
+            root = Path(workdir)
+            filename = "api/tests/test_native.py"
+            payload = json.dumps({"files": {f"/workspace/{filename}": {
+                "executed_lines": [2], "missing_lines": [1], "summary": {"ignored": True},
+            }}})
+            with self.assertRaisesRegex(ValueError, "fixture_missing"):
+                save_report(root, "12345-2", payload, ["api/tests/test_not_measured.py"])
+            save_report(root, "12345-2", payload, [filename])
+            with self.assertRaises(FileNotFoundError):
+                read_report(root, "12345-1")
+            with self.assertRaisesRegex(ValueError, "run_invalid"):
+                report_path(root, "../stale")
+            native = self.runner.python_line_map(read_report(root, "12345-2"), root)
+            unit = {filename: {1: True, 2: False, 3: False}}
+            result = self.runner.changed_line_result({filename: {1, 2, 3}}, [unit, native], 90)
+            self.assertEqual(result["files"][filename], {"covered": 2, "executable": 3, "missing": [3]})
+
+    def test_frozen_coverage_base_on_detached_ci_without_local_main(self):
+        with tempfile.TemporaryDirectory() as workdir:
+            root = Path(workdir)
+
+            def git(*args, check=True):
+                return subprocess.run(
+                    ["git", *args], cwd=root, text=True, capture_output=True, check=check,
+                )
+
+            git("init", "--initial-branch=fixture")
+            git("config", "user.name", "Coverage Fixture")
+            git("config", "user.email", "coverage@example.invalid")
+            git("commit", "--allow-empty", "-m", "base")
+            base = git("rev-parse", "HEAD").stdout.strip()
+            git("update-ref", "refs/remotes/origin/main", base)
+            git("checkout", "--detach")
+            git("commit", "--allow-empty", "-m", "candidate")
+            self.assertEqual(128, git("merge-base", "main", "HEAD", check=False).returncode)
+            self.assertEqual(base, self.runner.resolve_coverage_merge_base(root, base))
+            with self.assertRaisesRegex(ValueError, "coverage_base_commit_invalid"):
+                self.runner.resolve_coverage_merge_base(root, "refs/remotes/origin/main")
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.runner.resolve_coverage_merge_base(root, "f" * 40)
+            git("update-ref", "refs/heads/main", base)
+            self.assertEqual(base, self.runner.resolve_coverage_merge_base(root, None))
 
     def test_changed_line_floor_is_not_applicable_without_executable_lines(self):
         result = self.runner.changed_line_result({"docs/readme.md": {1}}, [{}], 90)

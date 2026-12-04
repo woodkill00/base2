@@ -9,6 +9,11 @@ import sys
 import time
 from pathlib import Path
 
+if __package__:
+    from .workspace_native_coverage import report_path, save_report
+else:
+    from workspace_native_coverage import report_path, save_report
+
 POSTGRES_IMAGE = (
     "mirror.gcr.io/library/postgres@sha256:"
     "075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571"
@@ -70,6 +75,9 @@ def main() -> None:
             'use_the_guarded_hosted_restore_acceptance_step'
         )
     root = Path(__file__).resolve().parents[2]
+    coverage_run = os.environ.get("BASE2_WORKSPACE_COVERAGE_RUN")
+    if coverage_run is not None:
+        report_path(root, coverage_run).unlink(missing_ok=True)
     name = f"base2-workspace-postgres-{os.getpid()}"
     owner_password = secrets.token_urlsafe(32)
     api_runtime_password = secrets.token_urlsafe(32)
@@ -573,7 +581,27 @@ def main() -> None:
             "api/tests/test_workspace_retention_assets_postgres.py",
         ]
         policy_check[3:3] = ["-e", "WORKSPACE_POLICY_DISPOSABLE=1"]
-        run(policy_check)
+        if coverage_run is None:
+            run(policy_check)
+        else:
+            # /workspace remains read-only, and the coverage database stays in
+            # the container's isolated tmpfs. Pytest output stays on stderr.
+            entry = policy_check.index("--entrypoint")
+            if policy_check[entry + 1:entry + 5] != ["python", api_image, "-m", "pytest"]:
+                raise RuntimeError("workspace_native_coverage_command_invalid")
+            pytest_args = policy_check[entry + 5:]
+            script = (
+                'set -eu; export COVERAGE_FILE=/tmp/.coverage.workspace-native; '
+                'python -m coverage run --rcfile=/dev/null --source=api -m pytest "$@" >&2; '
+                'python -m coverage json --rcfile=/dev/null -q -o /tmp/workspace-coverage.json; '
+                'cat /tmp/workspace-coverage.json'
+            )
+            coverage = run(
+                policy_check[:entry] + ["--entrypoint", "sh", api_image, "-ec", script, "workspace-coverage", *pytest_args],
+                stdout=subprocess.PIPE,
+                text=True,
+            ).stdout
+            save_report(root, coverage_run, coverage, [arg for arg in pytest_args if arg.startswith("api/tests/")])
         journey_check = api_migration[:-2] + [
             "scripts/python/run_recovery_journey_postgres_checks.py"
         ]

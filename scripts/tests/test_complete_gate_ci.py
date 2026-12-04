@@ -67,7 +67,18 @@ def test_prerequisites_and_repetitions_precede_unchanged_supported_gate():
         assert f'--tag base2-local-{service}:latest {service}' in images
     assert by_id['repetitions']['run'] == '.venv/bin/python digital_ocean/scripts/python/feature_106_repetitions.py'
     assert by_id['gate']['run'] == 'bash scripts/bash/complete-gate.sh'
+    assert by_id['gate']['env'] == {
+        'BASE2_COVERAGE_BASE_SHA': '${{ github.event.pull_request.base.sha }}',
+        'BASE2_WORKSPACE_COVERAGE_RUN': '${{ github.run_id }}-${{ github.run_attempt }}',
+    }
     assert 'if' not in by_id['gate']
+    redis_mirror = workflow()['jobs']['complete-gate']['steps']
+    redis_mirror = next(step['run'] for step in redis_mirror if step.get('id') == 'images')
+    backend = yaml.safe_load((ROOT / '.github/workflows/ci-backend.yml').read_text())
+    pinned = backend['jobs']['backend-integration']['services']['redis']['image']
+    assert f"redis_image='{pinned}'" in redis_mirror
+    assert 'docker pull "$redis_image"' in redis_mirror
+    assert 'docker tag "$redis_image" redis:7.2-alpine' in redis_mirror
     assert 'git status --porcelain=v1 --untracked-files=all' in by_id['clean']['run']
 
 

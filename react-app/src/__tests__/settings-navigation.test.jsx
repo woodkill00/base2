@@ -83,7 +83,10 @@ test.each([-1, 1])(
     await act(() => router.navigate(delta));
     expect(router.state.location.pathname).toBe('/settings/appearance');
     await user.click(await screen.findByRole('button', { name: 'Stay' }));
-    expect(draft).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+      expect(draft).toHaveFocus();
+    });
     expect(draft).toHaveValue('keep');
     await act(() => router.navigate(delta));
     await user.click(await screen.findByRole('button', { name: 'Discard and leave' }));
