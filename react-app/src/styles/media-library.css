@@ -74,8 +74,21 @@
 .media-upload-item progress { inline-size: 100%; }
 .media-error { border-color: #ef4444; }
 .media-card-actions, .media-bulk-actions { gap: .5rem; }
-.media-card-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); padding: 0 .9rem .9rem; }
-.media-card-actions button { inline-size: 100%; min-inline-size: 0; padding-inline: .35rem; font-size: .875rem; }
+/* Let each label's intrinsic width determine when a card needs two rows.
+   Either row can grow to the whole card, including during text reflow. */
+.media-card-actions { display: flex; flex-wrap: wrap; padding: 0 .9rem .9rem; }
+.media-card-actions button {
+  flex: 1 1 auto;
+  inline-size: max-content;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+}
+/* Reserve the selected label's width so toggling it cannot move a button. */
+.media-card-selection-label { display: inline-grid; }
+.media-card-selection-label > span { grid-area: 1 / 1; }
+.media-card-selection-label > [aria-hidden='true'] { visibility: hidden; }
 .media-bulk-actions { display: flex; flex-wrap: wrap; }
 .media-card-actions button, .media-bulk-actions > button, .media-detail-dialog button {
   min-block-size: 2.75rem;

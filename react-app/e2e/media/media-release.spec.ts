@@ -3,7 +3,7 @@ import { captureScrollportExtent } from '../scroll-target';
 import { scrollPageTo } from '../scroll-target';
 import { assertForcedColorState, assertForcedSystemControl } from '../forced-color-state';
 import { setSessionFixture, fulfillSessionFixture } from '../session-fixture';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const axeSource = readFileSync('node_modules/axe-core/axe.min.js', 'utf8');
@@ -406,6 +406,84 @@ test('media picker is visually and keyboard contained in a real workflow', async
   await expect(page.getByText('1 existing media item chosen for reuse.')).toBeVisible();
 });
 
+// Playwright fullPage expands the document, not a nested overflow container.
+// Normalize that one container for the document still only. Continuous frames
+// and interactions run with the actual shell, viewport, and scrolling intact.
+async function compareMediaDocumentStill(page: Page, project: string, currentPath: string) {
+  const geometry = () => page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('.volcano-layout')!;
+    const port = root.querySelector<HTMLElement>('.volcano-content-scrollport')!;
+    const footer = root.querySelector<HTMLElement>('.volcano-footer-frame')!;
+    const grid = root.querySelector<HTMLElement>('.media-grid')!;
+    const cards = Array.from(grid.querySelectorAll('.media-asset-card'), (card) => {
+      const box = card.getBoundingClientRect();
+      return [box.width, box.height];
+    });
+    const screen = document.scrollingElement!;
+    return {
+      nested: root.dataset.movementLayout === 'bottom',
+      viewport: [innerWidth, innerHeight, devicePixelRatio],
+      scrollHeight: port.scrollHeight,
+      clientHeight: port.clientHeight,
+      portWidth: port.getBoundingClientRect().width,
+      cardSizes: cards,
+      documentWidth: screen.scrollWidth,
+      documentHeight: screen.scrollHeight,
+      footerBottom: scrollY + footer.getBoundingClientRect().bottom,
+    };
+  });
+  const original = await geometry();
+  const normalization = await page.addStyleTag({
+    content: `
+      .volcano-header-frame { position: static !important; }
+      .volcano-layout[data-movement-layout='bottom'] { height: auto !important; overflow: visible !important; }
+      .volcano-layout[data-movement-layout='bottom'] .volcano-layout-frame {
+        height: auto !important; grid-template-rows: auto auto !important;
+      }
+      .volcano-layout[data-movement-layout='bottom'] .volcano-content-scrollport { overflow: visible !important; }
+    `,
+  });
+  try {
+    const still = await geometry();
+    expect(still.viewport, 'document capture preserves CSS viewport and device scale').toEqual(original.viewport);
+    expect(still.cardSizes, 'document capture preserves every card dimension').toEqual(original.cardSizes);
+    expect(Math.abs(still.portWidth - original.portWidth), 'document capture preserves content width').toBeLessThanOrEqual(1);
+    if (original.nested) {
+      expect(still.scrollHeight - still.clientHeight, 'capture must expose the whole nested scrollport').toBeLessThanOrEqual(1);
+      expect(still.clientHeight, 'capture must retain the original content extent').toBeGreaterThanOrEqual(original.scrollHeight - 1);
+      expect(still.documentHeight, 'full document includes the actual footer').toBeGreaterThanOrEqual(still.footerBottom - 1);
+      expect(still.documentHeight, 'full document is not one viewport').toBeGreaterThan(still.viewport[1]);
+    }
+    // Legacy full-document stills use CSS width, independent of profile DPR.
+    const options = {
+      fullPage: true, animations: 'disabled', caret: 'hide', scale: 'css',
+    } as const;
+    const current = await page.screenshot(options);
+    if (original.nested) {
+      const dimensions = [current.readUInt32BE(16), current.readUInt32BE(20)];
+      expect(dimensions[0], 'full-document PNG uses CSS width').toBe(still.documentWidth);
+      expect(dimensions[1], 'full-document PNG reaches the footer').toBeGreaterThanOrEqual(Math.ceil(still.footerBottom) - 1);
+      console.log(JSON.stringify({
+        evidence: 'media-full-document-still',
+        project,
+        viewport: still.viewport,
+        originalScrollHeight: original.scrollHeight,
+        documentHeight: still.documentHeight,
+        footerBottom: still.footerBottom,
+        pngWidth: dimensions[0],
+        pngHeight: dimensions[1],
+      }));
+    }
+    writeFileSync(currentPath, current);
+    await expect(page).toHaveScreenshot(`media-library-${project}.png`, {
+      ...options,
+      maxDiffPixelRatio: 0.01,
+    });
+  } finally {
+    await normalization.evaluate((node) => node.remove());
+  }
+}
+
 test('media library is accessible responsive and visually reviewed', async ({ page }, testInfo) => {
   const runtimeErrors: string[] = [];
   page.on('console', (message) => {
@@ -527,9 +605,26 @@ test('media library is accessible responsive and visually reviewed', async ({ pa
   ).toEqual([]);
   await page.keyboard.press('Tab');
   await expect(page.locator(':focus')).toBeVisible();
-  await page.getByRole('button', { name: /select aurora landscape/i }).click();
+  const assetCard = page.locator('.media-asset-card').filter({
+    has: page.getByRole('button', { name: /^(de)?select aurora landscape/i }),
+  });
+  const actionSizes = () => assetCard.locator('.media-card-actions button').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height];
+    })
+  );
+  const beforeSelection = await actionSizes();
+  expect(beforeSelection).toHaveLength(2);
+  await assetCard.getByRole('button', { name: /^select aurora landscape/i }).click();
   const selectionStatus = page.getByText('1 selected');
   await expect(selectionStatus).toBeVisible();
+  // Compare the button dimensions and each position relative to the first
+  // button: toolbar reflow can move the whole grid when selection starts.
+  const relativeActionSizes = (actions: number[][]) =>
+    actions.map(([x, y, width, height]) => [x - actions[0][0], y - actions[0][1], width, height]);
+  expect(relativeActionSizes(await actionSizes()), 'selection must not reflow the card buttons')
+    .toEqual(relativeActionSizes(beforeSelection));
   const selectionLayout = await selectionStatus.evaluate((node) => {
     const style = getComputedStyle(node);
     const range = document.createRange();
@@ -546,6 +641,38 @@ test('media library is accessible responsive and visually reviewed', async ({ pa
   expect(selectionLayout.lineCount).toBe(1);
   expect(selectionLayout.scrollWidth).toBeLessThanOrEqual(selectionLayout.clientWidth + 1);
   expect(selectionLayout.documentOverflow).toBeLessThanOrEqual(1);
+  if (testInfo.project.name === 'chromium-desktop') {
+    await expect(assetCard).toBeVisible();
+    const actions = assetCard.locator('.media-card-actions');
+    const actionLayout = () => actions.evaluate((node) => {
+      const bounds = node.getBoundingClientRect();
+      const [first, second] = Array.from(node.querySelectorAll('button'), (button) =>
+        button.getBoundingClientRect()
+      );
+      return {
+        sameRow: Math.abs(first.top - second.top) <= 1,
+        wraps: second.top >= first.bottom,
+        fits: [first, second].every((rect) =>
+          rect.width >= 44 && rect.height >= 44 &&
+          rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1
+        ),
+      };
+    });
+    const wide = await actionLayout();
+    expect(wide).toEqual({ sameRow: true, wraps: false, fits: true });
+    const constrainedWidth = await page.addStyleTag({
+      content: '.media-asset-card { max-inline-size: 9.5rem !important; }',
+    });
+    let narrow: Awaited<ReturnType<typeof actionLayout>>;
+    try {
+      narrow = await actionLayout();
+      expect(narrow).toEqual({ sameRow: false, wraps: true, fits: true });
+    } finally {
+      await constrainedWidth.evaluate((node) => node.remove());
+    }
+    expect(await actionLayout()).toEqual(wide);
+    console.log(JSON.stringify({ evidence: 'media-card-action-layout', wide, narrow }));
+  }
   if (testInfo.project.name === 'chromium-rtl') {
     await expect(selectionStatus).toHaveCSS('direction', 'ltr');
     await expect(
@@ -597,32 +724,14 @@ test('media library is accessible responsive and visually reviewed', async ({ pa
   await expect(appNavigation).toHaveCount(1);
   // Preserve the hard comparison failure while collecting supplementary diagnostics.
   await scrollPageTo(page, 0);
-  // Full-page screenshots are stitched from multiple viewports. Chromium otherwise
-  // paints sticky content at an arbitrary stitch boundary, obscuring document order.
-  const screenshotHeaderStyle = await page.addStyleTag({
-    content: '.volcano-header-frame { position: static !important; }',
-  });
-  await assertForcedColorState(page, testInfo);
   let comparisonFailure: unknown;
   try {
-    await expect(page).toHaveScreenshot(`media-library-${testInfo.project.name}.png`, {
-      fullPage: true,
-      animations: 'disabled',
-      caret: 'hide',
-      maxDiffPixelRatio: 0.01,
-    });
+    await compareMediaDocumentStill(page, testInfo.project.name, testInfo.outputPath('current-media-library.png'));
+    await assertForcedColorState(page, testInfo);
   } catch (error) {
     comparisonFailure = error;
   }
   try {
-    await page.screenshot({
-      path: testInfo.outputPath('current-media-library.png'),
-      fullPage: true,
-      animations: 'disabled',
-      caret: 'hide',
-    });
-    await assertForcedColorState(page, testInfo);
-    await screenshotHeaderStyle.evaluate((node) => node.parentNode?.removeChild(node));
     await expect(shellHeader).toHaveCSS('position', 'sticky');
     await captureScrollportExtent(page, testInfo, 'media-library', 0.01);
     // Observe real viewports with the genuine sticky header and floating controls.
