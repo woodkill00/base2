@@ -25,7 +25,7 @@ def test_supplementary_evidence_does_not_replace_pending_references():
     assert spec.index("soft deleted completed.") < spec.index("current-media-detail-completed.png")
     assert "toHaveScreenshot(`media-detail-${testInfo.project.name}.png`" in spec
     assert "toHaveScreenshot(`media-picker-${testInfo.project.name}.png`" in spec
-    assert "toHaveScreenshot(`media-library-${testInfo.project.name}.png`" in spec
+    assert "toHaveScreenshot(`media-library-${project}.png`" in spec
     assert spec.count("toHaveScreenshot(") == 3
     assert spec.count("maxDiffPixelRatio: 0.01") == 3
     assert "document.elementFromPoint" in spec
@@ -46,17 +46,38 @@ def test_mobile_preview_constrains_intrinsic_width_without_hiding_content():
 
 def test_comparison_precedes_diagnostic_scrolling_and_keeps_failure():
     spec = (ROOT / 'react-app/e2e/media/media-release.spec.ts').read_text()
-    comparison = spec.index('expect(page).toHaveScreenshot(`media-library-')
-    current = spec.index("path: testInfo.outputPath('current-media-library.png')")
-    cleanup = spec.index('await screenshotHeaderStyle.evaluate((node) => node.parentNode?.removeChild(node))')
-    diagnostics = spec.index('const viewportObservations = []')
-    assert comparison < current < cleanup < diagnostics
-    assert "await expect(shellHeader).toHaveCSS('position', 'sticky');" in spec[cleanup:diagnostics]
-    assert 'scrollIntoView' not in spec[spec.index("const shellHeader ="):comparison]
-
+    helper = spec.split("async function compareMediaDocumentStill", 1)[1].split("test('media library", 1)[0]
     library = spec.split("test('media library", 1)[1]
+
+    # The still is captured with the whole nested document exposed at original
+    # CSS scale. It must be recorded even when the required comparison fails.
+    options = helper.index("fullPage: true")
+    capture = helper.index("const current = await page.screenshot(options)")
+    footer = helper.index("'full-document PNG reaches the footer'")
+    saved = helper.index("writeFileSync(currentPath, current)")
+    comparison = helper.index("await expect(page).toHaveScreenshot(`media-library-${project}.png`")
+    cleanup = helper.index("await normalization.evaluate((node) => node.remove())")
+    assert options < capture < footer < saved < comparison < cleanup
+    assert "scale: 'css'" in helper[options:capture]
+    assert "...options" in helper[comparison:cleanup]
+    assert "maxDiffPixelRatio: 0.01" in helper[comparison:cleanup]
+    assert "original.cardSizes" in helper
+    assert "still.clientHeight" in helper and "original.scrollHeight" in helper
+    assert "finally" in helper[comparison:cleanup]
+
+    origin = library.index("await scrollPageTo(page, 0)")
+    call = library.index("await compareMediaDocumentStill(page, testInfo.project.name")
+    assert "testInfo.outputPath('current-media-library.png')" in library[call:]
+    saved_error = library.index("comparisonFailure = error", call)
+    restored = library.index("await expect(shellHeader).toHaveCSS('position', 'sticky');", saved_error)
+    scroll = library.index("await captureScrollportExtent(page, testInfo, 'media-library', 0.01)", restored)
+    diagnostics = library.index("const viewportObservations = []", scroll)
+    assert origin < call < saved_error < restored < scroll < diagnostics
+    assert 'scrollIntoView' not in library[library.index("const shellHeader ="):call]
     assert "expect.soft" not in library
-    assert "if (comparisonFailure) throw comparisonFailure;" in spec
+    first_error = "if (comparisonFailure) throw comparisonFailure;"
+    assert library.count(first_error) == 2
+    assert library.index(first_error, diagnostics) < library.index("throw diagnosticFailure", diagnostics)
 
 
 def test_preview_foreground_and_all_visible_card_diagnostics():
