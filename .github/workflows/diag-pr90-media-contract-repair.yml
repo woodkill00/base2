@@ -1,4 +1,4 @@
-name: Diagnostic (Base2 exact repaired Media contracts)
+name: Diagnostic (Base2 exact security pin visual proof)
 
 on:
   push:
@@ -25,14 +25,14 @@ jobs:
       HUSKY: '0'
       STORYBOOK_DISABLE_TELEMETRY: '1'
       REVIEW_LABEL: run-media-review
-      EXPECTED_SHA: 72d019100088cd6d6e87a6f2bc992b03defe4a8a
+      EXPECTED_SHA: 30387860b95cf333686458adb45fd4cca3be2451
       VISUAL_OUTPUT: .artifacts/visual-matrix/${{ github.run_id }}-${{ github.run_attempt }}
       PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ github.workspace }}/.artifacts/visual-matrix/${{ github.run_id }}-${{ github.run_attempt }}/playwright.json
     steps:
       - name: Checkout exact same-repository candidate
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 72d019100088cd6d6e87a6f2bc992b03defe4a8a
+          ref: 30387860b95cf333686458adb45fd4cca3be2451
           fetch-depth: 0
           persist-credentials: false
 
@@ -40,6 +40,7 @@ jobs:
         id: source
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD^{tree})" = f90b05bd1d2be81a911b708a0828d85dad20194b
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
 
       - name: Set up repository-compatible Node
@@ -279,7 +280,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: visual-run-media-review-72d019100088cd6d6e87a6f2bc992b03defe4a8a-${{ github.run_id }}-${{ github.run_attempt }}
+          name: visual-run-media-review-30387860b95cf333686458adb45fd4cca3be2451-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ env.VISUAL_OUTPUT }}/test-results/
             ${{ env.VISUAL_OUTPUT }}/playwright.json
@@ -331,7 +332,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [workspace, operations, operations-hc, volcano, journeys]
+        lane: [workspace, operations, media-hc, operations-hc, volcano, journeys]
     runs-on: ubuntu-24.04
     timeout-minutes: 38
     defaults:
@@ -340,7 +341,7 @@ jobs:
     env:
       CI: '1'
       HUSKY: '0'
-      EXPECTED_SHA: 72d019100088cd6d6e87a6f2bc992b03defe4a8a
+      EXPECTED_SHA: 30387860b95cf333686458adb45fd4cca3be2451
       LANE: ${{ matrix.lane }}
       OUTPUT: .artifacts/pr90-sequence-proof/${{ matrix.lane }}-${{ github.run_id }}-${{ github.run_attempt }}
       LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-volcano
@@ -349,12 +350,13 @@ jobs:
       - name: Check out exact reviewed candidate without credentials
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 72d019100088cd6d6e87a6f2bc992b03defe4a8a
+          ref: 30387860b95cf333686458adb45fd4cca3be2451
           fetch-depth: 0
           persist-credentials: false
       - name: Verify exact clean source
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD^{tree})" = f90b05bd1d2be81a911b708a0828d85dad20194b
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
       - name: Select exact Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -367,7 +369,7 @@ jobs:
           case "$LANE" in
             workspace) npm --prefix react-app exec -- playwright install --with-deps chromium webkit ;;
             volcano) npm --prefix react-app exec -- playwright install --with-deps chromium firefox webkit ;;
-            operations-hc) npm --prefix react-app exec -- playwright install --with-deps chromium ;;
+            media-hc|operations-hc) npm --prefix react-app exec -- playwright install --with-deps chromium firefox webkit ;;
             operations|journeys) npm --prefix react-app exec -- playwright install --with-deps chromium firefox webkit ;;
             *) exit 2 ;;
           esac
@@ -386,6 +388,9 @@ jobs:
               ;;
             operations)
               args=('operations-release')
+              ;;
+            media-hc)
+              args=('media-release' '--project=chromium-high-contrast')
               ;;
             operations-hc)
               args=('operations-release' '--project=chromium-high-contrast' '--grep' '(^| )operations center is accessible responsive and visually stable$')
@@ -414,6 +419,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test "$(git rev-parse HEAD^{tree})" = f90b05bd1d2be81a911b708a0828d85dad20194b
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
           python3 - <<'PY'
           import hashlib, json, os, re, subprocess, zipfile
