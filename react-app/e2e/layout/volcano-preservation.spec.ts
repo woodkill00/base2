@@ -740,13 +740,19 @@ for (const scenario of [
       await expect(page).toHaveURL(/\/signup$/);
       await page.setViewportSize({ width: 1440, height: 900 });
       await expect(shell).toHaveAttribute('data-movement-layout', 'sides');
-      await scrollPageTo(page, 100);
-      await expect.poll(() => pageScrollTop(page)).toBe(100);
-      // DOM activation avoids Playwright scrolling the link before navigation.
-      await page
+      // Navigate in the same browser task as the scroll, before its scroll
+      // event can record this outgoing entry. DOM activation also avoids
+      // Playwright scrolling the link before navigation.
+      const outgoingOffset = await page
         .locator('a[href="/login"]')
         .first()
-        .evaluate((node: HTMLAnchorElement) => node.click());
+        .evaluate((node: HTMLAnchorElement) => {
+          window.scrollTo({ top: 100, behavior: 'instant' });
+          const offset = window.scrollY;
+          node.click();
+          return offset;
+        });
+      expect(outgoingOffset).toBe(100);
       await expect(page).toHaveURL(/\/login$/);
       await page.setViewportSize({ width: 320, height: 568 });
       await expect(shell).toHaveAttribute('data-movement-layout', 'bottom');

@@ -182,3 +182,38 @@ test('an already observed foreign scroll cannot overwrite the outgoing history r
   expect(top).toBe(100);
   view.unmount();
 });
+
+test.each([
+  ['same-window route', '/second', undefined, {}, 100],
+  ['new window', '/second', '_blank', {}, 0],
+  ['modified click', '/second', undefined, { ctrlKey: true }, 0],
+  ['external URL', 'https://example.invalid/second', undefined, {}, 0],
+])('link capture only retains a pending offset for a %s', (_name, href, anchorTarget, modifiers, expected) => {
+  const firstKey = 'capture-first-' + _name;
+  const secondKey = 'capture-second-' + _name;
+  let top = 0, owner = firstKey;
+  const target = {
+    element: document.createElement('div'),
+    metrics: () => ({ top, max: 2000 }),
+    scrollTo: (value) => { top = value; },
+    subscribe: () => () => {},
+  };
+  const first = () => owner === firstKey;
+  const second = () => owner === secondKey;
+  function Entry({ entryKey, kind, owns }) {
+    useScrollTargetHistory(entryKey, kind, target, true, owns);
+    return <a href={href} target={anchorTarget} onClick={(event) => {
+      event.preventDefault();
+      owner = secondKey; // Router updates history in the target or bubble handler.
+    }}><span>Captured link</span></a>;
+  }
+  const view = render(<Entry entryKey={firstKey} kind="PUSH" owns={first} />);
+  top = 100; // The scroll event has not reached the document.
+  fireEvent.click(screen.getByText('Captured link'), modifiers);
+  view.rerender(<Entry entryKey={secondKey} kind="PUSH" owns={second} />);
+  top = 0;
+  owner = firstKey;
+  view.rerender(<Entry entryKey={firstKey} kind="POP" owns={first} />);
+  expect(top).toBe(expected);
+  view.unmount();
+});

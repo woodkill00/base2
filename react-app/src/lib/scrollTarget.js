@@ -171,6 +171,25 @@ export function useScrollTargetHistory(
       if (!foreignScrollObserved) save();
     };
     window.addEventListener('popstate', beforeTraversal, true);
+    const beforeLinkActivation = (event) => {
+      if (
+        !ownsEntry() ||
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+      ) return;
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (
+        !(link instanceof HTMLAnchorElement) ||
+        (link.target && link.target.toLowerCase() !== '_self') ||
+        link.hasAttribute('download') ||
+        link.origin !== window.location.origin
+      ) return;
+      // Router links can push a new history key in the same task as scrolling,
+      // before the old target's queued scroll event records the final offset.
+      save();
+    };
+    window.addEventListener('click', beforeLinkActivation, true);
     const attempt = () => {
       if (!pending || !ownsEntry() || target.metrics().max < desired) return;
       target.scrollTo(desired);
@@ -211,6 +230,7 @@ export function useScrollTargetHistory(
     return () => {
       unsubscribe();
       window.removeEventListener('popstate', beforeTraversal, true);
+      window.removeEventListener('click', beforeLinkActivation, true);
       stopRetry();
       events.forEach((event) => window.removeEventListener(event, userInput));
     };
