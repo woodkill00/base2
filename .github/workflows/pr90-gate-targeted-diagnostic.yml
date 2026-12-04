@@ -1,0 +1,109 @@
+name: Indexed Base2 release gate diagnostics
+on:
+  push:
+    branches: [diagnostics/pr90-gate-47344992755]
+    paths: [.github/workflows/pr90-gate-targeted-diagnostic.yml]
+permissions:
+  contents: read
+jobs:
+  targeted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      EXACT_CANDIDATE: df51a4d9bb41765a90f40f2d972fdb303d5f73fc
+      EXACT_BASE: e38b9f9733a05e6c2a05ab040647d40c008ff323
+      CI: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: df51a4d9bb41765a90f40f2d972fdb303d5f73fc
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Reproduce coverage base resolution on exact detached checkout
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXACT_CANDIDATE"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          for ref in main refs/remotes/origin/main "$EXACT_BASE"; do
+            if git merge-base "$ref" HEAD >/dev/null 2>&1; then
+              echo "coverage-base=$ref exit=0"
+            else
+              echo "coverage-base=$ref exit=$?"
+            fi
+          done
+      - name: Build the same two exact-source images as the complete gate
+        run: |
+          docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-api:latest api
+          docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-django:latest django
+      - name: Run disposable PostgreSQL acceptance with bounded safe diagnostics
+        run: |
+          python3 - <<'PY'
+          import inspect, subprocess, time
+          from scripts.python import run_workspace_postgres_acceptance as target
+          real = subprocess.run
+          patterns = {
+              b'toomanyrequests': 'registry-quota',
+              b'quota exceeded': 'registry-quota',
+              b'no such image': 'image-unavailable',
+              b'pull access denied': 'image-unavailable',
+              b'cannot connect to the docker daemon': 'docker-unavailable',
+              b'psycopg2.errors.insufficientprivilege': 'database-privilege',
+              b'permission denied for': 'database-privilege',
+              b'undefinedtable': 'database-table-missing',
+              b'undefinedcolumn': 'database-column-missing',
+              b'conflicting migrations detected': 'migration-graph-conflict',
+              b'nodenotfounderror': 'migration-node-missing',
+              b'operationalerror': 'database-operational-error',
+              b'modulenotfounderror': 'python-import-missing',
+              b'segmentation fault': 'native-process-crash',
+              b'assertionerror': 'assertion-failed',
+              b'no tests ran': 'no-tests-collected',
+          }
+          fixtures = (
+              'test_settings_postgres.py', 'test_workspace_policy_postgres.py',
+              'test_workspace_type_keys_postgres.py', 'test_public_pack_search_postgres.py',
+              'test_content_public_authoring_postgres.py', 'test_workspace_review_notifications_postgres.py',
+              'test_workspace_review_history_postgres.py', 'test_media_policy_concurrency_postgres.py',
+              'test_workspace_retention_assets_postgres.py',
+          )
+          def classify_output(output):
+              blob = output.encode() if isinstance(output, str) else output or b''
+              low = blob.lower()
+              categories = ','.join(sorted(set(label for needle, label in patterns.items() if needle in low)))
+              hits = ','.join(f for f in fixtures if b'failed ' in low and f.encode() in low) if categories else ''
+              return categories or 'no-recognized-category', hits or 'none'
+          def traced(argv, **kwargs):
+              frames = inspect.stack(context=0)
+              stage = next((x.lineno for x in frames if x.function == 'main' and x.filename == target.__file__), 0)
+              cid = 'docker-' + (argv[1] if argv[1] in ('image','run','exec','rm') else 'other')
+              if 'pg_isready' in argv: cid += '-postgres-ready'
+              if 'redis-cli' in argv: cid += '-redis-ready'
+              if '/bootstrap.sh' in argv: cid += '-bootstrap'
+              if 'manage.py' in argv: cid += '-django-migrate'
+              if 'api.scripts.migrate' in argv: cid += '-api-migrate'
+              if 'pytest' in argv: cid += '-pytest'
+              start = time.monotonic()
+              print(f'postgres stage={stage} operation={cid} started', flush=True)
+              check = kwargs.pop('check', False)
+              wanted = kwargs.pop('capture_output', False)
+              restore_out = wanted or kwargs.get('stdout') == subprocess.PIPE
+              restore_err = wanted or kwargs.get('stderr') == subprocess.PIPE
+              kwargs.update(stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+              try:
+                  result = real(argv, check=False, **kwargs)
+              except (OSError, subprocess.TimeoutExpired):
+                  print(f'postgres stage={stage} operation={cid} launch-or-timeout', flush=True)
+                  raise RuntimeError('targeted subprocess did not complete') from None
+              out_category, out_fixtures = classify_output(result.stdout)
+              err_category, err_fixtures = classify_output(result.stderr)
+              print(f'postgres stage={stage} operation={cid} exit={result.returncode} elapsed={time.monotonic()-start:.2f}s stdout-category={out_category} stderr-category={err_category} fixture-candidates={out_fixtures}/{err_fixtures}', flush=True)
+              if check and result.returncode:
+                  raise subprocess.CalledProcessError(result.returncode, [cid])
+              return subprocess.CompletedProcess([cid], result.returncode, result.stdout if restore_out else None, result.stderr if restore_err else None)
+          # Replace only the subprocess call surface, never change a checked argv or exit.
+          target.subprocess.run = traced
+          try:
+              target.main()
+          except (RuntimeError, subprocess.CalledProcessError):
+              print('targeted-postgres=failed; inspect the last failed non-cleanup stage')
+              raise SystemExit(1) from None
+          PY
