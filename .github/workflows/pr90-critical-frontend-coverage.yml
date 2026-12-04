@@ -22,6 +22,278 @@ jobs:
         with:
           node-version: '24.20.0'
       - run: npm ci --prefix react-app --legacy-peer-deps
+      - name: Apply the frontend-only behavior-test repair
+        run: |
+          cat > "$RUNNER_TEMP/front-tests.diff" <<'PATCH'
+          diff --git a/react-app/src/__tests__/home/volcano-layout-recovery.test.jsx b/react-app/src/__tests__/home/volcano-layout-recovery.test.jsx
+          new file mode 100644
+          index 0000000..4d34f7d
+          --- /dev/null
+          +++ b/react-app/src/__tests__/home/volcano-layout-recovery.test.jsx
+          @@ -0,0 +1,156 @@
+          +import { act, fireEvent, render, screen } from '@testing-library/react';
+          +import { MemoryRouter } from 'react-router-dom';
+          +import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+          +import VolcanoLayout from '../../components/glass/VolcanoLayout';
+          +
+          +const fixture = vi.hoisted(() => ({
+          +  capture: vi.fn(),
+          +  apply: vi.fn(),
+          +  verify: vi.fn(),
+          +  align: vi.fn(),
+          +}));
+          +vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
+          +vi.mock('../../components/home/HomeFooter', () => ({ default: () => null }));
+          +vi.mock('../../components/home/HomeObsidianNavigation', () => ({
+          +  default: ({ initialMovementEnabled, onMovementEnabledChange }) => (
+          +    <button onClick={() => onMovementEnabledChange(!initialMovementEnabled)}>
+          +      Toggle movement
+          +    </button>
+          +  ),
+          +}));
+          +vi.mock('../../lib/movementMigration', () => ({
+          +  captureMovementAnchor: fixture.capture,
+          +  applyMovementAnchor: fixture.apply,
+          +  verifyMovementAnchor: fixture.verify,
+          +  createMovementBookmark: () => null,
+          +  reusableMovementBookmark: () => false,
+          +  watchMovementBookmark: vi.fn(),
+          +}));
+          +vi.mock('../../lib/scrollTarget', async (load) => ({
+          +  ...(await load()),
+          +  createScrollTarget: (element, inset) => ({
+          +    element,
+          +    align: (node) => fixture.align(node.id, inset()),
+          +  }),
+          +  useScrollTargetHistory: () => false,
+          +}));
+          +
+          +let originalUrl, originalState, frames;
+          +function mount() {
+          +  const view = render(
+          +    <MemoryRouter>
+          +      <VolcanoLayout>
+          +        <h1 id="destination">Destination</h1>
+          +      </VolcanoLayout>
+          +    </MemoryRouter>
+          +  );
+          +  return view.container.querySelector('.volcano-layout');
+          +}
+          +function toggle() {
+          +  fireEvent.click(screen.getByRole('button', { name: 'Toggle movement' }));
+          +}
+          +function nextFrame() {
+          +  const [id, callback] = frames.entries().next().value;
+          +  frames.delete(id);
+          +  act(() => callback(0));
+          +}
+          +beforeEach(() => {
+          +  originalUrl = window.location.href;
+          +  originalState = window.history.state;
+          +  window.history.replaceState(null, '', '/');
+          +  frames = new Map();
+          +  let sequence = 0;
+          +  vi.stubGlobal('requestAnimationFrame', (callback) => {
+          +    frames.set(++sequence, callback);
+          +    return sequence;
+          +  });
+          +  vi.stubGlobal('cancelAnimationFrame', (id) => frames.delete(id));
+          +  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+          +  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1280);
+          +  fixture.capture.mockReset().mockReturnValue({ id: 'destination' });
+          +  fixture.apply.mockReset().mockReturnValue({});
+          +  fixture.verify.mockReset().mockReturnValue({ valid: true });
+          +  fixture.align.mockReset();
+          +});
+          +afterEach(() => {
+          +  window.history.replaceState(originalState, '', originalUrl);
+          +  vi.restoreAllMocks();
+          +  vi.unstubAllGlobals();
+          +});
+          +
+          +test('missing anchor application is invalid and enabling desktop movement returns to side tabs', () => {
+          +  fixture.apply.mockReturnValue(null);
+          +  const shell = mount();
+          +  toggle();
+          +  expect(shell.dataset.movementMigration).toBe('invalid');
+          +  expect(shell.dataset.movementLayout).toBe('off');
+          +  toggle();
+          +  expect(shell.dataset.movementLayout).toBe('sides');
+          +  expect(shell.dataset.movementMigration).toBe('invalid');
+          +  expect(fixture.verify).not.toHaveBeenCalled();
+          +});
+          +
+          +test('a history change during application cannot overwrite the outgoing state', () => {
+          +  fixture.apply.mockImplementation(() => {
+          +    window.history.replaceState({ key: 'next' }, '', '/');
+          +    return {};
+          +  });
+          +  const shell = mount();
+          +  toggle();
+          +  expect(shell.dataset.movementMigration).toBe('pending');
+          +  expect(fixture.verify).not.toHaveBeenCalled();
+          +});
+          +
+          +test.each([
+          +  [{ fallback: true }, true, 'fallback'],
+          +  [{ clamp: true }, true, 'clamped'],
+          +  [{}, false, 'failed'],
+          +])('publishes the settled anchor outcome %s / %s as %s', (applied, valid, status) => {
+          +  fixture.apply.mockReturnValue(applied);
+          +  fixture.verify.mockReturnValue({ valid });
+          +  const shell = mount();
+          +  toggle();
+          +  expect(shell.dataset.movementMigration).toBe('settling');
+          +  nextFrame();
+          +  nextFrame();
+          +  expect(shell.dataset.movementMigration).toBe(status);
+          +});
+          +
+          +test('unstable geometry stops after its bounded observations', () => {
+          +  let sample = 0;
+          +  fixture.verify.mockImplementation(() => ({ valid: true, offset: ++sample }));
+          +  const shell = mount();
+          +  toggle();
+          +  for (let i = 0; i < 32; i++) nextFrame();
+          +  expect(shell.dataset.movementMigration).toBe('unsettled');
+          +  expect(fixture.verify).toHaveBeenCalledTimes(32);
+          +  expect(frames.size).toBe(0);
+          +});
+          +
+          +test('a queued frame cannot verify geometry after a native history change', () => {
+          +  const shell = mount();
+          +  toggle();
+          +  window.history.replaceState({ key: 'next' }, '', '/');
+          +  nextFrame();
+          +  expect(fixture.verify).not.toHaveBeenCalled();
+          +  expect(shell.dataset.movementMigration).toBe('settling');
+          +});
+          +
+          +test('hash events ignore stale URLs and malformed escapes, then apply the real header inset', () => {
+          +  const shell = mount();
+          +  const header = shell.querySelector('.volcano-header-frame');
+          +  Object.defineProperty(header, 'offsetHeight', { value: 48 });
+          +  window.history.replaceState(null, '', '/#destination');
+          +  window.dispatchEvent(
+          +    new HashChangeEvent('hashchange', { newURL: new URL('/#older', location.href).href })
+          +  );
+          +  expect(fixture.align).not.toHaveBeenCalled();
+          +  window.history.replaceState(null, '', '/#%');
+          +  expect(() =>
+          +    window.dispatchEvent(new HashChangeEvent('hashchange', { newURL: location.href }))
+          +  ).not.toThrow();
+          +  expect(fixture.align).not.toHaveBeenCalled();
+          +  window.history.replaceState(null, '', '/#destination');
+          +  window.dispatchEvent(new HashChangeEvent('hashchange', { newURL: location.href }));
+          +  expect(fixture.align).toHaveBeenCalledExactlyOnceWith('destination', 48);
+          +});
+          diff --git a/react-app/src/__tests__/modal-ownership.test.jsx b/react-app/src/__tests__/modal-ownership.test.jsx
+          index db658a3..4e7e70a 100644
+          --- a/react-app/src/__tests__/modal-ownership.test.jsx
+          +++ b/react-app/src/__tests__/modal-ownership.test.jsx
+          @@ -1,5 +1,7 @@
+          -import { acquireModalBackground } from '../components/glass/ModalOwnership';
+          -import { expect, test } from 'vitest';
+          +import ModalOwnership, { acquireModalBackground } from '../components/glass/ModalOwnership';
+          +import { fireEvent, render, screen } from '@testing-library/react';
+          +import { useRef } from 'react';
+          +import { expect, test, vi } from 'vitest';
+           
+           test('modal owners release out of order and restore authored inertness and stacking', () => {
+             const root = document.createElement('div');
+          @@ -20,3 +22,72 @@ test('modal owners release out of order and restore authored inertness and stack
+             expect(root.hasAttribute('inert')).toBe(true);
+             expect(root.style.isolation).toBe('auto');
+           });
+          +
+          +function DialogHarness({ active = true, empty = false, onClose, shell = false }) {
+          +  const dialogRef = useRef(null);
+          +  const initialFocusRef = useRef(null);
+          +  const returnFocusRef = useRef(null);
+          +  const dialog = (
+          +    <div ref={dialogRef} role="dialog" aria-label="Test dialog">
+          +      <h2 ref={initialFocusRef} tabIndex={-1}>
+          +        Dialog heading
+          +      </h2>
+          +      {!empty && (
+          +        <>
+          +          <button>First action</button>
+          +          <div inert>
+          +            <button>Inactive action</button>
+          +          </div>
+          +          <button>Last action</button>
+          +        </>
+          +      )}
+          +      <ModalOwnership {...{ dialogRef, initialFocusRef, returnFocusRef, onClose }} />
+          +    </div>
+          +  );
+          +  return (
+          +    <>
+          +      <div className="app-shell-root">
+          +        <button ref={returnFocusRef}>Open dialog</button>
+          +      </div>
+          +      {active && (shell ? <div className="app-shell-root">{dialog}</div> : dialog)}
+          +    </>
+          +  );
+          +}
+          +
+          +test('dialog wraps focus in both directions and ignores inert controls', () => {
+          +  const initialClose = vi.fn(),
+          +    latestClose = vi.fn();
+          +  const view = render(<DialogHarness onClose={initialClose} />);
+          +  const heading = screen.getByRole('heading');
+          +  const first = screen.getByRole('button', { name: 'First action' });
+          +  const last = screen.getByRole('button', { name: 'Last action' });
+          +  const opener = screen.getByRole('button', { name: 'Open dialog' });
+          +  expect(document.activeElement).toBe(heading);
+          +  expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(false);
+          +  expect(document.activeElement).toBe(first);
+          +  expect(fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })).toBe(false);
+          +  expect(document.activeElement).toBe(last);
+          +  expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(false);
+          +  expect(document.activeElement).toBe(first);
+          +  heading.focus();
+          +  expect(fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })).toBe(false);
+          +  expect(document.activeElement).toBe(last);
+          +  expect(fireEvent.keyDown(document, { key: 'ArrowRight' })).toBe(true);
+          +  opener.focus();
+          +  expect(document.activeElement).toBe(heading);
+          +  view.rerender(<DialogHarness onClose={latestClose} />);
+          +  expect(fireEvent.keyDown(document, { key: 'Escape' })).toBe(false);
+          +  expect(latestClose).toHaveBeenCalledOnce();
+          +  expect(initialClose).not.toHaveBeenCalled();
+          +  view.rerender(<DialogHarness active={false} onClose={latestClose} />);
+          +  expect(document.activeElement).toBe(opener);
+          +  expect(opener.closest('.app-shell-root').hasAttribute('inert')).toBe(false);
+          +});
+          +
+          +test('a dialog without interactive controls retains focus without inactivating its own shell', () => {
+          +  render(<DialogHarness empty shell onClose={() => {}} />);
+          +  const dialog = screen.getByRole('dialog');
+          +  expect(dialog.closest('.app-shell-root').hasAttribute('inert')).toBe(false);
+          +  expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(false);
+          +  expect(document.activeElement).toBe(screen.getByRole('heading'));
+          +});
+          diff --git a/react-app/src/__tests__/settings-navigation.test.jsx b/react-app/src/__tests__/settings-navigation.test.jsx
+          index bcc547c..1c3d8d0 100644
+          --- a/react-app/src/__tests__/settings-navigation.test.jsx
+          +++ b/react-app/src/__tests__/settings-navigation.test.jsx
+          @@ -83,7 +83,10 @@ test.each([-1, 1])(
+               await act(() => router.navigate(delta));
+               expect(router.state.location.pathname).toBe('/settings/appearance');
+               await user.click(await screen.findByRole('button', { name: 'Stay' }));
+          -    expect(draft).toHaveFocus();
+          +    await waitFor(() => {
+          +      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+          +      expect(draft).toHaveFocus();
+          +    });
+               expect(draft).toHaveValue('keep');
+               await act(() => router.navigate(delta));
+               await user.click(await screen.findByRole('button', { name: 'Discard and leave' }));
+          PATCH
+          git apply --check "$RUNNER_TEMP/front-tests.diff"
+          git apply "$RUNNER_TEMP/front-tests.diff"
+          git diff --check
       - name: Run actual test coverage
         run: |
           log="$(mktemp)"; rc=0
