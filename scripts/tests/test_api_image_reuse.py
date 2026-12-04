@@ -4,9 +4,11 @@ import json
 from pathlib import Path
 import tarfile
 import tempfile
+import sys
 import unittest
 
 from scripts.python import api_image_reuse as r
+from scripts.python.release_process_evidence import identity, run_stage
 
 
 class ApiReuseTests(unittest.TestCase):
@@ -19,6 +21,23 @@ class ApiReuseTests(unittest.TestCase):
         config['services']['test-support']['build']['args']['PYTHON_VERSION']='another-tag'
         with self.assertRaisesRegex(ValueError,'compose-api-build-input-changed'):
             r.resolved_inputs(config,root)
+
+    def test_probe_matches_real_requirements_and_classifies_safe_failures(self):
+        deps = (Path(__file__).resolve().parents[2] / 'api/requirements.txt').read_text()
+        self.assertEqual(r.RUNTIME_IMPORTS, ('fastapi', 'celery', 'psycopg2'))
+        for name in ('fastapi', 'celery', 'psycopg2-binary'):
+            self.assertIn(f'\n{name}==', deps)
+        self.assertNotIn('sqlalchemy', r.CLAIMS['digest'])
+        binding = identity('a' * 40, 'b' * 40, 10, 1)
+        for marker, reason in [
+            ('api-reuse-import-psycopg2', 'api-psycopg2-unavailable'),
+            ('api-reuse-unexpected-root', 'api-unexpected-root'),
+            ('api-reuse-entrypoint-unavailable', 'api-entrypoint-unavailable'),
+        ]:
+            row = run_stage(binding, 'check', 'api-digest',
+                            [sys.executable, '-c', f'raise SystemExit({marker!r})'], 5,
+                            dependency='load')
+            self.assertEqual((row['reason'], row['exitCode']), (reason, 1))
 
     def archive(self, path, tag=r.IMAGE, platform='amd64', invalid_name=None):
         c=json.dumps({'os':'linux','architecture':platform}).encode()

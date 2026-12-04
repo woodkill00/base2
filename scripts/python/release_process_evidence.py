@@ -20,6 +20,11 @@ ABSENT = {"skipped", "blocked", "cancelled", "never-started", "missing-evidence"
 KNOWN_ERRORS = (
     (rb"429 Too Many Requests|toomanyrequests|quota exceeded", "registry-quota"),
     (rb"no such image|pull access denied", "image-unavailable"),
+    (rb"(?m)^api-reuse-import-fastapi\s*$", "api-fastapi-unavailable"),
+    (rb"(?m)^api-reuse-import-celery\s*$", "api-celery-unavailable"),
+    (rb"(?m)^api-reuse-import-psycopg2\s*$", "api-psycopg2-unavailable"),
+    (rb"(?m)^api-reuse-unexpected-root\s*$", "api-unexpected-root"),
+    (rb"(?m)^api-reuse-entrypoint-unavailable\s*$", "api-entrypoint-unavailable"),
     (rb"AssertionError", "assertion"),
     (rb"(?m)^frontend reuse failed: vite-output-missing\s*$", "vite-output-missing"),
 )

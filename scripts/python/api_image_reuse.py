@@ -19,8 +19,24 @@ PLATFORM = 'linux/amd64'
 SERVICES = ('api', 'api-migrate', 'test-support', 'celery-worker', 'celery-data-rights-worker')
 MAX_ARCHIVE = 1536 * 1024 * 1024
 MAX_CONFIG = 1024 * 1024
-CLAIMS = {'digest': "import fastapi, celery, sqlalchemy, os; assert os.getuid() > 0",
-          'entrypoint': "from pathlib import Path; import os; p=Path('/app/api/entrypoint.sh'); assert p.is_file() and os.access(p, os.X_OK)"}
+RUNTIME_IMPORTS = ('fastapi', 'celery', 'psycopg2')
+CLAIMS = {
+    'digest': f"""import importlib, os
+for module in {RUNTIME_IMPORTS!r}:
+    try:
+        importlib.import_module(module)
+    except ImportError:
+        raise SystemExit('api-reuse-import-' + module) from None
+if os.getuid() == 0:
+    raise SystemExit('api-reuse-unexpected-root')
+""",
+    'entrypoint': """from pathlib import Path
+import os
+p = Path('/app/api/entrypoint.sh')
+if not p.is_file() or not os.access(p, os.X_OK):
+    raise SystemExit('api-reuse-entrypoint-unavailable')
+""",
+}
 CONTROLLED = {'compose-api-build-input-changed','worktree-not-clean','unsafe-archive-member',
               'archive-size','archive-manifest','image-config-mismatch','image-platform-mismatch',
               'image-provenance-mismatch','bundle-digest-mismatch','bundle-missing','stage-failed'}
@@ -135,7 +151,9 @@ def main():
     def stage(*args,**kwargs):
         row=run_stage(binding,*args,**kwargs)
         rows.append(row); put()
-        if row['state']!='passed': raise ValueError('stage-failed')
+        if row['state']!='passed':
+            print('API image stage:', row['stage'], row['reason'], row['exitCode'], flush=True)
+            raise ValueError('stage-failed')
     try:
         binding=identity(git('rev-parse','HEAD'),git('rev-parse','HEAD^{tree}'),int(os.environ['GITHUB_RUN_ID']),int(os.environ['GITHUB_RUN_ATTEMPT']))
         a.folder.mkdir(parents=True,exist_ok=True)
