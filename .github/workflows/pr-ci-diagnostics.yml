@@ -13,6 +13,7 @@ on:
       - Option1 Guard
       - security
       - Sync Environment Configuration
+      - API image reuse shadow
       - Frontend build reuse shadow
       - Release process contract
       - ci-chaos

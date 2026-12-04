@@ -1,4 +1,19 @@
 {
+  ".github/workflows/api-image-reuse-shadow.yml": {
+    "expectPr": false,
+    "name": "API image reuse shadow",
+    "steps": [
+      "Test API archive identity and Compose input contract",
+      "Build and save one exact API image",
+      "Retain API build stage receipts",
+      "Share exact image within this run and attempt",
+      "Verify and test the loaded API image without rebuilding",
+      "Retain API consumer stage receipts",
+      "Require real producer and both image consumers",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
+  },
   ".github/workflows/ci-backend.yml": {
     "expectPr": true,
     "name": "CI (backend)",

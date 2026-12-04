@@ -1,0 +1,127 @@
+name: API image reuse shadow
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/api-image-reuse-shadow.yml'
+      - 'scripts/python/api_image_reuse.py'
+      - 'scripts/tests/test_api_image_reuse.py'
+      - 'scripts/python/release_process_evidence.py'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Test API archive identity and Compose input contract
+        run: python3 -m unittest scripts.tests.test_api_image_reuse
+      - name: Build and save one exact API image
+        run: python3 -m scripts.python.api_image_reuse produce "$RUNNER_TEMP/api-bundle" "$RUNNER_TEMP/api-stages.json"
+      - name: Retain API build stage receipts
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: api-stages-${{ github.run_id }}-${{ github.run_attempt }}-build
+          path: ${{ runner.temp }}/api-stages.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Share exact image within this run and attempt
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: api-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/api-bundle/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 1
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+  consume:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [digest, entrypoint]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: api-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/api-bundle
+      - name: Verify and test the loaded API image without rebuilding
+        env:
+          CHECK: ${{ matrix.check }}
+        run: python3 -m scripts.python.api_image_reuse "$CHECK" "$RUNNER_TEMP/api-bundle" "$RUNNER_TEMP/api-stages.json"
+      - name: Retain API consumer stage receipts
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: api-stages-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.check }}
+          path: ${{ runner.temp }}/api-stages.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+  shadow-verdict:
+    needs: [build, consume]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Require real producer and both image consumers
+        env:
+          PRODUCER: ${{ needs.build.result }}
+          CONSUMERS: ${{ needs.consume.result }}
+        run: |
+          printf 'producer=%s consumers=%s\n' "$PRODUCER" "$CONSUMERS" >> "$GITHUB_STEP_SUMMARY"
+          test "$PRODUCER" = success && test "$CONSUMERS" = success
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7

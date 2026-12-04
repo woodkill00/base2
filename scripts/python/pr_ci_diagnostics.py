@@ -21,6 +21,7 @@ WORKFLOWS = {
     ".github/workflows/sync-config.yml": "Sync Environment Configuration",
 }
 PATH_FILTERED_WORKFLOWS = {
+    ".github/workflows/api-image-reuse-shadow.yml": "API image reuse shadow",
     ".github/workflows/frontend-build-reuse-shadow.yml": "Frontend build reuse shadow",
     ".github/workflows/release-process-contract.yml": "Release process contract",
 }
