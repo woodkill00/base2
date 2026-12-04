@@ -1,4 +1,4 @@
-name: Diagnostic (Base2 missing ordinary runtime bindings)
+name: Diagnostic (Base2 AWS Media and Volcano allocation)
 
 on:
   push:
@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [media-hc, volcano, journeys]
+        lane: [media-hc, volcano]
     runs-on: ubuntu-24.04
     timeout-minutes: 38
     defaults:
