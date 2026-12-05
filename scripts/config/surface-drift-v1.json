@@ -18,7 +18,7 @@
       "django/site_profiles/index.json": "d367c89b0fbf276e2cf77de0c4578d42dd30f2092cf10a685d1957369edcf38c",
       "django/site_profiles/journey-reference.json": "f7af82648f4e40757a7e57b79598101300d91cb8d38d96ad4e9e1994667f17eb",
       "django/site_profiles/northstar-library.json": "286850ced5758a336b8c7a82e345f57baa9d4686b39d209311178b6eaa5351f5",
-      "scripts/config/complete-gate-v1.json": "740e2e3f8befe6b6cf0bba754808f7f50e6101407f0f2d3a9bb3077e39a48a5a",
+      "scripts/config/complete-gate-v1.json": "6f9cd49632e1143d0de019a7b585c7555f26d954d2d61bc2a0a859e2f1c3c3fa",
       "shared/config/archetypes-v1.json": "1c203b4f3e076adf87fed98698cec6473b7ac765dcbfb7b6ca4b67c090801ce3",
       "shared/config/assurance-orchestrator-v1.json": "ca8ad4a9e4283ace1b6826cbd9a5c81735a8fa4aa6a6338ca4fd4091a7c34aeb",
       "shared/config/content-workspace-presets.generated.json": "ec253a5d4e69a38b6442a0e2a47c346e7837d4b2c198dad3b2620d773a91db7e",
@@ -32,7 +32,7 @@
       "shared/config/operations-probes-v1.json": "85b92aacfff06818581b7460aa1471843e969a5fd32da369a5f0e05b2bc5ff36",
       "shared/config/optional-search-v1.json": "06adbb1bfe9cf53e06ee915ea6be40161a12bc9241cf91e95b4f325f0bc0edd8",
       "shared/config/production-assurance-v1.json": "f30d479da1085e6035a56e408c789c9cc3bba9145d314c52c6422463ab12d3e9",
-      "shared/config/production-readiness-v1.json": "7948e5b37e5d986545b3cb80963ccfb0055e6b95c8a74089c212eee831691fe4",
+      "shared/config/production-readiness-v1.json": "ea0b1aa75474c0e8075642c8c6e0e55c950849d54f4cc5c51429456698233d06",
       "shared/config/production-workflows-v1.json": "8ca4178b783c73f3be8019844fd4af8646619e5041f98811d39a6818d41a25b2",
       "shared/config/tenant-security.json": "ff35fd89e50fc66a0dd504bf631a297b52c8f9f888d030201ac3cff6896d117e"
     },

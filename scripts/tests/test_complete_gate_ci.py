@@ -180,7 +180,7 @@ def run_report(root, *, outcome='skipped', repetitions='skipped'):
             'EXPECTED_SHA': HEAD_SHA, 'BASE_SHA': 'b' * 40, 'SOURCE_TREE': 'c' * 40,
             'GITHUB_RUN_ID': '1234', 'GITHUB_RUN_ATTEMPT': '2',
             'GATE_OUTCOME': outcome, 'REPETITIONS_OUTCOME': repetitions,
-            'RUNNER_TEMP': str(out.parent),
+            'RUNNER_TEMP': str(out.parent), 'GITHUB_STEP_SUMMARY': str(root / 'job-summary.md'),
         },
         text=True, capture_output=True, timeout=10, check=False,
     ), out / 'gate-summary.json'
@@ -206,8 +206,13 @@ def test_no_receipt_never_passes_and_reports_which_check_lacks_evidence(tmp_path
     assert report['overallStatus'] == 'incomplete'
     assert report['reason'] == reason
     assert report['checks'][0]['id'] == 'test-gate'
-    assert report['checks'][0]['status'] == 'not_run'
-    assert report['checks'][0]['attempts'] is None
+    row = report['checks'][0]
+    assert row['status'] == ('not_run' if outcome == 'skipped' else 'unobserved')
+    assert row['attempts'] is None and row['exitCode'] is None
+    assert 'startedAt' not in row and 'finishedAt' not in row
+    summary = (tmp_path / 'job-summary.md').read_text()
+    assert ('Not run' if outcome == 'skipped' else 'Evidence missing') in summary
+    assert 'Required checks passed: **0/1**' in summary
 
 
 def test_projection_rejects_symlink_without_reading_target(tmp_path):
@@ -246,7 +251,11 @@ def test_failed_runner_public_receipt_keeps_checks_times_exit_and_not_raw_output
     (rep / 'failure.log').write_text(MARKER)
     child, output = run_report(tmp_path, outcome='failure')
     assert child.returncode == 0, child.stderr
-    assert MARKER not in output.read_text() + child.stdout + child.stderr
+    summary = (tmp_path / 'job-summary.md').read_text()
+    assert MARKER not in output.read_text() + child.stdout + child.stderr + summary
+    assert '| `intentional-failure` | Failed | nonzero-exit | 17 | 1 |' in summary
+    assert '| `dependency-blocked` | Not run | dependency-did-not-pass | - | 0 | - | `intentional-failure` |' in summary
+    assert '| `intentional-timeout` | Failed | timeout | - | 1 |' in summary
     assert [entry.name for entry in output.parent.iterdir()] == ['gate-summary.json']
     report = json.loads(output.read_text())
     assert report['headCommit'] == HEAD_SHA
@@ -456,3 +465,24 @@ def test_clean_guard_still_rejects_different_source_sha(tmp_path):
     _, environment = fresh_source_repository(tmp_path)
     result = run_source_guard(tmp_path, '0' * 40, environment)
     assert result.returncode != 0
+
+
+def test_critical_diagnostic_registry_uses_current_observer_step_and_upload_names():
+    registry = json.loads((ROOT / 'scripts/config/ci-evidence.json').read_text())
+    paths = (
+        'ci-complete-gate.yml', 'ci-visual-review.yml', 'api-image-reuse-shadow.yml',
+        'frontend-build-reuse-shadow.yml', 'release-process-contract.yml',
+    )
+    for name in paths:
+        relative = '.github/workflows/' + name
+        workflow_data = yaml.safe_load((ROOT / relative).read_text())
+        rule = registry[relative]
+        assert rule['name'] == workflow_data['name']
+        named = {step['name']: step for job in workflow_data['jobs'].values()
+                 for step in job.get('steps', []) if 'name' in step}
+        assert set(rule['steps']) <= named.keys()
+        for upload in rule['uploads'].keys() | rule.get('uploadPatterns', {}).keys():
+            assert named[upload]['uses'].split('@')[0] == 'actions/upload-artifact'
+    gate = registry['.github/workflows/ci-complete-gate.yml']
+    assert 'Project validated private receipts onto public fields' in gate['steps']
+    assert 'Retain public verdict and safe stage summary' in gate['uploadPatterns']

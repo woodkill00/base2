@@ -90,3 +90,12 @@ preserving merge commit, not squash or rebase. Verify those review commits remai
 ancestors of the merged source and that reviewed source/screenshot members are
 unchanged. Do not edit a pass receipt to compensate for lost history. If squash
 is required, perform a fresh supported review on retained history before release.
+
+## Mandatory release process evidence
+
+Follow [release efficiency and stage evidence](docs/release-process-standard.md) when starting
+or changing a release/workflow. Reuse a verified exact build only for identical checked inputs
+and trust scope. Run independent checks in parallel, keep mandatory gates and post-merge
+verification, and retain the first failure. Each stage must have bounded, safe evidence
+showing what ran, what failed, what did not start, and what to check next. A missing or
+untrusted report, skipped stage, or diagnostic-only result does not count as a pass.

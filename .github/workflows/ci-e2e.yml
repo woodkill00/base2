@@ -24,6 +24,7 @@ jobs:
             site-profile: journey-reference
     env:
       E2E_SITE_PROFILE: ${{ matrix.site-profile }}
+      BASE2_ISOLATED_COMPOSE_EVIDENCE: '1'
 
     steps:
       - name: Checkout
@@ -71,7 +72,9 @@ jobs:
         shell: bash
         env:
           CI_JOB_STATUS: ${{ job.status }}
-        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+        run: >-
+          python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+          --compose-stage-file "$RUNNER_TEMP/base2-compose-stages.jsonl"
 
       - name: Retain job evidence receipt
         if: ${{ always() && !cancelled() }}

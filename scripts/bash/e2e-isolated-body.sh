@@ -66,6 +66,16 @@ printf '%s\n' "$E2E_SITE_PROFILE" > "$artifacts/profile.txt"
 export PLAYWRIGHT_JSON_OUTPUT_NAME="$artifacts/playwright.json"
 
 compose=(docker compose -p "$project" -f "$compose_file")
+compose_observed() {
+  local operation="$1"
+  shift
+  if [[ "${BASE2_ISOLATED_COMPOSE_EVIDENCE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]]; then
+    python3 "$repo_root/scripts/python/observe_isolated_compose.py" "$operation" -- "${compose[@]}" "$@"
+  else
+    "${compose[@]}" "$@"
+  fi
+}
+
 cleanup() {
   local rc=$?
   trap - EXIT INT TERM
@@ -74,7 +84,7 @@ cleanup() {
   if ((rc != 0)); then
     "${compose[@]}" logs --no-color --tail=200 workspace-db-role api-migrate django-migrate workspace-fixture api test-support react-app > "$artifacts/compose-startup.log" 2>&1 || true
   fi
-  "${compose[@]}" down -v --remove-orphans > "$artifacts/cleanup.log" 2>&1 || { ((rc != 0)) || rc=1; }
+  compose_observed final-cleanup down -v --remove-orphans > "$artifacts/cleanup.log" 2>&1 || { ((rc != 0)) || rc=1; }
   printf '%s\n' "$rc" > "$artifacts/exit-code.txt"
   exit "$rc"
 }
@@ -82,8 +92,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-"${compose[@]}" down -v --remove-orphans
-"${compose[@]}" up -d --build --wait --wait-timeout 240
+compose_observed initial-cleanup down -v --remove-orphans
+compose_observed start up -d --build --wait --wait-timeout 240
 
 ready=false
 probe() {

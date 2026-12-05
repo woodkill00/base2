@@ -24,7 +24,12 @@ OPT_IN_PR_WORKFLOWS = {
     ".github/workflows/ci-complete-gate.yml": "CI (opt-in complete gate)",
     ".github/workflows/ci-visual-review.yml": "CI (opt-in native visual review)",
 }
-PR_WORKFLOWS = WORKFLOWS | OPT_IN_PR_WORKFLOWS
+PATH_FILTERED_WORKFLOWS = {
+    ".github/workflows/api-image-reuse-shadow.yml": "API image reuse shadow",
+    ".github/workflows/frontend-build-reuse-shadow.yml": "Frontend build reuse shadow",
+    ".github/workflows/release-process-contract.yml": "Release process contract",
+}
+PR_WORKFLOWS = WORKFLOWS | OPT_IN_PR_WORKFLOWS | PATH_FILTERED_WORKFLOWS
 MANUAL_WORKFLOWS = {
     ".github/workflows/ci-chaos.yml": "ci-chaos",
     ".github/workflows/ci-load.yml": "ci-load",
