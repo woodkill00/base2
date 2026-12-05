@@ -12,3 +12,32 @@ python .github/tools/visual_evidence_summary.py \
 The output lists each affected sequence and which tracked fields changed. A changed dependency fingerprint does not mean the approved image still matches. Verify actual images against the original approved references using the locked Playwright comparator before changing any references. If capture was incomplete or the report cannot attribute a refusal, use the original job and step rather than rerunning the whole suite.
 
 For a fix, run only the affected scope and profile via the existing read-only visual workflow. Do not update snapshots. Run the normal release checks on the final candidate.
+
+## Workspace complete-gate timeouts
+
+Inspect the original `complete-gate-workspace-progress-<head>-<run>-<attempt>`
+artifact next to that attempt's complete-gate verdict. Match the receipt's
+head, source tree, base, run and attempt. Its `gateSummarySha256` binds it to
+the exact `gate-summary.json`. It reports the last **observed start**, not
+the failed, completed, or active test. Some declared skips emit start markers.
+A missing/unverified observation is not proof that nothing ran. Early runner
+loss can prevent artifact upload; keep the original attempt and job status.
+
+For targeted diagnosis on the matching Ubuntu runner and approved build
+environment, use `npm --prefix react-app run test:workspace-release -- --project=webkit-mobile`
+(substitute the recorded project if appropriate). Keep the approved images,
+individual timeouts, and release verdict unchanged. A focused check does not
+replace a complete release run for merge qualification. Raw command output,
+paths, traces, screenshots and any environment values are not in this receipt.
+
+## Inspector security findings
+
+For a security failure, start with the original security job's `sbom`
+artifact. In the custom inspector draft, `media-inspector-grype.attribution.json`
+pairs the package, installed version, advisory, scored severity, fix state and
+fixed versions with the image, Grype version, and SBOM digest. Keep the
+original normalized verdict: the scanner exit code alone may not reflect the
+repository's severity gate. If only advisory data changed, verify the original
+SBOM and replay it with the same pinned scanner and a verified new database
+before rebuilding. A replay diagnoses an existing inventory; it does not
+qualify a new image.

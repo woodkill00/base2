@@ -183,6 +183,20 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Capture safe Workspace progress for this gate attempt
+        id: workspace-progress
+        if: always() && !cancelled() && steps.package.outcome == 'success'
+        run: PYTHONPATH="$GITHUB_WORKSPACE" python3 .github/tools/workspace_gate_progress.py
+
+      - name: Retain safe Workspace timeout diagnostics
+        if: always() && !cancelled() && steps.workspace-progress.outcome == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: complete-gate-workspace-progress-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/complete-gate-evidence/workspace-progress.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
         shell: bash
