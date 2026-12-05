@@ -1,0 +1,72 @@
+name: Diagnose exact main WebKit journey
+on:
+  push:
+    branches: [diagnostics/main-webkit-323a23]
+permissions:
+  contents: read
+jobs:
+  webkit-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: react-app
+    env:
+      NODE_OPTIONS: --max_old_space_size=4096
+    steps:
+      - name: Checkout exact merged source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 323a23ed8b075f583f0260049f1e66a1a42f3b42
+          persist-credentials: false
+      - name: Verify source identity
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "323a23ed8b075f583f0260049f1e66a1a42f3b42"
+          test "$(git rev-parse 'HEAD^{tree}')" = "feda77054f76d2bc4e603e959434cab6157080da"
+          mkdir -p ../.artifacts/webkit-diagnostics
+          printf '%s\n' "323a23ed8b075f583f0260049f1e66a1a42f3b42" "feda77054f76d2bc4e603e959434cab6157080da" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > ../.artifacts/webkit-diagnostics/source.txt
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: react-app/package-lock.json
+      - name: Install exact dependencies and WebKit
+        run: |
+          npm ci --legacy-peer-deps
+          npm exec playwright -- install --with-deps webkit
+          node --version
+          npm exec playwright -- --version
+      - name: Reproduce in original WebKit order with failure traces
+        id: ordered
+        run: |
+          set -euo pipefail
+          export JOURNEY_ATTEMPT=main-webkit-ordered
+          export PLAYWRIGHT_JSON_OUTPUT_NAME=../.artifacts/webkit-diagnostics/ordered.json
+          npm exec playwright -- test --config=playwright.journeys.config.mjs --project=webkit --workers=1 --retries=0 --trace=retain-on-failure --reporter=line,json 2>&1 | tee ../.artifacts/webkit-diagnostics/ordered.log
+      - name: Repeat just the failing viewport and interaction
+        if: always() && !cancelled() && steps.ordered.outcome != 'skipped'
+        id: focus
+        run: |
+          set -euo pipefail
+          export JOURNEY_ATTEMPT=main-webkit-focus
+          export PLAYWRIGHT_JSON_OUTPUT_NAME=../.artifacts/webkit-diagnostics/focus.json
+          npm exec playwright -- test --config=playwright.journeys.config.mjs --project=webkit --workers=1 --retries=0 --repeat-each=8 --grep 'protected journeys 390px.*dashboard account link' --trace=retain-on-failure --reporter=line,json 2>&1 | tee ../.artifacts/webkit-diagnostics/focus.log
+      - name: Confirm no tracked source changed
+        if: always()
+        run: git diff --exit-code HEAD
+      - name: Retain synthetic WebKit verdicts and failure evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: exact-main-webkit-323a23-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .artifacts/webkit-diagnostics
+            .artifacts/journeys-main-webkit-ordered/**/trace.zip
+            .artifacts/journeys-main-webkit-ordered/**/error-context.md
+            .artifacts/journeys-main-webkit-ordered/**/test-failed-*.png
+            .artifacts/journeys-main-webkit-focus/**/trace.zip
+            .artifacts/journeys-main-webkit-focus/**/error-context.md
+            .artifacts/journeys-main-webkit-focus/**/test-failed-*.png
+          if-no-files-found: error
+          retention-days: 7
