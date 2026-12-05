@@ -41,3 +41,13 @@ repository's severity gate. If only advisory data changed, verify the original
 SBOM and replay it with the same pinned scanner and a verified new database
 before rebuilding. A replay diagnoses an existing inventory; it does not
 qualify a new image.
+
+### Hosted Workspace-only timing probe
+
+Apply the opt-in `run-workspace-gate-probe` label to a same-repository draft
+candidate when the release gate's Workspace timing needs investigation. This
+runs the original Workspace command on the matching Ubuntu/browser/font setup
+with an explicitly bounded 420-second diagnostic limit; the release manifest's
+limit and all individual Playwright checks stay unchanged. Compare the resulting
+`workspace-gate-probe-<head>-<run>-<attempt>` receipt against the original
+attempt. A passing probe verifies only Workspace, never the complete release.

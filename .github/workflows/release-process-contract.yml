@@ -43,6 +43,8 @@ jobs:
         run: python3 -m unittest discover -s .github/tools -p test_visual_evidence_summary.py
       - name: Verify real subprocess timeout retains safe Workspace progress
         run: python3 -m unittest discover -s .github/tools -p test_workspace_gate_progress.py -v
+      - name: Verify the isolated Workspace probe and timeout path
+        run: python3 -m unittest discover -s .github/tools -p test_workspace_gate_probe.py -v
       - name: Verify process contracts and exercise failure receipts
         run: |
           python3 -m unittest scripts.tests.test_release_process_evidence scripts.tests.test_compose_start_evidence scripts.tests.test_isolated_compose_evidence
