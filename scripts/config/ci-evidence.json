@@ -64,13 +64,13 @@
       "Produce real exact-head stability repetitions",
       "Execute unchanged complete gate sequentially",
       "Summarize setup and execution without environment disclosure",
-      "Validate and archive only private runner evidence",
-      "Retain validated archive and safe stage summary",
+      "Project validated private receipts onto public fields",
+      "Retain public verdict and safe stage summary",
       "Retain job evidence receipt"
     ],
     "uploads": {},
     "uploadPatterns": {
-      "Retain validated archive and safe stage summary": "complete-gate-[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}"
+      "Retain public verdict and safe stage summary": "complete-gate-[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}"
     }
   },
   ".github/workflows/ci-contract.yml": {
@@ -101,7 +101,8 @@
     "uploads": {},
     "uploadPatterns": {
       "Upload real-service evidence (including successful runs)": "e2e-real-service-evidence-(?:base2-obsidian|journey-reference)-(?:bash|pwsh)"
-    }
+    },
+    "composeStartupInJobReceipt": true
   },
   ".github/workflows/ci-evidence-canary.yml": {
     "expectPr": false,
@@ -207,7 +208,8 @@
     ],
     "uploads": {
       "Upload compose logs on failure": "smoke-compose-logs"
-    }
+    },
+    "composeStartupInJobReceipt": true
   },
   ".github/workflows/ci-visual-review.yml": {
     "expectPr": false,
@@ -328,6 +330,45 @@
       "Fail if configuration is out of sync",
       "Retain job evidence receipt",
       "Run environment sync script"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/api-image-reuse-shadow.yml": {
+    "expectPr": false,
+    "name": "API image reuse shadow",
+    "steps": [
+      "Test API archive identity and Compose input contract",
+      "Build and save one exact API image",
+      "Retain API build stage receipts",
+      "Share exact image within this run and attempt",
+      "Verify and test the loaded API image without rebuilding",
+      "Retain API consumer stage receipts",
+      "Require real producer and both image consumers",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/frontend-build-reuse-shadow.yml": {
+    "expectPr": false,
+    "name": "Frontend build reuse shadow",
+    "steps": [
+      "Validate archive boundaries and build receipt contract",
+      "Build the exact frontend once and retain bounded outcomes",
+      "Preserve producer stage receipts",
+      "Publish same-run build to read-only consumers",
+      "Check the same build without installing app dependencies",
+      "Report exact run outcome without treating a skip as a pass",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/release-process-contract.yml": {
+    "expectPr": false,
+    "name": "Release process contract",
+    "steps": [
+      "Verify process contracts and exercise failure receipts",
+      "Retain safe process evidence for this exact attempt",
+      "Retain job evidence receipt"
     ],
     "uploads": {}
   }

@@ -25,15 +25,30 @@ jobs:
           max_attempts=6
           delay_seconds=5
 
+          stamp() { date -u '+%Y-%m-%dT%H:%M:%S.%NZ'; }
+          record() {
+            local op="$1" attempt="$2" code="$3" started="$4" finished="$5" output="$6"
+            if ! printf '%s' "$output" | python3 -m scripts.python.compose_start_evidence "$op" \
+              --attempt "$attempt" --exit-code "$code" --started "$started" --finished "$finished" \
+              --out "$RUNNER_TEMP/base2-compose-stages.jsonl"; then
+              printf '%s\n' 'Compose evidence could not be retained; provider outcome is unchanged.' >&2
+            fi
+          }
+
           for attempt in $(seq 1 "$max_attempts"); do
             echo "Starting stack (attempt ${attempt}/${max_attempts})"
 
+            if ! printf '%s\n' "$attempt" > "$RUNNER_TEMP/base2-compose-attempt"; then
+              printf '%s\n' 'Compose attempt marker unavailable.' >&2
+            fi
+            started=$(stamp) || started=''
             set +e
             output=$(docker compose -f e2e/docker-compose.e2e.yml up -d --build 2>&1)
             exit_code=$?
             set -e
 
-            echo "$output"
+            finished=$(stamp) || finished=''
+            record start "$attempt" "$exit_code" "$started" "$finished" "$output"
 
             if [ "$exit_code" -eq 0 ]; then
               exit 0
@@ -41,7 +56,11 @@ jobs:
 
             if grep -qiE "toomanyrequests|rate exceeded|504 Gateway Timeout|context deadline exceeded|server didn't respond in time|unexpected status from GET request to https://mirror\\.gcr\\.io/[^[:space:]]*: 429 Too Many Requests" <<<"$output"; then
               echo "Transient registry error detected; retrying in ${delay_seconds}s" >&2
-              docker compose -f e2e/docker-compose.e2e.yml down -v || true # ci-policy: diagnostic-cleanup
+              cleanup_started=$(stamp) || cleanup_started=''
+              cleanup_code=0
+              cleanup_output=$(docker compose -f e2e/docker-compose.e2e.yml down -v 2>&1) || cleanup_code=$?
+              cleanup_finished=$(stamp) || cleanup_finished=''
+              record retry-cleanup "$attempt" "$cleanup_code" "$cleanup_started" "$cleanup_finished" "$cleanup_output"
               sleep "$delay_seconds"
               delay_seconds=$((delay_seconds * 2))
               continue
@@ -98,14 +117,32 @@ jobs:
 
       - name: Stop stack
         if: always()
-        run: docker compose -f e2e/docker-compose.e2e.yml down -v
+        shell: bash
+        run: |
+          set -euo pipefail
+          attempt=0
+          if [[ -s "$RUNNER_TEMP/base2-compose-attempt" ]]; then
+            read -r attempt < "$RUNNER_TEMP/base2-compose-attempt" || attempt=0
+          fi
+          started=$(date -u '+%Y-%m-%dT%H:%M:%S.%NZ') || started=''
+          cleanup_code=0
+          cleanup_output=$(docker compose -f e2e/docker-compose.e2e.yml down -v 2>&1) || cleanup_code=$?
+          finished=$(date -u '+%Y-%m-%dT%H:%M:%S.%NZ') || finished=''
+          if ! printf '%s' "$cleanup_output" | python3 -m scripts.python.compose_start_evidence final-cleanup \
+            --attempt "$attempt" --exit-code "$cleanup_code" --started "$started" --finished "$finished" \
+            --out "$RUNNER_TEMP/base2-compose-stages.jsonl"; then
+            printf '%s\n' 'Compose cleanup evidence could not be retained; provider outcome is unchanged.' >&2
+          fi
+          exit "$cleanup_code"
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
         shell: bash
         env:
           CI_JOB_STATUS: ${{ job.status }}
-        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+        run: >-
+          python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+          --compose-stage-file "$RUNNER_TEMP/base2-compose-stages.jsonl"
 
       - name: Retain job evidence receipt
         if: ${{ always() && !cancelled() }}

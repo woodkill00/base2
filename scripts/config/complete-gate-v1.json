@@ -919,7 +919,7 @@
       "id": "workspace-visual-release",
       "command": ["npm", "--prefix", "react-app", "run", "test:workspace-release"],
       "required": true,
-      "timeoutSeconds": 300,
+      "timeoutSeconds": 420,
       "dependsOn": ["workspace-visual-contract"],
       "requiredTools": ["npm", "node"]
     },

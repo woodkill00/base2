@@ -107,8 +107,24 @@ async function shellNavigate(
       await target.click();
       if (
         (await page.getByTestId('base2-left-command-menu').getAttribute('aria-hidden')) === 'false'
-      )
+      ) {
+        // A pointer user waits until the wheel centers the selected button.
+        // Clicking mid-scroll can make Playwright scroll the moving target into view.
+        await expect
+          .poll(
+            () =>
+              target.evaluate((button) => {
+                const wheel = button.parentElement;
+                if (!wheel || button.getAttribute('aria-current') !== 'location') return false;
+                const buttonMid = button.offsetTop + button.offsetHeight / 2;
+                const wheelMid = wheel.scrollTop + wheel.clientHeight / 2;
+                return Math.abs(buttonMid - wheelMid) <= 1;
+              }),
+            { message: `Wait for ${destination} to settle at the center of the navigation wheel` }
+          )
+          .toBe(true);
         await target.click();
+      }
     }
   } else {
     const trigger = page.getByRole('button', { name: 'Open navigation', exact: true });
