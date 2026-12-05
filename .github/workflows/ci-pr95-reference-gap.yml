@@ -1,4 +1,4 @@
-name: CI (temporary #95 reference-gap capture)
+name: 'CI (temporary #95 reference-gap capture)'
 
 on:
   pull_request:
@@ -19,23 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - scope: media
-            kernel: 7.0.0-1018-aws
-            slot: 1
-          - scope: media
-            kernel: 7.0.0-1018-aws
-            slot: 2
-          - scope: frontend
-            kernel: 7.0.0-1020-azure
-            slot: 1
-          - scope: frontend
-            kernel: 7.0.0-1020-azure
-            slot: 2
+        slot: [1, 2, 3]
     env:
       FROZEN_HEAD: '3c904aae862cd33388105ac49cf0ec00592f7159'
       FROZEN_TREE: '6dc78d9d71f19a4cde27923890e07ee52fec5e0f'
-      TARGET_KERNEL: ${{ matrix.kernel }}
     defaults:
       run:
         shell: bash
@@ -45,13 +32,21 @@ jobs:
         run: |
           set -euo pipefail
           kernel="$(uname -r)"
-          if [[ "$kernel" != "$TARGET_KERNEL" ]]; then
-            echo 'matched=no' >> "$GITHUB_OUTPUT"
-            printf 'Requested %s; acquired %s. No browser capture on this allocation.\n' "$TARGET_KERNEL" "$kernel" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          echo 'matched=yes' >> "$GITHUB_OUTPUT"
-          printf 'Acquired requested kernel %s. Visual evidence collection only, not a release verdict.\n' "$kernel" >> "$GITHUB_STEP_SUMMARY"
+          case "$kernel" in
+            7.0.0-1018-aws) lane=media ;;
+            7.0.0-1020-azure) lane=frontend ;;
+            *)
+              echo 'matched=no' >> "$GITHUB_OUTPUT"
+              printf 'Acquired unsupported kernel %s. No browser capture.\n' "$kernel" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+              ;;
+          esac
+          {
+            printf 'matched=yes\n'
+            printf 'lane=%s\n' "$lane"
+            printf 'kernel=%s\n' "$kernel"
+          } >> "$GITHUB_OUTPUT"
+          printf 'Acquired %s. Routed to the missing %s scope. This is not a release verdict.\n' "$kernel" "$lane" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Checkout the frozen corrected candidate
         if: steps.routing.outputs.matched == 'yes'
@@ -94,7 +89,7 @@ jobs:
 
       - name: Capture the unchanged native Media matrix (AWS)
         id: media_native
-        if: steps.ready.outcome == 'success' && matrix.scope == 'media'
+        if: steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'media'
         working-directory: react-app
         env:
           CI: '1'
@@ -107,7 +102,7 @@ jobs:
 
       - name: Capture the unchanged Workspace matrix (Azure)
         id: workspace
-        if: steps.ready.outcome == 'success' && matrix.scope == 'frontend'
+        if: steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
         working-directory: react-app
         env:
           NODE_OPTIONS: --max_old_space_size=4096
@@ -115,7 +110,7 @@ jobs:
 
       - name: Capture unchanged shared-layout contracts (Azure)
         id: layout
-        if: always() && !cancelled() && steps.ready.outcome == 'success' && matrix.scope == 'frontend'
+        if: always() && !cancelled() && steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
         working-directory: react-app
         env:
           NODE_OPTIONS: --max_old_space_size=4096
@@ -124,7 +119,7 @@ jobs:
 
       - name: Capture unchanged Volcano preservation (Azure)
         id: volcano
-        if: always() && !cancelled() && steps.ready.outcome == 'success' && matrix.scope == 'frontend'
+        if: always() && !cancelled() && steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
         working-directory: react-app
         env:
           NODE_OPTIONS: --max_old_space_size=4096
@@ -133,7 +128,7 @@ jobs:
 
       - name: Capture unchanged Volcano journeys (Azure)
         id: journeys
-        if: always() && !cancelled() && steps.ready.outcome == 'success' && matrix.scope == 'frontend'
+        if: always() && !cancelled() && steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
         working-directory: react-app
         env:
           NODE_OPTIONS: --max_old_space_size=4096
@@ -142,7 +137,7 @@ jobs:
 
       - name: Capture unchanged optional journeys (Azure)
         id: modules
-        if: always() && !cancelled() && steps.ready.outcome == 'success' && matrix.scope == 'frontend'
+        if: always() && !cancelled() && steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
         working-directory: react-app
         env:
           NODE_OPTIONS: --max_old_space_size=4096
@@ -153,7 +148,8 @@ jobs:
         id: exact
         if: always() && !cancelled() && steps.ready.outcome == 'success'
         env:
-          MATRIX_SCOPE: ${{ matrix.scope }}
+          TARGET_KERNEL: ${{ steps.routing.outputs.kernel }}
+          MATRIX_SCOPE: ${{ steps.routing.outputs.lane }}
           MATRIX_SLOT: ${{ matrix.slot }}
           MEDIA: ${{ steps.media_native.outcome }}
           WORKSPACE: ${{ steps.workspace.outcome }}
@@ -183,13 +179,13 @@ jobs:
         if: always() && !cancelled() && steps.exact.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: reference-gap-binding-${{ matrix.scope }}-${{ matrix.slot }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: reference-gap-binding-${{ steps.routing.outputs.lane }}-${{ matrix.slot }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/reference-gap-source.json
           if-no-files-found: error
           retention-days: 7
 
       - name: Retain read-only Media evidence
-        if: always() && !cancelled() && steps.exact.outcome == 'success' && matrix.scope == 'media'
+        if: always() && !cancelled() && steps.exact.outcome == 'success' && steps.routing.outputs.lane == 'media'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: reference-gap-media-${{ matrix.slot }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -198,7 +194,7 @@ jobs:
           retention-days: 7
 
       - name: Retain read-only Workspace evidence
-        if: always() && !cancelled() && steps.exact.outcome == 'success' && matrix.scope == 'frontend'
+        if: always() && !cancelled() && steps.exact.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: reference-gap-workspace-${{ matrix.slot }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -207,7 +203,7 @@ jobs:
           retention-days: 7
 
       - name: Retain read-only layout evidence
-        if: always() && !cancelled() && steps.exact.outcome == 'success' && matrix.scope == 'frontend'
+        if: always() && !cancelled() && steps.exact.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: reference-gap-layout-${{ matrix.slot }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -216,7 +212,7 @@ jobs:
           retention-days: 7
 
       - name: Retain read-only journey evidence
-        if: always() && !cancelled() && steps.exact.outcome == 'success' && matrix.scope == 'frontend'
+        if: always() && !cancelled() && steps.exact.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: reference-gap-journeys-${{ matrix.slot }}-${{ github.run_id }}-${{ github.run_attempt }}
