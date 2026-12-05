@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-high-contrast",
+    "test": "media detail preserves safe preview usage and consequence context",
+    "route": "/media",
+    "state": "media-detail-restored",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "af3dea4e526f76f35ecc383135716d1762e612e1b2862e3fb00b5eeee31bae2c",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 383,
+        "height": 862,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1280,
+          900,
+          1
+        ],
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "extent": 1245,
+        "start": 0,
+        "end": 864,
+        "next": 383
+      },
+      {
+        "offset": 383,
+        "max": 383,
+        "height": 862,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1280,
+          900,
+          1
+        ],
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "extent": 1245,
+        "start": 383,
+        "end": 1245,
+        "next": 383
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "30387860b95cf333686458adb45fd4cca3be2451",
+    "sourceTree": "f90b05bd1d2be81a911b708a0828d85dad20194b",
+    "recordSha256": "3380a63ac4b4a36a19642c57281afa3c5e1ab063774ff34fc4f048354c2dcf8e"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-restored-overview.png",
+      "sha256": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1"
+    },
+    {
+      "name": "sequence-media-detail-restored-000.png",
+      "sha256": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1"
+    },
+    {
+      "name": "sequence-media-detail-restored-001.png",
+      "sha256": "ae0ada0d66a56ba86f364a69b01f4dedcf05bccecf6627136ee962610e981549"
+    }
+  ]
+}

@@ -202,6 +202,7 @@ const Login = ({ variant = 'public' }) => {
             Password
           </label>
           <GlassInput
+            className="volcano-login-password"
             id="password"
             name="password"
             type="password"

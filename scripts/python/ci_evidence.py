@@ -5,9 +5,13 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 from urllib.parse import urlencode
 
-from pr_ci_diagnostics import api, EvidenceUnavailable, status
+if __package__:
+    from .pr_ci_diagnostics import api, EvidenceUnavailable, status
+else:
+    from pr_ci_diagnostics import api, EvidenceUnavailable, status
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / "scripts/config/ci-evidence.json"
@@ -41,6 +45,7 @@ def collect(repo, run, attempt, rules, jobs, artifacts):
         raise ValueError("invalid run identity")
     event = bounded(run.get("event"), EVENTS)
     expected = rules.get("uploads", {})
+    patterns = {stage: re.compile(value) for stage, value in rules.get("uploadPatterns", {}).items()}
     failure_only = set(rules.get("failureOnlyUploads", []))
     known_steps = set(rules.get("steps", []))
     urls = f"https://github.com/{repo}/actions/runs/{rid}"
@@ -56,7 +61,8 @@ def collect(repo, run, attempt, rules, jobs, artifacts):
         else:
             # Named reports were historically run-scoped. Never infer their producer attempt.
             origin = None
-        if key or name in expected.values():
+        if key or name in expected.values() or (isinstance(name, str) and
+                                                 any(p.fullmatch(name) for p in patterns.values())):
             stored.append({"id": aid, "declaredAttempt": origin,
                            "state": "expired" if art.get("expired") else "retained" if origin else "origin-unverified",
                            "url": f"{urls}/artifacts/{aid}"})
@@ -74,9 +80,10 @@ def collect(repo, run, attempt, rules, jobs, artifacts):
                 item["checkExecution"] = "placeholder-no-chaos-executed"
             if name == "Perf smoke" and outcome == "skipped":
                 item["reason"] = "live-probe-not-executed"
-            if name in expected:
-                target = expected[name]
-                found = [a for a in artifacts or [] if a.get("name") == target]
+            if name in expected or name in patterns:
+                target, pattern = expected.get(name), patterns.get(name)
+                found = [a for a in artifacts or [] if isinstance(a.get("name"), str) and
+                         (a["name"] == target or (pattern and pattern.fullmatch(a["name"])))]
                 cap = (("missing" if name in failure_only and status(job) == "failure" else "producer-not-executed")
                        if outcome == "skipped" else "unavailable" if artifacts is None else (
                     "expired" if found and all(a.get("expired") for a in found) else
@@ -101,6 +108,14 @@ def collect(repo, run, attempt, rules, jobs, artifacts):
                                   "not-applicable" if not attempted else "gap"
                                   if (observed_uploads < attempted or active_receipts < observed_uploads or missing)
                                   else "checked"}}
+    if rules.get("composeStartupInJobReceipt"):
+        report["composeStartup"] = {
+            "scope": "exact-job-receipt-artifact",
+            "status": "unavailable" if artifacts is None else
+                      "indexed" if active_receipts else "missing-evidence",
+            "artifactIds": [a["id"] for a in stored if a["id"] in current_receipts and a["state"] == "retained"],
+            "contentsVerified": False,
+        }
     return report
 
 
@@ -165,7 +180,76 @@ def validated_stage(path, expected_stage):
     raise ValueError("mismatched stage exit and outcome")
 
 
-def receipt(output, stage_file=None, expected_stage=None):
+COMPOSE_ACTIONS = {
+    "start": "compose-up-build",
+    "initial-cleanup": "compose-down-before-test",
+    "retry-cleanup": "compose-down-before-retry",
+    "final-cleanup": "compose-down-after-test",
+}
+COMPOSE_CATEGORIES = {
+    "registry-quota", "upstream-timeout", "image-unavailable", "dns-unavailable",
+    "docker-unavailable", "unclassified",
+}
+
+
+def compose_history(path, source, run, attempt, *, tree=None):
+    if path.is_symlink():
+        return {"status": "invalid-evidence"}
+    if not path.is_file():
+        return {"status": "missing-evidence"}
+    try:
+        if path.stat().st_size > 16384:
+            raise ValueError("size")
+        records = [json.loads(line) for line in path.read_text().splitlines()]
+        if not 1 <= len(records) <= 13:
+            raise ValueError("count")
+        seen = set()
+        previous = None
+        for row in records:
+            if set(row) != {"schemaVersion", "source", "tree", "run", "attempt", "operation",
+                            "commandId", "composeAttempt", "startedAt", "finishedAt",
+                            "exitCode", "outcome", "category"}:
+                raise ValueError("fields")
+            if (row["schemaVersion"], row["source"], row["run"], row["attempt"]) != (1, source, run, attempt):
+                raise ValueError("identity")
+            op, ordinal = row["operation"], row["composeAttempt"]
+            if row["commandId"] != COMPOSE_ACTIONS[op] or (
+                ordinal is not None and (type(ordinal) is not int or not 1 <= ordinal <= 6)
+            ) or (ordinal is None and op != "final-cleanup"):
+                raise ValueError("operation")
+            if not SHA.fullmatch(row["tree"]) or row["tree"] != records[0]["tree"] or (
+                tree is not None and row["tree"] != tree
+            ):
+                raise ValueError("tree")
+            start = dt.datetime.fromisoformat(row["startedAt"])
+            end = dt.datetime.fromisoformat(row["finishedAt"])
+            if (start.utcoffset() != dt.timedelta(0) or end.utcoffset() != dt.timedelta(0)
+                    or end < start or previous and start < previous or (op, ordinal) in seen):
+                raise ValueError("timing")
+            code = row["exitCode"]
+            if (type(code) is not int or not 0 <= code <= 255
+                    or row["outcome"] != ("success" if code == 0 else "failure")
+                    or row["category"] not in ({"completed"} if code == 0 else COMPOSE_CATEGORIES)):
+                raise ValueError("outcome")
+            seen.add((op, ordinal))
+            previous = end
+        starts = [r["composeAttempt"] for r in records if r["operation"] == "start"]
+        initial_failure = any(r["operation"] == "initial-cleanup" and r["exitCode"] != 0 for r in records)
+        if initial_failure and starts:
+            raise ValueError("start after failed initial cleanup")
+        start_state = "recorded" if starts else ("blocked-by-initial-cleanup" if initial_failure else "missing-evidence")
+        return {
+            "status": "recorded",
+            "startEvidence": start_state,
+            "observedStartupAttempts": starts,
+            "finalCleanupRecorded": any(r["operation"] == "final-cleanup" for r in records),
+            "operations": records,
+        }
+    except (OSError, ValueError, TypeError, KeyError):
+        return {"status": "invalid-evidence"}
+
+
+def receipt(output, stage_file=None, expected_stage=None, compose_file=None):
     e = os.environ
     state = bounded(e.get("CI_JOB_STATUS"), {"success", "failure", "cancelled"})
     if not KEY.fullmatch(e["GITHUB_JOB"]) or not SHA.fullmatch(e["GITHUB_SHA"]) or not state:
@@ -179,6 +263,25 @@ def receipt(output, stage_file=None, expected_stage=None):
         payload["probeReason"] = reason
     if stage_file and stage_file.is_file():
         payload["stages"] = [validated_stage(stage_file, expected_stage)]
+    if compose_file is not None:
+        if compose_file.is_file() and not compose_file.is_symlink():
+            try:
+                tree = subprocess.check_output(
+                    ["git", "-C", str(ROOT), "rev-parse", f"{e['GITHUB_SHA']}^{{tree}}"],
+                    stderr=subprocess.DEVNULL, timeout=5, text=True,
+                ).strip()
+                if not SHA.fullmatch(tree):
+                    raise ValueError("unbound tree")
+            except (OSError, ValueError, subprocess.SubprocessError):
+                payload["composeStartup"] = {"status": "unavailable"}
+            else:
+                payload["composeStartup"] = compose_history(
+                    compose_file, e["GITHUB_SHA"], uint(e["GITHUB_RUN_ID"]), uint(e["GITHUB_RUN_ATTEMPT"]), tree=tree
+                )
+        else:
+            payload["composeStartup"] = compose_history(
+                compose_file, e["GITHUB_SHA"], uint(e["GITHUB_RUN_ID"]), uint(e["GITHUB_RUN_ATTEMPT"])
+            )
     write(output, payload)
 
 
@@ -193,10 +296,11 @@ def main():
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--stage-file", type=Path)
     p.add_argument("--stage-id")
+    p.add_argument("--compose-stage-file", type=Path)
     a = p.parse_args()
     try:
         if a.receipt:
-            receipt(a.output, a.stage_file, a.stage_id)
+            receipt(a.output, a.stage_file, a.stage_id, a.compose_stage_file)
             return
         if not SAFE_REPO.fullmatch(a.repo or ""):
             raise ValueError("invalid repository")

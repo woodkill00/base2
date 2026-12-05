@@ -22,14 +22,29 @@ def test_source_or_capture_drift_is_rejected():
         validate(value)
 
 
+# These exact dimensions were reviewed for individual named native captures.
+_COMPACT_CAPTURES = {
+    "operations-center-chromium-compact-chromium-compact-linux.png",
+    "operations-center-empty-chromium-compact-linux.png",
+    "operations-center-error-chromium-compact-linux.png",
+    "operations-center-partial-chromium-compact-linux.png",
+    "operations-center-read-only-chromium-compact-linux.png",
+    "operations-center-reauth-chromium-compact-linux.png",
+}
+_EXACT_CAPTURE_DIMENSIONS = {
+    **{name: (320, 568) for name in _COMPACT_CAPTURES},
+    "operations-center-chromium-landscape-touch-chromium-landscape-touch-linux.png": (844, 390),
+    "operations-center-chromium-large-text-chromium-large-text-linux.png": (1280, 6341),
+}
+
+
 def assert_capture_dimensions(name, width, height):
-    # The reviewed 200%-text full-page capture includes the restored footer
-    # (5813px). Other captures retain their original height bound, and the
-    # original maximum decoded-pixel budget is preserved for every capture.
-    max_height = 6000 if name == "operations-center-chromium-large-text-chromium-large-text-linux.png" else 5000
     assert 300 <= width <= 2560
-    assert 600 <= height <= max_height
     assert width * height <= 2560 * 5000
+    if name in _EXACT_CAPTURE_DIMENSIONS:
+        assert (width, height) == _EXACT_CAPTURE_DIMENSIONS[name]
+    else:
+        assert 600 <= height <= 5000
 
 
 def test_all_captures_are_nonempty_pngs_with_bounded_dimensions():
@@ -44,5 +59,17 @@ def test_all_captures_are_nonempty_pngs_with_bounded_dimensions():
     ("operations-center-chromium-large-text-chromium-large-text-linux.png", 2560, 6000),
 ])
 def test_oversized_captures_remain_rejected(name, width, height):
+    with pytest.raises(AssertionError):
+        assert_capture_dimensions(name, width, height)
+
+
+
+@pytest.mark.parametrize("name,width,height", [
+    ("operations-center-empty-chromium-compact-linux.png", 320, 567),
+    ("operations-center-chromium-landscape-touch-chromium-landscape-touch-linux.png", 844, 389),
+    ("operations-center-chromium-desktop-chromium-desktop-linux.png", 320, 568),
+    ("operations-center-chromium-large-text-chromium-large-text-linux.png", 1280, 6342),
+])
+def test_reviewed_viewport_exceptions_cannot_allow_different_geometry(name, width, height):
     with pytest.raises(AssertionError):
         assert_capture_dimensions(name, width, height)

@@ -1,0 +1,1403 @@
+{
+  "run_id": "47196565462",
+  "rendered_commit": "dc6b31922fd4621aef73134b890d0ff33b6ba722",
+  "rendered_tree": "0ff5a30009a80e82993bc7e890ab31da91975a3a",
+  "author_commit": "2b4b11e082d6a7490c8ea350a24a534287ac1815",
+  "artifacts": {
+    "15773275816": {
+      "name": "layout",
+      "sha256": "3744af1a20f40af0c74c6923f333692844d68e035561bb89a8f06c0c4d1b7e9d"
+    },
+    "15771893780": {
+      "name": "journey",
+      "sha256": "761ab3445b418795a6c31431b46add40a7fbdd3dff030114f5dadf3d460708a9"
+    },
+    "15771861595": {
+      "name": "workspace",
+      "sha256": "331da413c9cb8de4545b32f4f3db2e69bdeb700b19ca2f219ade5907598aaef8"
+    },
+    "15771826964": {
+      "name": "forced",
+      "sha256": "0a944aa4155a63ab9d12662be123e46a912795145aaac286f57c3116ccf301fe"
+    }
+  },
+  "sequences": [
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-records.json",
+      "receipt_sha256": "fbd154cbf06e20d007326d01cf4c00bc5abe0eb014f8a67fd290c8b121b3641a",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-400-zoom-linux.json",
+      "reason": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-schema.json",
+      "receipt_sha256": "5d7aef37f924b8e23797951c3eb78b6ba9fe8f6e7b567e7aba7f016604abc5f3",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-400-zoom-linux.json",
+      "reason": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-compact/sequence-workspace-records.json",
+      "receipt_sha256": "e7e9321488d09815cec57006e4145f6d079a6e9fd46adb4fa83ca77c997b0d83",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-compact-linux.json",
+      "reason": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-compact/sequence-workspace-schema.json",
+      "receipt_sha256": "1445fe3396a3481ad92327732d84328cad45cac046e21ba1a1fa810bdc6a2c51",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-compact-linux.json",
+      "reason": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-records.json",
+      "receipt_sha256": "456a00fe3ad4120a92cb98ae85a9ec8e77d3ad13f80b854a9e7c4aac1fe2f94d",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-landscape-touch-linux.json",
+      "reason": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-schema.json",
+      "receipt_sha256": "be2d0eb8a6fb5ac710da8469b5dc275be380bf0134f8e045e3a26a3c36202604",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-landscape-touch-linux.json",
+      "reason": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-records.json",
+      "receipt_sha256": "d8b97b1da1a00c82204c46a4dc41c5e18197c0d0a10cefbec2b692cc3aa201aa",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-phone-dpr3-linux.json",
+      "reason": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-schema.json",
+      "receipt_sha256": "38047e7269be3573f16b4a3886157f8d09a8b2d77fe16fbe5027ee09a6e13a1f",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-phone-dpr3-linux.json",
+      "reason": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-records.json",
+      "receipt_sha256": "444fdf05a08c3a994550f9889139edaefa8047b2cb9cd7968249ba355e7bf2bd",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-tablet-linux.json",
+      "reason": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-schema.json",
+      "receipt_sha256": "2657bf1bbe4d177b6cfa53a25b76da0cf12f3b0206a3c786ead3fd09889dc79e",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-tablet-linux.json",
+      "reason": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-records.json",
+      "receipt_sha256": "4dc5ea1a3f401bb005f87bbc46065f7824d72ac88bf5867f5ff00e97280c42bc",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-webkit-mobile-linux.json",
+      "reason": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-schema.json",
+      "receipt_sha256": "fdc778d5a70f3b19dc173d462310944723260692b906af68b4e7c5ab4c671009",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-webkit-mobile-linux.json",
+      "reason": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-exports.json",
+      "receipt_sha256": "8a1a251795277701fe350d3e6c7e7e86748d068810ef8d3dc1256da7653a8b2d",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-400-zoom-linux.json",
+      "reason": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-imports.json",
+      "receipt_sha256": "5bdfe6f844a301206a71d6585ef2d55d3483ac54773968dd1cb2000593202b93",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-400-zoom-linux.json",
+      "reason": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-compact/sequence-workspace-exports.json",
+      "receipt_sha256": "b9ae2c7bf1528b166e9781b0c42ae42aaccd70998d8a58857e585d29b2c2278e",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-compact-linux.json",
+      "reason": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-compact/sequence-workspace-imports.json",
+      "receipt_sha256": "791f425bd801c4df0d1dd1271d5b38abe560bdea253272e7ebac436c6ba1d3a8",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-compact-linux.json",
+      "reason": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-exports.json",
+      "receipt_sha256": "a914442228471a18906f8f9d450b80667822ea4f0774aa861389e87a8a80f00a",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-landscape-touch-linux.json",
+      "reason": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-imports.json",
+      "receipt_sha256": "e3f126ec553bbe11f08de150fffe00aa67f061b54559f64c5d6fdb0522dd5722",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-landscape-touch-linux.json",
+      "reason": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-exports.json",
+      "receipt_sha256": "2c7e0c71a58b9ae047422d2cb01bd1cec39f5b455e21db0315dc4bdac804f607",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-phone-dpr3-linux.json",
+      "reason": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-imports.json",
+      "receipt_sha256": "2dce77634a607c70d6fd78de40a50d7f3c44d61c40ac2e822026916b0cf41a4b",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-phone-dpr3-linux.json",
+      "reason": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-exports.json",
+      "receipt_sha256": "666b7b15dbade66163e800f2df861fa8c09ded8e011e3abbcddf4472cfa08881",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-tablet-linux.json",
+      "reason": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-imports.json",
+      "receipt_sha256": "7143dceb2e63fc5286a26b6e2708265d5f508b74a2fa27fdf6f66141a26766e4",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-tablet-linux.json",
+      "reason": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-exports.json",
+      "receipt_sha256": "2db8c390e9961e6664a882db7aac945fcfc3a11a9ae0eeb0b9165147ce2f042a",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-webkit-mobile-linux.json",
+      "reason": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer."
+    },
+    {
+      "artifact": "15771861595",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-imports.json",
+      "receipt_sha256": "70d53eadd8e2f3a2bf0f095a8655911ba3a3265570bc8bf702522cb41fa2d205",
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-webkit-mobile-linux.json",
+      "reason": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volca-02683-route-verify-email-at-390px-chromium/sequence-named-route-6092aecc9dd934790ecf.json",
+      "receipt_sha256": "92d9f400d46977ab253dedb9a96a452194644ca994062f69f6a4cf43ada2d55a",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-6092aecc9dd934790ecf-chromium-linux.json",
+      "reason": "Deliberate invalid-token fallback and resend affordance; not a successful live verification."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volca-22d84-oute-accessibility-at-390px-chromium/sequence-named-route-14370549087703f0ca01.json",
+      "receipt_sha256": "b72215dfd7c48aaac3d8456d6baf9bdbb7af2b7f11f1e90dd9674e6cfc1da110",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-14370549087703f0ca01-chromium-linux.json",
+      "reason": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volca-3722e-route-blog-example-at-390px-chromium/sequence-named-route-c4e95e553d69d90894be.json",
+      "receipt_sha256": "d5f3cd5c857d5cf1d8530849a139ea3b0eccbc8d3abadd16e021233176f48e1d",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-c4e95e553d69d90894be-chromium-linux.json",
+      "reason": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volca-41937-ute-reset-password-at-390px-chromium/sequence-named-route-394e169e90e7991322fa.json",
+      "receipt_sha256": "6e887c31813d9d7f3ac04852f06382750b04b6ef780f77002a6ca57383b5f93a",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-394e169e90e7991322fa-chromium-linux.json",
+      "reason": "Synthetic password confirmation-form and password rules through footer; no account change."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volca-53998-te-not-a-real-page-at-390px-chromium/sequence-named-route-3ae6406381cdafdc810e.json",
+      "receipt_sha256": "802ca6b3b0093fc082fa296ccf6b1daf84eba76a4e31c675547c8ad006e347b3",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-3ae6406381cdafdc810e-chromium-linux.json",
+      "reason": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volca-5b4fa--portfolio-example-at-390px-chromium/sequence-named-route-a977f50adfa95def099d.json",
+      "receipt_sha256": "5d0c1f3285e5f49cac44bfe192ebc998a2194b03de30191ed6c01e6a0d054c81",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-a977f50adfa95def099d-chromium-linux.json",
+      "reason": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volca-d61a5-route-docs-example-at-390px-chromium/sequence-named-route-2e685d2b8e7fc79b9944.json",
+      "receipt_sha256": "9c26fc8dcaa59e9dac98db008160f1fd6e487d4e7a4a75227e13edb350a81049",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-2e685d2b8e7fc79b9944-chromium-linux.json",
+      "reason": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volca-e7a44-te-forgot-password-at-390px-chromium/sequence-named-route-0436a064b4de1a0d07f8.json",
+      "receipt_sha256": "4866db6d089ef35bfb5e0413fe877f295b287f06fbe7ca9d0abf75b8db5ca745",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-0436a064b4de1a0d07f8-chromium-linux.json",
+      "reason": "Synthetic reset request form and back-to-sign-in navigation; no email delivery tested."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-about-at-390px-chromium/sequence-named-route-7e05bc3bb6752043a915.json",
+      "receipt_sha256": "d394c37583dcc1bef8e91c374f4a18d15d19c8f4dd04142db8615da526aa5239",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-7e05bc3bb6752043a915-chromium-linux.json",
+      "reason": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-ar-about-at-390px-chromium/sequence-named-route-ce5dbdee604655ff1766.json",
+      "receipt_sha256": "4425716dc475bd1471a318a83734b21c1303d997ec9499a57221406e84742263",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ce5dbdee604655ff1766-chromium-linux.json",
+      "reason": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-blog-at-390px-chromium/sequence-named-route-4003d36313951caf14f2.json",
+      "receipt_sha256": "518cec4655f40307538db3024e751fc95e579548821664ffb01bdef332049802",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-4003d36313951caf14f2-chromium-linux.json",
+      "reason": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-contact-at-390px-chromium/sequence-named-route-f07688a6603ccb2cfb12.json",
+      "receipt_sha256": "802160005365df0e296ba5f2b2846ac9e4bf9387b6a08b8cc2e57ae9dd33b7a4",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-f07688a6603ccb2cfb12-chromium-linux.json",
+      "reason": "Unsubmitted synthetic contact form, name/email/message and send action intact; not evidence of delivery."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-de-about-at-390px-chromium/sequence-named-route-ec0324e8d6729a898933.json",
+      "receipt_sha256": "7f51dbe6b45ac4cc33ee0e4a91a3ba00130fe1b67d654cf03a1051e5ff02271e",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ec0324e8d6729a898933-chromium-linux.json",
+      "reason": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-docs-at-390px-chromium/sequence-named-route-c77aed43f6c0c86d0e8d.json",
+      "receipt_sha256": "612dba0ddcdedd3f40dfb9af866f23de54eb07a2b50ee656dbe68995dc2db494",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-c77aed43f6c0c86d0e8d-chromium-linux.json",
+      "reason": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-events-at-390px-chromium/sequence-named-route-5b9b05fa7be2ba003577.json",
+      "receipt_sha256": "586bb3e610ee2727ff5c8a452089bd20211b4d194c165dc554126252e77e7f89",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-5b9b05fa7be2ba003577-chromium-linux.json",
+      "reason": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-journal-at-390px-chromium/sequence-named-route-b25d57560c6e51994488.json",
+      "receipt_sha256": "e795bdbb8b48c7bee423364edd8ee4a0519dfe00992d77d9a064e655d5b96d68",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-b25d57560c6e51994488-chromium-linux.json",
+      "reason": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-login-at-390px-chromium/sequence-named-route-6cdaab07273cd758264a.json",
+      "receipt_sha256": "6a8db4ec18b054cf17a5275ba52ec4f1f1ed47009b3d56b1763a696b7c8f080f",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-6cdaab07273cd758264a-chromium-linux.json",
+      "reason": "Synthetic neutral sign-in with email, password, recovery and account creation intact through footer."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-portfolio-at-390px-chromium/sequence-named-route-2aa5c997e4995f694a54.json",
+      "receipt_sha256": "68d72e071c33ed4912d19ae75bfc0212eaf27632555d7713e6cb27860db750b7",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-2aa5c997e4995f694a54-chromium-linux.json",
+      "reason": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-privacy-at-390px-chromium/sequence-named-route-b91e07934cb26d2f9fa3.json",
+      "receipt_sha256": "e40e33bfd9f05512a240dbfac60c0171ccddab80bc61e7ad427cdd245c492b3f",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-b91e07934cb26d2f9fa3-chromium-linux.json",
+      "reason": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-search-at-390px-chromium/sequence-named-route-cd04141e4f853c3bd1ab.json",
+      "receipt_sha256": "22f48bebe493b17e8d2af8aa4dfbe505f9d6d14af3253cab28dccb7b9744326e",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-cd04141e4f853c3bd1ab-chromium-linux.json",
+      "reason": "Empty search form and action remain through footer before any API query; not proof of live indexing."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-signup-at-390px-chromium/sequence-named-route-4aca76737b8f900cafe4.json",
+      "receipt_sha256": "b52ad1507403af774894bd429a024dec49cc69f766fd0d6a054285e896fd7074",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-4aca76737b8f900cafe4-chromium-linux.json",
+      "reason": "Synthetic account creation form, password requirements and sign-in link remain legible through footer."
+    },
+    {
+      "artifact": "15773275816",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-Volcano-guest-route-terms-at-390px-chromium/sequence-named-route-ea43fe553b5f4cacddc1.json",
+      "receipt_sha256": "d7c620fbebbd91ccde2e17d1c6cc930b98caa982dc8bc5d727f2c0943e887212",
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ea43fe553b5f4cacddc1-chromium-linux.json",
+      "reason": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim."
+    },
+    {
+      "artifact": "15771826964",
+      "member": "forced-colors-ci-47196565462-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-deleted.json",
+      "receipt_sha256": "11dd1d00a23d54da7bd55f0f4adf8ff6861ec1d0d1fd44bd9c547e27161aed11",
+      "target": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-high-contrast-linux.json",
+      "reason": "Forced colors: soft-deleted version two, metadata controls, restore action and completion readable."
+    },
+    {
+      "artifact": "15771826964",
+      "member": "forced-colors-ci-47196565462-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-pending.json",
+      "receipt_sha256": "a1665bbf71ef2b4a4d9ef625c69b7f90ebb1e696ef35cd5461d331918c3afc99",
+      "target": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-high-contrast-linux.json",
+      "reason": "Forced colors: exact impact count, server-enforcement warning, applying status and cancel preserved."
+    },
+    {
+      "artifact": "15771826964",
+      "member": "forced-colors-ci-47196565462-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-ready.json",
+      "receipt_sha256": "7d9e7c82da4ebcd8934ac3549611fbc4b0654104f708dca8686362eae22e453e",
+      "target": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-high-contrast-linux.json",
+      "reason": "Forced colors: version one ready, editable metadata, consequence review and distinct archive/delete."
+    },
+    {
+      "artifact": "15771826964",
+      "member": "forced-colors-ci-47196565462-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-restored.json",
+      "receipt_sha256": "7a3e9b76d95246ae134a3ad141276c8193c338f6ee3a65b1744c824ef7681397",
+      "target": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-high-contrast-linux.json",
+      "reason": "Forced colors: restored ready version three, metadata, completion and distinct actions."
+    },
+    {
+      "artifact": "15771826964",
+      "member": "forced-colors-ci-47196565462-1-media/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-high-contrast/sequence-media-picker.json",
+      "receipt_sha256": "5bdb57cd0dc4436d66fa4de6cb421e47ced03ee8b0d562be2fa12b2b0f6166af",
+      "target": "e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-high-contrast-linux.json",
+      "reason": "Forced colors: selection status, filter, multiple types, multilingual label, use action and close remain."
+    },
+    {
+      "artifact": "15771826964",
+      "member": "forced-colors-ci-47196565462-1-operations/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-high-contrast/sequence-operations-cancel.json",
+      "receipt_sha256": "0fea9ca6c2754ca2856382f0327ac052fa8fa7823af3056ebdb8d9c9ab170eb5",
+      "target": "e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-high-contrast-linux.json",
+      "reason": "Forced colors: consequence copy plus distinct Keep job and Cancel job actions remain in bounds."
+    },
+    {
+      "artifact": "15771893780",
+      "member": "journeys-ci-47196565462-1-journeys/public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-chromium/sequence-journey-contact-received.json",
+      "receipt_sha256": "33b116e48843da19f918822bf88e648add51d0acb101f8fb76d47b749cf68ff5",
+      "target": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-chromium-linux.json",
+      "reason": "Byte-identical to reviewed synthetic form success; complete footer and receipt message, not evidence of external delivery."
+    },
+    {
+      "artifact": "15771893780",
+      "member": "journeys-ci-47196565462-1-journeys/public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-firefox/sequence-journey-contact-received.json",
+      "receipt_sha256": "a3352c80e5748e0edf2820bd51f4a1e7689539ea5cac1a43d50e030167fc744c",
+      "target": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-firefox-linux.json",
+      "reason": "Byte-identical to reviewed synthetic form success; complete footer and receipt message, not evidence of external delivery."
+    },
+    {
+      "artifact": "15771893780",
+      "member": "journeys-ci-47196565462-1-journeys/public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-webkit/sequence-journey-contact-received.json",
+      "receipt_sha256": "3b9b98790bda4c616ac1575cb66ea98b69d738e014524a6d7e6ccdc8e04d8951",
+      "target": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-webkit-linux.json",
+      "reason": "Byte-identical to reviewed synthetic form success; complete footer and receipt message, not evidence of external delivery."
+    }
+  ],
+  "previous_snapshots": [
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-compact-chromium-compact-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-compact/workspace-records-chromium-compact-actual.png",
+      "prior_sha": "402a59af0efbadffaf0029b1034184734f0d92738905d6768329cd92b0e81fb4",
+      "candidate_sha": "dfa8260d1a07b284f1f91df1234ff5da0d81ff65dd72af98816814fb2a5bc45d",
+      "old_size": [
+        320,
+        2615
+      ],
+      "new_size": [
+        320,
+        568
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-compact-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-compact-chromium-compact-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-compact/workspace-schema-chromium-compact-actual.png",
+      "prior_sha": "7a6ea11bd1faae8d98dcace78d672cb060844966dedff4bef6b3e95b98a8ff81",
+      "candidate_sha": "0757601895f5e260b362e4705ca613c066eb32588143532685562369712c2d92",
+      "old_size": [
+        320,
+        3902
+      ],
+      "new_size": [
+        320,
+        568
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-compact-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-compact-chromium-compact-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-compact/workspace-imports-chromium-compact-actual.png",
+      "prior_sha": "9c40f2edba3047362a95be03eda169289f14c22f67fa9b7402552f9db20b0079",
+      "candidate_sha": "f0afb74618e0d24f6a369d9c8b1988ab5fa34bd10a6956e5204a4a1483c62836",
+      "old_size": [
+        320,
+        1831
+      ],
+      "new_size": [
+        320,
+        568
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-compact-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-compact-chromium-compact-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-compact/workspace-exports-chromium-compact-actual.png",
+      "prior_sha": "b05dcca5069200c3adbcaf9cc0efb1ac4e7b3c1ad79ecd2e40a6c67835eeb935",
+      "candidate_sha": "7c059551c4b073f85ee0648716f889c755b40fca7e6cf7d2662be08b6522b20d",
+      "old_size": [
+        320,
+        2706
+      ],
+      "new_size": [
+        320,
+        568
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-compact-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-phone-dpr3-chromium-phone-dpr3-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-phone-dpr3/workspace-records-chromium-phone-dpr3-actual.png",
+      "prior_sha": "00e1c4614528d014b12dd245a67a0fcfcc9d7170e608d0ad9bf48330c0ce8a41",
+      "candidate_sha": "bebf2b91436b87527c05c2981e3b27d30daf6fce7d2b867bf2310f7a809814fa",
+      "old_size": [
+        390,
+        2840
+      ],
+      "new_size": [
+        390,
+        844
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-phone-dpr3-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-phone-dpr3-chromium-phone-dpr3-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-phone-dpr3/workspace-schema-chromium-phone-dpr3-actual.png",
+      "prior_sha": "0ecee69ff090cc9ca6ecd86a8745393b1d2ba78466e75f908d73e783c6a8e264",
+      "candidate_sha": "ac7cc0c2faec039be324cadca2b407b3cd00d1c05f842876380ad9ec80130c4e",
+      "old_size": [
+        390,
+        4135
+      ],
+      "new_size": [
+        390,
+        844
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-phone-dpr3-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-phone-dpr3-chromium-phone-dpr3-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-phone-dpr3/workspace-imports-chromium-phone-dpr3-actual.png",
+      "prior_sha": "f01f964d0ac249ade8bd6dadfbf1a9b23e29b187bc4c20de9ad5e464c20d70b5",
+      "candidate_sha": "221e99508ea07c2cc9782b5bba97d638016e86e2deff8ad0b36f161a0f15af8a",
+      "old_size": [
+        390,
+        1969
+      ],
+      "new_size": [
+        390,
+        844
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-phone-dpr3-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-phone-dpr3-chromium-phone-dpr3-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-phone-dpr3/workspace-exports-chromium-phone-dpr3-actual.png",
+      "prior_sha": "b767814432fc9470c0c2d65ce65d21542f8c495d0b97b96bfdf3e1146b52b386",
+      "candidate_sha": "1eacaeab0d711d3a8f7e061d75e0e647d1904745baa4df4b074b64ebb0b10a9d",
+      "old_size": [
+        390,
+        2768
+      ],
+      "new_size": [
+        390,
+        844
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-phone-dpr3-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-landscape-touch-chromium-landscape-touch-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-landscape-touch/workspace-records-chromium-landscape-touch-actual.png",
+      "prior_sha": "d54e1ba17b8b35554d86e094d67385ce2b4985eb5427a907ac6f4e7c475910f3",
+      "candidate_sha": "639545eeb61716dfd4745151ad82ab9ae920ea8474b67abbc55e64a5f606202f",
+      "old_size": [
+        844,
+        2480
+      ],
+      "new_size": [
+        844,
+        390
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-landscape-touch-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-landscape-touch-chromium-landscape-touch-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-landscape-touch/workspace-schema-chromium-landscape-touch-actual.png",
+      "prior_sha": "f58e2704cd265bbba7455aff911b647b2ebdd1e69dcad0eb1d641ef80ab1565d",
+      "candidate_sha": "639545eeb61716dfd4745151ad82ab9ae920ea8474b67abbc55e64a5f606202f",
+      "old_size": [
+        844,
+        2920
+      ],
+      "new_size": [
+        844,
+        390
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-landscape-touch-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-landscape-touch-chromium-landscape-touch-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-landscape-touch/workspace-imports-chromium-landscape-touch-actual.png",
+      "prior_sha": "32f3e873a445f938bfcf0f1e2551c0804003324e08eeea3b4b12ea6e23e7b06d",
+      "candidate_sha": "639545eeb61716dfd4745151ad82ab9ae920ea8474b67abbc55e64a5f606202f",
+      "old_size": [
+        844,
+        1658
+      ],
+      "new_size": [
+        844,
+        390
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-landscape-touch-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-landscape-touch-chromium-landscape-touch-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-landscape-touch/workspace-exports-chromium-landscape-touch-actual.png",
+      "prior_sha": "3a652c2a8b66db1a2e5a10d253fee1a0a11221a9c300bb5e80593a5b09dded84",
+      "candidate_sha": "8df989a4172a2001bbef3beecd573193cda516c7d3c2132c29bdb56ddb2d9493",
+      "old_size": [
+        844,
+        2041
+      ],
+      "new_size": [
+        844,
+        390
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-landscape-touch-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-tablet-chromium-tablet-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-tablet/workspace-records-chromium-tablet-actual.png",
+      "prior_sha": "82b976c968740bff538146eaa72b8eaaf3f54b98d762df9dabee8067408c18d9",
+      "candidate_sha": "c9400ae68a089dd2f854357a9746e9e170ed84e2a66617798ee90ae3cdcaa80d",
+      "old_size": [
+        1024,
+        2396
+      ],
+      "new_size": [
+        1024,
+        768
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-tablet-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-tablet-chromium-tablet-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-tablet/workspace-schema-chromium-tablet-actual.png",
+      "prior_sha": "0f8b2f5f3c41cf395d26de47a553d7685cf640f85667e1ad9fadc15a0d76b140",
+      "candidate_sha": "79fda27bcde49a4752cd5775715457f7307727007e46b0651e5be49557ff6b9d",
+      "old_size": [
+        1024,
+        2797
+      ],
+      "new_size": [
+        1024,
+        768
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-tablet-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-tablet-chromium-tablet-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-tablet/workspace-imports-chromium-tablet-actual.png",
+      "prior_sha": "8a0108c3a1dcf4bd175271f263b7898eca921875f31da71d1c5abec5b2376514",
+      "candidate_sha": "5e185ac3bb74c3b1ef3a211d21923fb5defc5f5c73b9042baf9e2998f15cdc5f",
+      "old_size": [
+        1024,
+        1474
+      ],
+      "new_size": [
+        1024,
+        768
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-tablet-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-tablet-chromium-tablet-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-tablet/workspace-exports-chromium-tablet-actual.png",
+      "prior_sha": "d15bac1dfba650d11cbccb53f3b9de767456fc78164d28a8d8a9033a41d82ee7",
+      "candidate_sha": "9eb2919fe4fc7b039789cac8b064c3942d44fdc98c9ff466b8cf3ab2f7cb257a",
+      "old_size": [
+        1024,
+        2046
+      ],
+      "new_size": [
+        1024,
+        768
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-tablet-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-desktop-chromium-desktop-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-desktop/workspace-records-chromium-desktop-actual.png",
+      "prior_sha": "974094f4e108a3356d1888dcce80d991373039f99c4cbf0bbf28e74ce0e89534",
+      "candidate_sha": "709183e36d15c76f1c9346a307fb5a2036cff34279354fcdb84770f68b29eb51",
+      "old_size": [
+        1440,
+        1998
+      ],
+      "new_size": [
+        1440,
+        2051
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-desktop-chromium-desktop-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-desktop/workspace-schema-chromium-desktop-actual.png",
+      "prior_sha": "166288f07458943555b62d20a98669983dc454c8efaa14e292a4c69316cca8a9",
+      "candidate_sha": "27086caa3c7984c531367c1a2761d7dfe3d542ab4549dde21663aa23d1dcdfd5",
+      "old_size": [
+        1440,
+        2182
+      ],
+      "new_size": [
+        1440,
+        2232
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-desktop-chromium-desktop-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-desktop/workspace-imports-chromium-desktop-actual.png",
+      "prior_sha": "9527d1bc2af2d05de983b033ce2ea886a5443fc3585d89f7eee19e97f31ce972",
+      "candidate_sha": "dba9fa8fda4a9b9d7a83226a2428f2147797336274d330b20f9cd27ba254af02",
+      "old_size": [
+        1440,
+        1399
+      ],
+      "new_size": [
+        1440,
+        1549
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-desktop-chromium-desktop-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-desktop/workspace-exports-chromium-desktop-actual.png",
+      "prior_sha": "cb83b2bd38caf017c0a6145965e5e509d072f69fc139b938b4845112a31bbb0c",
+      "candidate_sha": "eeae00dc7a1b16b6b747b0185616a638c6fda4cc2b805828be6fcfaf7171d7da",
+      "old_size": [
+        1440,
+        1655
+      ],
+      "new_size": [
+        1440,
+        1675
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-ultrawide-chromium-ultrawide-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-ultrawide/workspace-records-chromium-ultrawide-actual.png",
+      "prior_sha": "bd084223602d526803a15206d83e8a85cd2b82e038989db30863ae08ff0c5eef",
+      "candidate_sha": "719ad2367e2ec4f8c3897b8a1f76028dc8c4e6d3fb9d6e942fa825f7faeaad83",
+      "old_size": [
+        2560,
+        1965
+      ],
+      "new_size": [
+        2560,
+        2017
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-ultrawide-chromium-ultrawide-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-ultrawide/workspace-schema-chromium-ultrawide-actual.png",
+      "prior_sha": "a2db4fdbe9175e1f0acb05602423fedc4dcec49fb44089ff44ace2c92b7bd938",
+      "candidate_sha": "5f54a92ea085ed3002013417f63b54ed713bdc62432d7e9f85cb6dc640d93057",
+      "old_size": [
+        2560,
+        2148
+      ],
+      "new_size": [
+        2560,
+        2198
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-ultrawide-chromium-ultrawide-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-ultrawide/workspace-imports-chromium-ultrawide-actual.png",
+      "prior_sha": "17692a3b8e54f9e7ae9015771d0c3e972eaf5d080657f14eea0fd4d2b71a9444",
+      "candidate_sha": "ef69795f002cc5391540081553f0f20cd7e9e751374f924edede941efa0dd97f",
+      "old_size": [
+        2560,
+        1677
+      ],
+      "new_size": [
+        2560,
+        1677
+      ],
+      "delta_box": [
+        21,
+        159,
+        2517,
+        1629
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-ultrawide-chromium-ultrawide-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-ultrawide/workspace-exports-chromium-ultrawide-actual.png",
+      "prior_sha": "b2a243ab9ada03d8c350b8dfda0a3b58fd85db4df919be95222ab425d042124d",
+      "candidate_sha": "28bf0849a18471ac8b208b5e3425668f07784491152412f053c18875e86b428b",
+      "old_size": [
+        2560,
+        1677
+      ],
+      "new_size": [
+        2560,
+        1677
+      ],
+      "delta_box": [
+        21,
+        159,
+        2517,
+        1629
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-large-text-chromium-large-text-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-large-text/workspace-records-chromium-large-text-actual.png",
+      "prior_sha": "7bdddf6ec5dba35ab6e4fb546e4eca2ab8d78de28728111cec7ae704cd8e5f58",
+      "candidate_sha": "4367f6c2924360e362d06ebe11721207f9f0057208edbebd0d3c6f4d1b6165ab",
+      "old_size": [
+        1280,
+        2081
+      ],
+      "new_size": [
+        1280,
+        2285
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-large-text-chromium-large-text-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-large-text/workspace-schema-chromium-large-text-actual.png",
+      "prior_sha": "3202876db8bc3d00102974af21ef41acb89fa1fca191b534d9aeaeea92d23c7d",
+      "candidate_sha": "73b59c4d7c61f90dd9f5cb351b86f7f1c84587aea15da3ccda4deb0f4a9b531c",
+      "old_size": [
+        1280,
+        2220
+      ],
+      "new_size": [
+        1280,
+        2432
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-large-text-chromium-large-text-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-large-text/workspace-imports-chromium-large-text-actual.png",
+      "prior_sha": "3086b3cf38ad2f77132fb475eb11d20364eb103274bbf700a2c0546c90c3dd4a",
+      "candidate_sha": "420d5121eef55aa158aa062309d10cc99d34d03ed47851db38b0fa98639ef052",
+      "old_size": [
+        1280,
+        1384
+      ],
+      "new_size": [
+        1280,
+        1691
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-large-text-chromium-large-text-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-large-text/workspace-exports-chromium-large-text-actual.png",
+      "prior_sha": "98fb1675588d72c32527072506f699d7616ccf388a27a6cc26a19954ab4ef5d8",
+      "candidate_sha": "6dbd2bd950c390311b3fa4269b83e682951e3600f9658b86cff93fbda976052a",
+      "old_size": [
+        1280,
+        1704
+      ],
+      "new_size": [
+        1280,
+        1943
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-400-zoom-chromium-400-zoom-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-400-zoom/workspace-records-chromium-400-zoom-actual.png",
+      "prior_sha": "cba9136aac8754049ad3288d464dd5d0e6ad1d7bb55d9a81b8c3e5dc232eb3af",
+      "candidate_sha": "a0134818364c2c9f22b48b0e8c791daec5c8365d78c7afaae2720ff6e6d3a06f",
+      "old_size": [
+        320,
+        2615
+      ],
+      "new_size": [
+        320,
+        720
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-400-zoom-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-400-zoom-chromium-400-zoom-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-400-zoom/workspace-schema-chromium-400-zoom-actual.png",
+      "prior_sha": "a339656e59a922d9824afb847c40c938f3e7275cd91696e2ef821f4962dc077b",
+      "candidate_sha": "2007ad39e957698e5706c5ef2af6a90c5eb3e061c6193cde2f703a0aaf5c19ce",
+      "old_size": [
+        320,
+        3902
+      ],
+      "new_size": [
+        320,
+        720
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-400-zoom-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-400-zoom-chromium-400-zoom-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-400-zoom/workspace-imports-chromium-400-zoom-actual.png",
+      "prior_sha": "4cd48e149380a612656b1bebcccf930b12d68cd12844820701b610d38f91e933",
+      "candidate_sha": "cbdf1df7173bedb183830bce0db0425b209b470c692bbfbf7a0a88138183ffb2",
+      "old_size": [
+        320,
+        1831
+      ],
+      "new_size": [
+        320,
+        720
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-400-zoom-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-400-zoom-chromium-400-zoom-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-400-zoom/workspace-exports-chromium-400-zoom-actual.png",
+      "prior_sha": "6148af1944f81f751d6f7ec8d958c53cfcde7492300ba950db2437ae2144eb31",
+      "candidate_sha": "42fce77fa16d5a1b51a282fa989f034a82391cfb9824485e6fd018cf5e6ddba2",
+      "old_size": [
+        320,
+        2706
+      ],
+      "new_size": [
+        320,
+        720
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-400-zoom-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-light-chromium-light-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-light/workspace-records-chromium-light-actual.png",
+      "prior_sha": "c4b06de96950ee685acfd752a791bd5665e32dedb76c73202ae4906563b3a690",
+      "candidate_sha": "58bcc7518c638665c44da23e1b165d31570087b7ddce0654d96fe1feb484b8bc",
+      "old_size": [
+        1280,
+        2081
+      ],
+      "new_size": [
+        1280,
+        2285
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-light-chromium-light-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-light/workspace-schema-chromium-light-actual.png",
+      "prior_sha": "6952ca530208dd565e586d6c7f5a74a3093052383b571ce4043d2456dec528df",
+      "candidate_sha": "08234b99b6b4108dd55f6a4818886fcb8030f4ba4223ef92a27ea69c8a1f6b8e",
+      "old_size": [
+        1280,
+        2220
+      ],
+      "new_size": [
+        1280,
+        2432
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-light-chromium-light-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-light/workspace-imports-chromium-light-actual.png",
+      "prior_sha": "84d28d9db23b2c43292cc2391a611aa7bf384381626d2857f74a4870d0a21fd1",
+      "candidate_sha": "ef898ada2931b3e8ba9f34e1ad0571289e0eae1d2ebf2eba9e76a3bc072c52fa",
+      "old_size": [
+        1280,
+        1384
+      ],
+      "new_size": [
+        1280,
+        1691
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-light-chromium-light-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-light/workspace-exports-chromium-light-actual.png",
+      "prior_sha": "de45a01978b5e6e3b3337c3e3a415b601c192edfd2eb28f5632c378103a93ef8",
+      "candidate_sha": "b90f5e8bf21dfcca7b8366452d4be90a878ba449ae204f66e3577a7535b769f2",
+      "old_size": [
+        1280,
+        1704
+      ],
+      "new_size": [
+        1280,
+        1943
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-high-contrast-chromium-high-contrast-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-high-contrast/workspace-records-chromium-high-contrast-actual.png",
+      "prior_sha": "28fbeee09d5e63280ba83a5a97b5fec76b72577985fd5b5f9a7aec2a4c8a9cb0",
+      "candidate_sha": "0147afc607f1ee9ee62eaa450a415692bad57951e7f76b61e445ac38c75dadba",
+      "old_size": [
+        1280,
+        2081
+      ],
+      "new_size": [
+        1280,
+        2285
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-high-contrast-chromium-high-contrast-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-high-contrast/workspace-schema-chromium-high-contrast-actual.png",
+      "prior_sha": "90ee262788f063532814a7f5c892149d56b28de228a6c4986948665d28285c7f",
+      "candidate_sha": "1a51c19b4de0be83d3f220959a52e09e05d7735d9f694bfe263e5810b770d888",
+      "old_size": [
+        1280,
+        2220
+      ],
+      "new_size": [
+        1280,
+        2432
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-high-contrast-chromium-high-contrast-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-high-contrast/workspace-imports-chromium-high-contrast-actual.png",
+      "prior_sha": "8a2598ad098085ebf595b135a01a43813267049ad587c4dfe4140b9841209245",
+      "candidate_sha": "5bf5b9ba50f47775c386c4b791029ba6e2fb6bb598508a12e62a791d3a88e9b0",
+      "old_size": [
+        1280,
+        1384
+      ],
+      "new_size": [
+        1280,
+        1691
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-high-contrast-chromium-high-contrast-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-high-contrast/workspace-exports-chromium-high-contrast-actual.png",
+      "prior_sha": "7e9ce3f60b1e9c8466707fe462e0159131b955a019f8962e57dfa01eabc8d233",
+      "candidate_sha": "ef9b46de1b1a31882c3808fbcb4a604da85f0004694f158bfa7ac71d686717fd",
+      "old_size": [
+        1280,
+        1704
+      ],
+      "new_size": [
+        1280,
+        1943
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-firefox-desktop-firefox-desktop-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-firefox-desktop/workspace-records-firefox-desktop-actual.png",
+      "prior_sha": "b6f49fb71469b16c8ce91e821841e78bc92e0f7c54ad9cbe705e1cf7f13a5429",
+      "candidate_sha": "8da5ce3fb85c6d2e039ba1350ebe4c74f19c6db6b92d861deb232214cfe78bf7",
+      "old_size": [
+        1440,
+        2029
+      ],
+      "new_size": [
+        1440,
+        2051
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-firefox-desktop-firefox-desktop-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-firefox-desktop/workspace-schema-firefox-desktop-actual.png",
+      "prior_sha": "acc769032f43db46962ea1ca9b8072e202f51c2a8785136e6784e46978d51b78",
+      "candidate_sha": "348dec312398f258df41031fdfc8a717026d95e67b4f61800cc6c31571710fd2",
+      "old_size": [
+        1440,
+        2212
+      ],
+      "new_size": [
+        1440,
+        2232
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-firefox-desktop-firefox-desktop-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-firefox-desktop/workspace-imports-firefox-desktop-actual.png",
+      "prior_sha": "901a9deda394d8dea4dc3b42b20dff9ca16cb283293f7ba96e2b261f0ded8a1d",
+      "candidate_sha": "1a86aca6b3c04b91737a0853be504b28dc3050a240ab79546a9f79040be5bbfc",
+      "old_size": [
+        1440,
+        1399
+      ],
+      "new_size": [
+        1440,
+        1549
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-firefox-desktop-firefox-desktop-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-firefox-desktop/workspace-exports-firefox-desktop-actual.png",
+      "prior_sha": "94d80cde202c3e9b1180fb6dcfde46bc240f750470514ec44f96290283ce75b8",
+      "candidate_sha": "6771b0414aa8d1412ebdaed338a174ae4d1ceeeb646f2afbb59766e9f93cfaec",
+      "old_size": [
+        1440,
+        1655
+      ],
+      "new_size": [
+        1440,
+        1675
+      ],
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-webkit-mobile-webkit-mobile-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-webkit-mobile/workspace-records-webkit-mobile-actual.png",
+      "prior_sha": "66bff880077d908f6143f1f798bf5e2d2d6fb172bb4afb0016e46723268bfa5c",
+      "candidate_sha": "7568813009535d0cfd00c52d6724407d275aa61a1f3089a5536a02f6e768fba8",
+      "old_size": [
+        390,
+        2807
+      ],
+      "new_size": [
+        390,
+        844
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-webkit-mobile-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-webkit-mobile-webkit-mobile-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-webkit-mobile/workspace-schema-webkit-mobile-actual.png",
+      "prior_sha": "ca4e32869ac4ecd268adf501f6791637b69fbd7347c64c978b52699ac5ac3a4a",
+      "candidate_sha": "78ee1202f61773f07b2e18df62023cde407b9d17d521e2811820ec61815e7334",
+      "old_size": [
+        390,
+        4072
+      ],
+      "new_size": [
+        390,
+        844
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-webkit-mobile-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-webkit-mobile-webkit-mobile-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-webkit-mobile/workspace-imports-webkit-mobile-actual.png",
+      "prior_sha": "5baf1504a51374bf450c07e37895c5ae55182b1cecd2df508a7af2562385b553",
+      "candidate_sha": "78d56ee1e051dd6a7ad65a2762888ab24f8e101b059999fd0dbdb91631540c38",
+      "old_size": [
+        390,
+        1952
+      ],
+      "new_size": [
+        390,
+        844
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-webkit-mobile-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-webkit-mobile-webkit-mobile-linux.png",
+      "artifact": "workspace",
+      "member": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-webkit-mobile/workspace-exports-webkit-mobile-actual.png",
+      "prior_sha": "7b019f5e489621769a05b1bf2cbd6918fee23db1b30970b5ee68e1abbbe15a9d",
+      "candidate_sha": "8374a0b6a8ef192336a5a4e82eaba1c9b19feed1d1f3709d5e0e6c8dbb7e3365",
+      "old_size": [
+        390,
+        2742
+      ],
+      "new_size": [
+        390,
+        844
+      ],
+      "full_sequence": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-webkit-mobile-linux.json",
+      "reason": "Reviewed selected Workspace state with controls and structure preserved; lower content verified by linked sequence where viewport-only."
+    },
+    {
+      "target": "e2e/media/media-release.spec.ts-snapshots/media-library-chromium-high-contrast-chromium-high-contrast-linux.png",
+      "artifact": "forced",
+      "member": "forced-colors-ci-47196565462-1-media/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-high-contrast/media-library-chromium-high-contrast-actual.png",
+      "prior_sha": "99a0ef7e5c28d1150c36577fec0374c8399dc9aed2674edc380c50faba7ff3d3",
+      "candidate_sha": "e545dcca50378659985e42a1afe40928875cc3eb576d0322e1040d5cddf6c0dc",
+      "old_size": [
+        1280,
+        1968
+      ],
+      "new_size": [
+        1280,
+        2242
+      ],
+      "reason": "Owner-approved three-column Media or wrapping Operations with forced-color controls and complete footer retained."
+    },
+    {
+      "target": "e2e/operations/operations-release.spec.ts-snapshots/operations-center-chromium-high-contrast-chromium-high-contrast-linux.png",
+      "artifact": "forced",
+      "member": "forced-colors-ci-47196565462-1-operations/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-high-contrast/operations-center-chromium-high-contrast-actual.png",
+      "prior_sha": "b2be5bb2b7727f82ab60524d796d008158bf62106672ae197c7bb94c00347b24",
+      "candidate_sha": "f5b5100c0a4e661f286220bdaf572662046be7b061d99fc3e76b20a13121834c",
+      "old_size": [
+        1280,
+        2949
+      ],
+      "new_size": [
+        1280,
+        3175
+      ],
+      "reason": "Owner-approved three-column Media or wrapping Operations with forced-color controls and complete footer retained."
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/volcano-390-home-chromium-linux.png",
+      "artifact": "layout",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-original-Volcano-reference-at-390px-chromium/volcano-390-home-actual.png",
+      "prior_sha": "0a0e34ebb9b4bd91a02bd4333c1a3c8487a8acd4b8324a1768feed9c4e7f773f",
+      "candidate_sha": "350c69d9e5f64d92f82d9fe9a26d278372491db3f0ff4d3d67d1eaa777d71600",
+      "old_size": [
+        390,
+        900
+      ],
+      "new_size": [
+        390,
+        900
+      ],
+      "delta_box": [
+        40,
+        52,
+        390,
+        536
+      ],
+      "reason": "Centered requested edge tabs and keyboard/tap-position affordance; original styling and menu content retained."
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/volcano-390-left-chromium-linux.png",
+      "artifact": "layout",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-original-Volcano-reference-at-390px-chromium/volcano-390-left-actual.png",
+      "prior_sha": "4c762a3119a57516d14e0afac2893c659a4886db99875c8718ed9559593239ad",
+      "candidate_sha": "0cfb277485588234c5ee56fab948462dd529f058a6064fa208775b0d6bc370b2",
+      "old_size": [
+        390,
+        900
+      ],
+      "new_size": [
+        390,
+        900
+      ],
+      "delta_box": [
+        20,
+        52,
+        390,
+        867
+      ],
+      "reason": "Centered requested edge tabs and keyboard/tap-position affordance; original styling and menu content retained."
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/volcano-390-right-chromium-linux.png",
+      "artifact": "layout",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-original-Volcano-reference-at-390px-chromium/volcano-390-right-actual.png",
+      "prior_sha": "c927a6d75dd2facb2c6e648ad960227594654d6d988102de28fe2e04b0561e0a",
+      "candidate_sha": "f79b335c11836e06a7b60fb46ce0fc48ce02e54e3d2aa00411de029320653e0f",
+      "old_size": [
+        390,
+        900
+      ],
+      "new_size": [
+        390,
+        900
+      ],
+      "delta_box": [
+        40,
+        19,
+        390,
+        780
+      ],
+      "reason": "Centered requested edge tabs and keyboard/tap-position affordance; original styling and menu content retained."
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/volcano-1440-left-chromium-linux.png",
+      "artifact": "layout",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-original-Volcano-reference-at-1440px-chromium/volcano-1440-left-actual.png",
+      "prior_sha": "316f46f71f43b58a6903f152c70c2d5d45ddd976a3a76a55cf94b7bf6df9ec0a",
+      "candidate_sha": "950ec1aed984ba3c741a2b937737bfd3a07b06835c7a538172b27b54c09241b7",
+      "old_size": [
+        1440,
+        900
+      ],
+      "new_size": [
+        1440,
+        900
+      ],
+      "delta_box": [
+        36,
+        6,
+        1320,
+        857
+      ],
+      "reason": "Centered requested edge tabs and keyboard/tap-position affordance; original styling and menu content retained."
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/volcano-1440-right-chromium-linux.png",
+      "artifact": "layout",
+      "member": "ci-47196565462-1-volcano/volcano-preservation-original-Volcano-reference-at-1440px-chromium/volcano-1440-right-actual.png",
+      "prior_sha": "15472108526250f4377d69990b3acb8c42f7d35028acf9f4c8981f9d4e49ce31",
+      "candidate_sha": "dd2567238600c0baed3adb0de681c155936f96c80dad9cb8d8d2661033cdf27d",
+      "old_size": [
+        1440,
+        900
+      ],
+      "new_size": [
+        1440,
+        900
+      ],
+      "delta_box": [
+        193,
+        6,
+        1440,
+        782
+      ],
+      "reason": "Centered requested edge tabs and keyboard/tap-position affordance; original styling and menu content retained."
+    },
+    {
+      "target": "e2e/journeys/public-journeys.spec.ts-snapshots/contact-received-390-chromium-linux.png",
+      "artifact": "journey",
+      "member": "journeys-ci-47196565462-1-journeys/public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-chromium/contact-received-390-actual.png",
+      "prior_sha": "7aa90d6f1ed1f0eb98882d4ec8edfd66e60c2909381c208872a679ccc7f1d5ff",
+      "candidate_sha": "5be5c412898d08ed5e987905df021fe7dd843b604a0381acecf2925d4731a035",
+      "old_size": [
+        390,
+        1529
+      ],
+      "new_size": [
+        390,
+        900
+      ],
+      "full_journeys": [
+        "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-chromium-linux.json",
+        "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-firefox-linux.json",
+        "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-webkit-linux.json"
+      ],
+      "reason": "Successful synthetic form in viewport, with companion complete scroll references across three engines."
+    },
+    {
+      "target": "e2e/journeys/public-journeys.spec.ts-snapshots/search-paginated-1440-chromium-linux.png",
+      "artifact": "journey",
+      "member": "journeys-ci-47196565462-1-journeys/public-journeys-public-jou-f5b22-and-opens-published-content-chromium/search-paginated-1440-actual.png",
+      "prior_sha": "31e84438edc3653da07af1a230cffc2ba278ef0ce74524948539cb108a36794e",
+      "candidate_sha": "90bd0b7f407a7c5a6d9c6a1272e1b4bf3ca995a399182c28e7dd82a78c29334d",
+      "old_size": [
+        1440,
+        1205
+      ],
+      "new_size": [
+        1440,
+        1205
+      ],
+      "delta_box": [
+        21,
+        806,
+        1397,
+        1158
+      ],
+      "reason": "Search results unchanged; footer clearance and neutral evidence wording only."
+    }
+  ],
+  "limitation": "Synthetic state only. No live public service or delivery claim; no tolerance change. Author commits exact reviewed source and bytes."
+}

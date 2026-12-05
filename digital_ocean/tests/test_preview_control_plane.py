@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import struct
 import subprocess
 import sys
@@ -148,7 +149,38 @@ def visual_root(tmp_path: Path, *, complete: bool = True) -> Path:
     return evidence
 
 
-def test_actual_runtime_is_native_wsl_and_credential_free():
+@pytest.fixture
+def synthetic_wsl(tmp_path, monkeypatch):
+    import digital_ocean.scripts.python.preview_runtime as runtime
+
+    preferred = tmp_path / "native-preview"
+    preferred.mkdir()
+    # Simulate only this fixture's resolved location. The real validator still
+    # reads and classifies each tool, and production preflight is untouched.
+    class FixturePath(type(Path())):
+        def resolve(self, strict=False):
+            actual = super().resolve(strict=strict)
+            return Path("/home/base2-ci/native-preview") if actual == preferred else actual
+
+    monkeypatch.setattr(runtime, "Path", FixturePath)
+    elf, script = tmp_path / "linux-tool", tmp_path / "linux-script"
+    elf.write_bytes(b"\x7fELF" + b"\0" * 124)
+    script.write_bytes(b"#!/usr/bin/env sh\n")
+    tools = {name: str(script if name == "npm" else elf) for name in runtime.TOOLS}
+    return preferred, tools
+
+
+def test_actual_runtime_is_native_wsl_or_rejected_without_credentials():
+    version = Path("/proc/version").read_text(encoding="utf-8")
+    is_wsl = "microsoft" in version.casefold() or bool(os.environ.get("WSL_DISTRO_NAME"))
+    if not str(ROOT.resolve()).startswith("/home/") or not is_wsl:
+        with pytest.raises(RuntimeAdmissionError) as failure:
+            inspect_runtime(ROOT)
+        assert failure.value.code == (
+            "RUNTIME_NOT_WSL" if str(ROOT.resolve()).startswith("/home/")
+            else "RUNTIME_NON_WSL_REPOSITORY"
+        )
+        return
     result = inspect_runtime(ROOT)
     assert result["ok"] and result["credentialReads"] == 0
     assert {row["binaryClass"] for row in result["tools"]} <= {"linux-elf", "linux-script"}
@@ -157,20 +189,31 @@ def test_actual_runtime_is_native_wsl_and_credential_free():
     )
 
 
-def test_runtime_rejects_windows_tool_before_access():
-    tools = {
-        name: "/usr/bin/python3" for name in ("python3", "node", "npm", "git", "ssh", "docker")
-    }
-    tools["npm"] = "C:\\Program Files\\nodejs\\npm.cmd"
+def test_synthetic_wsl_admits_native_tools_without_credentials(synthetic_wsl):
+    repo, tools = synthetic_wsl
+    result = inspect_runtime(repo, proc_version="Microsoft WSL2", machine="x86_64", tool_paths=tools)
+    assert result["ok"] and result["runtime"] == "wsl-linux"
+    assert result["credentialReads"] == result["secretValuesEmitted"] == 0
+    assert {row["binaryClass"] for row in result["tools"]} == {"linux-elf", "linux-script"}
+
+
+def test_runtime_rejects_windows_tool_before_access(synthetic_wsl):
+    repo, tools = synthetic_wsl
+    tools["npm"] = r"C:\Program Files\nodejs\npm.cmd"
     with pytest.raises(RuntimeAdmissionError) as failure:
-        inspect_runtime(ROOT, proc_version="Microsoft WSL2", machine="x86_64", tool_paths=tools)
+        inspect_runtime(repo, proc_version="Microsoft WSL2", machine="x86_64", tool_paths=tools)
     assert failure.value.code == "RUNTIME_WINDOWS_TOOL"
 
 
-def test_runtime_rejects_non_wsl_and_mounted_repository(tmp_path):
+def test_runtime_rejects_non_wsl_and_mounted_repository(tmp_path, synthetic_wsl, monkeypatch):
     with pytest.raises(RuntimeAdmissionError) as failure:
         inspect_runtime(tmp_path)
     assert failure.value.code == "RUNTIME_NON_WSL_REPOSITORY"
+    monkeypatch.delenv("WSL_DISTRO_NAME", raising=False)
+    repo, tools = synthetic_wsl
+    with pytest.raises(RuntimeAdmissionError) as failure:
+        inspect_runtime(repo, proc_version="Linux generic", machine="x86_64", tool_paths=tools)
+    assert failure.value.code == "RUNTIME_NOT_WSL"
 
 
 def test_inventory_classifies_expiry_and_destroyed_leases(tmp_path):
@@ -661,7 +704,7 @@ def test_cli_emits_one_json_object_stable_exit_codes_and_failure_outbox(tmp_path
     assert len(outbox) == 1 and json.loads(outbox[0].read_text())["secretValuesEmitted"] == 0
 
 
-def test_execute_routes_read_only_and_bounded_mutation_commands(tmp_path, monkeypatch):
+def test_execute_routes_read_only_and_bounded_mutation_commands(tmp_path, monkeypatch, synthetic_wsl):
     import digital_ocean.scripts.python.preview_control as control
 
     state, lease_root = state_with_lease(tmp_path)
@@ -680,11 +723,19 @@ def test_execute_routes_read_only_and_bounded_mutation_commands(tmp_path, monkey
     class Client:
         droplets = Droplets()
 
+    repo, tools = synthetic_wsl
+    monkeypatch.setattr(
+        control,
+        "inspect_runtime",
+        lambda path: inspect_runtime(
+            path, proc_version="Microsoft WSL2", machine="x86_64", tool_paths=tools
+        ),
+    )
     monkeypatch.setattr(control, "_token", lambda path: "test")
     monkeypatch.setattr(control, "DigitalOceanHttpClient", lambda token: Client())
 
     commands = [
-        ["preflight", "--repo", str(ROOT)],
+        ["preflight", "--repo", str(repo)],
         ["status", "--state-root", str(state)],
         [
             "provider-status",

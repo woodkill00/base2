@@ -69,7 +69,7 @@ for (const width of [390, 1440]) {
             },
           });
         if (path === '/api/settings/notifications')
-          return route.fulfill({ json: { preferences: [] } });
+          return route.fulfill({ json: { schema_version: 1, version: 0, preferences: [] } });
         if (path === '/api/settings/security-events')
           return route.fulfill({ json: { events: [] } });
         if (path === '/api/settings/preferences')
@@ -252,6 +252,10 @@ test('verified bootstrap and logout never persist bearer credentials', async ({ 
     })
   );
   await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 204 }));
+  // A direct initial navigation leaves about:blank in some browser histories.
+  // Seed a real public entry so Back checks replacement of the private entry.
+  await page.goto('/about');
+  await expect(page).toHaveURL(/\/about$/);
   await page.goto('/dashboard');
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
   expect(
@@ -259,10 +263,14 @@ test('verified bootstrap and logout never persist bearer credentials', async ({ 
       ['token', 'refresh_token', 'user'].map((key) => localStorage.getItem(key))
     )
   ).toEqual([null, null, null]);
+  const revoked = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === '/api/auth/logout' && response.status() === 204
+  );
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await revoked;
   await expect(page).toHaveURL(/\/login$/);
   await page.goBack();
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page).toHaveURL(/\/about$/);
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);

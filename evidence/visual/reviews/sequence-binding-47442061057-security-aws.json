@@ -1,0 +1,779 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "30387860b95cf333686458adb45fd4cca3be2451",
+  "sourceTree": "f90b05bd1d2be81a911b708a0828d85dad20194b",
+  "runId": "47442061057",
+  "runAttempt": 1,
+  "reviewedOn": "2026-12-04",
+  "scope": "Only hosted runtime contexts observed on the exact patched dependency graph; no approved PNG replacement, applicability change, or visual threshold change.",
+  "toolchain": "Playwright 1.58.2 PNG comparator, original threshold, zero counted pixel differences allowed; repo lock integrity verified.",
+  "receipts": 22,
+  "distinctManifests": 22,
+  "frameAppearances": 88,
+  "exactBytes": 73,
+  "zeroCountedDifferences": 15,
+  "artifacts": [
+    {
+      "lane": "volcano",
+      "id": "15897867737",
+      "sha": "4c8d61b985dd143a771f60889e8a3f99ec685a304d5e79cc4708c62fa427bdb0",
+      "receipts": 22,
+      "stats": {
+        "expected": 22,
+        "unexpected": 22,
+        "skipped": 0,
+        "flaky": 0
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volca-02683-route-verify-email-at-390px-chromium/sequence-named-route-6092aecc9dd934790ecf.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-6092aecc9dd934790ecf-chromium-linux.json",
+      "priorReferenceSha256": "69e9700d6fac88b8be570058d83b3f32d025e3d9d8b009d621fe9100468e840c",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "161459ae13f6d57feb145c1758a22fdb7969ceac7fdae609a047e97df019fa58",
+          "approved": "161459ae13f6d57feb145c1758a22fdb7969ceac7fdae609a047e97df019fa58",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "161459ae13f6d57feb145c1758a22fdb7969ceac7fdae609a047e97df019fa58",
+          "approved": "161459ae13f6d57feb145c1758a22fdb7969ceac7fdae609a047e97df019fa58",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "0bcb04c3d398568bb8988abf096540157fe9a67cc5c4ec7769cdc185e880d9a8",
+          "approved": "4e8d1213c243d787c61f07e87358b50aad3a315d451c21a6a552e5e94c6c66c5",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "approved": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volca-22d84-oute-accessibility-at-390px-chromium/sequence-named-route-14370549087703f0ca01.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-14370549087703f0ca01-chromium-linux.json",
+      "priorReferenceSha256": "da9dca1376781fdc5c9f652d598f479f064aaba71cdc964b62c5b43f40ca7f4d",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "fc8de4f4f99c6dfa5febc8a080eb382a5205735b45e135786b83d56b6b9ae6e2",
+          "approved": "fc8de4f4f99c6dfa5febc8a080eb382a5205735b45e135786b83d56b6b9ae6e2",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "fc8de4f4f99c6dfa5febc8a080eb382a5205735b45e135786b83d56b6b9ae6e2",
+          "approved": "fc8de4f4f99c6dfa5febc8a080eb382a5205735b45e135786b83d56b6b9ae6e2",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volca-3722e-route-blog-example-at-390px-chromium/sequence-named-route-c4e95e553d69d90894be.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-c4e95e553d69d90894be-chromium-linux.json",
+      "priorReferenceSha256": "8777f5de30e7f7291dfebef8e13ce50d4366eabbbe05e5ceca5c1ad1421ce8bf",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volca-41937-ute-reset-password-at-390px-chromium/sequence-named-route-394e169e90e7991322fa.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-394e169e90e7991322fa-chromium-linux.json",
+      "priorReferenceSha256": "ccb30ee8931f3062fa4f1f4e006ee7cd7f9428ecd1ff25a5b71b0f972563f058",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8",
+          "approved": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8",
+          "approved": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "181e019c9ff67eb07cd5a68fa6c18fb46e9211467c274c91be4d1f46164830ed",
+          "approved": "181e019c9ff67eb07cd5a68fa6c18fb46e9211467c274c91be4d1f46164830ed",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "6a654eb2dd300fffbe8d9c945a54bca7820e68dabc9c054f51d3d2038116930e",
+          "approved": "6a654eb2dd300fffbe8d9c945a54bca7820e68dabc9c054f51d3d2038116930e",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volca-53998-te-not-a-real-page-at-390px-chromium/sequence-named-route-3ae6406381cdafdc810e.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-3ae6406381cdafdc810e-chromium-linux.json",
+      "priorReferenceSha256": "508bdfa9d79f590da02d4d0f5d721533d689e6aa4bf65af79a8d6e872a5d140b",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volca-5b4fa--portfolio-example-at-390px-chromium/sequence-named-route-a977f50adfa95def099d.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-a977f50adfa95def099d-chromium-linux.json",
+      "priorReferenceSha256": "dbe0c42ce462f31975a34d1b7d48efa2789eb60f4bf274111286af753769f5bc",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volca-d61a5-route-docs-example-at-390px-chromium/sequence-named-route-2e685d2b8e7fc79b9944.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-2e685d2b8e7fc79b9944-chromium-linux.json",
+      "priorReferenceSha256": "4607940dfb5eae2802c95ca2ce224ed0ef6bca4071b78da21a630e2931876daa",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volca-e7a44-te-forgot-password-at-390px-chromium/sequence-named-route-0436a064b4de1a0d07f8.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-0436a064b4de1a0d07f8-chromium-linux.json",
+      "priorReferenceSha256": "631b9afa70ad3cb91ac2a095bf699bdb008a1ad6204c1c880a1b2c285bd7e633",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "5244f6fad279fde6bb0da211d3c01c667bbb4443486733887fd98a2b42e8f78f",
+          "approved": "5244f6fad279fde6bb0da211d3c01c667bbb4443486733887fd98a2b42e8f78f",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "5244f6fad279fde6bb0da211d3c01c667bbb4443486733887fd98a2b42e8f78f",
+          "approved": "5244f6fad279fde6bb0da211d3c01c667bbb4443486733887fd98a2b42e8f78f",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "approved": "7cd1f6c8a82d9736b5b648fc6de98f247eebd4fb966689726555cd44ec41e22c",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-about-at-390px-chromium/sequence-named-route-7e05bc3bb6752043a915.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-7e05bc3bb6752043a915-chromium-linux.json",
+      "priorReferenceSha256": "34fd89965e21b6679ea4a8a168eb5ec840d204abf5561440676768a88ab08e9e",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "approved": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "approved": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-ar-about-at-390px-chromium/sequence-named-route-ce5dbdee604655ff1766.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ce5dbdee604655ff1766-chromium-linux.json",
+      "priorReferenceSha256": "928c18240d9cfb03985a69bbedde9d49f379a18240cef4fcf04a2793476f181b",
+      "environment": "162e69b2773f0ea11b2544eab4a84d757bab63aa9e78c3e550677b1d28d673c2",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "13758fc6f32088a0fc157ee5c1cc538e00e15ae67f2e1794b91dbdf0178ad038",
+          "approved": "13758fc6f32088a0fc157ee5c1cc538e00e15ae67f2e1794b91dbdf0178ad038",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "13758fc6f32088a0fc157ee5c1cc538e00e15ae67f2e1794b91dbdf0178ad038",
+          "approved": "13758fc6f32088a0fc157ee5c1cc538e00e15ae67f2e1794b91dbdf0178ad038",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "32884f45b2bb5702cf35f6f3abab42134b55740752fb20abf16f7c7b48d45af7",
+          "approved": "32884f45b2bb5702cf35f6f3abab42134b55740752fb20abf16f7c7b48d45af7",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "d8a5c0d7c3cf36eca66001d06261df2d0ebd007053405a3a054b4f27b0e91c48",
+          "approved": "d8a5c0d7c3cf36eca66001d06261df2d0ebd007053405a3a054b4f27b0e91c48",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-blog-at-390px-chromium/sequence-named-route-4003d36313951caf14f2.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-4003d36313951caf14f2-chromium-linux.json",
+      "priorReferenceSha256": "58d76becbf9bad2225ac52d48b7e5402014de465ff7fb7edeb355fe746e938bb",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-contact-at-390px-chromium/sequence-named-route-f07688a6603ccb2cfb12.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-f07688a6603ccb2cfb12-chromium-linux.json",
+      "priorReferenceSha256": "072db6b3af0f44e6fabf7df06be3b9d9153507113f95c61f8902306dfdf024e7",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "7408933f7ff48a1e86d0b2337f74e85cf2a4c0aba81b03b3f7c2d3dbe19dccca",
+          "approved": "7408933f7ff48a1e86d0b2337f74e85cf2a4c0aba81b03b3f7c2d3dbe19dccca",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "7408933f7ff48a1e86d0b2337f74e85cf2a4c0aba81b03b3f7c2d3dbe19dccca",
+          "approved": "7408933f7ff48a1e86d0b2337f74e85cf2a4c0aba81b03b3f7c2d3dbe19dccca",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "71cd92f5ae11461b99f177cd6e35575434e5439682a74a9e46651cea9fa9218c",
+          "approved": "71cd92f5ae11461b99f177cd6e35575434e5439682a74a9e46651cea9fa9218c",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "approved": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-de-about-at-390px-chromium/sequence-named-route-ec0324e8d6729a898933.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ec0324e8d6729a898933-chromium-linux.json",
+      "priorReferenceSha256": "4c0351180e12839d43dc7ae19605e40279b024447956c8723bf1d4ab2262f659",
+      "environment": "083436f37dab96c55cb23bcc47cc64bdc30b1684cd1c1b38851b34080e1b95fb",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "approved": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "approved": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-docs-at-390px-chromium/sequence-named-route-c77aed43f6c0c86d0e8d.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-c77aed43f6c0c86d0e8d-chromium-linux.json",
+      "priorReferenceSha256": "31cd2e98f472855d2702797e9c98f99f3c50c6cf86ceaf1e13c3fbe9561cceab",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-events-at-390px-chromium/sequence-named-route-5b9b05fa7be2ba003577.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-5b9b05fa7be2ba003577-chromium-linux.json",
+      "priorReferenceSha256": "da9ccd362012bcef732a6da1004c20827ffeb1508e7c4fd2add604d227291808",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-journal-at-390px-chromium/sequence-named-route-b25d57560c6e51994488.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-b25d57560c6e51994488-chromium-linux.json",
+      "priorReferenceSha256": "ba2c78ab2f785f03c9da649464cfa2284f88b8aa6838d6d73e6d9403128fb67f",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "39c8efe4636e0d9bf7c909adecfa1ef5ff1e83b2224f020af8dcd830ed4a1994",
+          "approved": "39c8efe4636e0d9bf7c909adecfa1ef5ff1e83b2224f020af8dcd830ed4a1994",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "39c8efe4636e0d9bf7c909adecfa1ef5ff1e83b2224f020af8dcd830ed4a1994",
+          "approved": "39c8efe4636e0d9bf7c909adecfa1ef5ff1e83b2224f020af8dcd830ed4a1994",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "approved": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-login-at-390px-chromium/sequence-named-route-6cdaab07273cd758264a.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-6cdaab07273cd758264a-chromium-linux.json",
+      "priorReferenceSha256": "be7481a2316b295454c73c29012c7a88d68f2a838c4c08ecd1156e405609f6ea",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "661353169c3d429a762e04f0d0a95280b7bdcd784db400524e57da0832b2c03b",
+          "approved": "661353169c3d429a762e04f0d0a95280b7bdcd784db400524e57da0832b2c03b",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "661353169c3d429a762e04f0d0a95280b7bdcd784db400524e57da0832b2c03b",
+          "approved": "661353169c3d429a762e04f0d0a95280b7bdcd784db400524e57da0832b2c03b",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "approved": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-portfolio-at-390px-chromium/sequence-named-route-2aa5c997e4995f694a54.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-2aa5c997e4995f694a54-chromium-linux.json",
+      "priorReferenceSha256": "3aa4c818a59a44ab272201ddd848a68921d316a1758c53d19997cf89be99d550",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "approved": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-privacy-at-390px-chromium/sequence-named-route-b91e07934cb26d2f9fa3.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-b91e07934cb26d2f9fa3-chromium-linux.json",
+      "priorReferenceSha256": "42bb4bda325197c50dad6cf07e01aec0e87cff588d92fa0a2096f9f9d5b5129d",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "0e7f878b59cee381fa4c97a766a1696d684374e21275857dc8e8ea577263a5b6",
+          "approved": "0e7f878b59cee381fa4c97a766a1696d684374e21275857dc8e8ea577263a5b6",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "0e7f878b59cee381fa4c97a766a1696d684374e21275857dc8e8ea577263a5b6",
+          "approved": "0e7f878b59cee381fa4c97a766a1696d684374e21275857dc8e8ea577263a5b6",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-search-at-390px-chromium/sequence-named-route-cd04141e4f853c3bd1ab.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-cd04141e4f853c3bd1ab-chromium-linux.json",
+      "priorReferenceSha256": "a69f4ec285d397559c434f506a4b456c98c3c244bfa29385cc1bc34414ec0cfb",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "7d54a4dff32eab20bdeaa051d5df034d02f0a3d3de618394ff675816150e6ce8",
+          "approved": "7d54a4dff32eab20bdeaa051d5df034d02f0a3d3de618394ff675816150e6ce8",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "7d54a4dff32eab20bdeaa051d5df034d02f0a3d3de618394ff675816150e6ce8",
+          "approved": "7d54a4dff32eab20bdeaa051d5df034d02f0a3d3de618394ff675816150e6ce8",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "approved": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "approved": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-signup-at-390px-chromium/sequence-named-route-4aca76737b8f900cafe4.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-4aca76737b8f900cafe4-chromium-linux.json",
+      "priorReferenceSha256": "866538b8ae172a0c7a4299ef1a8fd810d6a687d812b612112cdeeba6e482fb75",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "c378cc9ecc9f3e07a1c67ad85021f60167ab84e8bfa7c0320e04a2a93ed2bca9",
+          "approved": "c378cc9ecc9f3e07a1c67ad85021f60167ab84e8bfa7c0320e04a2a93ed2bca9",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "c378cc9ecc9f3e07a1c67ad85021f60167ab84e8bfa7c0320e04a2a93ed2bca9",
+          "approved": "c378cc9ecc9f3e07a1c67ad85021f60167ab84e8bfa7c0320e04a2a93ed2bca9",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "7ece484bdd5f34854b72b2c38f7b9bde709389528ee9f5022a13bb028c6de822",
+          "approved": "7ece484bdd5f34854b72b2c38f7b9bde709389528ee9f5022a13bb028c6de822",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "7cd1f6c8a82d9736b5b648fc6de98f247eebd4fb966689726555cd44ec41e22c",
+          "approved": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        }
+      ]
+    },
+    {
+      "lane": "volcano",
+      "artifactId": "15897867737",
+      "receipt": "volcano-preservation-Volcano-guest-route-terms-at-390px-chromium/sequence-named-route-ea43fe553b5f4cacddc1.json",
+      "reference": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ea43fe553b5f4cacddc1-chromium-linux.json",
+      "priorReferenceSha256": "b808e9a8121e8feaed41259654563b099eb9626ceff48abcfed8d3b2402022a3",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "ccd087d67e2202a43be010acd247d836d7107e174b26a79ab067647055f2d295",
+          "approved": "ccd087d67e2202a43be010acd247d836d7107e174b26a79ab067647055f2d295",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "ccd087d67e2202a43be010acd247d836d7107e174b26a79ab067647055f2d295",
+          "approved": "ccd087d67e2202a43be010acd247d836d7107e174b26a79ab067647055f2d295",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592",
+          "approved": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "approved": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,396 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-compact",
+    "test": "operations center exposes stale, reauthentication, and read-only recovery states",
+    "route": "/operations",
+    "state": "operations-center-reauth",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "af3dea4e526f76f35ecc383135716d1762e612e1b2862e3fb00b5eeee31bae2c",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 0,
+        "end": 420.58895217909657,
+        "next": 315.4417141343224
+      },
+      {
+        "offset": 315,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 315,
+        "end": 735.5889521790966,
+        "next": 630.4417141343224
+      },
+      {
+        "offset": 630,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 630,
+        "end": 1050.5889521790966,
+        "next": 945.4417141343224
+      },
+      {
+        "offset": 945,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 945,
+        "end": 1365.5889521790966,
+        "next": 1260.4417141343224
+      },
+      {
+        "offset": 1260,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 1260,
+        "end": 1680.5889521790966,
+        "next": 1575.4417141343224
+      },
+      {
+        "offset": 1575,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 1575,
+        "end": 1995.5889521790966,
+        "next": 1890.4417141343224
+      },
+      {
+        "offset": 1890,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 1890,
+        "end": 2310.5889521790964,
+        "next": 2205.4417141343224
+      },
+      {
+        "offset": 2205,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 2205,
+        "end": 2625.5889521790964,
+        "next": 2520.4417141343224
+      },
+      {
+        "offset": 2520,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 2520,
+        "end": 2940.5889521790964,
+        "next": 2835.4417141343224
+      },
+      {
+        "offset": 2835,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 2835,
+        "end": 3255.5889521790964,
+        "next": 3150.4417141343224
+      },
+      {
+        "offset": 3150,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 3150,
+        "end": 3570.5889521790964,
+        "next": 3465.4417141343224
+      },
+      {
+        "offset": 3465,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 3465,
+        "end": 3885.5889521790964,
+        "next": 3780.4417141343224
+      },
+      {
+        "offset": 3780,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 3780,
+        "end": 4200.588952179097,
+        "next": 3964
+      },
+      {
+        "offset": 3964,
+        "max": 3964,
+        "height": 472,
+        "inset": 51.41104782090343,
+        "scale": 0.9996027542372882,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          471.8125
+        ],
+        "extent": 4384.588952179097,
+        "start": 3964,
+        "end": 4384.588952179097,
+        "next": 3964
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "30387860b95cf333686458adb45fd4cca3be2451",
+    "sourceTree": "f90b05bd1d2be81a911b708a0828d85dad20194b",
+    "recordSha256": "fadab034058f84025f337d809715bd60adc5b2983bbd6515cbaf3868e0da468b"
+  },
+  "images": [
+    {
+      "name": "sequence-operations-center-reauth-overview.png",
+      "sha256": "5ba8789465ad47a2de1ed1a1e4a0c342d0f9c9c501f8f15931f2f432a913a11f"
+    },
+    {
+      "name": "sequence-operations-center-reauth-000.png",
+      "sha256": "5ba8789465ad47a2de1ed1a1e4a0c342d0f9c9c501f8f15931f2f432a913a11f"
+    },
+    {
+      "name": "sequence-operations-center-reauth-001.png",
+      "sha256": "f354324633d7ce40c44ed8e2cb1ddfb01747b064fc7e4d3f117a81215ba9f126"
+    },
+    {
+      "name": "sequence-operations-center-reauth-002.png",
+      "sha256": "016899464430e23007e926c7fca74cef0fa45134a875b11c6c6b98ff5d376caf"
+    },
+    {
+      "name": "sequence-operations-center-reauth-003.png",
+      "sha256": "054ddf5fd5d7e848423add570756c505496357b8d8843b18f3d4fef02278300d"
+    },
+    {
+      "name": "sequence-operations-center-reauth-004.png",
+      "sha256": "0f4a620637160112351ac3cbbb8bc04733f79156a6ee8ee2d63fe8f41937ffdd"
+    },
+    {
+      "name": "sequence-operations-center-reauth-005.png",
+      "sha256": "539b8783e2b97e2753f311567a83d010b2ab361e61f5868b5bf32a2ecd2150fa"
+    },
+    {
+      "name": "sequence-operations-center-reauth-006.png",
+      "sha256": "0813de59c9db3c718c208eb9c76819ca27b6e597134b4b50404229acbba5b029"
+    },
+    {
+      "name": "sequence-operations-center-reauth-007.png",
+      "sha256": "079f52459e83dc8fcec5b14e75d14d5b5c635a6ee957429ef86f51587b151e75"
+    },
+    {
+      "name": "sequence-operations-center-reauth-008.png",
+      "sha256": "13c2a2bf27af7ae53ead673d6204c4adfa835975fed9b6e57ec1aeef7283cb89"
+    },
+    {
+      "name": "sequence-operations-center-reauth-009.png",
+      "sha256": "5d36c949b30d2788999343a1699685f870c62e4d06fa0bd2a068a870eb7119ca"
+    },
+    {
+      "name": "sequence-operations-center-reauth-010.png",
+      "sha256": "b90cd2b25c45f0535d15452dd34a54257ee5811bf1ba95dfb2237bcc514f2fe7"
+    },
+    {
+      "name": "sequence-operations-center-reauth-011.png",
+      "sha256": "d11ad28269ae2c9af551f5727652201e488f6a70f1d02b5799b37d95b418756a"
+    },
+    {
+      "name": "sequence-operations-center-reauth-012.png",
+      "sha256": "b948294b3a34833bba23e45d9d8e3814809f68bec6e795d968f4d587f2cd6497"
+    },
+    {
+      "name": "sequence-operations-center-reauth-013.png",
+      "sha256": "8d4ed391e676ab296d5f0147cd0ae12c23caf11072c23e30d6cc4b89119170eb"
+    }
+  ]
+}

@@ -13,6 +13,8 @@ on:
       - Option1 Guard
       - security
       - Sync Environment Configuration
+      - CI (opt-in complete gate)
+      - CI (opt-in native visual review)
       - API image reuse shadow
       - Frontend build reuse shadow
       - Release process contract

@@ -1,0 +1,571 @@
+{
+  "schemaVersion": 1,
+  "runId": "47250956740",
+  "attempt": 1,
+  "sourceCommit": "3e8fb69503408204e0df00e02031771ae2fc1155",
+  "sourceTree": "df1206ec50fd6c958c62b496bca78a1bfd7f35a8",
+  "renderedCommit": "4b9172b0da0c6538f9f264e999ee970584b2508b",
+  "changedBindingFields": [
+    "dependencyHash"
+  ],
+  "comparison": "repository-locked Playwright 1.58.2, existing exact geometry and each sequence pixel policy; no PNG changed",
+  "priorReview": "visual-reference-review-47196565462.json",
+  "artifacts": {
+    "15802171476": "ee91959e400bde7285a743835f365eee1daca4b4d74421ee9fa0108cf31b1648",
+    "15802081693": "13fc93752f0472d0f5874561ff45f0e0a83b284bb5a31b7e811b8938d551c34f",
+    "15802627697": "c0d75ee0e20df9ae8008abdd0da8c1ff11ddfc918685c89bcbda39c7b59ee41d",
+    "15801897867": "e40062b47f34c528c97761d29ffaa8a99e9db265c9a842b77786fe1e570e7f94"
+  },
+  "sets": [
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-6092aecc9dd934790ecf-chromium-linux.json",
+      "scope": "Deliberate invalid-token fallback and resend affordance; not a successful live verification.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volca-02683-route-verify-email-at-390px-chromium/sequence-named-route-6092aecc9dd934790ecf.json",
+      "receiptSha256": "9ed245325db0b19523fdc043460d6f97813cbd397c9f9fc92b2696fda39dcc7e",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-14370549087703f0ca01-chromium-linux.json",
+      "scope": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volca-22d84-oute-accessibility-at-390px-chromium/sequence-named-route-14370549087703f0ca01.json",
+      "receiptSha256": "8823e0cd9d74c96915733c883dcc14a8222b15a74c850ef26b4ea4fb27e3f6a0",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-c4e95e553d69d90894be-chromium-linux.json",
+      "scope": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volca-3722e-route-blog-example-at-390px-chromium/sequence-named-route-c4e95e553d69d90894be.json",
+      "receiptSha256": "4d91580b58f3d3519fb497f6361f6eb41159b099030a61e8a09231cb2541072c",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-394e169e90e7991322fa-chromium-linux.json",
+      "scope": "Synthetic password confirmation-form and password rules through footer; no account change.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volca-41937-ute-reset-password-at-390px-chromium/sequence-named-route-394e169e90e7991322fa.json",
+      "receiptSha256": "7f0e69cb1ed37c20d251dac85a16cdf510a201703e33495833fe306806cd2156",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-3ae6406381cdafdc810e-chromium-linux.json",
+      "scope": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volca-53998-te-not-a-real-page-at-390px-chromium/sequence-named-route-3ae6406381cdafdc810e.json",
+      "receiptSha256": "ad2844ad1dc9e00970fef9fe560a1e4974198b0a389b96bcf47912a8b4bcbfc6",
+      "frames": 4,
+      "byteIdentical": 3,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-a977f50adfa95def099d-chromium-linux.json",
+      "scope": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volca-5b4fa--portfolio-example-at-390px-chromium/sequence-named-route-a977f50adfa95def099d.json",
+      "receiptSha256": "f04337d1fa92eca86cc67d935e75063509841ac75cdc778dbab5f76525800ad3",
+      "frames": 4,
+      "byteIdentical": 3,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-2e685d2b8e7fc79b9944-chromium-linux.json",
+      "scope": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volca-d61a5-route-docs-example-at-390px-chromium/sequence-named-route-2e685d2b8e7fc79b9944.json",
+      "receiptSha256": "0803bb909e86ebae4232eeb564655577ad0c4fb619eac409982c9e8b4103d275",
+      "frames": 4,
+      "byteIdentical": 2,
+      "comparatorMatched": 2
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-0436a064b4de1a0d07f8-chromium-linux.json",
+      "scope": "Synthetic reset request form and back-to-sign-in navigation; no email delivery tested.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volca-e7a44-te-forgot-password-at-390px-chromium/sequence-named-route-0436a064b4de1a0d07f8.json",
+      "receiptSha256": "b595457377bc4d9bb68d458efac01e33e4999da7ac10335d7883137623b5f40f",
+      "frames": 4,
+      "byteIdentical": 3,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-7e05bc3bb6752043a915-chromium-linux.json",
+      "scope": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-about-at-390px-chromium/sequence-named-route-7e05bc3bb6752043a915.json",
+      "receiptSha256": "f04cf903fc66bda7391c54d7f1d45ea963d85f4ab3e7ecc6fc47c54c11876c9f",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ce5dbdee604655ff1766-chromium-linux.json",
+      "scope": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-ar-about-at-390px-chromium/sequence-named-route-ce5dbdee604655ff1766.json",
+      "receiptSha256": "cdd952f8c2f86fab25082dc484a866ccdb9c1279c1a3d97b790cb692dcc7cecf",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-4003d36313951caf14f2-chromium-linux.json",
+      "scope": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-blog-at-390px-chromium/sequence-named-route-4003d36313951caf14f2.json",
+      "receiptSha256": "f839cafad6bcad51800596233e87d327301ed85a4b8f2d126492dbebe58862dc",
+      "frames": 4,
+      "byteIdentical": 3,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-f07688a6603ccb2cfb12-chromium-linux.json",
+      "scope": "Unsubmitted synthetic contact form, name/email/message and send action intact; not evidence of delivery.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-contact-at-390px-chromium/sequence-named-route-f07688a6603ccb2cfb12.json",
+      "receiptSha256": "7350ba5f71320ef635b7196680e032a2fb1d1c0a5cf37fd2d9d1cd09430d2947",
+      "frames": 4,
+      "byteIdentical": 3,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ec0324e8d6729a898933-chromium-linux.json",
+      "scope": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-de-about-at-390px-chromium/sequence-named-route-ec0324e8d6729a898933.json",
+      "receiptSha256": "207654c12ec738de51f76b8ef9e1c76d49e09d7b7276ac12baa8b91810e449db",
+      "frames": 4,
+      "byteIdentical": 3,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-c77aed43f6c0c86d0e8d-chromium-linux.json",
+      "scope": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-docs-at-390px-chromium/sequence-named-route-c77aed43f6c0c86d0e8d.json",
+      "receiptSha256": "3406d2f28954d8322ad731d32fc911b40c747040002674d8be4c8b353f2300d3",
+      "frames": 4,
+      "byteIdentical": 3,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-5b9b05fa7be2ba003577-chromium-linux.json",
+      "scope": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-events-at-390px-chromium/sequence-named-route-5b9b05fa7be2ba003577.json",
+      "receiptSha256": "84e676c3bfb1593ea898fabea5c6345b15311ffe2e32ca03653869624bf001cd",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-b25d57560c6e51994488-chromium-linux.json",
+      "scope": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-journal-at-390px-chromium/sequence-named-route-b25d57560c6e51994488.json",
+      "receiptSha256": "6971057726a3704ab6d0ae1f85c12b0ea1b0a7606febb2fa3eb2f33134f742a4",
+      "frames": 4,
+      "byteIdentical": 3,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-6cdaab07273cd758264a-chromium-linux.json",
+      "scope": "Synthetic neutral sign-in with email, password, recovery and account creation intact through footer.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-login-at-390px-chromium/sequence-named-route-6cdaab07273cd758264a.json",
+      "receiptSha256": "ac0da19136321ad29c0b956e1c996183e06de6de094acab8b2f8f94a3aa83a0a",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-2aa5c997e4995f694a54-chromium-linux.json",
+      "scope": "Expected synthetic not-found or disabled feature fallback, shell and complete footer; no live content claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-portfolio-at-390px-chromium/sequence-named-route-2aa5c997e4995f694a54.json",
+      "receiptSha256": "57c27756d0fde525c00811b9c169a97ff93c07590c32b20a2b0f759e13bba4e7",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-b91e07934cb26d2f9fa3-chromium-linux.json",
+      "scope": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-privacy-at-390px-chromium/sequence-named-route-b91e07934cb26d2f9fa3.json",
+      "receiptSha256": "a25fad30ca73678d6702121d8e2b17742434eb9da20b965b0fd475827da0bba3",
+      "frames": 4,
+      "byteIdentical": 3,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-cd04141e4f853c3bd1ab-chromium-linux.json",
+      "scope": "Empty search form and action remain through footer before any API query; not proof of live indexing.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-search-at-390px-chromium/sequence-named-route-cd04141e4f853c3bd1ab.json",
+      "receiptSha256": "b5ea0c123fb5b0c6e0a0dbf4bacaa63228a7e4dbe2d8765987a051bf9cfc32e6",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-4aca76737b8f900cafe4-chromium-linux.json",
+      "scope": "Synthetic account creation form, password requirements and sign-in link remain legible through footer.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-signup-at-390px-chromium/sequence-named-route-4aca76737b8f900cafe4.json",
+      "receiptSha256": "80633458e874f7d823a252cdf05c60fdd05fa21ba144fc575abd9b67473e54ee",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/layout/volcano-preservation.spec.ts-snapshots/sequence-named-route-ea43fe553b5f4cacddc1-chromium-linux.json",
+      "scope": "Deliberate fixture API unavailable fallback, shell and complete footer; no public availability claim.",
+      "artifact": "15802627697",
+      "receipt": "ci-47250956740-1-volcano/volcano-preservation-Volcano-guest-route-terms-at-390px-chromium/sequence-named-route-ea43fe553b5f4cacddc1.json",
+      "receiptSha256": "8962cac00364358352a8ee9ebb635936796dc4b74e8d4de9a2fbac0f3b7ba973",
+      "frames": 4,
+      "byteIdentical": 3,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-high-contrast-linux.json",
+      "scope": "Forced colors: soft-deleted version two, metadata controls, restore action and completion readable.",
+      "artifact": "15802081693",
+      "receipt": "forced-colors-ci-47250956740-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-deleted.json",
+      "receiptSha256": "5febc71dfb8a157d21049dc3e48e00f61d5dac342d8287e78b52040b6f8db69b",
+      "frames": 3,
+      "byteIdentical": 3,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-high-contrast-linux.json",
+      "scope": "Forced colors: exact impact count, server-enforcement warning, applying status and cancel preserved.",
+      "artifact": "15802081693",
+      "receipt": "forced-colors-ci-47250956740-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-pending.json",
+      "receiptSha256": "f58916bf37216dc3393effdf688a2a86c7dee92db325b9810c79dde52d1697ee",
+      "frames": 3,
+      "byteIdentical": 1,
+      "comparatorMatched": 2
+    },
+    {
+      "target": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-high-contrast-linux.json",
+      "scope": "Forced colors: version one ready, editable metadata, consequence review and distinct archive/delete.",
+      "artifact": "15802081693",
+      "receipt": "forced-colors-ci-47250956740-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-ready.json",
+      "receiptSha256": "eb72984d183e903c25c951dcc93b745b2ffe2b1e32bf76a64cfd7f12ee95a5f3",
+      "frames": 3,
+      "byteIdentical": 3,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-high-contrast-linux.json",
+      "scope": "Forced colors: restored ready version three, metadata, completion and distinct actions.",
+      "artifact": "15802081693",
+      "receipt": "forced-colors-ci-47250956740-1-media/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-restored.json",
+      "receiptSha256": "c73fa858b82a3ef8c7aa57026bd3638ce317f510cb14aaa8391a2e307a5805eb",
+      "frames": 3,
+      "byteIdentical": 3,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-high-contrast-linux.json",
+      "scope": "Forced colors: selection status, filter, multiple types, multilingual label, use action and close remain.",
+      "artifact": "15802081693",
+      "receipt": "forced-colors-ci-47250956740-1-media/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-high-contrast/sequence-media-picker.json",
+      "receiptSha256": "9bb8c051c46cfd6599cbfa1a11df5bd73ceac762bd13e84c1910d8268497a860",
+      "frames": 2,
+      "byteIdentical": 0,
+      "comparatorMatched": 2
+    },
+    {
+      "target": "e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-high-contrast-linux.json",
+      "scope": "Forced colors: consequence copy plus distinct Keep job and Cancel job actions remain in bounds.",
+      "artifact": "15802081693",
+      "receipt": "forced-colors-ci-47250956740-1-operations/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-high-contrast/sequence-operations-cancel.json",
+      "receiptSha256": "c9c66e6ced7dfdaaff0ad0a2d993fbca40b30120006936749201ca656cb688c5",
+      "frames": 2,
+      "byteIdentical": 0,
+      "comparatorMatched": 2
+    },
+    {
+      "target": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-chromium-linux.json",
+      "scope": "Byte-identical to reviewed synthetic form success; complete footer and receipt message, not evidence of external delivery.",
+      "artifact": "15801897867",
+      "receipt": "journeys-ci-47250956740-1-journeys/public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-chromium/sequence-journey-contact-received.json",
+      "receiptSha256": "e5ee65f8c6ebaf833bd9c7740795eb98c386de9d5e04a2789874a5bcaaec1be2",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-firefox-linux.json",
+      "scope": "Byte-identical to reviewed synthetic form success; complete footer and receipt message, not evidence of external delivery.",
+      "artifact": "15801897867",
+      "receipt": "journeys-ci-47250956740-1-journeys/public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-firefox/sequence-journey-contact-received.json",
+      "receiptSha256": "606df9824f09a7395541d3b8de8b8ad314321d61e723d492a2bc78708be22303",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-webkit-linux.json",
+      "scope": "Byte-identical to reviewed synthetic form success; complete footer and receipt message, not evidence of external delivery.",
+      "artifact": "15801897867",
+      "receipt": "journeys-ci-47250956740-1-journeys/public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-webkit/sequence-journey-contact-received.json",
+      "receiptSha256": "87e6291f4ffb2549931032312128c0b7ce17611f0e8aeedb050b6b055c8fe942",
+      "frames": 4,
+      "byteIdentical": 4,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-400-zoom-linux.json",
+      "scope": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-records.json",
+      "receiptSha256": "91233c6841c07ce60f772a62e1bc61a5c532623ea30103eecaaab04464659b7b",
+      "frames": 7,
+      "byteIdentical": 5,
+      "comparatorMatched": 2
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-400-zoom-linux.json",
+      "scope": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-schema.json",
+      "receiptSha256": "708e9d0610bd3899022692c654033e3285122c67efbe9d35cdbb5386c704313f",
+      "frames": 10,
+      "byteIdentical": 5,
+      "comparatorMatched": 5
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-compact-linux.json",
+      "scope": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-compact/sequence-workspace-records.json",
+      "receiptSha256": "2f28c0dc43301da9d7b0b401446d967ef297f084652b750854879f3101a587b6",
+      "frames": 9,
+      "byteIdentical": 4,
+      "comparatorMatched": 5
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-compact-linux.json",
+      "scope": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-compact/sequence-workspace-schema.json",
+      "receiptSha256": "5ed63be682c2435640ac2e7d4c80081eeb69826e27d4f79a23ed3c83995694f1",
+      "frames": 13,
+      "byteIdentical": 8,
+      "comparatorMatched": 5
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-landscape-touch-linux.json",
+      "scope": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-records.json",
+      "receiptSha256": "71e31aab3373fe948577aeb976e63f8e6de3ffbec7f620724d51f8e8bb37649f",
+      "frames": 14,
+      "byteIdentical": 14,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-landscape-touch-linux.json",
+      "scope": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-schema.json",
+      "receiptSha256": "2e4d6ee7b5ecbeb84f276a5fd965e88f25b2d656b04c67e9596c1fdc69309972",
+      "frames": 16,
+      "byteIdentical": 16,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-phone-dpr3-linux.json",
+      "scope": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-records.json",
+      "receiptSha256": "38c07c2ba4d109d384f5d104c4a3e58509880df1363d7cc0b5c7e5c22615373f",
+      "frames": 6,
+      "byteIdentical": 6,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-phone-dpr3-linux.json",
+      "scope": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-schema.json",
+      "receiptSha256": "fc5bdfae556738643eaccb3dac7701a02438c86fddc90e9043b953d280d33110",
+      "frames": 9,
+      "byteIdentical": 9,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-chromium-tablet-linux.json",
+      "scope": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-records.json",
+      "receiptSha256": "8ede872c5cbcb489cbe2455315c43f3121fb664eb02ec8e6e4765cdcfc1ca611",
+      "frames": 6,
+      "byteIdentical": 2,
+      "comparatorMatched": 4
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-chromium-tablet-linux.json",
+      "scope": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-schema.json",
+      "receiptSha256": "4b9c66506d2e51bb9e3d69c9ea3d111b846062bd26486134e2af85157ae74594",
+      "frames": 7,
+      "byteIdentical": 5,
+      "comparatorMatched": 2
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-records-webkit-mobile-linux.json",
+      "scope": "All six fixture states and separate neutral inspector retained; Content type and Saved views labels, record rows and footer stay readable.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-records.json",
+      "receiptSha256": "036a7bf9ff56f2b5eb87998330b0f7f770e6a28c5dd58efee735711cfe99e2ef",
+      "frames": 6,
+      "byteIdentical": 6,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-schema-webkit-mobile-linux.json",
+      "scope": "Field cards and multilingual labels, immutable-version notice, preset selector and whole Start next version persist through the complete footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-92e7c-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-schema.json",
+      "receiptSha256": "26a10b0dede0fef7fdb2b95b86a51a92861f14c039e30405515ddf1cec2e0678",
+      "frames": 9,
+      "byteIdentical": 9,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-400-zoom-linux.json",
+      "scope": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-exports.json",
+      "receiptSha256": "f3fc36ed3aaf6cfcf355c4dda8ea83d3b2ff3a44d2644febe91edc8386f58f0b",
+      "frames": 7,
+      "byteIdentical": 5,
+      "comparatorMatched": 2
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-400-zoom-linux.json",
+      "scope": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-400-zoom/sequence-workspace-imports.json",
+      "receiptSha256": "65ef8ed3254e7acf2b8c066a07df2e8a8f6ea7210779efd62ced8ae288f6d62b",
+      "frames": 6,
+      "byteIdentical": 3,
+      "comparatorMatched": 3
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-compact-linux.json",
+      "scope": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-compact/sequence-workspace-exports.json",
+      "receiptSha256": "4fd61e0d70a9c9967d15d03d6e3b8193c4a20431a874b4126fd9d50ccd1fa0f4",
+      "frames": 9,
+      "byteIdentical": 6,
+      "comparatorMatched": 3
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-compact-linux.json",
+      "scope": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-compact/sequence-workspace-imports.json",
+      "receiptSha256": "689f7e3abc54f3bf65f5bbd380009886a743da31dbb391b9d4f005804f6b284d",
+      "frames": 7,
+      "byteIdentical": 4,
+      "comparatorMatched": 3
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-landscape-touch-linux.json",
+      "scope": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-exports.json",
+      "receiptSha256": "59f52a1fb40c8e7cac202a1546bbd96c6ca4d26c74e40c43b638943ce6e627e0",
+      "frames": 12,
+      "byteIdentical": 12,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-landscape-touch-linux.json",
+      "scope": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-landscape-touch/sequence-workspace-imports.json",
+      "receiptSha256": "372f177e6c8a1d505da228c5d1b775096a93126f971fce10771d75b1dc3e7c07",
+      "frames": 11,
+      "byteIdentical": 11,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-phone-dpr3-linux.json",
+      "scope": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-exports.json",
+      "receiptSha256": "cbcfa1998ac22ed38daa31adc8a998eb91ac0f2905d7366ec603b040cb45bb1c",
+      "frames": 6,
+      "byteIdentical": 6,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-phone-dpr3-linux.json",
+      "scope": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-phone-dpr3/sequence-workspace-imports.json",
+      "receiptSha256": "4e8bfb5ad0dc3ad93c1423491d35d4a5b2ebfb0199e749285cbcec261cfe58ea",
+      "frames": 5,
+      "byteIdentical": 5,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-chromium-tablet-linux.json",
+      "scope": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-exports.json",
+      "receiptSha256": "ebc141a4328f18c00ce5e2011c9394e1d37199ead76d558d148d3361d56c09fa",
+      "frames": 5,
+      "byteIdentical": 4,
+      "comparatorMatched": 1
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-chromium-tablet-linux.json",
+      "scope": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-chromium-tablet/sequence-workspace-imports.json",
+      "receiptSha256": "75fe1809d4869af66137452fcfb6e51ee8893a27cc4393f898c84759c1bec9e3",
+      "frames": 5,
+      "byteIdentical": 1,
+      "comparatorMatched": 4
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-exports-webkit-mobile-linux.json",
+      "scope": "Format and all fixture field options precede the whole Create export label, with multilingual reflow, stable checkboxes and full footer.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-exports.json",
+      "receiptSha256": "f0b86e40662f675f8ac29c9472593e089b02f2b2d1ec92b3e5d618fc47f756f4",
+      "frames": 6,
+      "byteIdentical": 6,
+      "comparatorMatched": 0
+    },
+    {
+      "target": "e2e/workspace/workspace-release.spec.ts-snapshots/sequence-workspace-imports-webkit-mobile-linux.json",
+      "scope": "Full synthetic filename remains readable outside native file input; format, duplicate/commit policies, validation and full footer remain.",
+      "artifact": "15802171476",
+      "receipt": "workspace-release-workspac-a27fb-ponsive-and-visually-stable-webkit-mobile/sequence-workspace-imports.json",
+      "receiptSha256": "62cf0de8081864c35127756b3fb1c3739219bdfcab1f6581dd6dfb73630de803",
+      "frames": 5,
+      "byteIdentical": 5,
+      "comparatorMatched": 0
+    }
+  ]
+}

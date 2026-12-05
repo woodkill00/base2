@@ -6,6 +6,12 @@ on:
       - 'docs/release-process-standard.md'
       - 'scripts/python/release_process_evidence.py'
       - 'scripts/tests/test_release_process_evidence.py'
+      - 'scripts/python/compose_start_evidence.py'
+      - 'scripts/tests/test_compose_start_evidence.py'
+      - 'scripts/python/observe_isolated_compose.py'
+      - 'scripts/tests/test_isolated_compose_evidence.py'
+      - 'scripts/bash/e2e-isolated*.sh'
+      - 'scripts/powershell/e2e-isolated*.ps1'
       - '.github/workflows/release-process-contract.yml'
   push:
     branches: [main]
@@ -14,6 +20,12 @@ on:
       - 'docs/release-process-standard.md'
       - 'scripts/python/release_process_evidence.py'
       - 'scripts/tests/test_release_process_evidence.py'
+      - 'scripts/python/compose_start_evidence.py'
+      - 'scripts/tests/test_compose_start_evidence.py'
+      - 'scripts/python/observe_isolated_compose.py'
+      - 'scripts/tests/test_isolated_compose_evidence.py'
+      - 'scripts/bash/e2e-isolated*.sh'
+      - 'scripts/powershell/e2e-isolated*.ps1'
       - '.github/workflows/release-process-contract.yml'
 permissions:
   contents: read
@@ -27,7 +39,7 @@ jobs:
           persist-credentials: false
       - name: Verify process contracts and exercise failure receipts
         run: |
-          python3 -m unittest scripts.tests.test_release_process_evidence
+          python3 -m unittest scripts.tests.test_release_process_evidence scripts.tests.test_compose_start_evidence scripts.tests.test_isolated_compose_evidence
           python3 -m scripts.python.release_process_evidence \
             --source "$(git rev-parse HEAD)" --tree "$(git rev-parse HEAD^{tree})" \
             --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --out "$RUNNER_TEMP/process-contract"

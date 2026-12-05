@@ -1,19 +1,4 @@
 {
-  ".github/workflows/api-image-reuse-shadow.yml": {
-    "expectPr": false,
-    "name": "API image reuse shadow",
-    "steps": [
-      "Test API archive identity and Compose input contract",
-      "Build and save one exact API image",
-      "Retain API build stage receipts",
-      "Share exact image within this run and attempt",
-      "Verify and test the loaded API image without rebuilding",
-      "Retain API consumer stage receipts",
-      "Require real producer and both image consumers",
-      "Retain job evidence receipt"
-    ],
-    "uploads": {}
-  },
   ".github/workflows/ci-backend.yml": {
     "expectPr": true,
     "name": "CI (backend)",
@@ -42,10 +27,16 @@
       "Upload integration pytest evidence",
       "Install API test dependencies",
       "Verify organization audit boundaries on real PostgreSQL",
-      "Verify settings persistence and concurrent saves on real PostgreSQL"
+      "Verify settings persistence and concurrent saves on real PostgreSQL",
+      "Install PostgreSQL 16 restore clients",
+      "Restore Feature124 into separate owned database",
+      "Retain successful isolated restoration evidence",
+      "Retain failed isolated restoration diagnostic"
     ],
     "uploads": {
-      "Upload integration pytest evidence": "pytest-backend-integration"
+      "Upload integration pytest evidence": "pytest-backend-integration",
+      "Retain successful isolated restoration evidence": "workspace-policy-restoration",
+      "Retain failed isolated restoration diagnostic": "workspace-policy-restoration-failure"
     }
   },
   ".github/workflows/ci-chaos.yml": {
@@ -56,6 +47,31 @@
       "Retain job evidence receipt"
     ],
     "uploads": {}
+  },
+  ".github/workflows/ci-complete-gate.yml": {
+    "expectPr": false,
+    "name": "CI (opt-in complete gate)",
+    "steps": [
+      "Checkout exact same-repository candidate",
+      "Bind clean source before setup",
+      "Set up Python",
+      "Set up repository-compatible Node",
+      "Install separate dependency environments",
+      "Install each lockfile's browser revisions",
+      "Install approved-reference fonts",
+      "Build exact-source acceptance images",
+      "Recheck immutable candidate after setup",
+      "Produce real exact-head stability repetitions",
+      "Execute unchanged complete gate sequentially",
+      "Summarize setup and execution without environment disclosure",
+      "Project validated private receipts onto public fields",
+      "Retain public verdict and safe stage summary",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {},
+    "uploadPatterns": {
+      "Retain public verdict and safe stage summary": "complete-gate-[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}"
+    }
   },
   ".github/workflows/ci-contract.yml": {
     "expectPr": true,
@@ -71,34 +87,22 @@
   },
   ".github/workflows/ci-e2e.yml": {
     "expectPr": true,
-    "failureOnlyUploads": [
-      "Upload Playwright artifacts on failure",
-      "Upload compose logs on failure",
-      "Upload targeted logs on failure"
-    ],
     "name": "CI (e2e)",
     "steps": [
       "Checkout",
-      "Dump compose logs on failure",
-      "Install Playwright browser",
-      "Install deps",
-      "Retain job evidence receipt",
-      "Run Playwright",
-      "Save compose logs on failure",
       "Set up Node",
-      "Start stack (docker compose)",
-      "Stop stack",
-      "Tail targeted container logs on failure",
-      "Upload Playwright artifacts on failure",
-      "Upload compose logs on failure",
-      "Upload targeted logs on failure",
-      "Wait for health"
+      "Install deps",
+      "Install Playwright browser",
+      "Run isolated real-service acceptance (Bash)",
+      "Run isolated real-service acceptance (PowerShell)",
+      "Upload real-service evidence (including successful runs)",
+      "Retain job evidence receipt"
     ],
-    "uploads": {
-      "Upload Playwright artifacts on failure": "e2e-playwright-artifacts",
-      "Upload compose logs on failure": "e2e-compose-logs",
-      "Upload targeted logs on failure": "e2e-targeted-logs"
-    }
+    "uploads": {},
+    "uploadPatterns": {
+      "Upload real-service evidence (including successful runs)": "e2e-real-service-evidence-(?:base2-obsidian|journey-reference)-(?:bash|pwsh)"
+    },
+    "composeStartupInJobReceipt": true
   },
   ".github/workflows/ci-evidence-canary.yml": {
     "expectPr": false,
@@ -204,21 +208,34 @@
     ],
     "uploads": {
       "Upload compose logs on failure": "smoke-compose-logs"
-    }
+    },
+    "composeStartupInJobReceipt": true
   },
-  ".github/workflows/frontend-build-reuse-shadow.yml": {
+  ".github/workflows/ci-visual-review.yml": {
     "expectPr": false,
-    "name": "Frontend build reuse shadow",
+    "name": "CI (opt-in native visual review)",
     "steps": [
-      "Validate archive boundaries and build receipt contract",
-      "Build the exact frontend once and retain bounded outcomes",
-      "Preserve producer stage receipts",
-      "Publish same-run build to read-only consumers",
-      "Check the same build without installing app dependencies",
-      "Report exact run outcome without treating a skip as a pass",
+      "Checkout exact same-repository candidate",
+      "Verify initial immutable source",
+      "Set up repository-compatible Node",
+      "Install locked frontend dependencies",
+      "Install native matrix browsers",
+      "Install approved-reference fonts",
+      "Bind clean pre-run source and existing reporter output identity",
+      "Run selected full native matrix without changing references",
+      "Verify inputs unchanged and retain only fresh native reporter evidence",
+      "Record stage outcomes without secrets or automatic approval",
+      "Retain only this run's actual visual evidence",
+      "Package bounded native diagnostics",
+      "Retain bounded source and reporter inventory",
+      "Retain bounded project PNG parts",
       "Retain job evidence receipt"
     ],
-    "uploads": {}
+    "uploads": {},
+    "uploadPatterns": {
+      "Retain only this run's actual visual evidence": "visual-run-(?:operations|media)-review-[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}",
+      "Retain bounded source and reporter inventory": "visual-metadata-run-(?:operations|media)-review-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}"
+    }
   },
   ".github/workflows/option1-guard.yml": {
     "expectPr": true,
@@ -240,16 +257,6 @@
     "steps": [
       "Classify execution and retained evidence on this attempt",
       "Retain classified run evidence",
-      "Retain job evidence receipt"
-    ],
-    "uploads": {}
-  },
-  ".github/workflows/release-process-contract.yml": {
-    "expectPr": false,
-    "name": "Release process contract",
-    "steps": [
-      "Verify process contracts and exercise failure receipts",
-      "Retain safe process evidence for this exact attempt",
       "Retain job evidence receipt"
     ],
     "uploads": {}
@@ -323,6 +330,45 @@
       "Fail if configuration is out of sync",
       "Retain job evidence receipt",
       "Run environment sync script"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/api-image-reuse-shadow.yml": {
+    "expectPr": false,
+    "name": "API image reuse shadow",
+    "steps": [
+      "Test API archive identity and Compose input contract",
+      "Build and save one exact API image",
+      "Retain API build stage receipts",
+      "Share exact image within this run and attempt",
+      "Verify and test the loaded API image without rebuilding",
+      "Retain API consumer stage receipts",
+      "Require real producer and both image consumers",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/frontend-build-reuse-shadow.yml": {
+    "expectPr": false,
+    "name": "Frontend build reuse shadow",
+    "steps": [
+      "Validate archive boundaries and build receipt contract",
+      "Build the exact frontend once and retain bounded outcomes",
+      "Preserve producer stage receipts",
+      "Publish same-run build to read-only consumers",
+      "Check the same build without installing app dependencies",
+      "Report exact run outcome without treating a skip as a pass",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
+  },
+  ".github/workflows/release-process-contract.yml": {
+    "expectPr": false,
+    "name": "Release process contract",
+    "steps": [
+      "Verify process contracts and exercise failure receipts",
+      "Retain safe process evidence for this exact attempt",
+      "Retain job evidence receipt"
     ],
     "uploads": {}
   }

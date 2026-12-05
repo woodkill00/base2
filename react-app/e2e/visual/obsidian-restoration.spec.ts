@@ -188,12 +188,64 @@ test('navigation and footer retain approved responsive visual states', async ({ 
   );
   await page.getByTestId('base2-left-menu-close').click();
 
-  await page.getByTestId('base2-right-utility-toggle').click();
-  await expect(page.getByTestId('base2-right-utility-menu')).toHaveScreenshot(
-    'base2-right-utility-menu.png',
-    { animations: 'disabled', scale: 'css', maxDiffPixels: 20 }
-  );
-  await page.getByTestId('base2-right-utility-toggle').click();
+  const rightToggle = page.getByTestId('base2-right-utility-toggle');
+  const rightMenu = page.getByTestId('base2-right-utility-menu');
+  const compact = (page.viewportSize()?.width ?? 0) <= 720;
+  await rightToggle.click();
+  await expect(rightToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(rightMenu.getByText('Tab position', { exact: true })).toBeVisible();
+  if (compact) {
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error('Viewport required for compact utility capture');
+    const rect = await rightMenu.boundingBox();
+    if (!rect) throw new Error('Visible utility menu required for compact capture');
+    const clip = {
+      x: viewport.width - 200,
+      y: Math.round(rect.y + rect.height / 2 - 240),
+      width: 200,
+      height: 480,
+    };
+    expect(rect.x).toBeGreaterThanOrEqual(clip.x);
+    expect(rect.x + rect.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(rect.y).toBeGreaterThanOrEqual(clip.y);
+    expect(rect.y + rect.height).toBeLessThanOrEqual(clip.y + clip.height);
+    const isolation = await page.addStyleTag({
+      content: `html { background: #131313 !important; }
+        body { visibility: hidden !important; }
+        [data-testid="base2-right-utility-menu"] { visibility: visible !important; }`,
+    });
+    try {
+      await rightMenu.evaluate(async (menu) => {
+        await document.fonts.ready;
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        );
+        const view = menu.getBoundingClientRect();
+        // Snap only the vertical raster origin. The fixed-width viewport clip
+        // keeps the entire native panel and trigger, without fractional bounds.
+        menu.style.translate = `0px ${Math.round(view.y) - view.y}px`;
+      });
+      const screenshot = () =>
+        page.screenshot({ clip, animations: 'disabled', scale: 'css', caret: 'hide' });
+      const captured = await screenshot();
+      expect((await screenshot()).equals(captured)).toBe(true);
+      expect.soft(captured).toMatchSnapshot('base2-right-utility-menu.png', {
+        maxDiffPixels: 20,
+        threshold: 0.2,
+      });
+    } finally {
+      await isolation.evaluate((node) => node.remove());
+      await rightMenu.evaluate((menu) => menu.style.removeProperty('translate'));
+    }
+  } else {
+    await expect(rightMenu).toHaveScreenshot('base2-right-utility-menu.png', {
+      animations: 'disabled',
+      scale: 'css',
+      maxDiffPixels: 20,
+    });
+  }
+  await rightToggle.click();
+  await expect(rightToggle).toHaveAttribute('aria-expanded', 'false');
 
   const footer = page.getByTestId('base2-footer');
   await footer.scrollIntoViewIfNeeded();

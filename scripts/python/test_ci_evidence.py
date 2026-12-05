@@ -3,7 +3,7 @@ import unittest
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
-from ci_evidence import collect, expected_pr, registry, validated_stage
+from ci_evidence import collect, expected_pr, registry, validated_stage, compose_history
 
 RUN={"id":1, "run_attempt":2, "event":"schedule","conclusion":"success","head_sha":"a"*40}
 RULES={"name":"Fixture","steps":["Test live-target policy","Perf smoke","Upload Playwright artifacts on failure","Retain job evidence receipt"],"uploads":{"Upload Playwright artifacts on failure":"e2e-playwright-artifacts"}}
@@ -17,6 +17,36 @@ def job(result, *steps):
 class EvidenceTests(unittest.TestCase):
     def report(self, jobs, artifacts=None):
         return collect("woodkill00/base2", RUN, 2, RULES, jobs, artifacts)
+
+    def test_compose_receipt_origin_and_public_shape(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "history.jsonl"
+            row = {"schemaVersion": 1, "source": "a"*40, "tree": "b"*40, "run": 1,
+                   "attempt": 2, "operation": "start", "commandId": "compose-up-build",
+                   "composeAttempt": 1, "startedAt": "2026-12-04T00:00:00+00:00",
+                   "finishedAt": "2026-12-04T00:00:07+00:00", "exitCode": 1,
+                   "outcome": "failure", "category": "registry-quota"}
+            self.assertEqual(compose_history(path, "a"*40, 1, 2), {"status": "missing-evidence"})
+            path.write_text(json.dumps(row) + "\n")
+            self.assertEqual(compose_history(path, "a"*40, 1, 2, tree="b"*40)["operations"], [row])
+            self.assertEqual(compose_history(path, "a"*40, 1, 2, tree="c"*40), {"status": "invalid-evidence"})
+            self.assertEqual(compose_history(path, "a"*40, 1, 3), {"status": "invalid-evidence"})
+            row["secret"] = "SYNTHETIC_PRIVATE_MARKER"
+            path.write_text(json.dumps(row) + "\n")
+            self.assertEqual(compose_history(path, "a"*40, 1, 2), {"status": "invalid-evidence"})
+
+    def test_compose_inventory_does_not_claim_receipt_contents(self):
+        rules = {**RULES, "composeStartupInJobReceipt": True}
+        old = {"id": 7, "name": "ci-evidence-job-1-1-smoke-0"}
+        current = {"id": 8, "name": "ci-evidence-job-1-2-smoke-0"}
+        def summary(rows):
+            return collect("woodkill00/base2", RUN, 2, rules, job("success"), rows)["composeStartup"]
+        self.assertEqual(summary([old])["status"], "missing-evidence")
+        self.assertEqual(summary(None)["status"], "unavailable")
+        self.assertEqual(summary([old, current]), {
+            "scope": "exact-job-receipt-artifact", "status": "indexed",
+            "artifactIds": [8], "contentsVerified": False,
+        })
 
     def test_bounded_stage_exit_evidence(self):
         with tempfile.TemporaryDirectory() as d:
@@ -53,6 +83,21 @@ class EvidenceTests(unittest.TestCase):
         a=self.report(job("failure",("Upload Playwright artifacts on failure","success")),[])
         self.assertEqual(a["jobs"][0]["steps"][0]["evidence"],"missing")
         self.assertEqual(a["receiptCoverage"]["status"],"gap")
+
+    def test_dynamic_upload_is_visible_without_claiming_its_attempt(self):
+        rules = {
+            "name": "Fixture",
+            "steps": ["Upload matrix evidence"],
+            "uploadPatterns": {"Upload matrix evidence": r"fixture-(?:bash|pwsh)"},
+        }
+        steps = job("success", ("Upload matrix evidence", "success"))
+        inventory = [{"id": 1, "name": "fixture-bash"}, {"id": 2, "name": "fixture-bash-secret"}]
+        seen = collect("woodkill00/base2", RUN, 2, rules, steps, inventory)
+        self.assertEqual(seen["jobs"][0]["steps"][0]["evidence"], "origin-unverified")
+        self.assertEqual([a["id"] for a in seen["artifacts"]], [1])
+        self.assertIsNone(seen["artifacts"][0]["declaredAttempt"])
+        absent = collect("woodkill00/base2", RUN, 2, rules, steps, inventory[1:])
+        self.assertEqual(absent["jobs"][0]["steps"][0]["evidence"], "missing")
 
     def test_startup_cancellation(self):
         self.assertEqual(self.report([],[])["jobsState"],"no-jobs-observed")

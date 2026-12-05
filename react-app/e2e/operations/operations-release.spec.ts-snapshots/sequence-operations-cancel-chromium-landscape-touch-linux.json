@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-landscape-touch",
+    "test": "operations center is accessible responsive and visually stable",
+    "route": "/operations",
+    "state": "operations-cancel",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "c7019be9033e898729c9a1a5041416df2e8e3de3346cb91aab6f56db4d8f50fb",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "af3dea4e526f76f35ecc383135716d1762e612e1b2862e3fb00b5eeee31bae2c",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.02,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 0,
+        "height": 390,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          390
+        ],
+        "extent": 390,
+        "start": 0,
+        "end": 390,
+        "next": 0
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "30387860b95cf333686458adb45fd4cca3be2451",
+    "sourceTree": "f90b05bd1d2be81a911b708a0828d85dad20194b",
+    "recordSha256": "92ddb3e14c234126a643c435ec330d3bb178cc05310fdbbdfcd00452bc59bc29"
+  },
+  "images": [
+    {
+      "name": "sequence-operations-cancel-overview.png",
+      "sha256": "f673e876c0e6786d1f2a31b53feaf51c1aea36756e1ba4697c8cbfdc56576fba"
+    },
+    {
+      "name": "sequence-operations-cancel-000.png",
+      "sha256": "f673e876c0e6786d1f2a31b53feaf51c1aea36756e1ba4697c8cbfdc56576fba"
+    }
+  ]
+}
