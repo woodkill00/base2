@@ -1,4 +1,4 @@
-name: 'CI (temporary #95 Settings reference capture)'
+name: 'CI (temporary #95 Settings AWS native capture)'
 
 on:
   pull_request:
@@ -8,14 +8,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: base2-reference-gap-95-settings-v3
+  group: base2-reference-gap-95-settings-aws
   cancel-in-progress: false
 
 jobs:
   capture:
-    if: github.repository == 'woodkill00/base2' && github.event.pull_request.number == 95 && github.event.pull_request.base.sha == 'f8ee26a36628b4f04edc89de563d1c1f95304fcb' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'process/release-evidence-contract' && github.event.label.name == 'run-95-reference-gap'
+    if: github.repository == 'woodkill00/base2' && github.event.pull_request.number == 95 && github.event.pull_request.base.sha == 'f8ee26a36628b4f04edc89de563d1c1f95304fcb' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'process/release-evidence-contract' && github.event.label.name == 'run-95-media-aws-gap'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
@@ -34,7 +34,6 @@ jobs:
           kernel="$(uname -r)"
           case "$kernel" in
             7.0.0-1018-aws) lane=native ;;
-            7.0.0-1020-azure) lane=frontend ;;
             *)
               echo 'matched=no' >> "$GITHUB_OUTPUT"
               printf 'Acquired unsupported kernel %s. No browser capture.\n' "$kernel" >> "$GITHUB_STEP_SUMMARY"
@@ -113,50 +112,6 @@ jobs:
           mkdir -p ../.artifacts/reference-gap-operations
           npm run test:operations-release -- --update-snapshots=none --reporter=line,json --output=../.artifacts/reference-gap-operations/test-results
 
-      - name: Capture the unchanged Workspace matrix (Azure)
-        id: workspace
-        if: always() && !cancelled() && steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
-        working-directory: react-app
-        env:
-          NODE_OPTIONS: --max_old_space_size=4096
-        run: npm run test:workspace-release -- --output=../.artifacts/workspace-124
-
-      - name: Capture unchanged shared-layout contracts (Azure)
-        id: layout
-        if: always() && !cancelled() && steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
-        working-directory: react-app
-        env:
-          NODE_OPTIONS: --max_old_space_size=4096
-          LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-layout
-        run: npm exec playwright -- test --config=playwright.layout.config.mjs
-
-      - name: Capture unchanged Volcano preservation (Azure)
-        id: volcano
-        if: always() && !cancelled() && steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
-        working-directory: react-app
-        env:
-          NODE_OPTIONS: --max_old_space_size=4096
-          LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-volcano
-        run: npm exec playwright -- test --config=playwright.volcano.config.mjs
-
-      - name: Capture unchanged Volcano journeys (Azure)
-        id: journeys
-        if: always() && !cancelled() && steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
-        working-directory: react-app
-        env:
-          NODE_OPTIONS: --max_old_space_size=4096
-          JOURNEY_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-journeys
-        run: npm exec playwright -- test --config=playwright.journeys.config.mjs
-
-      - name: Capture unchanged optional journeys (Azure)
-        id: modules
-        if: always() && !cancelled() && steps.ready.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
-        working-directory: react-app
-        env:
-          NODE_OPTIONS: --max_old_space_size=4096
-          JOURNEY_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-modules
-        run: npm exec playwright -- test --config=playwright.modules-journeys.config.mjs
-
       - name: Verify source unchanged and write capture binding
         id: exact
         if: always() && !cancelled() && steps.ready.outcome == 'success'
@@ -166,11 +121,6 @@ jobs:
           MATRIX_SLOT: ${{ matrix.slot }}
           MEDIA: ${{ steps.media_native.outcome }}
           OPERATIONS: ${{ steps.operations_native.outcome }}
-          WORKSPACE: ${{ steps.workspace.outcome }}
-          LAYOUT: ${{ steps.layout.outcome }}
-          VOLCANO: ${{ steps.volcano.outcome }}
-          JOURNEYS: ${{ steps.journeys.outcome }}
-          MODULES: ${{ steps.modules.outcome }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$FROZEN_HEAD"
@@ -180,8 +130,7 @@ jobs:
           import json, os
           from pathlib import Path
           keys = ['FROZEN_HEAD', 'FROZEN_TREE', 'TARGET_KERNEL', 'MATRIX_SCOPE', 'MATRIX_SLOT',
-                  'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'MEDIA', 'OPERATIONS', 'WORKSPACE',
-                  'LAYOUT', 'VOLCANO', 'JOURNEYS', 'MODULES']
+                  'GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT', 'MEDIA', 'OPERATIONS']
           d = {k: os.environ[k] for k in keys}
           d['kind'] = 'read-only-capture-not-release-verdict'
           d['sourceUnchanged'] = True
@@ -213,34 +162,5 @@ jobs:
         with:
           name: reference-gap-operations-${{ matrix.slot }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: .artifacts/reference-gap-operations
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Retain read-only Workspace evidence
-        if: always() && !cancelled() && steps.exact.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: reference-gap-workspace-${{ matrix.slot }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .artifacts/workspace-124
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Retain read-only layout evidence
-        if: always() && !cancelled() && steps.exact.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: reference-gap-layout-${{ matrix.slot }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .artifacts/layout-109
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Retain read-only journey evidence
-        if: always() && !cancelled() && steps.exact.outcome == 'success' && steps.routing.outputs.lane == 'frontend'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: reference-gap-journeys-${{ matrix.slot }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            .artifacts/journeys-ci-${{ github.run_id }}-${{ github.run_attempt }}-journeys
-            .artifacts/journeys-ci-${{ github.run_id }}-${{ github.run_attempt }}-modules
           if-no-files-found: error
           retention-days: 7
