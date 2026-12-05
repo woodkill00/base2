@@ -12,6 +12,7 @@ on:
       - 'scripts/tests/test_isolated_compose_evidence.py'
       - 'scripts/bash/e2e-isolated*.sh'
       - 'scripts/powershell/e2e-isolated*.ps1'
+      - '.github/tools/**'
       - '.github/workflows/release-process-contract.yml'
   push:
     branches: [main]
@@ -26,6 +27,7 @@ on:
       - 'scripts/tests/test_isolated_compose_evidence.py'
       - 'scripts/bash/e2e-isolated*.sh'
       - 'scripts/powershell/e2e-isolated*.ps1'
+      - '.github/tools/**'
       - '.github/workflows/release-process-contract.yml'
 permissions:
   contents: read
@@ -37,6 +39,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
+      - name: Verify read-only visual diagnosis
+        run: python3 -m unittest discover -s .github/tools -p test_visual_evidence_summary.py
       - name: Verify process contracts and exercise failure receipts
         run: |
           python3 -m unittest scripts.tests.test_release_process_evidence scripts.tests.test_compose_start_evidence scripts.tests.test_isolated_compose_evidence
