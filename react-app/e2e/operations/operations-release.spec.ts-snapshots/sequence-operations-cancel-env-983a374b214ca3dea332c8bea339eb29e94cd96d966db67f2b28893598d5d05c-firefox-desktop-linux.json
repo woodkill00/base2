@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "firefox-desktop",
+    "test": "operations center is accessible responsive and visually stable",
+    "route": "/operations",
+    "state": "operations-cancel",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "983a374b214ca3dea332c8bea339eb29e94cd96d966db67f2b28893598d5d05c",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "75854321bcb7793bfdd26fe9da220631c92f3adc86ea3a126c9c2bdeaffb1f7b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.02,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 0,
+        "height": 1000,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1440,
+          1000,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1440,
+          1000
+        ],
+        "extent": 1000,
+        "start": 0,
+        "end": 1000,
+        "next": 0
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "cf43e6b27d1e31ccf41ed077e290806546facad6",
+    "sourceTree": "674024bdd457c3a02c1e2f33f82d730b7e4b76e0",
+    "recordSha256": "88bf24abe92cceedd0bfdab9f8a437311d056d3f6a6ebddb2b57645bd896fa5a"
+  },
+  "images": [
+    {
+      "name": "sequence-operations-cancel-overview.png",
+      "sha256": "871d9d7c5b88729940a9a3817011661da7e1ad46cfd1fff33e7bb3bf828dd753"
+    },
+    {
+      "name": "sequence-operations-cancel-000.png",
+      "sha256": "871d9d7c5b88729940a9a3817011661da7e1ad46cfd1fff33e7bb3bf828dd753"
+    }
+  ]
+}

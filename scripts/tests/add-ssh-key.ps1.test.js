@@ -19,12 +19,12 @@ test('add-ssh-key.ps1 dry-run does not create files', { skip: !powershell }, () 
     repoRoot,
     'digital_ocean',
     'scripts',
-    powershell,
+    'powershell',
     'add-ssh-key.ps1'
   );
 
   const result = spawnSync(
-    'powershell',
+    powershell,
     [
       '-NoProfile',
       '-ExecutionPolicy',

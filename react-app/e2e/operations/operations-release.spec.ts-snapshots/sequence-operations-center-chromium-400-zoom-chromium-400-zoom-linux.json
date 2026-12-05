@@ -1,0 +1,292 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-400-zoom",
+    "test": "operations center is accessible responsive and visually stable",
+    "route": "/operations",
+    "state": "operations-center-chromium-400-zoom",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "af3dea4e526f76f35ecc383135716d1762e612e1b2862e3fb00b5eeee31bae2c",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 3653,
+        "height": 624,
+        "inset": 51.406071535918244,
+        "scale": 0.9996995192307693,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          623.8125
+        ],
+        "extent": 4225.593928464082,
+        "start": 0,
+        "end": 572.5939284640817,
+        "next": 429.4454463480613
+      },
+      {
+        "offset": 429,
+        "max": 3653,
+        "height": 624,
+        "inset": 51.406071535918244,
+        "scale": 0.9996995192307693,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          623.8125
+        ],
+        "extent": 4225.593928464082,
+        "start": 429,
+        "end": 1001.5939284640817,
+        "next": 858.4454463480613
+      },
+      {
+        "offset": 858,
+        "max": 3653,
+        "height": 624,
+        "inset": 51.406071535918244,
+        "scale": 0.9996995192307693,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          623.8125
+        ],
+        "extent": 4225.593928464082,
+        "start": 858,
+        "end": 1430.5939284640817,
+        "next": 1287.4454463480613
+      },
+      {
+        "offset": 1287,
+        "max": 3653,
+        "height": 624,
+        "inset": 51.406071535918244,
+        "scale": 0.9996995192307693,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          623.8125
+        ],
+        "extent": 4225.593928464082,
+        "start": 1287,
+        "end": 1859.5939284640817,
+        "next": 1716.4454463480613
+      },
+      {
+        "offset": 1716,
+        "max": 3653,
+        "height": 624,
+        "inset": 51.406071535918244,
+        "scale": 0.9996995192307693,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          623.8125
+        ],
+        "extent": 4225.593928464082,
+        "start": 1716,
+        "end": 2288.5939284640817,
+        "next": 2145.4454463480615
+      },
+      {
+        "offset": 2145,
+        "max": 3653,
+        "height": 624,
+        "inset": 51.406071535918244,
+        "scale": 0.9996995192307693,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          623.8125
+        ],
+        "extent": 4225.593928464082,
+        "start": 2145,
+        "end": 2717.5939284640817,
+        "next": 2574.4454463480615
+      },
+      {
+        "offset": 2574,
+        "max": 3653,
+        "height": 624,
+        "inset": 51.406071535918244,
+        "scale": 0.9996995192307693,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          623.8125
+        ],
+        "extent": 4225.593928464082,
+        "start": 2574,
+        "end": 3146.5939284640817,
+        "next": 3003.4454463480615
+      },
+      {
+        "offset": 3003,
+        "max": 3653,
+        "height": 624,
+        "inset": 51.406071535918244,
+        "scale": 0.9996995192307693,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          623.8125
+        ],
+        "extent": 4225.593928464082,
+        "start": 3003,
+        "end": 3575.5939284640817,
+        "next": 3432.4454463480615
+      },
+      {
+        "offset": 3432,
+        "max": 3653,
+        "height": 624,
+        "inset": 51.406071535918244,
+        "scale": 0.9996995192307693,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          623.8125
+        ],
+        "extent": 4225.593928464082,
+        "start": 3432,
+        "end": 4004.5939284640817,
+        "next": 3653
+      },
+      {
+        "offset": 3653,
+        "max": 3653,
+        "height": 624,
+        "inset": 51.406071535918244,
+        "scale": 0.9996995192307693,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          320,
+          623.8125
+        ],
+        "extent": 4225.593928464082,
+        "start": 3653,
+        "end": 4225.593928464082,
+        "next": 3653
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "30387860b95cf333686458adb45fd4cca3be2451",
+    "sourceTree": "f90b05bd1d2be81a911b708a0828d85dad20194b",
+    "recordSha256": "807db8c621ec9a73be863876e3e570a925df7037f6152ff68578b9fbade7f92f"
+  },
+  "images": [
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-overview.png",
+      "sha256": "fc88143bafae89abce232ae2d39e47836e694c8a01095c5386a80ba0ea3408e9"
+    },
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-000.png",
+      "sha256": "fc88143bafae89abce232ae2d39e47836e694c8a01095c5386a80ba0ea3408e9"
+    },
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-001.png",
+      "sha256": "70434a10381f5855c5d333b92ad2a20d3597a85b97fd48866a6e4a22cc2805aa"
+    },
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-002.png",
+      "sha256": "1adca93a1012dc7174d645f49263cc1d8a8dbad62e0f6d396cb5948ee85c3bfc"
+    },
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-003.png",
+      "sha256": "39557fa45d489a7019057f7d012be54f1f5220e6238e02a2ffb06bb836c55670"
+    },
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-004.png",
+      "sha256": "1f9a90d747e8eef8abfbb4650fd48a6e0c85466a59c2e8a698b6eeb16ed1c0e5"
+    },
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-005.png",
+      "sha256": "8f09dad82eccc97e3ba9ece7be6e1f8ea1f9d9298356c2465e3343436149ff05"
+    },
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-006.png",
+      "sha256": "a4e36c32b525d2967eddeb812ebdbc4e6714a7150169be2ffb8c49fe399fcbc2"
+    },
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-007.png",
+      "sha256": "c1685130b08bd1c065a5c00de15ef890674044efa4b0b594e849d0925cbe3a8b"
+    },
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-008.png",
+      "sha256": "48a966766136cd46d847b479b999085c6c9952db204648d23326e6d2c453e3dc"
+    },
+    {
+      "name": "sequence-operations-center-chromium-400-zoom-009.png",
+      "sha256": "4e6e6fb2ffcc851178288de22688c0127b8c316c8da70f2a1bb8859eeac9751e"
+    }
+  ]
+}

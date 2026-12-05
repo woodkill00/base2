@@ -1,0 +1,194 @@
+{
+  "sourceCommit": "113e12eb4fdc61db96306a74ba4f9a0afd95f064",
+  "sourceTree": "8c883c5f0f918164bc476cfb5b7b2dd55593d569",
+  "runId": 47377988263,
+  "attempt": 1,
+  "exactScope": "Azure native Operations, already approved image bytes unchanged",
+  "summary": {
+    "native.zip": {
+      "receipts": 23,
+      "byte-exact": 67,
+      "validated": 22,
+      "raw-below-policy": 81,
+      "already-matched": 1
+    }
+  },
+  "sets": {
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-400-zoom-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-400-zoom/sequence-operations-cancel.json",
+      "receiptSha256": "a0967d34da56fb7c8b1ed68fa6c3a4caf80c55722364e30b49fb640781e96444",
+      "oldManifestSha256": "528edc502c687289a60cbf73ea9b64eca35ba8b2f56ce4a59143f602db646194",
+      "oldReviewSha256": "9d80b13591054b5e689eaacef217dfef15255721e229d5611cdd2b6211e93a67",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-compact-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-compact/sequence-operations-cancel.json",
+      "receiptSha256": "af85c2bab95d3943bd4629431c9b596b6556f6382a819f63fab1e09f02e3ffaa",
+      "oldManifestSha256": "2e82a5990487f379e0ebe41734510fe9baf921baf6a31ee02c8cd1e9cb540578",
+      "oldReviewSha256": "104ac61de6207661de64972e9da990fe3c0254b01823030d6f2138ee2da3afb3",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-desktop-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-desktop/sequence-operations-cancel.json",
+      "receiptSha256": "c0590973e8ea4d03b6012ec77d1b04442ffcb45e71a8e9e6c8b7b9f0855f7196",
+      "oldManifestSha256": "1ef4e377460fa19c197f978340a76bd9ec9807cbd984a85b3265edbfbbc3ce2b",
+      "oldReviewSha256": "594ceb9c9d600daf45202d352812d009a8ee09a0cabdaea533c48cf88d54594b",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-german-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-german/sequence-operations-cancel.json",
+      "receiptSha256": "b7986ce7522018243774addf3e45a8b8d55d62fb7c78babf321f20d67bc24c87",
+      "oldManifestSha256": "3bc66df917e7dd6d3eaedb885e662894b02c749dcf9c608b776b7817b8a887b7",
+      "oldReviewSha256": "9bbc285fa5ec8804ba5500c7979c9d0002a5ff24ce4925c57ae61a9c89228534",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-landscape-touch-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-landscape-touch/sequence-operations-cancel.json",
+      "receiptSha256": "6cee0ed593d20335446006fc9e30757c87401239d9e4e88ebea6346db43a1ee5",
+      "oldManifestSha256": "e4042f1adf840e8f19ea02bbd2abaaaf106e49f7c64eaefe30200fd0476bfead",
+      "oldReviewSha256": "2cc531284cb8a70c5c02467eb5e5709c163d526ea4782ccbb6450f6c4988b6b1",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-large-text-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-large-text/sequence-operations-cancel.json",
+      "receiptSha256": "1da13a612da90e4890b7ee56fd4f857a50b943c0727017b12129aa057656990d",
+      "oldManifestSha256": "13e2d5345697ebde9eed6ca9f27d72646f927e61a7ea686c6f6ba25a295c31b1",
+      "oldReviewSha256": "dfdc965355629d438ae05b60bc7a1244b8f80e2457d0a2dd82b5f9e72a6318b5",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-light-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-light/sequence-operations-cancel.json",
+      "receiptSha256": "9a2ab00c9b5376f0114bb6fe12c4f9b2e86b13dc8c91643cad2dac8465525aea",
+      "oldManifestSha256": "f869d0b9d924363ecbb4a4328664e21e0b66582c5cd72ccf216f35a28b99d8e2",
+      "oldReviewSha256": "8d7d821f4c21883e51dc7b87a852af4942ed149289efcfa25a3a5e07ad934738",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-reduced-motion-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-reduced-motion/sequence-operations-cancel.json",
+      "receiptSha256": "4f53e15f35b4c342bfe63cba8e2ecb07df382e090b889f1b46f82e7796321a31",
+      "oldManifestSha256": "5639df24c1be3238dfc9db0795fb11c264d916dd2543cd38a917584f630f16ed",
+      "oldReviewSha256": "c17abb5ac3d12cc741bcc6d509c282637e0e8ccae7c096369a41754d92e26dd6",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-rtl-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-rtl/sequence-operations-cancel.json",
+      "receiptSha256": "510b7b95011f502a5c8069a26cd202ed6bd083d186b9abdc9a373e898b175920",
+      "oldManifestSha256": "358f69391e975c8f8eaed90318cfd82c0febd96b534e414270f52c600e684f48",
+      "oldReviewSha256": "5045852e58d88c9d196bcc3ede031794f2e65c8fe1ac37089aeb3e8c95c2af7e",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-tablet-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-tablet/sequence-operations-cancel.json",
+      "receiptSha256": "1b754dd3b02a453b0ad941c5be82ca13a823ace4630bc465251bb5f37a7cecee",
+      "oldManifestSha256": "4fa89ba3063cc510d17c04448aa478d6e8967026f089a1871d09b53379e5f8d8",
+      "oldReviewSha256": "8fa9d547242fbae8acccd84e72fa9db57fe9c81a8bf102312cf2ef774989d234",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-chromium-ultrawide-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-ultrawide/sequence-operations-cancel.json",
+      "receiptSha256": "32f9f1cdd25883947b6c436c46f3c407f0ec43d2fe31cac8f6715df2e500a01d",
+      "oldManifestSha256": "238af007834c1f399a751e263514fcbc0fe71ba37926d33b71669156ddf02f6d",
+      "oldReviewSha256": "03356dc6a0eb3fbea42d02765d88293181ccd8990492478c93c59bf49a809ada",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-firefox-desktop-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-firefox-desktop/sequence-operations-cancel.json",
+      "receiptSha256": "a270911cd22c86e3932d2bce335691d81d6a42c16bc381a8d65aa78a62d493a9",
+      "oldManifestSha256": "86ca72c3eaf544e64b1b204a3074eee6c60df06b97df91cb69c0c3098ad48c5a",
+      "oldReviewSha256": "43f45d6eb61d477a7a7f473c9342ce5066bf1fc0f4243b626e420634ea648cb3",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-cancel-webkit-desktop-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-webkit-desktop/sequence-operations-cancel.json",
+      "receiptSha256": "8b21a5dbf36b130c06b2a6f3b0d8f83a61d3b89f461987f9b7c13b94ab5d8634",
+      "oldManifestSha256": "f2d681f640b8c476d4c7fcbb77760e7a70bfb16c6203e42f8cdb2e5ef16f1215",
+      "oldReviewSha256": "a42c3d7a5220c88a061e170a174dadd21881f2fb020410f10d3bd58983309ec9",
+      "verifiedFrames": 2
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-center-chromium-400-zoom-chromium-400-zoom-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-400-zoom/sequence-operations-center-chromium-400-zoom.json",
+      "receiptSha256": "e87ea45211bf6c189cc1492862a79204f6dd7ae499b571909b07940b985c738d",
+      "oldManifestSha256": "6f0695295fba1679d93981ad381b3175399e13c6afd49baba89d8e3bb5ffc84f",
+      "oldReviewSha256": "b261f9b638b129107c5fda485b208f01ced63cddb38f3ae85c80be60dd65dad2",
+      "verifiedFrames": 11
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-center-chromium-compact-chromium-compact-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-compact/sequence-operations-center-chromium-compact.json",
+      "receiptSha256": "fa5cac3ff4f987d6e0b6a0ad72b3b764a5043e49bfb497ed88b7f8dfb3b10266",
+      "oldManifestSha256": "cdee7bd1d88b8bb92254f660b1fda5d2467e40ac9ca89b9d2cfd6fbeaadaf24f",
+      "oldReviewSha256": "579841f3249f15620c6d75a2402ce9866f624a3267fa8f1a192d1f9482a639c5",
+      "verifiedFrames": 15
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-center-chromium-landscape-touch-chromium-landscape-touch-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-landscape-touch/sequence-operations-center-chromium-landscape-touch.json",
+      "receiptSha256": "00f44ce599ddfe3dfbd4a766ce3d5d57a13899384392ddf4a7ff7b9648a3db39",
+      "oldManifestSha256": "1322ab19f24827e0cb96e51595a552ea61567949f3cb54a9cba5a619acac8b80",
+      "oldReviewSha256": "db75c7cf0ad98afab46f8b09cc938d7856f922dfe0223b4f154681675803a55c",
+      "verifiedFrames": 24
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-center-chromium-tablet-chromium-tablet-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-5407b-ponsive-and-visually-stable-chromium-tablet/sequence-operations-center-chromium-tablet.json",
+      "receiptSha256": "d6be84ca965a38e26876f22282dceb0b7179d2322cab3ba9cbf7f1dbe5a3b93c",
+      "oldManifestSha256": "a9a175432e97df3d7a8e965478774e438ff33840e51a4cb0f3655c2b22749c0a",
+      "oldReviewSha256": "498e3410bfdfef70c69525f1d63489d3cb1bb620e32be7e162cdb7f8145d7a4b",
+      "verifiedFrames": 8
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-center-empty-chromium-compact-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-84a1a-ul-empty-and-failure-states-chromium-compact/sequence-operations-center-empty.json",
+      "receiptSha256": "124fb06b6c418ebe09b8c33c80027f2ce0ca06a0e139570b60d17bd06fc96836",
+      "oldManifestSha256": "b9161807c97a5db00a58d27b1d31230d9d80df1d92d27d950d3fa30e5618a978",
+      "oldReviewSha256": "2f860b24f764c0dfe4606b159b92ea12ebeae90b5a713784c8800d909d316eb0",
+      "verifiedFrames": 11
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-center-error-chromium-compact-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-84a1a-ul-empty-and-failure-states-chromium-compact/sequence-operations-center-error.json",
+      "receiptSha256": "3c7f0191c8aae5a1277b76c6b79066be3e7cc7bc1106545d701a47f6fdf9f7e7",
+      "oldManifestSha256": "48c38119c27df6159d4373cfb2b62fb48ab24e47f83b3633a3d9efc9049e1dd5",
+      "oldReviewSha256": "ecf6a9a45ff71c0059ee85d266efadd4cd46309fda89da24c4d100a5f0bd0013",
+      "verifiedFrames": 9
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-center-partial-chromium-compact-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-e5f8f-d-read-only-recovery-states-chromium-compact/sequence-operations-center-partial.json",
+      "receiptSha256": "e3e17c65cf1ae5ed786e501a4f2c3fe769e8b2a260e118b95e7ec6527b5843b8",
+      "oldManifestSha256": "d18d531172b6f27c2ce491ee6b57ea4b81ecbf69a8deacab7bfeace6c9b8af2a",
+      "oldReviewSha256": "aef2beeaedcce691b86f314bcc599c9968886889657049b9763e53b15f7fc256",
+      "verifiedFrames": 15
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-center-read-only-chromium-compact-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-e5f8f-d-read-only-recovery-states-chromium-compact/sequence-operations-center-read-only.json",
+      "receiptSha256": "b730032caee034beb73ad812a5090f1f02928059f58b067b596c9f501b213396",
+      "oldManifestSha256": "5ec8ce7f2640c72cb622a1318f7d4cf7a620bf6036f5281de1b0d8cdbf852733",
+      "oldReviewSha256": "991ed071fd2e535fd3b514624fe400e91c974d6d42736ece71259159905ea446",
+      "verifiedFrames": 14
+    },
+    "react-app/e2e/operations/operations-release.spec.ts-snapshots/sequence-operations-center-reauth-chromium-compact-linux.review.json": {
+      "artifact": "native.zip",
+      "receipt": "test-results/operations-release-operati-e5f8f-d-read-only-recovery-states-chromium-compact/sequence-operations-center-reauth.json",
+      "receiptSha256": "1723f3ce39e5c3dcbd0435c8bbfb29e2c06a0c01b2197c452279d071a08bccbe",
+      "oldManifestSha256": "8d1a2d92c925f9a7acf43bc964a055a557576bfbde5a6ebcb276a06951d18223",
+      "oldReviewSha256": "4e773c6f0b6999b544af9e2d08f76c5bc7225a4aae5c12dd2ca2d3016952545c",
+      "verifiedFrames": 15
+    }
+  }
+}

@@ -88,19 +88,42 @@ test('rejects unexpected consumer bytes rather than silently patching drift', ()
   );
 });
 
-test('verification catches ignore-scripts installs while application accepts exact original bytes', () => {
+function restoreOriginalImports(root) {
+  const mappings = {
+    '@eslint/eslintrc': ['import * as minimatch from', 'import minimatch from'],
+    '@redocly/openapi-core': ['const { minimatch } = require("minimatch");', 'const minimatch = require("minimatch");'],
+    'eslint-plugin-react': ["const { minimatch } = require('minimatch');", "const minimatch = require('minimatch');"],
+  };
+  for (const target of manifest.targets.filter(({ files }) => files.length)) {
+    const [patched, original] = mappings[target.name];
+    for (const file of target.files) {
+      const destination = path.join(root, 'node_modules', target.name, file.path);
+      fs.writeFileSync(destination, fs.readFileSync(destination, 'utf8').replace(patched, original));
+    }
+  }
+}
+
+test('all seven original imports produce the reviewed bytes without a patch dependency', () => {
   const root = fixture();
-  const file = path.join(root, 'node_modules/@eslint/eslintrc/lib/config-array/override-tester.js');
-  fs.writeFileSync(
-    file,
-    fs.readFileSync(file, 'utf8').replace('import * as minimatch from', 'import minimatch from')
-  );
+  restoreOriginalImports(root);
   expect(() => inspectCompatibility(root)).toThrow('Unverified tooling consumer');
   expect(inspectCompatibility(root, { allowUnpatched: true })).toEqual({ omitted: false });
+  expect(() => applyCompatibility(root)).not.toThrow();
+  expect(inspectCompatibility(root)).toEqual({ omitted: false });
+  expect(() => applyCompatibility(root)).not.toThrow();
 });
 
-test('present development consumers require an installed patcher', () => {
-  expect(() => applyCompatibility(fixture())).toThrow('patch-package is missing');
+test('an unverified destination digest prevents all adaptation writes', () => {
+  const root = fixture();
+  restoreOriginalImports(root);
+  const manifestPath = path.join(root, 'scripts/tooling-compatibility.json');
+  const modified = JSON.parse(fs.readFileSync(manifestPath));
+  modified.targets[2].files.at(-1).after = '0'.repeat(64);
+  fs.writeFileSync(manifestPath, JSON.stringify(modified));
+  const unchanged = path.join(root, 'node_modules/@eslint/eslintrc/lib/config-array/override-tester.js');
+  const original = fs.readFileSync(unchanged);
+  expect(() => applyCompatibility(root)).toThrow('differs from reviewed result');
+  expect(fs.readFileSync(unchanged)).toEqual(original);
 });
 
 test('production omission is allowed only when all reviewed development targets are absent', () => {

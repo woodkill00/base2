@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-tablet",
+    "test": "operations center is accessible responsive and visually stable",
+    "route": "/operations",
+    "state": "operations-center-chromium-tablet",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "6d247bec88e91b62f40f874672d4dc92423435968d25d39b354f5c4e9c535fd7",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "75854321bcb7793bfdd26fe9da220631c92f3adc86ea3a126c9c2bdeaffb1f7b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 2607,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 3195,
+        "start": 0,
+        "end": 588,
+        "next": 441
+      },
+      {
+        "offset": 441,
+        "max": 2607,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 3195,
+        "start": 441,
+        "end": 1029,
+        "next": 882
+      },
+      {
+        "offset": 882,
+        "max": 2607,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 3195,
+        "start": 882,
+        "end": 1470,
+        "next": 1323
+      },
+      {
+        "offset": 1323,
+        "max": 2607,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 3195,
+        "start": 1323,
+        "end": 1911,
+        "next": 1764
+      },
+      {
+        "offset": 1764,
+        "max": 2607,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 3195,
+        "start": 1764,
+        "end": 2352,
+        "next": 2205
+      },
+      {
+        "offset": 2205,
+        "max": 2607,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 3195,
+        "start": 2205,
+        "end": 2793,
+        "next": 2607
+      },
+      {
+        "offset": 2607,
+        "max": 2607,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 3195,
+        "start": 2607,
+        "end": 3195,
+        "next": 2607
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "cf43e6b27d1e31ccf41ed077e290806546facad6",
+    "sourceTree": "674024bdd457c3a02c1e2f33f82d730b7e4b76e0",
+    "recordSha256": "e2bd044a84e2d7ca396572e581722a80fa0feaa860c186feb6e531bf3f683c07"
+  },
+  "images": [
+    {
+      "name": "sequence-operations-center-chromium-tablet-overview.png",
+      "sha256": "a7b0e06f8ade83a82bcfc6e72acbc4fa258a8858c6f1d074540c37af3d9c0628"
+    },
+    {
+      "name": "sequence-operations-center-chromium-tablet-000.png",
+      "sha256": "a7b0e06f8ade83a82bcfc6e72acbc4fa258a8858c6f1d074540c37af3d9c0628"
+    },
+    {
+      "name": "sequence-operations-center-chromium-tablet-001.png",
+      "sha256": "57585ed54e4497c03238c737a811f4f5cd51521bf306150719b0bfcf9b7f764b"
+    },
+    {
+      "name": "sequence-operations-center-chromium-tablet-002.png",
+      "sha256": "97cd04c7b057ebe939665811c6de206a36982ea5810d8e908012faef57db374f"
+    },
+    {
+      "name": "sequence-operations-center-chromium-tablet-003.png",
+      "sha256": "865a53eaaac4bf873f8395c6d88b2404403e3fe96283986fd8a0b5f3dd3053b7"
+    },
+    {
+      "name": "sequence-operations-center-chromium-tablet-004.png",
+      "sha256": "72e8cd06a0e3111a28f82e149c82003564b1dd2ec8b0902d7bc269a52cfd359e"
+    },
+    {
+      "name": "sequence-operations-center-chromium-tablet-005.png",
+      "sha256": "8914493b431fd1a1267a57bf306bef9a00942241fdefd06d4f76a0e1bd6ed7d8"
+    },
+    {
+      "name": "sequence-operations-center-chromium-tablet-006.png",
+      "sha256": "2c19a0107cccb744a831265d5aab07e7822725b3e2403dd04b45621490ff1855"
+    }
+  ]
+}

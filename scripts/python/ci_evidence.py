@@ -41,6 +41,7 @@ def collect(repo, run, attempt, rules, jobs, artifacts):
         raise ValueError("invalid run identity")
     event = bounded(run.get("event"), EVENTS)
     expected = rules.get("uploads", {})
+    patterns = {stage: re.compile(value) for stage, value in rules.get("uploadPatterns", {}).items()}
     failure_only = set(rules.get("failureOnlyUploads", []))
     known_steps = set(rules.get("steps", []))
     urls = f"https://github.com/{repo}/actions/runs/{rid}"
@@ -56,7 +57,8 @@ def collect(repo, run, attempt, rules, jobs, artifacts):
         else:
             # Named reports were historically run-scoped. Never infer their producer attempt.
             origin = None
-        if key or name in expected.values():
+        if key or name in expected.values() or (isinstance(name, str) and
+                                                 any(p.fullmatch(name) for p in patterns.values())):
             stored.append({"id": aid, "declaredAttempt": origin,
                            "state": "expired" if art.get("expired") else "retained" if origin else "origin-unverified",
                            "url": f"{urls}/artifacts/{aid}"})
@@ -74,9 +76,10 @@ def collect(repo, run, attempt, rules, jobs, artifacts):
                 item["checkExecution"] = "placeholder-no-chaos-executed"
             if name == "Perf smoke" and outcome == "skipped":
                 item["reason"] = "live-probe-not-executed"
-            if name in expected:
-                target = expected[name]
-                found = [a for a in artifacts or [] if a.get("name") == target]
+            if name in expected or name in patterns:
+                target, pattern = expected.get(name), patterns.get(name)
+                found = [a for a in artifacts or [] if isinstance(a.get("name"), str) and
+                         (a["name"] == target or (pattern and pattern.fullmatch(a["name"])))]
                 cap = (("missing" if name in failure_only and status(job) == "failure" else "producer-not-executed")
                        if outcome == "skipped" else "unavailable" if artifacts is None else (
                     "expired" if found and all(a.get("expired") for a in found) else

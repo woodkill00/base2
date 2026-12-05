@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-tablet",
+    "test": "media library is accessible responsive and visually reviewed",
+    "route": "/media",
+    "state": "media-library",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "4533e5a8c949241b570a0481b77a314b22e295075f3f5e79c63485d4e9f18633",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "af3dea4e526f76f35ecc383135716d1762e612e1b2862e3fb00b5eeee31bae2c",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 1499,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 2087,
+        "start": 0,
+        "end": 588,
+        "next": 441
+      },
+      {
+        "offset": 441,
+        "max": 1499,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 2087,
+        "start": 441,
+        "end": 1029,
+        "next": 882
+      },
+      {
+        "offset": 882,
+        "max": 1499,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 2087,
+        "start": 882,
+        "end": 1470,
+        "next": 1323
+      },
+      {
+        "offset": 1323,
+        "max": 1499,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 2087,
+        "start": 1323,
+        "end": 1911,
+        "next": 1499
+      },
+      {
+        "offset": 1499,
+        "max": 1499,
+        "height": 652,
+        "inset": 64,
+        "scale": 1,
+        "viewport": [
+          1024,
+          768,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "extent": 2087,
+        "start": 1499,
+        "end": 2087,
+        "next": 1499
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "30387860b95cf333686458adb45fd4cca3be2451",
+    "sourceTree": "f90b05bd1d2be81a911b708a0828d85dad20194b",
+    "recordSha256": "1977905063cd9e9514b0dac066d738d3ad099b24d833f9b263c41c01aa359864"
+  },
+  "images": [
+    {
+      "name": "sequence-media-library-overview.png",
+      "sha256": "adc9caab8070c70683f9730264df141824cefd75af07244e8b5835bcfea7133f"
+    },
+    {
+      "name": "sequence-media-library-000.png",
+      "sha256": "adc9caab8070c70683f9730264df141824cefd75af07244e8b5835bcfea7133f"
+    },
+    {
+      "name": "sequence-media-library-001.png",
+      "sha256": "1e9b7f242be5180fd07cdad0979a619904f39ece9dcfc38fcf8db5da4e92b362"
+    },
+    {
+      "name": "sequence-media-library-002.png",
+      "sha256": "decc65bb56a0c38b192a8399104e11b962f7f99611a2c072713a82b533089f19"
+    },
+    {
+      "name": "sequence-media-library-003.png",
+      "sha256": "ad4cc41c735734e20c9e0f8d914323d30943f8df86173e8569e9cab32db53730"
+    },
+    {
+      "name": "sequence-media-library-004.png",
+      "sha256": "dc0a970b6476356c263c89bd7c7df6ed998e3fc6499ab229884d62b98cf8d839"
+    }
+  ]
+}

@@ -1,0 +1,1969 @@
+{
+  "schemaVersion": 1,
+  "scope": "exact Media comparator stills and neutral sequence frames from the owner-reviewed packet only, not release sign-off",
+  "decision": "accepted-exact-visual-references",
+  "reviewedOn": "2026-12-04",
+  "reviewPacketSha256": "7300a598827a91e6605ab2d96b6c02f88caa1e0944687f14c64869efeca66841",
+  "sourceCommit": "4c0b5a17a836ab6139780bbfb8c8a87039a1117c",
+  "sourceTree": "a4299ee5760db5d60eabca94727a6eb83ca1cec6",
+  "runId": "47412334877",
+  "runAttempt": 1,
+  "jobId": "145318885268",
+  "artifacts": [
+    {
+      "id": "15883476907",
+      "sha256": "66f3a3e77ccbd8d768f5b0d9c32f84c968faa1336bcf14c80e28e141ca83b0a7"
+    },
+    {
+      "id": "15881644108",
+      "sha256": "cb7dae6ee5d212838fa22555fc67ab23aed186fce371532e15faeda223ef7c6a"
+    }
+  ],
+  "static": [
+    {
+      "name": "media-library-chromium-400-zoom-chromium-400-zoom-linux.png",
+      "sha256": "3d09b930c7a87b9c64a0641bed2426cf3018f6cb961c4a160493d740537d214e",
+      "dimensions": [
+        320,
+        3649
+      ],
+      "previousSha256": "7f0b7fe4c999d243f31ce299d27f4ffbc0e2c0604e7d3fd92995824417b0bb68",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/media-library-chromium-400-zoom-actual.png"
+    },
+    {
+      "name": "media-library-chromium-compact-chromium-compact-linux.png",
+      "sha256": "ebdf591fb9222429f1f1ba3a5c188401a26221fd173e10a84915ed80e4574f9e",
+      "dimensions": [
+        320,
+        3649
+      ],
+      "previousSha256": "35fa12709b41ad3b88b9dd22d9f22eb2c7bebefbc17ccb46fb71b5eb8a0c46e7",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/media-library-chromium-compact-actual.png"
+    },
+    {
+      "name": "media-library-chromium-desktop-chromium-desktop-linux.png",
+      "sha256": "618ca69963f103ba15fe9f294c47c0d6bf0bb962964ab04db306c7c27af8faac",
+      "dimensions": [
+        1440,
+        1993
+      ],
+      "previousSha256": "e00d8586f28278a6e7cdf679fe2048cd84461beea09e403f8f03df854bba86a3",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-desktop/media-library-chromium-desktop-actual.png"
+    },
+    {
+      "name": "media-library-chromium-high-contrast-chromium-high-contrast-linux.png",
+      "sha256": "558eaef466b1b1b56fbb865834e6b2b9191e0ec496245e62a8ceff47ed1d0018",
+      "dimensions": [
+        1280,
+        2125
+      ],
+      "previousSha256": "e545dcca50378659985e42a1afe40928875cc3eb576d0322e1040d5cddf6c0dc",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-high-contrast/media-library-chromium-high-contrast-actual.png"
+    },
+    {
+      "name": "media-library-chromium-landscape-touch-chromium-landscape-touch-linux.png",
+      "sha256": "a25e7a79434ead9b253956ff699fef10bb17b4d02e3be675a7726bd7fda3758a",
+      "dimensions": [
+        844,
+        2721
+      ],
+      "previousSha256": "2b772e5e48804b02f55e5ff5aa66e247fb8aac0a93bc4a71bd70b970359b0d53",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/media-library-chromium-landscape-touch-actual.png"
+    },
+    {
+      "name": "media-library-chromium-large-text-chromium-large-text-linux.png",
+      "sha256": "644638f2c5b03d28d4ca95892ad87f1c4635055012f2774da94a992c3cf564bb",
+      "dimensions": [
+        1280,
+        4462
+      ],
+      "previousSha256": "447cf879ed3fad50b446330f536fa1dfdd10311ea7c0410c9d5b3dd433ca455e",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-large-text/media-library-chromium-large-text-actual.png"
+    },
+    {
+      "name": "media-library-chromium-light-chromium-light-linux.png",
+      "sha256": "71b86a240fa5b38e6adcb538e6da0232b9cfa5c8832297c7604167c11d9362ff",
+      "dimensions": [
+        1280,
+        2125
+      ],
+      "previousSha256": "a9b4a8a1e9166a1a3701463276f2c72009ecff40d27a3c5548a17f8d3294879c",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-light/media-library-chromium-light-actual.png"
+    },
+    {
+      "name": "media-library-chromium-phone-dpr3-chromium-phone-dpr3-linux.png",
+      "sha256": "66a1c4cc49908cade96d6f57fed6c3346576abef4f09a9572a37623fe3565b6e",
+      "dimensions": [
+        390,
+        3548
+      ],
+      "previousSha256": "da683b3200315437b68e4c84b411784d9a450bbe8a641ae8c5bdd338ceaca2f6",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-phone-dpr3/media-library-chromium-phone-dpr3-actual.png"
+    },
+    {
+      "name": "media-library-chromium-reduced-motion-chromium-reduced-motion-linux.png",
+      "sha256": "bce00fdae4e01693b306cee537be33a29031bea77c1a54bffc6183852a379f09",
+      "dimensions": [
+        1280,
+        2125
+      ],
+      "previousSha256": "01d76ce731601453f186ae56a9f608e2cb52f64d2f572571d7cec0fe02a3daed",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-reduced-motion/media-library-chromium-reduced-motion-actual.png"
+    },
+    {
+      "name": "media-library-chromium-rtl-chromium-rtl-linux.png",
+      "sha256": "8a2e21cfec2111f5edc40009fa1784d7c876fe998928a482b5489a6844a187be",
+      "dimensions": [
+        1280,
+        2125
+      ],
+      "previousSha256": "e17aaf179e4a31e1e64f3cb9a859ed5f17bb9a0c0c050f1a5bf4e437650ddd5a",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-rtl/media-library-chromium-rtl-actual.png"
+    },
+    {
+      "name": "media-library-chromium-tablet-chromium-tablet-linux.png",
+      "sha256": "2d82815129aab9ed453af319a0b2b6051dc41799eb86440f211ba292b655cab2",
+      "dimensions": [
+        1024,
+        2267
+      ],
+      "previousSha256": "90033ebcc1cb3489c4a17a965b0cdd62fd69ae19fa0b071809e367b076b0e1b9",
+      "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-tablet/media-library-chromium-tablet-actual.png"
+    }
+  ],
+  "sequences": [
+    {
+      "project": "chromium-400-zoom",
+      "state": "media-detail-deleted",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-deleted.json",
+      "comparisonReceiptSha256": "4f4836263d8e3c920277d15d4b3cfa609c7e33c2b090b426a89a24aef30db28f",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-deleted-overview-chromium-400-zoom-linux.png",
+          "sha256": "de8e1925264209ac09e3cf00f26249e13a5443aca61176e8ace9aa71c9154ca6",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-deleted-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-deleted-000-chromium-400-zoom-linux.png",
+          "sha256": "de8e1925264209ac09e3cf00f26249e13a5443aca61176e8ace9aa71c9154ca6",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-deleted-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-deleted-001-chromium-400-zoom-linux.png",
+          "sha256": "3d3a310657c4291a57161e0f048ae5070f11c388316c9edd5d68bf111aaf65ed",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-deleted-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-400-zoom",
+      "state": "media-detail-pending",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-pending.json",
+      "comparisonReceiptSha256": "874daea5f553459250258a206e633866d296134b7d7b427488dc6cde169e62f4",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-pending-overview-chromium-400-zoom-linux.png",
+          "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-pending-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-pending-000-chromium-400-zoom-linux.png",
+          "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-pending-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-pending-001-chromium-400-zoom-linux.png",
+          "sha256": "71f8078285b9ae484b9da30f947f918f17a2585dd5225b25edc1cc285fe11dd4",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-pending-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-400-zoom",
+      "state": "media-detail-ready",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-ready.json",
+      "comparisonReceiptSha256": "dea9f2d2e2d7f51ae44298d3c15f9fc7a35a859087ee612938af8bd455430579",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-ready-overview-chromium-400-zoom-linux.png",
+          "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-ready-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-ready-000-chromium-400-zoom-linux.png",
+          "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-ready-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-ready-001-chromium-400-zoom-linux.png",
+          "sha256": "93e8bb2f317905b4f547dde3b5b4c2bdeff50c0583b2897e4192ca5d085efcb2",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-ready-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-400-zoom",
+      "state": "media-detail-restored",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-restored.json",
+      "comparisonReceiptSha256": "d4ab588422259ffe88c9cb40afa9cd513f054f84f36feb60ab0f16da363eab0c",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-restored-overview-chromium-400-zoom-linux.png",
+          "sha256": "0d9845f09d4d46319e283474870bc3d9868d8cd2c8d4fd3a77787bf07cd89116",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-restored-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-restored-000-chromium-400-zoom-linux.png",
+          "sha256": "0d9845f09d4d46319e283474870bc3d9868d8cd2c8d4fd3a77787bf07cd89116",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-restored-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-restored-001-chromium-400-zoom-linux.png",
+          "sha256": "6d4a05cb744ebb03b35fae45b3fe7c63718a9cdf0833b8f3ec679a387a52e62c",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-400-zoom/sequence-media-detail-restored-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-400-zoom",
+      "state": "media-library",
+      "comparisonReceipt": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/sequence-media-library.json",
+      "comparisonReceiptSha256": "d65034450c0db5cf09383b3a30477e4c822b9e01ae828974af28135ac961eabc",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-library-overview-chromium-400-zoom-linux.png",
+          "sha256": "88ad0aea71003b6b3e5db77708d8d3ea11e406a1d59d06d58baf523de50b2f60",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/sequence-media-library-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-library-000-chromium-400-zoom-linux.png",
+          "sha256": "88ad0aea71003b6b3e5db77708d8d3ea11e406a1d59d06d58baf523de50b2f60",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/sequence-media-library-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-library-001-chromium-400-zoom-linux.png",
+          "sha256": "2815c5a2e4f5a885a306f163c11f883716cb90665ca909f24296a1f188b5af8c",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/sequence-media-library-001-actual.png"
+        },
+        {
+          "label": "002",
+          "name": "sequence-media-library-002-chromium-400-zoom-linux.png",
+          "sha256": "20d660965bf196202fe7c9a1814624c3e8b6e4d1d7c91b547c226c85cbc44dfc",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/sequence-media-library-002-actual.png"
+        },
+        {
+          "label": "003",
+          "name": "sequence-media-library-003-chromium-400-zoom-linux.png",
+          "sha256": "fbf31ce3edc8abef83337f98b2c7ec60c2481649024894fb08ec6342183ad380",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/sequence-media-library-003-actual.png"
+        },
+        {
+          "label": "004",
+          "name": "sequence-media-library-004-chromium-400-zoom-linux.png",
+          "sha256": "b35068fde45f20af988fddbdf2cc388323649883f11134f648365a655292cc00",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/sequence-media-library-004-actual.png"
+        },
+        {
+          "label": "005",
+          "name": "sequence-media-library-005-chromium-400-zoom-linux.png",
+          "sha256": "d09cd84f42aced697d101527e3411bef0a2f54e98991ecde9afbb9588b30cfca",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/sequence-media-library-005-actual.png"
+        },
+        {
+          "label": "006",
+          "name": "sequence-media-library-006-chromium-400-zoom-linux.png",
+          "sha256": "6d663c0964954a8f1afca29cae5a4f9244a05dfee47cd55b88d702637a9db4a0",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/sequence-media-library-006-actual.png"
+        },
+        {
+          "label": "007",
+          "name": "sequence-media-library-007-chromium-400-zoom-linux.png",
+          "sha256": "2083c446cbde0311b8e12e05cc1f50adf1425606e696d1a2358cf7b5b7d163d2",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-400-zoom/sequence-media-library-007-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-400-zoom",
+      "state": "media-picker",
+      "comparisonReceipt": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-400-zoom/sequence-media-picker.json",
+      "comparisonReceiptSha256": "d1c284abaf5b31dafa4ddbd444409a361b8d9129dca9d856cf0fb7b7f6c44e53",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-picker-overview-chromium-400-zoom-linux.png",
+          "sha256": "7bce695ac98f3bbe7e363f4864b82c5d5cd16bd11c04e5401bec5da2317aee30",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-400-zoom/sequence-media-picker-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-picker-000-chromium-400-zoom-linux.png",
+          "sha256": "7bce695ac98f3bbe7e363f4864b82c5d5cd16bd11c04e5401bec5da2317aee30",
+          "dimensions": [
+            320,
+            720
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-400-zoom/sequence-media-picker-000-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-compact",
+      "state": "media-detail-deleted",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-deleted.json",
+      "comparisonReceiptSha256": "63ebaf0f4637ac7cce1250b31e3b70db8be78e3e0973748255e2a59e268d62c1",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-deleted-overview-chromium-compact-linux.png",
+          "sha256": "97ce1b6018e50e2778a9df76238706750eafeb7be6bebcce6f15e6a90d943cb1",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-deleted-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-deleted-000-chromium-compact-linux.png",
+          "sha256": "97ce1b6018e50e2778a9df76238706750eafeb7be6bebcce6f15e6a90d943cb1",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-deleted-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-deleted-001-chromium-compact-linux.png",
+          "sha256": "65321af44062a77150009b274bdac5325b0a6d306ac3d276f64d4ed75f1f30b4",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-deleted-001-actual.png"
+        },
+        {
+          "label": "002",
+          "name": "sequence-media-detail-deleted-002-chromium-compact-linux.png",
+          "sha256": "f478bd7517b30ebcc7b7149fc71798bcde9912716bac8f404a8667bea18f27a9",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-deleted-002-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-compact",
+      "state": "media-detail-pending",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-pending.json",
+      "comparisonReceiptSha256": "f51d0b274def5a7bfe7ee743f6d6a0b7736b4c42fc339bb1d7634cceb16b2fd2",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-pending-overview-chromium-compact-linux.png",
+          "sha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-pending-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-pending-000-chromium-compact-linux.png",
+          "sha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-pending-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-pending-001-chromium-compact-linux.png",
+          "sha256": "455cd4c2e096d6f4fe86d2c356e85872ed72c971cc1c5aaaa4a0eb17508d4f17",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-pending-001-actual.png"
+        },
+        {
+          "label": "002",
+          "name": "sequence-media-detail-pending-002-chromium-compact-linux.png",
+          "sha256": "8ac50d16fc01ffc76c1175ac5e42d0a7340f9cb3b41c85ec7a274e1253bef004",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-pending-002-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-compact",
+      "state": "media-detail-ready",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-ready.json",
+      "comparisonReceiptSha256": "ac7878d6055b7ecd11aeffee07fb48402946c7f21324ce0b34c00193d5100495",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-ready-overview-chromium-compact-linux.png",
+          "sha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-ready-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-ready-000-chromium-compact-linux.png",
+          "sha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-ready-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-ready-001-chromium-compact-linux.png",
+          "sha256": "9e415b7302643c0b01122056a4cd46dd668e7a6829fc48b0af5ae4a5298d4266",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-ready-001-actual.png"
+        },
+        {
+          "label": "002",
+          "name": "sequence-media-detail-ready-002-chromium-compact-linux.png",
+          "sha256": "77ae415be1222b38faca4d4cbb2e6fe10b439ab72b21627e359a12a359bbbc4e",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-ready-002-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-compact",
+      "state": "media-detail-restored",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-restored.json",
+      "comparisonReceiptSha256": "0d5a73f08adc649a2427c2475553e96676b6b06fd8c694bc85f637fd677bae47",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-restored-overview-chromium-compact-linux.png",
+          "sha256": "af9e94ceac7e2f43630431341b7dab6a0d9affba72cd0ef920bcf315851ab953",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-restored-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-restored-000-chromium-compact-linux.png",
+          "sha256": "af9e94ceac7e2f43630431341b7dab6a0d9affba72cd0ef920bcf315851ab953",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-restored-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-restored-001-chromium-compact-linux.png",
+          "sha256": "7437a511dd4742bbace7a3f2a57e203b29fcedb8c5a9b022860f008dc716a622",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-restored-001-actual.png"
+        },
+        {
+          "label": "002",
+          "name": "sequence-media-detail-restored-002-chromium-compact-linux.png",
+          "sha256": "2f51d9401ac5fab10ed022d0c3d4969ce5ef41e2bf1144f2df0c55b1ff86aab5",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-compact/sequence-media-detail-restored-002-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-compact",
+      "state": "media-library",
+      "comparisonReceipt": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library.json",
+      "comparisonReceiptSha256": "0694d9dc7ff555b850895ff63ceb91ffcbaa8a20aabaf1efbafe109af7ef9efd",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-library-overview-chromium-compact-linux.png",
+          "sha256": "1de4c78ad3a84253339e70a8a233c7ee5f204dd02924a1104d9db34b8ab35850",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-library-000-chromium-compact-linux.png",
+          "sha256": "1de4c78ad3a84253339e70a8a233c7ee5f204dd02924a1104d9db34b8ab35850",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-library-001-chromium-compact-linux.png",
+          "sha256": "65a8ece4116c59c7b2cccacc660ea005fb35bcc7c578959526415b6b31737c0c",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-001-actual.png"
+        },
+        {
+          "label": "002",
+          "name": "sequence-media-library-002-chromium-compact-linux.png",
+          "sha256": "f657c1ec6f85f8aba3afdc6a2d6bbde7e1ee799934753f6e02b213da946dc683",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-002-actual.png"
+        },
+        {
+          "label": "003",
+          "name": "sequence-media-library-003-chromium-compact-linux.png",
+          "sha256": "ca00a818b5012cd10515b95953f2c099a640844d018a7d6a6f0e7626194c3b19",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-003-actual.png"
+        },
+        {
+          "label": "004",
+          "name": "sequence-media-library-004-chromium-compact-linux.png",
+          "sha256": "b953a76cb690469646a5866835fa034df6d3d3b68707f94ccfdd16bfd70659ee",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-004-actual.png"
+        },
+        {
+          "label": "005",
+          "name": "sequence-media-library-005-chromium-compact-linux.png",
+          "sha256": "113027c9ee1845bc14a865df2a00754ef76f612ce81d13d4c51009febaaff54f",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-005-actual.png"
+        },
+        {
+          "label": "006",
+          "name": "sequence-media-library-006-chromium-compact-linux.png",
+          "sha256": "8bfa604422497215909460b60a40de46b643e94ce84ec145462dbbc943dd8530",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-006-actual.png"
+        },
+        {
+          "label": "007",
+          "name": "sequence-media-library-007-chromium-compact-linux.png",
+          "sha256": "d3233ea57b2d03e36c13c75e353f5942f3573d2e41d488b9f82a90e5573c4a00",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-007-actual.png"
+        },
+        {
+          "label": "008",
+          "name": "sequence-media-library-008-chromium-compact-linux.png",
+          "sha256": "e213833c51bb3ed54bcb7fa06b8a2bd971cc94fb87e5d2efcf48f5bd0d00e75b",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-008-actual.png"
+        },
+        {
+          "label": "009",
+          "name": "sequence-media-library-009-chromium-compact-linux.png",
+          "sha256": "5dabd6f9a7a18a385370246608122c02d31e565b2a2c7dad1f2248dfef247c1b",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-009-actual.png"
+        },
+        {
+          "label": "010",
+          "name": "sequence-media-library-010-chromium-compact-linux.png",
+          "sha256": "8fc1e5f926aece8675301833a425f06436ae50c78820256edc4a74b20e811271",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-compact/sequence-media-library-010-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-compact",
+      "state": "media-picker",
+      "comparisonReceipt": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-compact/sequence-media-picker.json",
+      "comparisonReceiptSha256": "d009b60e061b3c156ffcdb8da578029f3c814a18fb8b6e0ca9aae64d59212515",
+      "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-picker-overview-chromium-compact-linux.png",
+          "sha256": "e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-compact/sequence-media-picker-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-picker-000-chromium-compact-linux.png",
+          "sha256": "e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-compact/sequence-media-picker-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-picker-001-chromium-compact-linux.png",
+          "sha256": "d2a6ecc6afa7ca957d3c4bd8d8a8ff8f8660d605e7917b421da252ec7a4809f7",
+          "dimensions": [
+            320,
+            568
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-compact/sequence-media-picker-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-desktop",
+      "state": "media-detail-deleted",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-deleted.json",
+      "comparisonReceiptSha256": "16836c277fca94a22dbec5404c483d560229853abcede4513b62ddc9a16149f2",
+      "environmentHash": "a13e7c415d0c0377af484762d55d549c6a04d677ceb6bdad02f07b3614e99e07",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-deleted-overview-chromium-desktop-linux.png",
+          "sha256": "c2c06f38beee062e1c29ea3f2efe75ee4975a261acba2799213a1676b607a5c1",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-deleted-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-deleted-000-chromium-desktop-linux.png",
+          "sha256": "c2c06f38beee062e1c29ea3f2efe75ee4975a261acba2799213a1676b607a5c1",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-deleted-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-deleted-001-chromium-desktop-linux.png",
+          "sha256": "dac36d2d869911daa60a761af33fec5994b58e1f134eef9d24af475ba394e05a",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-deleted-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-desktop",
+      "state": "media-detail-pending",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-pending.json",
+      "comparisonReceiptSha256": "e85684350f61dff21ed0adf4c5b8c8c1dbe7a213e945d20652a04f14c4f4913b",
+      "environmentHash": "a13e7c415d0c0377af484762d55d549c6a04d677ceb6bdad02f07b3614e99e07",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-pending-overview-chromium-desktop-linux.png",
+          "sha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-pending-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-pending-000-chromium-desktop-linux.png",
+          "sha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-pending-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-pending-001-chromium-desktop-linux.png",
+          "sha256": "cedf7cc0a10a202dba55e01cc0762468330933985e3b51bf71b90c6af2147ea7",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-pending-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-desktop",
+      "state": "media-detail-ready",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-ready.json",
+      "comparisonReceiptSha256": "117f951534f4a0efd4a0d4304ebd5f333521587163a30056ce70e6fab35aa0b0",
+      "environmentHash": "a13e7c415d0c0377af484762d55d549c6a04d677ceb6bdad02f07b3614e99e07",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-ready-overview-chromium-desktop-linux.png",
+          "sha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-ready-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-ready-000-chromium-desktop-linux.png",
+          "sha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-ready-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-ready-001-chromium-desktop-linux.png",
+          "sha256": "a1978bde1a251b13f3dedaf98579b0316611db6a751ed9fc35130f20d740ba9b",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-ready-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-desktop",
+      "state": "media-detail-restored",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-restored.json",
+      "comparisonReceiptSha256": "61c0bd4ac4fc40a857cc6e015a2d11e3d39783060a88c69d6076dcbadb36748b",
+      "environmentHash": "a13e7c415d0c0377af484762d55d549c6a04d677ceb6bdad02f07b3614e99e07",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-restored-overview-chromium-desktop-linux.png",
+          "sha256": "7d3c6377fb61a481534a3a9eba22086dc362ad20bdfd4c28abd02192b6dd6070",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-restored-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-restored-000-chromium-desktop-linux.png",
+          "sha256": "7d3c6377fb61a481534a3a9eba22086dc362ad20bdfd4c28abd02192b6dd6070",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-restored-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-restored-001-chromium-desktop-linux.png",
+          "sha256": "2d794c2fcd91e33bdaa482bdb203ab388c04ea44e9ba1cb3e6f496cec7ead442",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-desktop/sequence-media-detail-restored-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-desktop",
+      "state": "media-picker",
+      "comparisonReceipt": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-desktop/sequence-media-picker.json",
+      "comparisonReceiptSha256": "4e709aa233ef61f9017a1f795e52520bb4e3bf40042c0a4dee17ab9b857e10a0",
+      "environmentHash": "a13e7c415d0c0377af484762d55d549c6a04d677ceb6bdad02f07b3614e99e07",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-picker-overview-chromium-desktop-linux.png",
+          "sha256": "b320b727033a5937c5525bfb469950d1c386ff1c27ac70cb894fbbf158793fee",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-desktop/sequence-media-picker-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-picker-000-chromium-desktop-linux.png",
+          "sha256": "b320b727033a5937c5525bfb469950d1c386ff1c27ac70cb894fbbf158793fee",
+          "dimensions": [
+            1440,
+            1000
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-desktop/sequence-media-picker-000-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-high-contrast",
+      "state": "media-detail-deleted",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-deleted.json",
+      "comparisonReceiptSha256": "0131652c5a371f220351162130c8d4a132499f45f38c3ef4a72c63cfd3d1bf20",
+      "environmentHash": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-deleted-overview-chromium-high-contrast-linux.png",
+          "sha256": "005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-deleted-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-deleted-000-chromium-high-contrast-linux.png",
+          "sha256": "005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-deleted-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-deleted-001-chromium-high-contrast-linux.png",
+          "sha256": "690e8fd0fdf868457a0c634b98879c6aafbe9f0076b49e1d31c5d9d6d90cd8e7",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-deleted-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-high-contrast",
+      "state": "media-detail-pending",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-pending.json",
+      "comparisonReceiptSha256": "501388f5458cfb1893917629402adeb6da9756a5eccbb903fb54ffa4349a273f",
+      "environmentHash": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-pending-overview-chromium-high-contrast-linux.png",
+          "sha256": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-pending-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-pending-000-chromium-high-contrast-linux.png",
+          "sha256": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-pending-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-pending-001-chromium-high-contrast-linux.png",
+          "sha256": "a96408ed24b6cb5d088e548b7c9bb297655c6cb26fdc8835c61fdc2ee619b026",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-pending-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-high-contrast",
+      "state": "media-detail-ready",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-ready.json",
+      "comparisonReceiptSha256": "8766c1d39d752a141fb8576a2ee0852886760e654acf1160ba286e40b4e2ba92",
+      "environmentHash": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-ready-overview-chromium-high-contrast-linux.png",
+          "sha256": "ef1f2e7f4105192bf3832f5b8a99aad76cffba3b22a0e31478e285ebc001f141",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-ready-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-ready-000-chromium-high-contrast-linux.png",
+          "sha256": "ef1f2e7f4105192bf3832f5b8a99aad76cffba3b22a0e31478e285ebc001f141",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-ready-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-ready-001-chromium-high-contrast-linux.png",
+          "sha256": "34347e700ba597a84e62fa5a90486b0f3645712fdda2b8a1f60e1763957fa790",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-ready-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-high-contrast",
+      "state": "media-detail-restored",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-restored.json",
+      "comparisonReceiptSha256": "c39a2f9b98f7d99769a2ab9a48cd51810c36f9cf50f7a08cc97cf1eb0695b914",
+      "environmentHash": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-restored-overview-chromium-high-contrast-linux.png",
+          "sha256": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-restored-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-restored-000-chromium-high-contrast-linux.png",
+          "sha256": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-restored-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-restored-001-chromium-high-contrast-linux.png",
+          "sha256": "ae0ada0d66a56ba86f364a69b01f4dedcf05bccecf6627136ee962610e981549",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-high-contrast/sequence-media-detail-restored-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-high-contrast",
+      "state": "media-picker",
+      "comparisonReceipt": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-high-contrast/sequence-media-picker.json",
+      "comparisonReceiptSha256": "c4a2563a5ab25a6213175fb5b685918f41e78d9b4056a76ed89d58325d7e3371",
+      "environmentHash": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-picker-overview-chromium-high-contrast-linux.png",
+          "sha256": "fcfea6aa08005ee9d91220b9d4b4f9247bfd288e03cda95ffb65661d4d034b60",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-high-contrast/sequence-media-picker-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-picker-000-chromium-high-contrast-linux.png",
+          "sha256": "fcfea6aa08005ee9d91220b9d4b4f9247bfd288e03cda95ffb65661d4d034b60",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-high-contrast/sequence-media-picker-000-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-landscape-touch",
+      "state": "media-library",
+      "comparisonReceipt": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library.json",
+      "comparisonReceiptSha256": "ba3576e24f6f8d593b960fcfd4fa5ccb4e1e40ce7c2304a5ae10578c636ade3b",
+      "environmentHash": "92986bc021ec2c0476833e7285b402f9369793397a51bd1cb8a06529ae4737de",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-library-overview-chromium-landscape-touch-linux.png",
+          "sha256": "d41c66564a15f62949c62348eb57e43b6d4c62671b6e0f0a4643de2cfd0a7bcb",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-library-000-chromium-landscape-touch-linux.png",
+          "sha256": "d41c66564a15f62949c62348eb57e43b6d4c62671b6e0f0a4643de2cfd0a7bcb",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-library-001-chromium-landscape-touch-linux.png",
+          "sha256": "0406bbb69f13dd4fe45bb1895fe024b2b600902cb058d25db95134f5a69ddd01",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-001-actual.png"
+        },
+        {
+          "label": "002",
+          "name": "sequence-media-library-002-chromium-landscape-touch-linux.png",
+          "sha256": "24e1db69b05649829fae204d53529c7d582fb8eed81e7c191584a4b3b59ff73f",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-002-actual.png"
+        },
+        {
+          "label": "003",
+          "name": "sequence-media-library-003-chromium-landscape-touch-linux.png",
+          "sha256": "f41ab4b26180e4779da41e8b9222c8e166d95641942d5c808e1985fb7c6e2545",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-003-actual.png"
+        },
+        {
+          "label": "004",
+          "name": "sequence-media-library-004-chromium-landscape-touch-linux.png",
+          "sha256": "50bf17649666b02d686b03f7a2d3d41482d5b2ab41642385c57a4ae43c69b551",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-004-actual.png"
+        },
+        {
+          "label": "005",
+          "name": "sequence-media-library-005-chromium-landscape-touch-linux.png",
+          "sha256": "f217100c32b6d4032e6b28781c04f6305c17797efac4daab560f709d55318c7d",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-005-actual.png"
+        },
+        {
+          "label": "006",
+          "name": "sequence-media-library-006-chromium-landscape-touch-linux.png",
+          "sha256": "a455f9aaa891760ee574c54320c05729ba5fa248add61dda8dd982b0ce6e87d1",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-006-actual.png"
+        },
+        {
+          "label": "007",
+          "name": "sequence-media-library-007-chromium-landscape-touch-linux.png",
+          "sha256": "a64aa0b4531353363c56ef9c10f467267883f43a9bb330cbc8070df07dbfc778",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-007-actual.png"
+        },
+        {
+          "label": "008",
+          "name": "sequence-media-library-008-chromium-landscape-touch-linux.png",
+          "sha256": "b03b3ee821e481f333b1a7777c2f2059657974ee0e86605e6e8541ab9e82720c",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-008-actual.png"
+        },
+        {
+          "label": "009",
+          "name": "sequence-media-library-009-chromium-landscape-touch-linux.png",
+          "sha256": "2ca789e0261d90059223c76d0b287c580b92abf7fb1a5a89fdfce8545b9387b7",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-009-actual.png"
+        },
+        {
+          "label": "010",
+          "name": "sequence-media-library-010-chromium-landscape-touch-linux.png",
+          "sha256": "5c171db8f5ac53ee3e4d0cd3340fcb06f8c8a61a272f7a78d983fbe65c0a170e",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-010-actual.png"
+        },
+        {
+          "label": "011",
+          "name": "sequence-media-library-011-chromium-landscape-touch-linux.png",
+          "sha256": "f343cbd296be438580b71d22fb0a88920f8130e475c73ddb79d915719d40f7e6",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-011-actual.png"
+        },
+        {
+          "label": "012",
+          "name": "sequence-media-library-012-chromium-landscape-touch-linux.png",
+          "sha256": "d6a68dc053c4bdd95632c10a48fcd09f46ee625a7e40f3843040a51607681d20",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-012-actual.png"
+        },
+        {
+          "label": "013",
+          "name": "sequence-media-library-013-chromium-landscape-touch-linux.png",
+          "sha256": "07fd6871315ebe3690b7567d89e26893a03f4f52d3076cc245c366a3baf160cc",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-013-actual.png"
+        },
+        {
+          "label": "014",
+          "name": "sequence-media-library-014-chromium-landscape-touch-linux.png",
+          "sha256": "24735dc472d14391e8fbb15e55cd4f16d82866938bcaffcb2eb569f45555c86a",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-014-actual.png"
+        },
+        {
+          "label": "015",
+          "name": "sequence-media-library-015-chromium-landscape-touch-linux.png",
+          "sha256": "afe74f1fd98f0b9f2bbf47dbd3db32304757d31de921e6067b1a724d2bfbaf05",
+          "dimensions": [
+            1688,
+            780
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-landscape-touch/sequence-media-library-015-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-light",
+      "state": "media-detail-deleted",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-deleted.json",
+      "comparisonReceiptSha256": "d8d5fcf39ffd1666582827619897e678506742bea8cbea185644fa4f4794971d",
+      "environmentHash": "c173d9c722794cabcea75b5e9c64d7675aa4ff7b8f7e1bb346342315f75fd64e",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-deleted-overview-chromium-light-linux.png",
+          "sha256": "7ad6249d6237f27c42be0320dc4f82086b3371b5bd3edfc67c3ada486bc7f19f",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-deleted-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-deleted-000-chromium-light-linux.png",
+          "sha256": "7ad6249d6237f27c42be0320dc4f82086b3371b5bd3edfc67c3ada486bc7f19f",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-deleted-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-deleted-001-chromium-light-linux.png",
+          "sha256": "d24edd1834e38234b02a4560648ff290ac27c4a00004bd7f440e13cfef3a15c9",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-deleted-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-light",
+      "state": "media-detail-pending",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-pending.json",
+      "comparisonReceiptSha256": "50ed199066c66e77583a97bd2f76025b2a8b4fd8f5419fc982d007d3960519aa",
+      "environmentHash": "c173d9c722794cabcea75b5e9c64d7675aa4ff7b8f7e1bb346342315f75fd64e",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-pending-overview-chromium-light-linux.png",
+          "sha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-pending-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-pending-000-chromium-light-linux.png",
+          "sha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-pending-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-pending-001-chromium-light-linux.png",
+          "sha256": "225f6420c09df910166ddc32a24b508d0dcc44f676d2c0329b37d09b9f63af3f",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-pending-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-light",
+      "state": "media-detail-ready",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-ready.json",
+      "comparisonReceiptSha256": "52d4dddeb4a1e7e93ed0992b9c174d7caafbebd413c526c617772263e7771450",
+      "environmentHash": "c173d9c722794cabcea75b5e9c64d7675aa4ff7b8f7e1bb346342315f75fd64e",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-ready-overview-chromium-light-linux.png",
+          "sha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-ready-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-ready-000-chromium-light-linux.png",
+          "sha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-ready-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-ready-001-chromium-light-linux.png",
+          "sha256": "74c74a3718a26842cc80119adadef25cfb8a7fc4198a0eeb080dd212ed5a9e94",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-ready-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-light",
+      "state": "media-detail-restored",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-restored.json",
+      "comparisonReceiptSha256": "819a669725a562ceaf64de56b3db5507124460c2b8308890014097128a4477e7",
+      "environmentHash": "c173d9c722794cabcea75b5e9c64d7675aa4ff7b8f7e1bb346342315f75fd64e",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-restored-overview-chromium-light-linux.png",
+          "sha256": "e5459cf5ab09610bc7695abd15cf463aab10bd6fa9aefd6399d394cfc4d4083b",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-restored-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-restored-000-chromium-light-linux.png",
+          "sha256": "e5459cf5ab09610bc7695abd15cf463aab10bd6fa9aefd6399d394cfc4d4083b",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-restored-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-restored-001-chromium-light-linux.png",
+          "sha256": "0154885a36449c7f149496b9b07299815cfadace2a6d3e2980301d3bffaf4290",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-light/sequence-media-detail-restored-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-light",
+      "state": "media-picker",
+      "comparisonReceipt": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-light/sequence-media-picker.json",
+      "comparisonReceiptSha256": "b84b7b208f67afb2e977d836da4f233929d91bc623d01eac414c622e04faf4d2",
+      "environmentHash": "c173d9c722794cabcea75b5e9c64d7675aa4ff7b8f7e1bb346342315f75fd64e",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-picker-overview-chromium-light-linux.png",
+          "sha256": "5f842a6fd82ed7c666918444a2082c0f761fdbb68d04f239efb4bd5c3b6d42f2",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-light/sequence-media-picker-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-picker-000-chromium-light-linux.png",
+          "sha256": "5f842a6fd82ed7c666918444a2082c0f761fdbb68d04f239efb4bd5c3b6d42f2",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-light/sequence-media-picker-000-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-phone-dpr3",
+      "state": "media-library",
+      "comparisonReceipt": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-phone-dpr3/sequence-media-library.json",
+      "comparisonReceiptSha256": "bc5676d121ffaa8ef2d26e17a1d871ff55db64744f79d4fab0fe6b81c1d9cf2d",
+      "environmentHash": "156d300971e650bcf7d9985266e07cf8726e2bad7ac32b3fa6bdbd4ac6fed407",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-library-overview-chromium-phone-dpr3-linux.png",
+          "sha256": "f80cb28a0442df09cb0aab23d6275c962ea446647be888895b3b122b0fe38257",
+          "dimensions": [
+            1170,
+            2532
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-phone-dpr3/sequence-media-library-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-library-000-chromium-phone-dpr3-linux.png",
+          "sha256": "f80cb28a0442df09cb0aab23d6275c962ea446647be888895b3b122b0fe38257",
+          "dimensions": [
+            1170,
+            2532
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-phone-dpr3/sequence-media-library-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-library-001-chromium-phone-dpr3-linux.png",
+          "sha256": "ffffa6226d40f64fb14d2699fb8355bc8059c3aa45f7a0297b83be95c4dec802",
+          "dimensions": [
+            1170,
+            2532
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-phone-dpr3/sequence-media-library-001-actual.png"
+        },
+        {
+          "label": "002",
+          "name": "sequence-media-library-002-chromium-phone-dpr3-linux.png",
+          "sha256": "0b77ed7b52fc81b6e35ecba3bed36e41f2ca4b720a1b8d28539047a6338820bb",
+          "dimensions": [
+            1170,
+            2532
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-phone-dpr3/sequence-media-library-002-actual.png"
+        },
+        {
+          "label": "003",
+          "name": "sequence-media-library-003-chromium-phone-dpr3-linux.png",
+          "sha256": "baa9d9918324c4c3960091d9d83d706c31839cbb4202650b29de88ad8c4fe1a5",
+          "dimensions": [
+            1170,
+            2532
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-phone-dpr3/sequence-media-library-003-actual.png"
+        },
+        {
+          "label": "004",
+          "name": "sequence-media-library-004-chromium-phone-dpr3-linux.png",
+          "sha256": "c7f59a622769449252dbbbd30ad7c457c335e577a549c0fe7c505ebd263da9e8",
+          "dimensions": [
+            1170,
+            2532
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-phone-dpr3/sequence-media-library-004-actual.png"
+        },
+        {
+          "label": "005",
+          "name": "sequence-media-library-005-chromium-phone-dpr3-linux.png",
+          "sha256": "d6a652d7686d1eb4dea682ab83ae1c7c71898bd2d72e7146970b5d77d9435f95",
+          "dimensions": [
+            1170,
+            2532
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-phone-dpr3/sequence-media-library-005-actual.png"
+        },
+        {
+          "label": "006",
+          "name": "sequence-media-library-006-chromium-phone-dpr3-linux.png",
+          "sha256": "a21eb48c423c3edd287d2b5fb4021649d4d96adc07c1dc1832c7ef030c9d0dfa",
+          "dimensions": [
+            1170,
+            2532
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-phone-dpr3/sequence-media-library-006-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-rtl",
+      "state": "media-detail-deleted",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-deleted.json",
+      "comparisonReceiptSha256": "c91f4fae1b3ad75de2a11ebe6c10413d47ee230557972931db61e66bac118745",
+      "environmentHash": "631b139a30a1e64237843514bdb4783ac2146b11e7650a913b651c9d0ad00101",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-deleted-overview-chromium-rtl-linux.png",
+          "sha256": "057570e04f5099512c6566816ae33dfea6fb53ee3380f47d8760611a2e74c7d7",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-deleted-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-deleted-000-chromium-rtl-linux.png",
+          "sha256": "057570e04f5099512c6566816ae33dfea6fb53ee3380f47d8760611a2e74c7d7",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-deleted-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-deleted-001-chromium-rtl-linux.png",
+          "sha256": "e1c3fde19f86e00a9e67d34bc2a39a575fdcd82b549b7877124be0bb00c7cbcb",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-deleted-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-rtl",
+      "state": "media-detail-pending",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-pending.json",
+      "comparisonReceiptSha256": "6c20015954f89112bd5649c40027a7d2c24a15804251042574deedcbd7a16a36",
+      "environmentHash": "631b139a30a1e64237843514bdb4783ac2146b11e7650a913b651c9d0ad00101",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-pending-overview-chromium-rtl-linux.png",
+          "sha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-pending-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-pending-000-chromium-rtl-linux.png",
+          "sha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-pending-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-pending-001-chromium-rtl-linux.png",
+          "sha256": "ebb661f133836eb2d457ebe486935fadb45c4289b8de811d518cd6d7e8a555dd",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-pending-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-rtl",
+      "state": "media-detail-ready",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-ready.json",
+      "comparisonReceiptSha256": "a94dd233fc40aa404bf444ba123cf3d4d0365890682fba7d03f8694419be909b",
+      "environmentHash": "631b139a30a1e64237843514bdb4783ac2146b11e7650a913b651c9d0ad00101",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-ready-overview-chromium-rtl-linux.png",
+          "sha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-ready-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-ready-000-chromium-rtl-linux.png",
+          "sha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-ready-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-ready-001-chromium-rtl-linux.png",
+          "sha256": "c73ff7fa68c45ca23422ffefc9d81b5d59c8ad3b0e3f3d6756a3ffc7cb4622a3",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-ready-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-rtl",
+      "state": "media-detail-restored",
+      "comparisonReceipt": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-restored.json",
+      "comparisonReceiptSha256": "4457929ee069d2a687050bc73faf0563d799a8ace7b909663d1b4d915c992dae",
+      "environmentHash": "631b139a30a1e64237843514bdb4783ac2146b11e7650a913b651c9d0ad00101",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-detail-restored-overview-chromium-rtl-linux.png",
+          "sha256": "9b44e60b62ef08fc0f7cea71c08742373f0441d45f5375f6d55c6ac306a21330",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-restored-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-detail-restored-000-chromium-rtl-linux.png",
+          "sha256": "9b44e60b62ef08fc0f7cea71c08742373f0441d45f5375f6d55c6ac306a21330",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-restored-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-detail-restored-001-chromium-rtl-linux.png",
+          "sha256": "4ac7613882dbcf0cf04c8506f2981b2dee041d6d2f5ed2b7ba379afd841437f2",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-detail-fa505-age-and-consequence-context-chromium-rtl/sequence-media-detail-restored-001-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-rtl",
+      "state": "media-picker",
+      "comparisonReceipt": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-rtl/sequence-media-picker.json",
+      "comparisonReceiptSha256": "144bc6768f275ae2d1666b8b58766e4d2a424420da7e5ef7969e4f02db0e4f92",
+      "environmentHash": "631b139a30a1e64237843514bdb4783ac2146b11e7650a913b651c9d0ad00101",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-picker-overview-chromium-rtl-linux.png",
+          "sha256": "c7b9529a89f36abebe1b16b912e090b11aefe3b6e3d464e58e5bc1fb741a1ffa",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-rtl/sequence-media-picker-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-picker-000-chromium-rtl-linux.png",
+          "sha256": "c7b9529a89f36abebe1b16b912e090b11aefe3b6e3d464e58e5bc1fb741a1ffa",
+          "dimensions": [
+            1280,
+            900
+          ],
+          "artifactMember": "test-results/media-release-media-picker-72bf8-ontained-in-a-real-workflow-chromium-rtl/sequence-media-picker-000-actual.png"
+        }
+      ]
+    },
+    {
+      "project": "chromium-tablet",
+      "state": "media-library",
+      "comparisonReceipt": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-tablet/sequence-media-library.json",
+      "comparisonReceiptSha256": "ca487ba6e2b63bc21f046e5a950b0346142b13383d228859b7868a7d921bbae6",
+      "environmentHash": "6d247bec88e91b62f40f874672d4dc92423435968d25d39b354f5c4e9c535fd7",
+      "frames": [
+        {
+          "label": "overview",
+          "name": "sequence-media-library-overview-chromium-tablet-linux.png",
+          "sha256": "adc9caab8070c70683f9730264df141824cefd75af07244e8b5835bcfea7133f",
+          "dimensions": [
+            1024,
+            768
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-tablet/sequence-media-library-overview-actual.png"
+        },
+        {
+          "label": "000",
+          "name": "sequence-media-library-000-chromium-tablet-linux.png",
+          "sha256": "adc9caab8070c70683f9730264df141824cefd75af07244e8b5835bcfea7133f",
+          "dimensions": [
+            1024,
+            768
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-tablet/sequence-media-library-000-actual.png"
+        },
+        {
+          "label": "001",
+          "name": "sequence-media-library-001-chromium-tablet-linux.png",
+          "sha256": "1e9b7f242be5180fd07cdad0979a619904f39ece9dcfc38fcf8db5da4e92b362",
+          "dimensions": [
+            1024,
+            768
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-tablet/sequence-media-library-001-actual.png"
+        },
+        {
+          "label": "002",
+          "name": "sequence-media-library-002-chromium-tablet-linux.png",
+          "sha256": "decc65bb56a0c38b192a8399104e11b962f7f99611a2c072713a82b533089f19",
+          "dimensions": [
+            1024,
+            768
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-tablet/sequence-media-library-002-actual.png"
+        },
+        {
+          "label": "003",
+          "name": "sequence-media-library-003-chromium-tablet-linux.png",
+          "sha256": "ad4cc41c735734e20c9e0f8d914323d30943f8df86173e8569e9cab32db53730",
+          "dimensions": [
+            1024,
+            768
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-tablet/sequence-media-library-003-actual.png"
+        },
+        {
+          "label": "004",
+          "name": "sequence-media-library-004-chromium-tablet-linux.png",
+          "sha256": "dc0a970b6476356c263c89bd7c7df6ed998e3fc6499ab229884d62b98cf8d839",
+          "dimensions": [
+            1024,
+            768
+          ],
+          "artifactMember": "test-results/media-release-media-librar-1b4ce-nsive-and-visually-reviewed-chromium-tablet/sequence-media-library-004-actual.png"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Synthetic fixture and recorded runtime only",
+    "Whole-document still and native scroll sequence are separate scopes",
+    "No changes to the existing pixel threshold or mandatory release gate"
+  ],
+  "historicalAlternateRuntime": {
+    "reason": "Older alternate runtime proofs remain intact in the identified ancestor. The accepted new images use the same paths and are bound only to the newly reviewed runtime. No approval is inferred for the old runtime against the changed source.",
+    "ancestorCommit": "4c0b5a17a836ab6139780bbfb8c8a87039a1117c",
+    "environmentHash": "fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6",
+    "tombstonedActivePairs": [
+      {
+        "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+        "manifestSha256": "a1b3e4f45a53d06cfe564945e407996f90fcf5fc7c04a16398524bf903239fba",
+        "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.review.json",
+        "reviewSha256": "66ca8e63ea05905c08b5c92e6bddb765e3f02b1db5f75c2921485390daa6dd8f",
+        "photos": [
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-overview-chromium-high-contrast-linux.png",
+            "sha256": "8842c9092d0c0ec68cdc052ce6d1360c5335087842ccf865f14ed802afafbed3"
+          },
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-000-chromium-high-contrast-linux.png",
+            "sha256": "8842c9092d0c0ec68cdc052ce6d1360c5335087842ccf865f14ed802afafbed3"
+          },
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-001-chromium-high-contrast-linux.png",
+            "sha256": "47f8f81c768cc317b37c0c46d4625d3cab232e0e7ee746ca745b5437501f948b"
+          }
+        ]
+      },
+      {
+        "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+        "manifestSha256": "65da908ee55c8517d87660ad78f3963a4af5baab0ca8f694976e1693d53c8a7c",
+        "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.review.json",
+        "reviewSha256": "4b08b6dcdf385a02e9a6237bc2d2afd27f62d443eca93be55d5f3d5200668e86",
+        "photos": [
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-overview-chromium-high-contrast-linux.png",
+            "sha256": "5915ee45bdf00ec9fb51250ca0ea3ab41c3b47e2917e618068326771d3db6b5f"
+          },
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-000-chromium-high-contrast-linux.png",
+            "sha256": "5915ee45bdf00ec9fb51250ca0ea3ab41c3b47e2917e618068326771d3db6b5f"
+          },
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-001-chromium-high-contrast-linux.png",
+            "sha256": "05fa72b5499ccc12abbe88959f5cfa87a9f51befb854fc80a09a975814ba7a13"
+          }
+        ]
+      },
+      {
+        "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+        "manifestSha256": "8aa596d5cedb5f61a3d2cc7394af2ce2b81b168a380326f66d7deed36a14c3b1",
+        "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.review.json",
+        "reviewSha256": "015e57f0d7c7317fabf262397ef3f9cb6cb8cbe2bbbf4808503f84936c7516a3",
+        "photos": [
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-overview-chromium-high-contrast-linux.png",
+            "sha256": "0fba7e99f557a505feccb03848731e2a4ed8708e4abde9520b23feca67a64498"
+          },
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-000-chromium-high-contrast-linux.png",
+            "sha256": "0fba7e99f557a505feccb03848731e2a4ed8708e4abde9520b23feca67a64498"
+          },
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-001-chromium-high-contrast-linux.png",
+            "sha256": "76bfc312a7fc2993f4995150d564ea9143fe812a1b9301220abfa811778421a4"
+          }
+        ]
+      },
+      {
+        "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+        "manifestSha256": "5758eda8d667706cb14f8aa8d903422a52c06c4c16eb87b6935e3ae502719973",
+        "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.review.json",
+        "reviewSha256": "d87f047b0dc6acc9c6da5e9d7bb654478dc252875ff4e5335ffe9bbcfa3d998f",
+        "photos": [
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-overview-chromium-high-contrast-linux.png",
+            "sha256": "615d6625a4fd466fc0f906a5723d1d4019fbbedb3c311cdb7ece732afa219e7e"
+          },
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-000-chromium-high-contrast-linux.png",
+            "sha256": "615d6625a4fd466fc0f906a5723d1d4019fbbedb3c311cdb7ece732afa219e7e"
+          },
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-001-chromium-high-contrast-linux.png",
+            "sha256": "7a3d4f1328864ad9b9ca2e04e08a59524483144cebe332d6bf8c323dd2b4465c"
+          }
+        ]
+      },
+      {
+        "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.json",
+        "manifestSha256": "bf541102c55634fa5f8a643ccffaf8f065986eb6e58ae9c9199d44146856317e",
+        "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-fc6e83c909ec557f3e383454d10c4f2c53defeca07d1b7bea1cd97de249157b6-chromium-high-contrast-linux.review.json",
+        "reviewSha256": "79677519fdeb510eda63f8035b830d20f05c0a3cc7c0d7a2b056c5f65fddc2e3",
+        "photos": [
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-overview-chromium-high-contrast-linux.png",
+            "sha256": "f054d53963396e8f5fab706ce83f982d70e7e60cb2875c3c5a4aa94b3a9d3e38"
+          },
+          {
+            "path": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-000-chromium-high-contrast-linux.png",
+            "sha256": "f054d53963396e8f5fab706ce83f982d70e7e60cb2875c3c5a4aa94b3a9d3e38"
+          }
+        ]
+      }
+    ]
+  }
+}

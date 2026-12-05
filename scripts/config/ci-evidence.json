@@ -27,10 +27,16 @@
       "Upload integration pytest evidence",
       "Install API test dependencies",
       "Verify organization audit boundaries on real PostgreSQL",
-      "Verify settings persistence and concurrent saves on real PostgreSQL"
+      "Verify settings persistence and concurrent saves on real PostgreSQL",
+      "Install PostgreSQL 16 restore clients",
+      "Restore Feature124 into separate owned database",
+      "Retain successful isolated restoration evidence",
+      "Retain failed isolated restoration diagnostic"
     ],
     "uploads": {
-      "Upload integration pytest evidence": "pytest-backend-integration"
+      "Upload integration pytest evidence": "pytest-backend-integration",
+      "Retain successful isolated restoration evidence": "workspace-policy-restoration",
+      "Retain failed isolated restoration diagnostic": "workspace-policy-restoration-failure"
     }
   },
   ".github/workflows/ci-chaos.yml": {
@@ -41,6 +47,31 @@
       "Retain job evidence receipt"
     ],
     "uploads": {}
+  },
+  ".github/workflows/ci-complete-gate.yml": {
+    "expectPr": false,
+    "name": "CI (opt-in complete gate)",
+    "steps": [
+      "Checkout exact same-repository candidate",
+      "Bind clean source before setup",
+      "Set up Python",
+      "Set up repository-compatible Node",
+      "Install separate dependency environments",
+      "Install each lockfile's browser revisions",
+      "Install approved-reference fonts",
+      "Build exact-source acceptance images",
+      "Recheck immutable candidate after setup",
+      "Produce real exact-head stability repetitions",
+      "Execute unchanged complete gate sequentially",
+      "Summarize setup and execution without environment disclosure",
+      "Validate and archive only private runner evidence",
+      "Retain validated archive and safe stage summary",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {},
+    "uploadPatterns": {
+      "Retain validated archive and safe stage summary": "complete-gate-[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}"
+    }
   },
   ".github/workflows/ci-contract.yml": {
     "expectPr": true,
@@ -56,33 +87,20 @@
   },
   ".github/workflows/ci-e2e.yml": {
     "expectPr": true,
-    "failureOnlyUploads": [
-      "Upload Playwright artifacts on failure",
-      "Upload compose logs on failure",
-      "Upload targeted logs on failure"
-    ],
     "name": "CI (e2e)",
     "steps": [
       "Checkout",
-      "Dump compose logs on failure",
-      "Install Playwright browser",
-      "Install deps",
-      "Retain job evidence receipt",
-      "Run Playwright",
-      "Save compose logs on failure",
       "Set up Node",
-      "Start stack (docker compose)",
-      "Stop stack",
-      "Tail targeted container logs on failure",
-      "Upload Playwright artifacts on failure",
-      "Upload compose logs on failure",
-      "Upload targeted logs on failure",
-      "Wait for health"
+      "Install deps",
+      "Install Playwright browser",
+      "Run isolated real-service acceptance (Bash)",
+      "Run isolated real-service acceptance (PowerShell)",
+      "Upload real-service evidence (including successful runs)",
+      "Retain job evidence receipt"
     ],
-    "uploads": {
-      "Upload Playwright artifacts on failure": "e2e-playwright-artifacts",
-      "Upload compose logs on failure": "e2e-compose-logs",
-      "Upload targeted logs on failure": "e2e-targeted-logs"
+    "uploads": {},
+    "uploadPatterns": {
+      "Upload real-service evidence (including successful runs)": "e2e-real-service-evidence-(?:base2-obsidian|journey-reference)-(?:bash|pwsh)"
     }
   },
   ".github/workflows/ci-evidence-canary.yml": {
@@ -189,6 +207,32 @@
     ],
     "uploads": {
       "Upload compose logs on failure": "smoke-compose-logs"
+    }
+  },
+  ".github/workflows/ci-visual-review.yml": {
+    "expectPr": false,
+    "name": "CI (opt-in native visual review)",
+    "steps": [
+      "Checkout exact same-repository candidate",
+      "Verify initial immutable source",
+      "Set up repository-compatible Node",
+      "Install locked frontend dependencies",
+      "Install native matrix browsers",
+      "Install approved-reference fonts",
+      "Bind clean pre-run source and existing reporter output identity",
+      "Run selected full native matrix without changing references",
+      "Verify inputs unchanged and retain only fresh native reporter evidence",
+      "Record stage outcomes without secrets or automatic approval",
+      "Retain only this run's actual visual evidence",
+      "Package bounded native diagnostics",
+      "Retain bounded source and reporter inventory",
+      "Retain bounded project PNG parts",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {},
+    "uploadPatterns": {
+      "Retain only this run's actual visual evidence": "visual-run-(?:operations|media)-review-[0-9a-f]{40}-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}",
+      "Retain bounded source and reporter inventory": "visual-metadata-run-(?:operations|media)-review-[1-9][0-9]{0,19}-[1-9][0-9]{0,19}"
     }
   },
   ".github/workflows/option1-guard.yml": {

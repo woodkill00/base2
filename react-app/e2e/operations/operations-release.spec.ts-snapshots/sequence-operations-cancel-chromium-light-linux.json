@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-light",
+    "test": "operations center is accessible responsive and visually stable",
+    "route": "/operations",
+    "state": "operations-cancel",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "83cde9df1ebf6194751c133baa12be148b27bce3c990e7657bca3562563325b5",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "af3dea4e526f76f35ecc383135716d1762e612e1b2862e3fb00b5eeee31bae2c",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.02,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 0,
+        "height": 900,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1280,
+          900,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          1280,
+          900
+        ],
+        "extent": 900,
+        "start": 0,
+        "end": 900,
+        "next": 0
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "30387860b95cf333686458adb45fd4cca3be2451",
+    "sourceTree": "f90b05bd1d2be81a911b708a0828d85dad20194b",
+    "recordSha256": "281284b8d547fadd985e9815368c457d535b73983c05943b5ea58d762ad74f0f"
+  },
+  "images": [
+    {
+      "name": "sequence-operations-cancel-overview.png",
+      "sha256": "086d75d7256d81868ecb14160cfbca3d187feb5f7089b52d4df503e5bc4eab0f"
+    },
+    {
+      "name": "sequence-operations-cancel-000.png",
+      "sha256": "086d75d7256d81868ecb14160cfbca3d187feb5f7089b52d4df503e5bc4eab0f"
+    }
+  ]
+}

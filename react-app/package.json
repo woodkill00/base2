@@ -52,8 +52,7 @@
     "typescript": "^5.9.3",
     "vite": "^6.4.5",
     "vitest": "^4.1.12",
-    "yaml": "^2.8.2",
-    "patch-package": "8.0.1"
+    "yaml": "^2.8.2"
   },
   "scripts": {
     "start": "vite",
@@ -141,7 +140,7 @@
     "@storybook/react-vite": {
       "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"
     },
-    "cross-spawn": "7.1.0",
+    "cross-spawn": "7.1.1",
     "ws": "8.23.0"
   }
 }

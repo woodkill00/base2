@@ -54,6 +54,21 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(a["jobs"][0]["steps"][0]["evidence"],"missing")
         self.assertEqual(a["receiptCoverage"]["status"],"gap")
 
+    def test_dynamic_upload_is_visible_without_claiming_its_attempt(self):
+        rules = {
+            "name": "Fixture",
+            "steps": ["Upload matrix evidence"],
+            "uploadPatterns": {"Upload matrix evidence": r"fixture-(?:bash|pwsh)"},
+        }
+        steps = job("success", ("Upload matrix evidence", "success"))
+        inventory = [{"id": 1, "name": "fixture-bash"}, {"id": 2, "name": "fixture-bash-secret"}]
+        seen = collect("woodkill00/base2", RUN, 2, rules, steps, inventory)
+        self.assertEqual(seen["jobs"][0]["steps"][0]["evidence"], "origin-unverified")
+        self.assertEqual([a["id"] for a in seen["artifacts"]], [1])
+        self.assertIsNone(seen["artifacts"][0]["declaredAttempt"])
+        absent = collect("woodkill00/base2", RUN, 2, rules, steps, inventory[1:])
+        self.assertEqual(absent["jobs"][0]["steps"][0]["evidence"], "missing")
+
     def test_startup_cancellation(self):
         self.assertEqual(self.report([],[])["jobsState"],"no-jobs-observed")
         self.assertEqual(self.report(job("cancelled"),[])["jobs"][0]["execution"],"no-steps-observed")

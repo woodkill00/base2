@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEdgeTabPlacement } from './useEdgeTabPlacement';
+import { createScrollTarget } from '../../lib/scrollTarget';
+import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowDown,
@@ -14,6 +17,7 @@ import {
   LayoutGrid,
   LockKeyhole,
   LogOut,
+  RotateCcw,
   Search,
   Server,
   Settings,
@@ -110,6 +114,11 @@ const navigationCopy = {
     openUtility: 'Open Base2 utility menu',
     scrollUp: 'Scroll up to previous Base2 section',
     scrollDown: 'Scroll down to next Base2 section',
+    moveEdgeTab: 'Drag up or down to move this tab. With the tab focused, use Up or Down to move it, or Home to center it.',
+    edgePlacement: 'Tab position',
+    edgeMoveUp: 'Move tab up',
+    edgeMoveDown: 'Move tab down',
+    edgeCenter: 'Center tab',
   },
   de: {
     home: 'Start',
@@ -161,6 +170,11 @@ const navigationCopy = {
     openUtility: 'Base2-Schnellzugriffe öffnen',
     scrollUp: 'Zum vorherigen Base2-Bereich scrollen',
     scrollDown: 'Zum nächsten Base2-Bereich scrollen',
+    moveEdgeTab: 'Zum Verschieben den Tab nach oben oder unten ziehen. Bei Fokus die Pfeiltasten verwenden, mit Pos1 zentrieren.',
+    edgePlacement: 'Tab-Position',
+    edgeMoveUp: 'Tab nach oben',
+    edgeMoveDown: 'Tab nach unten',
+    edgeCenter: 'Tab zentrieren',
   },
   ar: {
     home: 'الرئيسية',
@@ -212,6 +226,11 @@ const navigationCopy = {
     openUtility: 'فتح قائمة اختصارات Base2',
     scrollUp: 'التمرير إلى قسم Base2 السابق',
     scrollDown: 'التمرير إلى قسم Base2 التالي',
+    moveEdgeTab: 'اسحب علامة التبويب لأعلى أو لأسفل لتحريكها. عند التركيز عليها، استخدم السهمين لتحريكها أو زر Home لتوسيطها.',
+    edgePlacement: 'موضع علامة التبويب',
+    edgeMoveUp: 'حرّك لأعلى',
+    edgeMoveDown: 'حرّك لأسفل',
+    edgeCenter: 'وسّط علامة التبويب',
   },
 };
 
@@ -283,6 +302,25 @@ const readActiveSection = () => {
   return active;
 };
 
+function EdgeTabPositionControls({ copy, move }) {
+  return (
+    <details className="home-edge-tab-placement">
+      <summary>{copy.edgePlacement}</summary>
+      <div className="home-edge-tab-placement-actions">
+        {[
+          [-1, copy.edgeMoveUp, ArrowUp],
+          [0, copy.edgeCenter, RotateCcw],
+          [1, copy.edgeMoveDown, ArrowDown],
+        ].map(([step, label, Icon]) => (
+          <button key={step} type="button" aria-label={label} title={label} onClick={() => move(step)}>
+            <Icon aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 const HomeObsidianNavigation = ({
   onNavigate,
   onUtilityAction = () => {},
@@ -290,6 +328,10 @@ const HomeObsidianNavigation = ({
   renderControls,
   routes,
   currentPath,
+  scrollTarget,
+  movementContainer,
+  onMovementEnabledChange,
+  initialMovementEnabled = true,
 }) => {
   const sectionItems = useMemo(
     () =>
@@ -307,15 +349,22 @@ const HomeObsidianNavigation = ({
   );
   const resolvedLocale = Object.hasOwn(navigationCopy, locale) ? locale : 'en';
   const copy = navigationCopy[resolvedLocale];
+  const edgeTabHelpId = useId();
   const [isLeftOpen, setIsLeftOpen] = useState(false);
   const [isRightOpen, setIsRightOpen] = useState(false);
+  const toggleLeftTab = () => setIsLeftOpen((open) => !open);
+  const toggleRightTab = () => setIsRightOpen((open) => !open);
+  const leftTab = useEdgeTabPlacement('left', toggleLeftTab);
+  const rightTab = useEdgeTabPlacement('right', toggleRightTab);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
-  const [navButtonsEnabled, setNavButtonsEnabled] = useState(true);
+  const [navButtonsEnabled, setNavButtonsEnabled] = useState(initialMovementEnabled);
   const [activeSection, setActiveSection] = useState('home');
   const [activeLeftSectionSlot, setActiveLeftSectionSlot] = useState(sectionItems.length);
   const [activeUtilitySlot, setActiveUtilitySlot] = useState(utilityItems.length + 4);
   const [colorSchemeId, setColorSchemeId] = useState('volcanic');
   const [scrollState, setScrollState] = useState(getScrollMetrics);
+  const [hoveredMovement, setHoveredMovement] = useState(null);
+  const [focusedMovement, setFocusedMovement] = useState(null);
   const movementClickTimer = useRef(null);
   const lastMovementClick = useRef({ direction: 0, time: 0 });
   const leftToggleRef = useRef(null);
@@ -343,13 +392,12 @@ const HomeObsidianNavigation = ({
     const previous = document.activeElement;
     const background = [
       ...document.querySelectorAll(
-        '.volcano-header-frame,.volcano-page-main,.volcano-footer-frame'
+        '.volcano-header-frame,.volcano-page-main,.volcano-footer-frame,.volcano-movement-dock'
       ),
     ];
     const inert = background.map((node) => node.hasAttribute('inert'));
     background.forEach((node) => node.setAttribute('inert', ''));
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const releaseDocumentLock = createScrollTarget().lock();
     const controls = () =>
       [
         ...panel.querySelectorAll(
@@ -382,10 +430,16 @@ const HomeObsidianNavigation = ({
       background.forEach((node, index) => {
         if (!inert[index]) node.removeAttribute('inert');
       });
-      document.body.style.overflow = overflow;
+      releaseDocumentLock();
       if (previous?.isConnected) previous.focus?.({ preventScroll: true });
     };
   }, [routes, isLeftOpen, isCommandPaletteOpen]);
+
+  // Moving between scroll targets must not rerun the drawer focus trap.
+  useEffect(() => {
+    if (scrollTarget?.element && routes?.length && (isLeftOpen || isCommandPaletteOpen))
+      return scrollTarget.lock();
+  }, [routes, isLeftOpen, isCommandPaletteOpen, scrollTarget]);
 
   const visibleSectionItems = useMemo(
     () => [...sectionItems, ...sectionItems, ...sectionItems],
@@ -508,13 +562,25 @@ const HomeObsidianNavigation = ({
 
   const clearMovementAlignTimers = useCallback(() => {
     movementAlignTimers.current.forEach(({ type, id }) => {
-      if (type === 'interval') {
+      if (type === 'frame') {
+        window.cancelAnimationFrame(id);
+      } else if (type === 'interval') {
         window.clearInterval(id);
       } else {
         window.clearTimeout(id);
       }
     });
     movementAlignTimers.current = [];
+  }, []);
+
+  const scheduleMovementFrame = useCallback((callback) => {
+    const id = window.requestAnimationFrame(() => {
+      movementAlignTimers.current = movementAlignTimers.current.filter(
+        (timer) => timer.id !== id || timer.type !== 'frame'
+      );
+      callback();
+    });
+    movementAlignTimers.current.push({ type: 'frame', id });
   }, []);
 
   const scheduleMovementTimeout = useCallback((callback, delay) => {
@@ -532,14 +598,20 @@ const HomeObsidianNavigation = ({
     return id;
   }, []);
 
+  useEffect(() => {
+    clearMovementAlignTimers();
+    if (movementClickTimer.current) window.clearTimeout(movementClickTimer.current);
+    return clearMovementAlignTimers;
+  }, [scrollTarget, clearMovementAlignTimers]);
+
   const updateScrollState = useCallback(() => {
-    setScrollState(getScrollMetrics());
+    setScrollState(scrollTarget ? scrollTarget.metrics() : getScrollMetrics());
     const nextActiveSection = routes?.length ? currentPath : readActiveSection();
     if (Date.now() > movementScrollLockUntilRef.current) {
       activeSectionRef.current = nextActiveSection;
       setActiveSection(nextActiveSection);
     }
-  }, [routes, currentPath]);
+  }, [routes, currentPath, scrollTarget]);
 
   useEffect(() => {
     activeUtilitySlotRef.current = activeUtilitySlot;
@@ -626,7 +698,8 @@ const HomeObsidianNavigation = ({
 
   useEffect(() => {
     updateScrollState();
-    window.addEventListener('scroll', updateScrollState, { passive: true });
+    const unsubscribe = scrollTarget?.subscribe(updateScrollState);
+    if (!scrollTarget) window.addEventListener('scroll', updateScrollState, { passive: true });
     window.addEventListener('resize', updateScrollState);
     window.addEventListener('load', updateScrollState);
     window.addEventListener('pageshow', updateScrollState);
@@ -638,6 +711,10 @@ const HomeObsidianNavigation = ({
     const resizeObserver =
       typeof ResizeObserver === 'function' ? new ResizeObserver(updateScrollState) : null;
     if (resizeObserver && document.body) resizeObserver.observe(document.body);
+    if (resizeObserver && scrollTarget?.element) {
+      resizeObserver.observe(scrollTarget.element);
+      [...scrollTarget.element.children].forEach((node) => resizeObserver.observe(node));
+    }
 
     const layoutFrames = [];
     if (resizeObserver) {
@@ -648,6 +725,7 @@ const HomeObsidianNavigation = ({
       );
     }
     return () => {
+      unsubscribe?.();
       window.removeEventListener('scroll', updateScrollState);
       window.removeEventListener('resize', updateScrollState);
       window.removeEventListener('load', updateScrollState);
@@ -655,7 +733,7 @@ const HomeObsidianNavigation = ({
       resizeObserver?.disconnect();
       layoutFrames.forEach((frame) => window.cancelAnimationFrame(frame));
     };
-  }, [updateScrollState]);
+  }, [updateScrollState, scrollTarget]);
 
   useEffect(
     () => () => {
@@ -738,9 +816,12 @@ const HomeObsidianNavigation = ({
     }
   }, [activeSection, isLeftOpen, normalizeSectionSlot, sectionItems]);
 
+  const previousLeftOpen = useRef(false);
   useEffect(() => {
-    if (isLeftOpen) return;
-    window.requestAnimationFrame(() => {
+    const wasOpen = previousLeftOpen.current;
+    previousLeftOpen.current = isLeftOpen;
+    if (isLeftOpen || !wasOpen) return;
+    const frame = window.requestAnimationFrame(() => {
       if (
         document.activeElement === document.body ||
         document.activeElement?.closest?.('[data-testid="base2-left-command-menu"]')
@@ -748,11 +829,12 @@ const HomeObsidianNavigation = ({
         leftToggleRef.current?.focus?.();
       }
     });
+    return () => window.cancelAnimationFrame(frame);
   }, [isLeftOpen]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (document.querySelector('.home-obsidian-nav-layer[inert]')) return;
+      if (document.querySelector('.home-obsidian-nav-layer')?.closest('[inert]')) return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         if (renderControls) window.dispatchEvent(new Event('base2:open-page-context'));
@@ -838,7 +920,7 @@ const HomeObsidianNavigation = ({
         body.style.scrollBehavior = previousBodyBehavior;
       };
       scrollToSectionTop();
-      window.requestAnimationFrame(scrollToSectionTop);
+      scheduleMovementFrame(scrollToSectionTop);
       [120, 320, 720, 1240, 1880, 2600, 3600, 4600, 5600].forEach((delay) => {
         scheduleMovementTimeout(scrollToSectionTop, delay);
       });
@@ -856,7 +938,12 @@ const HomeObsidianNavigation = ({
         }
       }, 180);
     },
-    [clearMovementAlignTimers, scheduleMovementInterval, scheduleMovementTimeout]
+    [
+      clearMovementAlignTimers,
+      scheduleMovementFrame,
+      scheduleMovementInterval,
+      scheduleMovementTimeout,
+    ]
   );
 
   const goToSection = useCallback(
@@ -881,14 +968,26 @@ const HomeObsidianNavigation = ({
       }
 
       forceSectionIntoView(item);
-      window.setTimeout(updateScrollState, 420);
-      window.setTimeout(updateScrollState, 840);
+      scheduleMovementTimeout(updateScrollState, 420);
+      scheduleMovementTimeout(updateScrollState, 840);
     },
-    [forceSectionIntoView, onNavigate, updateScrollState, renderControls, routes, sectionItems]
+    [
+      forceSectionIntoView,
+      onNavigate,
+      updateScrollState,
+      renderControls,
+      routes,
+      sectionItems,
+      scheduleMovementTimeout,
+    ]
   );
 
   const moveSection = (direction) => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    if (routes?.length && scrollTarget) {
+      scrollTarget.move(direction);
+      return;
+    }
     if (routes?.length) {
       window.scrollBy({ top: direction * window.innerHeight * 0.8, behavior: 'smooth' });
       return;
@@ -905,9 +1004,7 @@ const HomeObsidianNavigation = ({
   };
 
   const queueSingleMovement = (direction) => {
-    if (movementClickTimer.current) {
-      window.clearTimeout(movementClickTimer.current);
-    }
+    if (movementClickTimer.current) window.clearTimeout(movementClickTimer.current);
     movementClickTimer.current = null;
     moveSection(direction);
   };
@@ -915,6 +1012,11 @@ const HomeObsidianNavigation = ({
   const forceScrollToDocumentEdge = (top) => {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     clearMovementAlignTimers();
+    if (scrollTarget) {
+      scrollTarget.edge(top);
+      updateScrollState();
+      return;
+    }
     const resolveTarget = () => {
       const root = document.documentElement;
       const body = document.body;
@@ -932,7 +1034,7 @@ const HomeObsidianNavigation = ({
     };
 
     jump();
-    window.requestAnimationFrame(jump);
+    scheduleMovementFrame(jump);
     [120, 260, 620, 960, 1320, 1900, 2700, 3600, 4600, 5600].forEach((delay) => {
       scheduleMovementTimeout(jump, delay);
     });
@@ -1002,6 +1104,8 @@ const HomeObsidianNavigation = ({
     onUtilityAction(item.action);
   };
 
+  // Preserve a button throughout pointer/focus engagement, including a slow
+  // native double-click whose first click has already reached the edge.
   const canMoveUp = scrollState.canAscend;
   const canMoveDown = scrollState.canDescend;
 
@@ -1027,10 +1131,70 @@ const HomeObsidianNavigation = ({
       onUtilityAction,
     });
 
+  const movementControls = navButtonsEnabled ? (
+    <div
+      className="home-bottom-movement-controls"
+      lang={resolvedLocale}
+      dir={resolvedLocale === 'ar' ? 'rtl' : 'ltr'}
+      style={{
+        '--obsidian-primary': activeColorScheme.primary,
+        '--obsidian-accent': activeColorScheme.accent,
+        '--obsidian-surface': activeColorScheme.surface,
+      }}
+      data-testid="base2-bottom-movement-controls"
+      data-active-section={activeSection}
+    >
+      <output className="home-active-section-output" data-testid="base2-section-active">
+        {activeSection}
+      </output>
+      {canMoveUp || hoveredMovement === -1 || focusedMovement === -1 ? (
+        <button
+          type="button"
+          className="home-movement-button home-movement-button-up"
+          onPointerEnter={() => setHoveredMovement(-1)}
+          onPointerLeave={() => setHoveredMovement(null)}
+          onFocus={() => setFocusedMovement(-1)}
+          onBlur={() => setFocusedMovement(null)}
+          aria-disabled={!canMoveUp || undefined}
+          onClick={() => handleMovementClick(-1)}
+          onDoubleClick={(event) => handleMovementDoubleClick(-1, event)}
+          aria-label={copy.scrollUp}
+          data-testid="base2-scroll-ascend"
+        >
+          <span className="home-movement-progress" style={{ height: `${scrollState.progress}%` }} />
+          <ChevronUp aria-hidden="true" />
+          <ArrowUp aria-hidden="true" />
+        </button>
+      ) : null}
+
+      {canMoveDown || hoveredMovement === 1 || focusedMovement === 1 ? (
+        <button
+          type="button"
+          className="home-movement-button home-movement-button-down"
+          onPointerEnter={() => setHoveredMovement(1)}
+          onPointerLeave={() => setHoveredMovement(null)}
+          onFocus={() => setFocusedMovement(1)}
+          onBlur={() => setFocusedMovement(null)}
+          aria-disabled={!canMoveDown || undefined}
+          onClick={() => handleMovementClick(1)}
+          onDoubleClick={(event) => handleMovementDoubleClick(1, event)}
+          aria-label={copy.scrollDown}
+          data-testid="base2-scroll-descend"
+        >
+          <span className="home-movement-progress" style={{ height: `${scrollState.progress}%` }} />
+          <ArrowDown aria-hidden="true" />
+          <ChevronDown aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
+  ) : null;
+
   return (
     <div
       className={`home-obsidian-nav-layer home-palette-${activeColorScheme.id}`}
       style={{
+        '--base2-left-edge-position': leftTab.position,
+        '--base2-right-edge-position': rightTab.position,
         '--obsidian-primary': activeColorScheme.primary,
         '--obsidian-accent': activeColorScheme.accent,
         '--obsidian-surface': activeColorScheme.surface,
@@ -1054,12 +1218,16 @@ const HomeObsidianNavigation = ({
         type="button"
         className={`home-left-menu-toggle ${isLeftOpen ? 'is-open' : ''}`}
         ref={leftToggleRef}
-        onClick={() => setIsLeftOpen((open) => !open)}
+        {...leftTab.bindings}
+        aria-describedby={edgeTabHelpId}
+        aria-keyshortcuts="ArrowUp ArrowDown Home"
+        onClick={toggleLeftTab}
         aria-label={isLeftOpen ? copy.closeCommand : copy.openCommandMenu}
         aria-expanded={isLeftOpen}
         aria-controls="base2-left-command-menu"
         data-testid="base2-left-menu-toggle"
       >
+        <span hidden id={edgeTabHelpId}>{copy.moveEdgeTab}</span>
         <span className="home-left-menu-pulse" aria-hidden="true" />
         {isLeftOpen ? <ChevronLeft aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
       </button>
@@ -1155,14 +1323,17 @@ const HomeObsidianNavigation = ({
               tabIndex={isLeftOpen ? 0 : -1}
             />
           </label>
-          <label>
+          <label data-movement-toggle="">
             <span>
               <LockKeyhole aria-hidden="true" /> {copy.navButtons}
             </span>
             <input
               type="checkbox"
               checked={navButtonsEnabled}
-              onChange={() => setNavButtonsEnabled((enabled) => !enabled)}
+              onChange={() => {
+                setNavButtonsEnabled(!navButtonsEnabled);
+                onMovementEnabledChange?.(!navButtonsEnabled);
+              }}
               aria-label={copy.toggleMovement}
               tabIndex={isLeftOpen ? 0 : -1}
             />
@@ -1179,6 +1350,7 @@ const HomeObsidianNavigation = ({
           <span>{copy.commandPalette}</span>
           <kbd>Ctrl K</kbd>
         </button>
+        {isLeftOpen && <EdgeTabPositionControls copy={copy} move={leftTab.move} />}
       </div>
 
       {isCommandPaletteOpen ? (
@@ -1256,7 +1428,11 @@ const HomeObsidianNavigation = ({
               <span>{copy.navigation}</span>
               <button
                 type="button"
-                onClick={() => setNavButtonsEnabled((enabled) => !enabled)}
+                onClick={() => {
+                  setNavButtonsEnabled(!navButtonsEnabled);
+                  onMovementEnabledChange?.(!navButtonsEnabled);
+                }}
+                data-movement-toggle=""
                 aria-label={copy.toggleMovement}
                 aria-pressed={navButtonsEnabled}
               >
@@ -1295,13 +1471,17 @@ const HomeObsidianNavigation = ({
                 );
               })}
             </div>
+            <EdgeTabPositionControls copy={copy} move={rightTab.move} />
           </div>
         ) : null}
 
         <button
           type="button"
           className="home-right-utility-toggle"
-          onClick={() => setIsRightOpen((open) => !open)}
+          {...rightTab.bindings}
+          aria-describedby={edgeTabHelpId}
+          aria-keyshortcuts="ArrowUp ArrowDown Home"
+          onClick={toggleRightTab}
           aria-label={isRightOpen ? copy.closeUtility : copy.openUtility}
           aria-expanded={isRightOpen}
           data-testid="base2-right-utility-toggle"
@@ -1310,52 +1490,7 @@ const HomeObsidianNavigation = ({
         </button>
       </div>
 
-      {navButtonsEnabled ? (
-        <div
-          className="home-bottom-movement-controls"
-          data-testid="base2-bottom-movement-controls"
-          data-active-section={activeSection}
-        >
-          <output className="home-active-section-output" data-testid="base2-section-active">
-            {activeSection}
-          </output>
-          {canMoveUp ? (
-            <button
-              type="button"
-              className="home-movement-button home-movement-button-up"
-              onClick={() => handleMovementClick(-1)}
-              onDoubleClick={(event) => handleMovementDoubleClick(-1, event)}
-              aria-label={copy.scrollUp}
-              data-testid="base2-scroll-ascend"
-            >
-              <span
-                className="home-movement-progress"
-                style={{ height: `${scrollState.progress}%` }}
-              />
-              <ChevronUp aria-hidden="true" />
-              <ArrowUp aria-hidden="true" />
-            </button>
-          ) : null}
-
-          {canMoveDown ? (
-            <button
-              type="button"
-              className="home-movement-button home-movement-button-down"
-              onClick={() => handleMovementClick(1)}
-              onDoubleClick={(event) => handleMovementDoubleClick(1, event)}
-              aria-label={copy.scrollDown}
-              data-testid="base2-scroll-descend"
-            >
-              <span
-                className="home-movement-progress"
-                style={{ height: `${scrollState.progress}%` }}
-              />
-              <ArrowDown aria-hidden="true" />
-              <ChevronDown aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-      ) : null}
+      {movementContainer ? createPortal(movementControls, movementContainer) : movementControls}
     </div>
   );
 };

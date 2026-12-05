@@ -313,6 +313,11 @@ def validate_manifest(manifest: dict) -> None:
         visit(check_id)
 
 
+def manifest_definition_sha256(manifest: dict) -> str:
+    encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def dependency_ordered_checks(manifest: dict) -> list[dict]:
     """Return a stable topological order independent of declaration order."""
     pending = list(manifest["checks"])
@@ -330,6 +335,15 @@ def dependency_ordered_checks(manifest: dict) -> list[dict]:
 
 
 def resolve_tool(tool: str, repo_root: Path) -> str:
+    if tool in {"{operations-shell}", "{e2e-runner}"}:
+        # Only supported entrypoints select a shell; never accept a command/path.
+        shell = os.environ.get("BASE2_GATE_SHELL", "pwsh" if os.name == "nt" else "bash")
+        if shell not in {"bash", "pwsh"}:
+            raise ValueError("unsupported complete-gate operations shell")
+        if tool == "{operations-shell}":
+            return shell
+        relative = "scripts/bash/e2e-isolated.sh" if shell == "bash" else "scripts/powershell/e2e-isolated.ps1"
+        return str(repo_root / relative)
     if tool in TOOL_TOKENS:
         candidates = TOOL_TOKENS[tool]
         selected = candidates[1] if os.name == "nt" else candidates[0]
@@ -409,6 +423,7 @@ def _run_gate(
         base = {
             "id": check_id,
             "required": item["required"],
+            "startedAt": now(),
             "exitCode": None,
             "artifact": None,
             "diagnostic": None,
@@ -536,6 +551,7 @@ def _run_gate(
                             result["diagnostic"] = f"command exited {exit_code}{suffix}"
                 except Exception:
                     raise
+        result["finishedAt"] = now()
         states[check_id] = result["status"]
         results.append(result)
 
@@ -553,6 +569,7 @@ def _run_gate(
         "schemaVersion": 1,
         "runId": f"complete-gate-{uuid.uuid4().hex}",
         "sourceCommit": source_commit,
+        "manifestDefinitionSha256": manifest_definition_sha256(manifest),
         "startedAt": started,
         "finishedAt": now(),
         "overallStatus": overall,

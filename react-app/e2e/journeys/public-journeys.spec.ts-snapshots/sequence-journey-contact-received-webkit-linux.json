@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "webkit",
+    "test": "contact missing service fails visibly and retry sends exactly once",
+    "route": "/contact",
+    "state": "journey-contact-received",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "c3ea390edb73e7cec6d074d820681f7f8c68b67262f8d0d248ce88d023b635ad",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "af3dea4e526f76f35ecc383135716d1762e612e1b2862e3fb00b5eeee31bae2c",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.001,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 788,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "scale": 1.0001374057788945,
+        "viewport": [
+          390,
+          900,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "extent": 1527.7108594532,
+        "start": 0,
+        "end": 739.7108594532001,
+        "next": 554.7831445899001
+      },
+      {
+        "offset": 554,
+        "max": 788,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "scale": 1.0001374057788945,
+        "viewport": [
+          390,
+          900,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "extent": 1527.7108594532,
+        "start": 554,
+        "end": 1293.7108594532,
+        "next": 788
+      },
+      {
+        "offset": 788,
+        "max": 788,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "scale": 1.0001374057788945,
+        "viewport": [
+          390,
+          900,
+          1
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "extent": 1527.7108594532,
+        "start": 788,
+        "end": 1527.7108594532,
+        "next": 788
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "30387860b95cf333686458adb45fd4cca3be2451",
+    "sourceTree": "f90b05bd1d2be81a911b708a0828d85dad20194b",
+    "recordSha256": "92cd63f7769aceb9fda9aa9e852cd99c7774c724348b7b4a99ec4d3254aa561a"
+  },
+  "images": [
+    {
+      "name": "sequence-journey-contact-received-overview.png",
+      "sha256": "f274dd5cf8a985807df1a69cd42b49bf59616dd7beabbaf0ffda887171b4a6d1"
+    },
+    {
+      "name": "sequence-journey-contact-received-000.png",
+      "sha256": "f274dd5cf8a985807df1a69cd42b49bf59616dd7beabbaf0ffda887171b4a6d1"
+    },
+    {
+      "name": "sequence-journey-contact-received-001.png",
+      "sha256": "c24e03d173eee594511dc6f26448100dc288c2cddb971028958b61d1386ec23c"
+    },
+    {
+      "name": "sequence-journey-contact-received-002.png",
+      "sha256": "94e27250746cf6cc152d76b6fc2d26bf7cebccec0f951d7590d127341d8c226a"
+    }
+  ]
+}

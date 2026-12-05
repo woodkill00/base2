@@ -20,6 +20,11 @@ WORKFLOWS = {
     ".github/workflows/security.yml": "security",
     ".github/workflows/sync-config.yml": "Sync Environment Configuration",
 }
+OPT_IN_PR_WORKFLOWS = {
+    ".github/workflows/ci-complete-gate.yml": "CI (opt-in complete gate)",
+    ".github/workflows/ci-visual-review.yml": "CI (opt-in native visual review)",
+}
+PR_WORKFLOWS = WORKFLOWS | OPT_IN_PR_WORKFLOWS
 MANUAL_WORKFLOWS = {
     ".github/workflows/ci-chaos.yml": "ci-chaos",
     ".github/workflows/ci-load.yml": "ci-load",
@@ -130,7 +135,7 @@ def single_run_report(repo, ident, attempt=None):
     if ident < 1:
         raise ValueError("invalid run ID")
     run = api(repo, f"actions/runs/{ident}")
-    workflow = (WORKFLOWS | MANUAL_WORKFLOWS).get(run["path"].split("@", 1)[0])
+    workflow = (PR_WORKFLOWS | MANUAL_WORKFLOWS).get(run["path"].split("@", 1)[0])
     if not workflow or int(run["id"]) != ident or run.get("event") not in RUN_EVENTS:
         raise ValueError("run is outside the registered Base2 CI workflows")
     return {"repository": repo, "run_event": run["event"], "workflows": {
@@ -144,7 +149,7 @@ def pr_report(repo, number):
         raise ValueError("invalid PR head")
     records = api(repo, f"actions/runs?event=pull_request&head_sha={sha}&per_page=100",
                   "workflow_runs")
-    by_path = {path: [] for path in WORKFLOWS}
+    by_path = {path: [] for path in PR_WORKFLOWS}
     allow_fallback = False
     branch_association_unverified = False
     if any(not r.get("pull_requests") and matches(r, pr) for r in records):
@@ -166,13 +171,15 @@ def pr_report(repo, number):
         branch_association_unverified = not allow_fallback
     for run in records:
         path = run["path"].split("@", 1)[0]
-        if path in by_path and matches(run, pr, allow_branch_fallback=allow_fallback):
+        if (path in by_path and matches(run, pr, allow_branch_fallback=allow_fallback)
+                and (path not in OPT_IN_PR_WORKFLOWS or run.get("conclusion") != "skipped")):
             by_path[path].append(run)
     workflows = {}
-    for path, name in WORKFLOWS.items():
+    for path, name in PR_WORKFLOWS.items():
         runs = sorted(by_path[path], key=lambda r: r["id"], reverse=True)
         if not runs:
-            workflows[name] = {"state": "not_observed"}
+            if path in WORKFLOWS:
+                workflows[name] = {"state": "not_observed"}
             continue
         workflows[name] = run_report(repo, runs[0], all_attempts=True)
         workflows[name]["older_run_ids"] = [r["id"] for r in runs[1:]]
@@ -279,10 +286,10 @@ def main():
             run = event["workflow_run"]
             path = run["path"].split("@", 1)[0]
             if (event["repository"]["full_name"] != args.repo or run["event"] != "pull_request"
-                    or run["status"] != "completed" or path not in WORKFLOWS):
+                    or run["status"] != "completed" or path not in PR_WORKFLOWS):
                 parser.error("event does not identify a registered completed PR run")
             report = {"repository": args.repo, "workflows": {
-                WORKFLOWS[path]: run_report(args.repo, run)}}
+                PR_WORKFLOWS[path]: run_report(args.repo, run)}}
         else:
             if args.pr < 1:
                 parser.error("--pr must be positive")

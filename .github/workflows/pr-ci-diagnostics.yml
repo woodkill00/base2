@@ -13,6 +13,8 @@ on:
       - Option1 Guard
       - security
       - Sync Environment Configuration
+      - CI (opt-in complete gate)
+      - CI (opt-in native visual review)
       - ci-chaos
       - ci-load
     types: [completed]
