@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from digital_ocean.scripts.python.feature_106_repetitions import _validate_existing
+from scripts.python.complete_gate_summary import render_failure_summary
 from scripts.python.run_complete_gate import (
     manifest_definition_sha256,
     validate_gate_evidence,
@@ -83,7 +84,8 @@ def project(
             "overallStatus": "incomplete",
             "reason": "gate-receipt-missing" if missing else "gate-not-started",
             "checks": [
-                {"id": item["id"], "required": item["required"], "status": "not_run",
+                {"id": item["id"], "required": item["required"],
+                 "status": "unobserved" if missing else "not_run",
                  "reason": "execution-evidence-missing" if missing else "gate-not-started",
                  "exitCode": None, "attempts": None}
                 for item in checks.values()
@@ -158,6 +160,16 @@ def main() -> None:
         raise SystemExit(str(exc)) from None
     except Exception:
         raise SystemExit("complete_gate_private_evidence_validation_failed") from None
+    # Only the successfully validated public projection feeds the UI. A
+    # presentation-layer error must not change the native gate or its artifact.
+    step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if step_summary:
+        try:
+            with Path(step_summary).open("a", encoding="utf-8") as stream:
+                stream.write("\n" + render_failure_summary(report))
+        except (OSError, TypeError, ValueError, KeyError):
+            print("Optional safe gate table unavailable; see the public gate artifact.")
+
 
 
 if __name__ == "__main__":

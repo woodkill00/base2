@@ -15,6 +15,9 @@ on:
       - Sync Environment Configuration
       - CI (opt-in complete gate)
       - CI (opt-in native visual review)
+      - API image reuse shadow
+      - Frontend build reuse shadow
+      - Release process contract
       - ci-chaos
       - ci-load
     types: [completed]

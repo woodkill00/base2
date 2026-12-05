@@ -107,8 +107,37 @@ async function shellNavigate(
       await target.click();
       if (
         (await page.getByTestId('base2-left-command-menu').getAttribute('aria-hidden')) === 'false'
-      )
-        await target.click();
+      ) {
+        // A locator click may scroll the wheel again and change its active item.
+        // Click the settled, hittable item as a pointer user would, without auto-scroll.
+        const point = await target.evaluate(async (button) => {
+          const wheel = button.parentElement;
+          if (!wheel) throw new Error('Navigation wheel is unavailable');
+          const start = performance.now();
+          let stableSince = start;
+          let previous = '';
+          while (performance.now() - start < 3000) {
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+            const rect = button.getBoundingClientRect();
+            const x = rect.left + rect.width / 2;
+            const y = rect.top + rect.height / 2;
+            const wheelCenter = wheel.scrollTop + wheel.clientHeight / 2;
+            const buttonCenter = button.offsetTop + button.offsetHeight / 2;
+            const hit = document.elementFromPoint(x, y);
+            const active = button.getAttribute('aria-current') === 'location';
+            const sample = [wheel.scrollTop, rect.left, rect.top, rect.width, rect.height].join(':');
+            if (!active || Math.abs(buttonCenter - wheelCenter) > 1 || !button.contains(hit) || sample !== previous) {
+              stableSince = performance.now();
+              previous = sample;
+              continue;
+            }
+            // Outlast both the scroll snap delay and the button transform.
+            if (performance.now() - stableSince >= 220) return { x, y };
+          }
+          throw new Error('Navigation wheel did not settle on the requested item');
+        });
+        await page.mouse.click(point.x, point.y);
+      }
     }
   } else {
     const trigger = page.getByRole('button', { name: 'Open navigation', exact: true });
