@@ -155,6 +155,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          helper="$RUNNER_TEMP/base2-visual-history-check.sh"
+          cat > "$helper" <<'BASE2_VISUAL_HISTORY_CHECK'
+          set -euo pipefail
           expected="$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$expected"
           shallow="$(git rev-parse --is-shallow-repository)"
@@ -224,6 +227,14 @@ jobs:
                   raise SystemExit("visual review Git preflight: approved review ancestry not established")
           print(f"visual-review-preflight passed: {len(paths)} records, {len(sources)} source identities", flush=True)
           PYTHON
+          BASE2_VISUAL_HISTORY_CHECK
+          entry="$RUNNER_TEMP/base2-visual-history-entry.bash"
+          cat > "$entry" <<'BASE2_VISUAL_HISTORY_ENTRY'
+          (cd "$GITHUB_WORKSPACE" && env -u BASH_ENV bash "$RUNNER_TEMP/base2-visual-history-check.sh") || exit "$?"
+          BASE2_VISUAL_HISTORY_ENTRY
+          bash -n "$helper"
+          bash -n "$entry"
+          bash "$helper"
 
       - name: Enable draft-only visual reference diagnostics
         id: visual_observer
@@ -272,6 +283,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
           NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
         run: npm run test:workspace-release -- --output=../.artifacts/workspace-124
 
@@ -336,6 +348,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
           NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
         run: npm run test:media-release -- --project=chromium-high-contrast --reporter=line --output=../.artifacts/forced-colors-ci-${{ github.run_id }}-${{ github.run_attempt }}-media
 
@@ -346,6 +359,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
           NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
         shell: bash
         run: |
@@ -380,6 +394,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
           NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
           LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-layout
         run: npm exec playwright -- test --config=playwright.layout.config.mjs
@@ -391,6 +406,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
           NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
           LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-volcano
         run: npm exec playwright -- test --config=playwright.volcano.config.mjs
@@ -402,6 +418,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
           NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
           JOURNEY_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-journeys
         run: npm exec playwright -- test --config=playwright.journeys.config.mjs
@@ -413,6 +430,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
           NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
           JOURNEY_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-modules
         run: npm exec playwright -- test --config=playwright.modules-journeys.config.mjs
