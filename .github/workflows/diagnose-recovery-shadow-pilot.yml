@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: ec064d72d8ddcfb06f6db0fc03f4c49ebcd0b31a
+          ref: 1119e199aed8aca422c385394aa599d0f5d3305a
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
@@ -24,23 +24,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'ec064d72d8ddcfb06f6db0fc03f4c49ebcd0b31a'
-          test "$(git rev-parse 'HEAD^{tree}')" = 'c59587a2c54874654d8259a01ae353d2cc336fbd'
+          test "$(git rev-parse HEAD)" = '1119e199aed8aca422c385394aa599d0f5d3305a'
+          test "$(git rev-parse 'HEAD^{tree}')" = '6af89700b5ba8fbd7e0ce1f0b53127337c10da54'
           python --version
-          python scripts/tests/test_ci_recovery_shadow.py -v
+          python tools/ci-recovery-shadow/test_ci_recovery_shadow.py -v
       - name: Bash wrapper returns one advisory recommendation
         if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
-          scripts/ci-recovery-shadow.sh specs/128-ci-recovery-shadow/example.json > "${RUNNER_TEMP}/shadow.json"
+          tools/ci-recovery-shadow/ci-recovery-shadow.sh specs/128-ci-recovery-shadow/example.json > "${RUNNER_TEMP}/shadow.json"
           python -c 'import json,sys; a=json.load(open(sys.argv[1])); assert a["mode"]=="advisory-only" and not a["allRequiredEvidenceObserved"]; assert a["checks"][0]["next"]=="recommend_targeted_retry"' "${RUNNER_TEMP}/shadow.json"
       - name: PowerShell wrapper returns one advisory recommendation
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $json = & ./scripts/ci-recovery-shadow.ps1 specs/128-ci-recovery-shadow/example.json
+          $json = & ./tools/ci-recovery-shadow/ci-recovery-shadow.ps1 specs/128-ci-recovery-shadow/example.json
           if ($LASTEXITCODE -ne 0) { throw 'Pilot wrapper exited nonzero' }
           $a = $json | ConvertFrom-Json
           if ($a.mode -ne 'advisory-only' -or $a.allRequiredEvidenceObserved -or $a.checks[0].next -ne 'recommend_targeted_retry') {
