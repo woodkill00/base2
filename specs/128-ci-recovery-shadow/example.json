@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "policy": {
+    "target": {
+      "repo": "woodkill00/base2",
+      "head": "323a23ed8b075f583f0260049f1e66a1a42f3b42",
+      "tree": "feda77054f76d2bc4e603e959434cab6157080da",
+      "base": "f8ee26a36628b4f04edc89de563d1c1f95304fcb"
+    },
+    "requirements": [
+      {
+        "workflow": "frontend",
+        "job": "frontend",
+        "check": "volcano-journeys",
+        "owner": "base2-ci",
+        "required": true,
+        "runners": [
+          "azure-linux"
+        ],
+        "minCaptures": 0,
+        "retryLimit": 1,
+        "dependsOn": []
+      }
+    ]
+  },
+  "providerView": {
+    "target": {
+      "repo": "woodkill00/base2",
+      "head": "323a23ed8b075f583f0260049f1e66a1a42f3b42",
+      "tree": "feda77054f76d2bc4e603e959434cab6157080da",
+      "base": "f8ee26a36628b4f04edc89de563d1c1f95304fcb"
+    },
+    "complete": true,
+    "observedAt": "2026-12-05T23:54:00Z",
+    "planAt": "2026-12-05T23:55:00Z"
+  },
+  "observations": [
+    {
+      "target": {
+        "repo": "woodkill00/base2",
+        "head": "323a23ed8b075f583f0260049f1e66a1a42f3b42",
+        "tree": "feda77054f76d2bc4e603e959434cab6157080da",
+        "base": "f8ee26a36628b4f04edc89de563d1c1f95304fcb"
+      },
+      "workflow": "frontend",
+      "job": "frontend",
+      "check": "volcano-journeys",
+      "provider": "github-actions",
+      "run": "9001",
+      "attempt": 1,
+      "allocation": "9010",
+      "runner": "azure-linux",
+      "state": "terminal",
+      "artifact": "available",
+      "startedAt": "2026-12-05T22:26:00Z",
+      "observedAt": "2026-12-05T23:53:00Z",
+      "receipt": {
+        "target": {
+          "repo": "woodkill00/base2",
+          "head": "323a23ed8b075f583f0260049f1e66a1a42f3b42",
+          "tree": "feda77054f76d2bc4e603e959434cab6157080da",
+          "base": "f8ee26a36628b4f04edc89de563d1c1f95304fcb"
+        },
+        "workflow": "frontend",
+        "job": "frontend",
+        "check": "volcano-journeys",
+        "provider": "github-actions",
+        "run": "9001",
+        "attempt": 1,
+        "allocation": "9010",
+        "runner": "azure-linux",
+        "outcome": "setup_transient",
+        "code": "known_transient_setup",
+        "executed": false,
+        "captures": 0,
+        "artifactSha256": "1111111111111111111111111111111111111111111111111111111111111111"
+      },
+      "receiptSha256": "7d29a8d52ea5dd53052db333ea65b0e05e5c3c7fff3e981306ccfdde273ff9e6"
+    }
+  ],
+  "claims": [],
+  "progress": []
+}
