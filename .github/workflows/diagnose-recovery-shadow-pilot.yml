@@ -1,136 +1,72 @@
-name: Verify visual history repair at the browser step
+name: Test independent exact Git history in the visual process
 on:
   push:
     branches: [diagnostics/ci-recovery-shadow-96]
 permissions:
   contents: read
 jobs:
-  proof:
+  exact-visual-history:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: a765b5182afdb979325f285463bd831fa2ada298
-          fetch-depth: 1
+          ref: 4cd26b749108820548ac9c42aa699ced78096ca8
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.20.0'
           cache: npm
           cache-dependency-path: react-app/package-lock.json
-      - name: Install one browser on the intentionally shallow candidate
+      - name: Install browser for one affected case
         working-directory: react-app
-        shell: bash
         run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = 'a765b5182afdb979325f285463bd831fa2ada298'
-          test "$(git rev-parse 'HEAD^{tree}')" = '3b20f8d92049fdbd7312cb9ae8ee81b6eace3ada'
-          test "$(git rev-parse --is-shallow-repository)" = true
           npm ci --legacy-peer-deps
           npm exec playwright -- install --with-deps chromium
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
           fc-cache -f
-      - name: Verify visual review history before browser comparisons
-        id: visual_review_history
-        working-directory: .
+      - name: Prove both Git metadata views and run one unchanged test
         shell: bash
         run: |
           set -euo pipefail
-          helper="$RUNNER_TEMP/base2-visual-history-check.sh"
-          cat > "$helper" <<'BASE2_VISUAL_HISTORY_CHECK'
-          set -euo pipefail
-          expected="$GITHUB_SHA"
-          test "$(git rev-parse HEAD)" = "$expected"
-          shallow="$(git rev-parse --is-shallow-repository)"
-          echo "visual-review-history-before shallow=$shallow"
-          if [[ "$shallow" == true ]]; then
-            # Repair the existing checkout. Do not change HEAD, review records, or working files.
-            origin="$(git remote get-url origin)"
-            case "$origin" in
-              "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"|"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git") ;;
-              *) echo "::error::Visual review: unexpected origin for exact history recovery"; exit 1 ;;
-            esac
-            echo 'visual-review-history-recovery: fetch exact candidate with full history'
-            timeout 180s git -c protocol.version=2 fetch --unshallow --no-tags --no-recurse-submodules origin "$expected"
-          fi
-          test "$(git rev-parse HEAD)" = "$expected"
-          python3 - <<'PYTHON'
-          import json
-          import os
-          import re
-          import subprocess
-          from pathlib import Path
-
-          # Check the actual checkout and its unmodified commit graph, not a substitute ref.
-          env = {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"}
-
-          def git(*args):
-              return subprocess.run(["git", *args], env=env, capture_output=True, check=False)
-
-          def required(*args):
-              result = git(*args)
-              if result.returncode:
-                  raise SystemExit(f"visual review Git preflight: {args[0]} exit {result.returncode}")
-              return result.stdout.decode().strip()
-
-          sha = re.compile(r"[0-9a-f]{40}")
-          head = required("rev-parse", "HEAD")
-          tree = required("rev-parse", "HEAD^{tree}")
-          shallow = required("rev-parse", "--is-shallow-repository")
-          if not sha.fullmatch(head) or not sha.fullmatch(tree) or head != os.environ["GITHUB_SHA"]:
-              raise SystemExit("visual review Git preflight: checkout identity mismatch")
-          print(f"visual-review-checkout head={head} tree={tree} shallow={shallow}", flush=True)
-          if shallow != "false":
-              raise SystemExit("visual review Git preflight: history is shallow")
-          records = git("ls-files", "-z", "--", ":(glob)react-app/e2e/**/*-snapshots/sequence-*.review.json")
-          if records.returncode != 0:
-              raise SystemExit("visual review Git preflight: tracked review inventory unavailable")
-          paths = [p for p in records.stdout.decode().split(chr(0)) if p]
-          if not (0 < len(paths) <= 4096):
-              raise SystemExit("visual review Git preflight: invalid review inventory size")
-          sources = set()
-          for name in paths:
-              path = Path(name)
-              if path.is_symlink() or not path.is_file() or path.stat().st_size > 256 * 1024:
-                  raise SystemExit("visual review Git preflight: invalid review file")
-              data = json.loads(path.read_bytes())
-              source, reviewed_tree = data.get("sourceCommit", ""), data.get("sourceTree", "")
-              if not all(isinstance(v, str) and sha.fullmatch(v) for v in (source, reviewed_tree)):
-                  raise SystemExit("visual review Git preflight: malformed review identity")
-              sources.add((source, reviewed_tree))
-          for source, reviewed_tree in sorted(sources):
-              found = git("rev-parse", f"{source}^{{tree}}")
-              if found.returncode or found.stdout.decode().strip() != reviewed_tree:
-                  raise SystemExit(f"visual review Git preflight: source tree unavailable or mismatched ({source})")
-              ancestor = git("merge-base", "--is-ancestor", source, head)
-              print(f"visual-review-ancestry source={source} tree={reviewed_tree} exit={ancestor.returncode}", flush=True)
-              if ancestor.returncode:
-                  raise SystemExit("visual review Git preflight: approved review ancestry not established")
-          print(f"visual-review-preflight passed: {len(paths)} records, {len(sources)} source identities", flush=True)
-          PYTHON
-          BASE2_VISUAL_HISTORY_CHECK
-          entry="$RUNNER_TEMP/base2-visual-history-entry.bash"
-          cat > "$entry" <<'BASE2_VISUAL_HISTORY_ENTRY'
-          export GITHUB_SHA="$BASE2_PROBE_SHA"
-          echo "proof-entry-loaded head=$(git rev-parse HEAD) expected=$GITHUB_SHA shallow=$(git rev-parse --is-shallow-repository)"
-          (cd "$GITHUB_WORKSPACE" && env -u BASH_ENV bash "$RUNNER_TEMP/base2-visual-history-check.sh") || exit "$?"
-          BASE2_VISUAL_HISTORY_ENTRY
-          bash -n "$helper"
-          bash -n "$entry"
-          echo 'Prepared exact in-step checker; leaving the deliberately shallow checkout in place.'
-
-      - name: Recover inside the unchanged browser invocation step
-        working-directory: react-app
-        env:
-          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
-          BASE2_PROBE_SHA: a765b5182afdb979325f285463bd831fa2ada298
-        run: npm run test:workspace-release -- --project=chromium-compact --grep='workspace records and schema are accessible' --output=../.artifacts/boundary-proof
-      - name: Retain original probe evidence
+          candidate='4cd26b749108820548ac9c42aa699ced78096ca8'
+          source='c932d326128e4b09763cc5fca15c89fd0d766e97'
+          expected_tree='9b138137f8c40ad7497f3dd2bd7424a318f21ff0'
+          test "$(git rev-parse HEAD)" = "$candidate"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$expected_tree"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git merge-base --is-ancestor "$source" "$candidate"
+          snapshot="$RUNNER_TEMP/visual-review-history.git"
+          git clone --bare --shared --no-tags "$GITHUB_WORKSPACE" "$snapshot"
+          git --git-dir="$snapshot" update-ref --no-deref HEAD "$candidate"
+          git --git-dir="$snapshot" config core.bare false
+          cp "$(git rev-parse --git-path index)" "$snapshot/index"
+          original_index="$(git ls-files -s -z | sha256sum)"
+          snapshot_index="$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git ls-files -s -z | sha256sum)"
+          test "$original_index" = "$snapshot_index"
+          test "$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git rev-parse --show-toplevel)" = "$GITHUB_WORKSPACE"
+          git fetch --depth=1 --no-tags --no-recurse-submodules origin "$candidate"
+          test "$(git rev-parse HEAD)" = "$candidate"
+          test "$(git rev-parse --is-shallow-repository)" = true
+          status=0
+          git merge-base --is-ancestor "$source" "$candidate" || status=$?
+          test "$status" = 1
+          echo "visual-history-original shallow=true ancestry=$status"
+          export GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" GIT_NO_REPLACE_OBJECTS=1
+          test "$(git rev-parse HEAD)" = "$candidate"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$expected_tree"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git merge-base --is-ancestor "$source" "$candidate"
+          git diff --exit-code HEAD
+          echo "visual-history-isolated shallow=false ancestry=0 index=same"
+          cd react-app
+          npm run test:workspace-release -- --project=chromium-compact --grep='workspace records and schema are accessible' --output=../.artifacts/history-snapshot-proof
+      - name: Retain narrow browser evidence
         if: always() && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: history-boundary-proof-${{ github.run_id }}
-          path: .artifacts/boundary-proof
+          name: visual-history-snapshot-proof-${{ github.run_id }}
+          path: .artifacts/history-snapshot-proof
           if-no-files-found: warn
           retention-days: 7
