@@ -1,4 +1,4 @@
-name: Isolate Workspace after frontend setup
+name: Compare exact PR-ref Workspace provenance
 on:
   push:
     branches: [diagnostics/ci-recovery-shadow-96]
@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 0c5c4dab50202b2a56186aeca6da4ab2d251fb22
+          ref: refs/pull/96/merge
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -29,14 +29,13 @@ jobs:
           test "$(git rev-parse HEAD)" = '0c5c4dab50202b2a56186aeca6da4ab2d251fb22'
           test "$(git rev-parse 'HEAD^{tree}')" = '6af89700b5ba8fbd7e0ce1f0b53127337c10da54'
           npm ci --legacy-peer-deps
-          npm run test:ci
           npm run build
           npm exec playwright -- install --with-deps chromium firefox webkit
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
           fc-cache -f
           test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
-          npm run test:account-e2e -- --output=../.artifacts/setup-account
-          npm run test:settings-release -- --output=../.artifacts/setup-settings
+          git rev-parse --is-shallow-repository
+          uname -r
       - name: Observe one exact Workspace case without writing source
         working-directory: react-app
         shell: bash
@@ -70,7 +69,7 @@ jobs:
           syncBuiltinESMExports();
           EOF
           git diff --quiet HEAD
-          NODE_OPTIONS="$NODE_OPTIONS --require=$RUNNER_TEMP/observe-visual-proof.cjs" npm run test:workspace-release -- --project=chromium-400-zoom --grep='workspace records and schema are accessible' --workers=1 --retries=0 --reporter=line --output=../.artifacts/one-workspace-proof
+          GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/96/merge GITHUB_SHA=0c5c4dab50202b2a56186aeca6da4ab2d251fb22 GITHUB_BASE_REF=main GITHUB_HEAD_REF=process/ci-recovery-shadow NODE_OPTIONS="$NODE_OPTIONS --require=$RUNNER_TEMP/observe-visual-proof.cjs" npm run test:workspace-release -- --project=chromium-compact --project=chromium-400-zoom --grep='workspace records and schema are accessible' --workers=1 --retries=0 --reporter=line --output=../.artifacts/one-workspace-proof
       - name: Retain narrow synthetic capture
         if: always() && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
