@@ -1,4 +1,4 @@
-name: Compare exact PR-ref Workspace provenance
+name: Check Workspace order and setup on Azure
 on:
   push:
     branches: [diagnostics/ci-recovery-shadow-96]
@@ -8,20 +8,34 @@ jobs:
   browser-proof:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        allocation: [1, 2, 3]
     env:
       NODE_OPTIONS: --max_old_space_size=4096
     steps:
+      - name: Confirm Azure kernel
+        id: provider
+        shell: bash
+        run: |
+          kernel="$(uname -r)"
+          echo "Kernel: $kernel"
+          if [[ "$kernel" == *azure* ]]; then echo 'azure=true' >> "$GITHUB_OUTPUT"; else echo 'azure=false' >> "$GITHUB_OUTPUT"; echo 'Different runner; no test executed.'; fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: steps.provider.outputs.azure == 'true'
         with:
           ref: refs/pull/96/merge
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.provider.outputs.azure == 'true'
         with:
           node-version: '24.20.0'
           cache: npm
           cache-dependency-path: react-app/package-lock.json
-      - name: Reproduce frontend setup before one Workspace case
+      - name: Prepare exact frontend candidate
+        if: steps.provider.outputs.azure == 'true'
         working-directory: react-app
         shell: bash
         run: |
@@ -29,6 +43,10 @@ jobs:
           test "$(git rev-parse HEAD)" = '0c5c4dab50202b2a56186aeca6da4ab2d251fb22'
           test "$(git rev-parse 'HEAD^{tree}')" = '6af89700b5ba8fbd7e0ce1f0b53127337c10da54'
           npm ci --legacy-peer-deps
+          npm run lint
+          npm exec tsc -- --noEmit
+          node --test e2e/live/acceptance-contract.test.mjs
+          npm run test:ci
           npm run build
           npm exec playwright -- install --with-deps chromium firefox webkit
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
@@ -36,7 +54,10 @@ jobs:
           test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
           git rev-parse --is-shallow-repository
           uname -r
-      - name: Observe one exact Workspace case without writing source
+          npm run test:account-e2e -- --output=../.artifacts/setup-account
+          npm run test:settings-release -- --output=../.artifacts/setup-settings
+      - name: Observe one Workspace profile in normal order
+        if: steps.provider.outputs.azure == 'true'
         working-directory: react-app
         shell: bash
         run: |
@@ -69,15 +90,15 @@ jobs:
           syncBuiltinESMExports();
           EOF
           git diff --quiet HEAD
-          GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/96/merge GITHUB_SHA=0c5c4dab50202b2a56186aeca6da4ab2d251fb22 GITHUB_BASE_REF=main GITHUB_HEAD_REF=process/ci-recovery-shadow NODE_OPTIONS="$NODE_OPTIONS --require=$RUNNER_TEMP/observe-visual-proof.cjs" npm run test:workspace-release -- --project=chromium-compact --project=chromium-400-zoom --grep='workspace records and schema are accessible' --workers=1 --retries=0 --reporter=line --output=../.artifacts/one-workspace-proof
+          GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/96/merge GITHUB_SHA=0c5c4dab50202b2a56186aeca6da4ab2d251fb22 GITHUB_BASE_REF=main GITHUB_HEAD_REF=process/ci-recovery-shadow NODE_OPTIONS="$NODE_OPTIONS --require=$RUNNER_TEMP/observe-visual-proof.cjs" npm run test:workspace-release -- --project=chromium-compact --workers=1 --retries=0 --reporter=line --output=../.artifacts/one-workspace-proof
       - name: Retain narrow synthetic capture
-        if: always() && !cancelled()
+        if: always() && !cancelled() && steps.provider.outputs.azure == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: one-workspace-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          name: azure-workspace-proof-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.allocation }}
           path: .artifacts/one-workspace-proof
           if-no-files-found: warn
           retention-days: 7
       - name: Check tracked source bytes stayed intact
-        if: always()
+        if: always() && steps.provider.outputs.azure == 'true'
         run: git diff --exit-code HEAD
