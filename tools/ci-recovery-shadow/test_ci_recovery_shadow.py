@@ -10,7 +10,7 @@ import sys
 import tempfile
 import unittest
 
-PILOT = Path(__file__).resolve().parents[1] / "python" / "ci_recovery_shadow.py"
+PILOT = Path(__file__).resolve().with_name("ci_recovery_shadow.py")
 spec = importlib.util.spec_from_file_location("ci_recovery_shadow", PILOT)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)

@@ -40,11 +40,11 @@ timings/parallel performance claims, and rollout to other repositories.
 From the repository root:
 
 ```sh
-scripts/ci-recovery-shadow.sh specs/128-ci-recovery-shadow/example.json
-python3 scripts/tests/test_ci_recovery_shadow.py
+tools/ci-recovery-shadow/ci-recovery-shadow.sh specs/128-ci-recovery-shadow/example.json
+python3 tools/ci-recovery-shadow/test_ci_recovery_shadow.py
 ```
 
-PowerShell: `./scripts/ci-recovery-shadow.ps1 specs/128-ci-recovery-shadow/example.json`
+PowerShell: `./tools/ci-recovery-shadow/ci-recovery-shadow.ps1 specs/128-ci-recovery-shadow/example.json`
 using the repository's Python runtime. The example is synthetic, with a fixed
 replay clock and a placeholder archive digest. It produces exactly one retry
 recommendation; **nothing runs**. Output exit code 0 means the input was
@@ -54,9 +54,16 @@ field only covers the explicitly supplied required manifest.
 To check a real review before running a targeted visual test:
 
 ```sh
-scripts/ci-recovery-shadow.sh --verify-provenance . HEAD_SHA HEAD_TREE_SHA REVIEW_COMMIT_SHA
+tools/ci-recovery-shadow/ci-recovery-shadow.sh --verify-provenance . HEAD_SHA HEAD_TREE_SHA REVIEW_COMMIT_SHA
 ```
 
 Use literal full Git SHAs. On a shallow checkout without the history needed
 to prove ancestry this fails closed before the browser starts. A receipt
 and official gate are still necessary for release.
+
+This pilot lives under `tools/ci-recovery-shadow/`, not the operational
+`scripts/` tree. The existing approved visual fingerprint includes every
+file under `scripts/`; placing an offline observer there would stale otherwise
+unchanged approved references. Keeping the observer separate preserves the
+existing fingerprint, comparison rules and evidence ancestry. No visual
+code or production entry point imports or invokes this pilot.
