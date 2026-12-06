@@ -2,6 +2,7 @@
 # Keep the release checkout read-consistent across the pinned Playwright suites.
 set -euo pipefail
 
+[[ "$#" == 1 && -f "$1" ]] || { echo "::error::Missing complete gate step script."; exit 1; }
 head="$(git rev-parse HEAD)"
 tree="$(git rev-parse HEAD^{tree})"
 base="${BASE2_COVERAGE_BASE_SHA:?exact release base required}"
@@ -38,7 +39,7 @@ Path(target).write_text(json.dumps({
 PY
 
 gate_status=0
-GITHUB_EVENT_PATH="$report_event" bash scripts/bash/complete-gate.sh || gate_status=$?
+GITHUB_EVENT_PATH="$report_event" bash --noprofile --norc -e -o pipefail "$1" || gate_status=$?
 if ! verify_history; then
   echo "::error::Complete gate checkout identity or full history changed during execution."
   exit 1

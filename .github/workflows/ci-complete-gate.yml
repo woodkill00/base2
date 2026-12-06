@@ -123,7 +123,7 @@ jobs:
             printf '%s' "$status" | python3 -c 'import sys; rows = sys.stdin.read().splitlines(); print("dirty-source-count:", len(rows)); [print("dirty-source:", ascii(row[:240])) for row in rows[:20]]'
           fi
           test -z "$status"
-          .venv-api/bin/python -m pytest scripts/tests/test_complete_gate_ci.py -q -o addopts= --no-cov
+          .venv-api/bin/python -m pytest scripts/tests/test_complete_gate_ci.py .github/tools/test_complete_gate_history.py -q -o addopts= --no-cov
 
       - name: Produce real exact-head stability repetitions
         id: repetitions
@@ -134,7 +134,8 @@ jobs:
         env:
           BASE2_COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
-        run: bash .github/tools/complete_gate_history.sh
+        shell: bash .github/tools/complete_gate_history.sh {0}
+        run: bash scripts/bash/complete-gate.sh
 
       - name: Summarize setup and execution without environment disclosure
         if: always()
