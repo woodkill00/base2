@@ -33,7 +33,48 @@ jobs:
       - name: Record checkout history depth
         working-directory: .
         shell: bash
-        run: echo "visual-review-history-at-checkout shallow=$(git rev-parse --is-shallow-repository)"
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/base2-history-observe.py" <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import subprocess
+          import sys
+
+          root = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          isolated = Path(os.environ["RUNNER_TEMP"]).resolve() / "base2-visual-history.git"
+          primary_env = {key: value for key, value in os.environ.items() if key not in {
+              "GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_SHALLOW_FILE"
+          }}
+
+          def view(env):
+              def git(arg):
+                  p = subprocess.run(["git", "rev-parse", "--path-format=absolute", arg],
+                                     cwd=root, env=env, capture_output=True, text=True, timeout=5)
+                  return p.stdout.strip() if p.returncode == 0 else ""
+              try:
+                  raw = git("--git-dir")
+                  path = Path(raw).resolve() if raw else None
+                  depth = git("--is-shallow-repository")
+                  fields = {"gitView": "primary" if path == root / ".git" else
+                            "isolated" if path == isolated else "other" if path else "unavailable",
+                            "shallow": depth if depth in {"true", "false"} else "unavailable",
+                            "shallowMarker": bool(path and (path / "shallow").is_file())}
+                  for field, arg in (("head", "HEAD"), ("tree", "HEAD^{tree}")):
+                      value = git(arg)
+                      fields[field] = value if re.fullmatch(r"[0-9a-f]{40}", value) else "unavailable"
+                  return fields
+              except (OSError, subprocess.TimeoutExpired):
+                  return {"gitView": "unavailable", "shallow": "unavailable"}
+
+          assert re.fullmatch(r"[a-z0-9-]{1,48}", sys.argv[1])
+          print("frontend-git-history " + json.dumps({
+              "phase": sys.argv[1], "primary": view(primary_env), "effective": view(os.environ)
+          }), flush=True)
+          PYTHON
+          python3 "$RUNNER_TEMP/base2-history-observe.py" checkout
 
       - name: Classify exact changes using base policy
         id: scope
@@ -59,6 +100,10 @@ jobs:
             echo 'Frontend scope: full (base policy unavailable).' >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Observe Git history (after-scope)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-scope
+
       - name: Set up Node
         if: steps.scope.outputs.mode == 'full'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -67,27 +112,51 @@ jobs:
           cache: 'npm'
           cache-dependency-path: react-app/package-lock.json
 
+      - name: Observe Git history (after-node)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-node
+
       - name: Install
         id: deps
         if: steps.scope.outputs.mode == 'full'
         run: npm ci --legacy-peer-deps
 
+      - name: Observe Git history (after-install)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-install
+
       - name: Lint
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm run lint
+
+      - name: Observe Git history (after-lint)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-lint
 
       - name: Typecheck
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm exec tsc -- --noEmit
 
+      - name: Observe Git history (after-typecheck)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-typecheck
+
       - name: Live acceptance policy regressions (no provider or credentials)
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: node --test e2e/live/acceptance-contract.test.mjs
+
+      - name: Observe Git history (after-contract)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-contract
 
       - name: Test
         id: unit
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm run test:ci
+
+      - name: Observe Git history (before-coverage-upload)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" before-coverage-upload
 
       - name: Upload coverage artifact
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && (steps.unit.outcome == 'success' || steps.unit.outcome == 'failure')
@@ -98,15 +167,27 @@ jobs:
           if-no-files-found: ${{ steps.unit.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 7
 
+      - name: Observe Git history (after-coverage-upload)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-coverage-upload
+
       - name: Build
         id: build
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
         run: npm run build
 
+      - name: Observe Git history (after-build)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-build
+
       - name: Install layout browsers
         id: browsers
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success' && steps.build.outcome == 'success'
         run: npm exec playwright -- install --with-deps chromium firefox webkit
+
+      - name: Observe Git history (after-browser-install)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-browser-install
 
       - name: Install approved-reference fonts
         id: fonts
@@ -120,6 +201,10 @@ jobs:
       # Run independent browser diagnostics sequentially even after an assertion
       # fails, but never after setup failure. Original failing exits remain fatal;
       # the terminal aggregate also rejects skipped/incomplete required suites.
+      - name: Observe Git history (after-font-install)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-font-install
+
       - name: Account, settings foundation and existing interaction contracts
         id: account_acceptance
         if: >-
@@ -127,6 +212,10 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         run: npm run test:account-e2e -- --output=../.artifacts/settings-121/account
+
+      - name: Observe Git history (after-account)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-account
 
       - name: Settings responsive release matrix
         id: settings_acceptance
@@ -136,6 +225,10 @@ jobs:
           && steps.fonts.outcome == 'success'
         run: npm run test:settings-release -- --output=../.artifacts/settings-121/release
 
+      - name: Observe Git history (before-settings-upload)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" before-settings-upload
+
       - name: Upload settings acceptance evidence
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -144,6 +237,10 @@ jobs:
           path: .artifacts/settings-121
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Observe Git history (after-settings-upload)
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-settings-upload
 
       - name: Verify visual review history before browser comparisons
         id: visual_review_history
@@ -228,16 +325,7 @@ jobs:
           print(f"visual-review-preflight passed: {len(paths)} records, {len(sources)} source identities", flush=True)
           PYTHON
           BASE2_VISUAL_HISTORY_CHECK
-          entry="$RUNNER_TEMP/base2-visual-history-entry.bash"
-          cat > "$entry" <<'BASE2_VISUAL_HISTORY_ENTRY'
-          # Use the same verified source, tree and index without sharing checkout depth markers.
-          export GIT_DIR="$RUNNER_TEMP/base2-visual-history.git"
-          export GIT_WORK_TREE="$GITHUB_WORKSPACE"
-          export GIT_NO_REPLACE_OBJECTS=1
-          (cd "$GITHUB_WORKSPACE" && env -u BASH_ENV bash "$RUNNER_TEMP/base2-visual-history-check.sh") || exit "$?"
-          BASE2_VISUAL_HISTORY_ENTRY
           bash -n "$helper"
-          bash -n "$entry"
           bash "$helper"
           snapshot="$RUNNER_TEMP/base2-visual-history.git"
           git clone --bare --shared --no-tags "$GITHUB_WORKSPACE" "$snapshot"
@@ -251,46 +339,6 @@ jobs:
           GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" GIT_NO_REPLACE_OBJECTS=1 bash "$helper"
           echo 'visual-review-history: isolated metadata verified for unchanged checkout'
 
-      - name: Enable draft-only visual reference diagnostics
-        id: visual_observer
-        if: >-
-          ${{ always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.number == 96
-          && github.head_ref == 'process/ci-recovery-shadow' && steps.scope.outputs.mode == 'full'
-          && steps.deps.outcome == 'success' && steps.build.outcome == 'success'
-          && steps.browsers.outcome == 'success' && steps.fonts.outcome == 'success' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          hook="$RUNNER_TEMP/base2-visual-reference-observer.cjs"
-          cat > "$hook" <<'BASE2_VISUAL_OBSERVER'
-          'use strict';
-          const fs = require('node:fs');
-          const path = require('node:path');
-          const { syncBuiltinESMExports } = require('node:module');
-          const workspace = process.env.GITHUB_WORKSPACE;
-          if (!workspace) throw new Error('Visual logging requires GITHUB_WORKSPACE');
-          const target = path.resolve(workspace, 'react-app/e2e/sequence-reference.ts');
-          const anchor = "  try {\n    const manifestBytes = safeRead(manifestPath, SEQUENCE_LIMITS.receiptBytes);\n    manifestSha = digest(manifestBytes);\n    manifest = strictJson(manifestBytes.toString());\n    validateReference(manifest, binding, names);\n    verifyReview(manifest, manifestPath);\n  } catch {";
-          const patch = "  let diagnosticStage = 'read-manifest';\n  try {\n    const manifestBytes = safeRead(manifestPath, SEQUENCE_LIMITS.receiptBytes);\n    manifestSha = digest(manifestBytes);\n    diagnosticStage = 'parse-manifest';\n    manifest = strictJson(manifestBytes.toString());\n    diagnosticStage = 'validate-manifest';\n    validateReference(manifest, binding, names);\n    diagnosticStage = 'validate-review';\n    verifyReview(manifest, manifestPath);\n  } catch (error) {\n    const details = error as { message?: string; code?: string; status?: number };\n    const category = typeof details?.message === 'string' && [\n      'sequence state or schedule changed', 'missing sequence review provenance',\n      'sequence inventory changed', 'sequence image identity', 'review record hash',\n      'review record binding', 'review source tree', 'sequence file bound',\n      'sequence symlink', 'duplicate or invalid JSON keys', 'sequence schema keys',\n    ].includes(details.message) ? details.message\n      : details?.code === 'ETIMEDOUT' ? 'git-timeout'\n      : typeof details?.status === 'number' && [1, 128, 129].includes(details.status)\n        ? 'git-exit-' + details.status\n      : typeof details?.code === 'string' && ['ENOENT', 'EACCES', 'EPERM', 'EIO'].includes(details.code)\n        ? details.code\n      : diagnosticStage === 'parse-manifest' && error instanceof SyntaxError\n        ? 'invalid-json-syntax' : 'unclassified';\n    console.log('base2-visual-reference-rejection', JSON.stringify({\n      stage: diagnosticStage,\n      category,\n      state: /^[a-z0-9-]{1,90}$/.test(input.state) ? input.state : 'unavailable',\n      profile: /^[a-z0-9-]{1,90}$/.test(binding.project) ? binding.project : 'unavailable',\n      manifestSha256: manifestSha,\n    }));";
-          const read = fs.readFileSync;
-          let reported = false;
-          fs.readFileSync = function (...args) {
-            const value = read.apply(this, args);
-            // Only Playwright's text read is instrumented. Raw bytes used for render identity stay untouched.
-            if (typeof args[0] !== 'string' || path.resolve(args[0]) !== target || typeof value !== 'string') return value;
-            if (value.split(anchor).length !== 2) throw new Error('Visual logging anchor changed');
-            if (!reported) {
-              reported = true;
-              process.stderr.write('base2-visual-reference-logging-active\n');
-            }
-            return value.replace(anchor, patch);
-          };
-          syncBuiltinESMExports();
-          BASE2_VISUAL_OBSERVER
-          node --check "$hook"
-          grep -Fq 'manifestError = referencePresent(manifestPath)' e2e/sequence-reference.ts
-          printf 'node_options=%s --require="%s"\n' "$NODE_OPTIONS" "$hook" >> "$GITHUB_OUTPUT"
-
       - name: Workspace responsive release matrix
         id: workspace_acceptance
         if: >-
@@ -298,9 +346,63 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
-          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
-          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
-        run: npm run test:workspace-release -- --output=../.artifacts/workspace-124
+          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_WORK_TREE: ${{ github.workspace }}
+          GIT_NO_REPLACE_OBJECTS: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/base2-history-observe.py" workspace-entry
+          trace="$(mktemp -d "$RUNNER_TEMP/base2-workspace-trace.XXXXXX")"
+          trap 'rm -rf -- "$trace"' EXIT
+          status=0
+          GIT_TRACE_SETUP="$trace/setup" GIT_TRACE2_EVENT="$trace/events" npm run test:workspace-release -- --output=../.artifacts/workspace-124 || status=$?
+          trace_status=0
+          python3 - "$trace" <<'PYTHON' || trace_status=$?
+          from collections import Counter
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          allowed_results = Counter()
+          views = Counter()
+          ancestry = set()
+          events = path / "events"
+          if events.is_file():
+              with events.open() as file:
+                  for line in file:
+                      try:
+                          row = json.loads(line)
+                      except json.JSONDecodeError:
+                          continue
+                      argv = row.get("argv", [])
+                      if row.get("event") == "start" and argv[1:3] == ["merge-base", "--is-ancestor"]:
+                          ancestry.add(row["sid"])
+                      elif row.get("event") == "exit" and row.get("sid") in ancestry:
+                          rc = row.get("code")
+                          allowed_results[str(rc) if isinstance(rc, int) and 0 <= rc <= 255 else "other"] += 1
+          setup = path / "setup"
+          if setup.is_file():
+              expected = Path(os.environ["GIT_DIR"]).resolve()
+              primary = Path(os.environ["GITHUB_WORKSPACE"]).resolve() / ".git"
+              with setup.open() as file:
+                  for line in file:
+                      _, marker, gitdir = line.partition("setup: git_dir: ")
+                      if marker:
+                          p = Path(gitdir.strip())
+                          view = ("isolated" if p.resolve() == expected else "primary"
+                                  if p.resolve() == primary or str(p) == ".git" else "other")
+                          views[view] += 1
+          print("frontend-workspace-git " + json.dumps({
+              "ancestryCommands": len(ancestry), "ancestryExits": allowed_results, "gitViews": views,
+          }), flush=True)
+          if not ancestry or sum(allowed_results.values()) != len(ancestry) or not views:
+              sys.exit(1)
+          PYTHON
+          printf 'frontend-workspace-verdict browser=%s trace=%s\n' "$status" "$trace_status"
+          exit "$status"
 
       - name: Upload workspace acceptance evidence
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
@@ -363,8 +465,9 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
-          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
-          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
+          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_WORK_TREE: ${{ github.workspace }}
+          GIT_NO_REPLACE_OBJECTS: '1'
         run: npm run test:media-release -- --project=chromium-high-contrast --reporter=line --output=../.artifacts/forced-colors-ci-${{ github.run_id }}-${{ github.run_attempt }}-media
 
       - name: Genuine forced-color operations diagnostics
@@ -374,8 +477,9 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
-          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
-          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
+          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_WORK_TREE: ${{ github.workspace }}
+          GIT_NO_REPLACE_OBJECTS: '1'
         shell: bash
         run: |
           set -euo pipefail
@@ -409,8 +513,9 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
-          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
-          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
+          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_WORK_TREE: ${{ github.workspace }}
+          GIT_NO_REPLACE_OBJECTS: '1'
           LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-layout
         run: npm exec playwright -- test --config=playwright.layout.config.mjs
 
@@ -421,8 +526,9 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
-          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
-          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
+          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_WORK_TREE: ${{ github.workspace }}
+          GIT_NO_REPLACE_OBJECTS: '1'
           LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-volcano
         run: npm exec playwright -- test --config=playwright.volcano.config.mjs
 
@@ -433,8 +539,9 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
-          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
-          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
+          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_WORK_TREE: ${{ github.workspace }}
+          GIT_NO_REPLACE_OBJECTS: '1'
           JOURNEY_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-journeys
         run: npm exec playwright -- test --config=playwright.journeys.config.mjs
 
@@ -445,8 +552,9 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
-          BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
-          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
+          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_WORK_TREE: ${{ github.workspace }}
+          GIT_NO_REPLACE_OBJECTS: '1'
           JOURNEY_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-modules
         run: npm exec playwright -- test --config=playwright.modules-journeys.config.mjs
 
