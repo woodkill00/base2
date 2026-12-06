@@ -134,7 +134,7 @@ jobs:
         env:
           BASE2_COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
-        run: bash scripts/bash/complete-gate.sh
+        run: bash .github/tools/complete_gate_history.sh
 
       - name: Summarize setup and execution without environment disclosure
         if: always()
