@@ -1,104 +1,55 @@
-name: Check Workspace order and setup on Azure
+name: Diagnose exact visual review commit graph
 on:
   push:
     branches: [diagnostics/ci-recovery-shadow-96]
 permissions:
   contents: read
 jobs:
-  browser-proof:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 12
+  ancestry:
     strategy:
       fail-fast: false
       matrix:
-        allocation: [1, 2, 3]
-    env:
-      NODE_OPTIONS: --max_old_space_size=4096
+        probe: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - name: Confirm Azure kernel
-        id: provider
-        shell: bash
-        run: |
-          kernel="$(uname -r)"
-          echo "Kernel: $kernel"
-          if [[ "$kernel" == *azure* ]]; then echo 'azure=true' >> "$GITHUB_OUTPUT"; else echo 'azure=false' >> "$GITHUB_OUTPUT"; echo 'Different runner; no test executed.'; fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-        if: steps.provider.outputs.azure == 'true'
         with:
-          ref: refs/pull/96/merge
+          ref: 8792554183dae380e2654dc8016cdc9309c1d9eb
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: steps.provider.outputs.azure == 'true'
-        with:
-          node-version: '24.20.0'
-          cache: npm
-          cache-dependency-path: react-app/package-lock.json
-      - name: Prepare exact frontend candidate
-        if: steps.provider.outputs.azure == 'true'
-        working-directory: react-app
+      - name: Verify raw commit parent path and compare Git ancestry queries
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = '0c5c4dab50202b2a56186aeca6da4ab2d251fb22'
-          test "$(git rev-parse 'HEAD^{tree}')" = '6af89700b5ba8fbd7e0ce1f0b53127337c10da54'
-          npm ci --legacy-peer-deps
-          npm run lint
-          npm exec tsc -- --noEmit
-          node --test e2e/live/acceptance-contract.test.mjs
-          npm run test:ci
-          npm run build
-          npm exec playwright -- install --with-deps chromium firefox webkit
-          sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
-          fc-cache -f
-          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
-          git rev-parse --is-shallow-repository
+          test "$(git rev-parse HEAD)" = '8792554183dae380e2654dc8016cdc9309c1d9eb'
+          test "$(git rev-parse 'HEAD^{tree}')" = '43c1841e222f2a693f6bd7280fe033df6daef365'
+          git --version
           uname -r
-          npm run test:account-e2e -- --output=../.artifacts/setup-account
-          npm run test:settings-release -- --output=../.artifacts/setup-settings
-      - name: Observe one Workspace profile in normal order
-        if: steps.provider.outputs.azure == 'true'
-        working-directory: react-app
-        shell: bash
-        run: |
-          set -euo pipefail
-          cat > "$RUNNER_TEMP/observe-visual-proof.cjs" <<'EOF'
-          const fs = require('node:fs');
-          const path = require('node:path');
-          const {syncBuiltinESMExports} = require('node:module');
-          const read = fs.readFileSync;
-          const target = path.resolve(process.cwd(), 'e2e/sequence-reference.ts');
-          const anchor = "  } catch {\n    manifestError = referencePresent(manifestPath)";
-          const extra = `  } catch (error) {
-              const known = ['sequence state or schedule changed','missing sequence review provenance','sequence inventory changed','sequence image identity','review record hash','review record binding','review source tree','sequence file bound','sequence symlink','duplicate or invalid JSON keys','sequence schema keys'];
-              const label = known.includes(error?.message) ? error.message
-                : error?.code === 'ETIMEDOUT' ? 'git-timeout'
-                : typeof error?.status === 'number' ? 'subprocess-exit-' + error.status
-                : ['ENOENT','EACCES','EPERM'].includes(error?.code) ? error.code
-                : 'unclassified-error';
-              console.log('one-case-readonly-reference-error', label);
-              manifestError = referencePresent(manifestPath)`;
-          fs.readFileSync = function (...args) {
-            const value = read.apply(this, args);
-            if (typeof args[0] === 'string' && path.resolve(args[0]) === target && typeof value === 'string') {
-              if (value.split(anchor).length !== 2) throw Error('proof observer could not identify capture point');
-              process.stderr.write('one-case-readonly-observer-active\\n');
-              return value.replace(anchor, extra);
-            }
-            return value;
-          };
-          syncBuiltinESMExports();
-          EOF
-          git diff --quiet HEAD
-          GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/96/merge GITHUB_SHA=0c5c4dab50202b2a56186aeca6da4ab2d251fb22 GITHUB_BASE_REF=main GITHUB_HEAD_REF=process/ci-recovery-shadow NODE_OPTIONS="$NODE_OPTIONS --require=$RUNNER_TEMP/observe-visual-proof.cjs" npm run test:workspace-release -- --project=chromium-compact --workers=1 --retries=0 --reporter=line --output=../.artifacts/one-workspace-proof
-      - name: Retain narrow synthetic capture
-        if: always() && !cancelled() && steps.provider.outputs.azure == 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: azure-workspace-proof-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.allocation }}
-          path: .artifacts/one-workspace-proof
-          if-no-files-found: warn
-          retention-days: 7
-      - name: Check tracked source bytes stayed intact
-        if: always() && steps.provider.outputs.azure == 'true'
-        run: git diff --exit-code HEAD
+          echo "is_shallow=$(git rev-parse --is-shallow-repository)"
+          echo "core_commitGraph=$(git config --get core.commitGraph || echo default)"
+          echo "commit_graph_present=$(test -f .git/objects/info/commit-graph && echo true || echo false)"
+          python3 - <<'PYTHON'
+          import os, subprocess
+          ids = [
+            "8792554183dae380e2654dc8016cdc9309c1d9eb",
+            "323a23ed8b075f583f0260049f1e66a1a42f3b42",
+            "5fa6156916abb469669022b5d9e14f8327ac86ce",
+            "f13b4aad58134087bc0ac44943a8dc2ac0f41fb2",
+            "c932d326128e4b09763cc5fca15c89fd0d766e97",
+          ]
+          env = {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"}
+          def cmd(*args):
+              return subprocess.run(["git", *args], env=env, capture_output=True, check=False)
+          for index, (child, parent) in enumerate(zip(ids, ids[1:]), 1):
+              data = cmd("cat-file", "commit", child)
+              has_edge = data.returncode == 0 and f"parent {parent}".encode() in data.stdout.split(b"\n\n", 1)[0].splitlines()
+              direct = cmd("merge-base", "--is-ancestor", parent, child).returncode
+              print(f"raw-edge index={index} child={child} parent={parent} raw={has_edge} git={direct}", flush=True)
+              if not has_edge:
+                  raise SystemExit("immutable parent edge missing")
+          for mode in ("default", "without-commit-graph"):
+              opts = () if mode == "default" else ("-c", "core.commitGraph=false")
+              p = cmd(*opts, "merge-base", "--is-ancestor", ids[-1], ids[0])
+              print(f"exact-ancestry mode={mode} status={p.returncode}", flush=True)
+          PYTHON
