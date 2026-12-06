@@ -1,66 +1,81 @@
-name: Diagnose exact PR 96 visual provenance
+name: Capture exact Workspace reference rejection
 on:
   push:
     branches: [diagnostics/ci-recovery-shadow-96]
 permissions:
   contents: read
 jobs:
-  proof-only:
+  browser-proof:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 10
+    env:
+      NODE_OPTIONS: --max_old_space_size=4096
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: 0c5c4dab50202b2a56186aeca6da4ab2d251fb22
           fetch-depth: 0
           persist-credentials: false
-      - name: Test provenance on production-equivalent checkout
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = '0c5c4dab50202b2a56186aeca6da4ab2d251fb22'
-          test "$(git rev-parse 'HEAD^{tree}')" = '6af89700b5ba8fbd7e0ce1f0b53127337c10da54'
-          test "$(git rev-parse 'c932d326128e4b09763cc5fca15c89fd0d766e97^{tree}')" = 'b06e1edb0c4777ab4b8a61fe10ba12992429c7b1'
-          git merge-base --is-ancestor c932d326128e4b09763cc5fca15c89fd0d766e97 HEAD
-          git rev-parse --is-shallow-repository
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.20.0'
           cache: npm
           cache-dependency-path: react-app/package-lock.json
-      - name: Invoke unmodified verifier without a browser
-        shell: bash
+      - name: Set up exact candidate and one browser
         working-directory: react-app
+        shell: bash
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = '0c5c4dab50202b2a56186aeca6da4ab2d251fb22'
+          test "$(git rev-parse 'HEAD^{tree}')" = '6af89700b5ba8fbd7e0ce1f0b53127337c10da54'
           npm ci --legacy-peer-deps
-          cat > local-preview-proof.config.mjs <<'EOF'
-          export default { testDir: './e2e', testMatch: 'local-preview-proof.spec.ts', workers: 1, retries: 0, reporter: 'line' };
-          EOF
-          cat > e2e/local-preview-proof.spec.ts <<'EOF'
-          import { test, expect } from '@playwright/test';
-          import { resolve } from 'node:path';
-          import { readdirSync } from 'node:fs';
-          import { digest, safeRead, strictJson, validateReference, verifyReview, sequenceDependencies, SEQUENCE_LIMITS } from './sequence-reference';
-          const root = resolve('e2e/workspace/workspace-release.spec.ts-snapshots');
-          test('reference binding, review source ancestry, and exact render inputs', () => {
-            expect(sequenceDependencies()).toBe('d9acceb9f77885291858020ddb13221326ce7f6c56997c76c65b0c05c11d7724');
-            const manifestNames = readdirSync(root).filter((n) => /^sequence-workspace-(records|schema)-env-.*-linux\.json$/.test(n));
-            expect(manifestNames.length).toBeGreaterThan(0);
-            for (const file of manifestNames) {
-              const path = resolve(root, file);
-              const ref = strictJson(safeRead(path, SEQUENCE_LIMITS.receiptBytes).toString());
-              try {
-                validateReference(ref, ref.binding, ref.images.map((i) => i.name));
-                verifyReview(ref, path);
-              } catch (error) {
-                throw new Error(file + ' ' + String(error));
-              }
+          npm run build
+          npm exec playwright -- install --with-deps chromium
+          sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+      - name: Observe one exact Workspace case without writing source
+        working-directory: react-app
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/observe-visual-proof.cjs" <<'EOF'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const {syncBuiltinESMExports} = require('node:module');
+          const read = fs.readFileSync;
+          const target = path.resolve(process.cwd(), 'e2e/sequence-reference.ts');
+          const anchor = "  } catch {\n    manifestError = referencePresent(manifestPath)";
+          const extra = `  } catch (error) {
+              const known = ['sequence state or schedule changed','missing sequence review provenance','sequence inventory changed','sequence image identity','review record hash','review record binding','review source tree','sequence file bound','sequence symlink','duplicate or invalid JSON keys','sequence schema keys'];
+              const label = known.includes(error?.message) ? error.message
+                : error?.code === 'ETIMEDOUT' ? 'git-timeout'
+                : typeof error?.status === 'number' ? 'subprocess-exit-' + error.status
+                : ['ENOENT','EACCES','EPERM'].includes(error?.code) ? error.code
+                : 'unclassified-error';
+              console.log('one-case-readonly-reference-error', label);
+              manifestError = referencePresent(manifestPath)`;
+          fs.readFileSync = function (...args) {
+            const value = read.apply(this, args);
+            if (typeof args[0] === 'string' && path.resolve(args[0]) === target && typeof value === 'string') {
+              if (value.split(anchor).length !== 2) throw Error('proof observer could not identify capture point');
+              process.stderr.write('one-case-readonly-observer-active\\n');
+              return value.replace(anchor, extra);
             }
-            const sample = resolve(root, 'sequence-workspace-records-env-6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e-chromium-400-zoom-linux.json');
-            expect(digest(safeRead(sample, SEQUENCE_LIMITS.receiptBytes))).toBe('a45a125d181714442eab30daf76e4d2e1653ae1127e7ff40e6026943f156a9ea');
-            console.log('review manifests verified:', manifestNames.length);
-          });
+            return value;
+          };
+          syncBuiltinESMExports();
           EOF
-          npm exec playwright -- test --config=local-preview-proof.config.mjs
-          git diff --exit-code HEAD
+          git diff --quiet HEAD
+          NODE_OPTIONS="$NODE_OPTIONS --require=$RUNNER_TEMP/observe-visual-proof.cjs" npm run test:workspace-release -- --project=chromium-400-zoom --grep='workspace records and schema are accessible' --workers=1 --retries=0 --reporter=line --output=../.artifacts/one-workspace-proof
+      - name: Retain narrow synthetic capture
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: one-workspace-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .artifacts/one-workspace-proof
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Check tracked source bytes stayed intact
+        if: always()
+        run: git diff --exit-code HEAD
