@@ -123,7 +123,7 @@ jobs:
             printf '%s' "$status" | python3 -c 'import sys; rows = sys.stdin.read().splitlines(); print("dirty-source-count:", len(rows)); [print("dirty-source:", ascii(row[:240])) for row in rows[:20]]'
           fi
           test -z "$status"
-          .venv-api/bin/python -m pytest scripts/tests/test_complete_gate_ci.py .github/tools/test_complete_gate_history.py -q -o addopts= --no-cov
+          .venv-api/bin/python -m pytest scripts/tests/test_complete_gate_ci.py .github/tools/test_complete_gate_first_attempt.py .github/tools/test_complete_gate_history.py -q -o addopts= --no-cov
 
       - name: Produce real exact-head stability repetitions
         id: repetitions
@@ -181,6 +181,25 @@ jobs:
           path: |
             ${{ runner.temp }}/complete-gate-evidence/stages.md
             ${{ runner.temp }}/complete-gate-evidence/gate-summary.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Project safe first-attempt failure evidence
+        id: first-attempt
+        if: always() && !cancelled() && steps.package.outcome == 'success'
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          PYTHONPATH="$GITHUB_WORKSPACE" SOURCE_TREE="$(git rev-parse HEAD^{tree})" python3 .github/tools/complete_gate_first_attempt.py
+
+      - name: Retain safe first-attempt failure evidence
+        if: always() && !cancelled() && steps.first-attempt.outcome == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: complete-gate-first-attempt-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/complete-gate-evidence/first-attempt.json
           if-no-files-found: error
           retention-days: 7
 
