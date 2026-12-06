@@ -30,6 +30,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Record checkout history depth
+        working-directory: .
+        shell: bash
+        run: echo "visual-review-history-at-checkout shallow=$(git rev-parse --is-shallow-repository)"
+
       - name: Classify exact changes using base policy
         id: scope
         working-directory: .
@@ -150,6 +155,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          expected="$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$expected"
+          shallow="$(git rev-parse --is-shallow-repository)"
+          echo "visual-review-history-before shallow=$shallow"
+          if [[ "$shallow" == true ]]; then
+            # Repair the existing checkout. Do not change HEAD, review records, or working files.
+            origin="$(git remote get-url origin)"
+            case "$origin" in
+              "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"|"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git") ;;
+              *) echo "::error::Visual review: unexpected origin for exact history recovery"; exit 1 ;;
+            esac
+            echo 'visual-review-history-recovery: fetch exact candidate with full history'
+            timeout 180s git -c protocol.version=2 fetch --unshallow --no-tags --no-recurse-submodules origin "$expected"
+          fi
+          test "$(git rev-parse HEAD)" = "$expected"
           python3 - <<'PYTHON'
           import json
           import os
