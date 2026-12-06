@@ -70,9 +70,11 @@ jobs:
                   return {"gitView": "unavailable", "shallow": "unavailable"}
 
           assert re.fullmatch(r"[a-z0-9-]{1,48}", sys.argv[1])
-          print("frontend-git-history " + json.dumps({
-              "phase": sys.argv[1], "primary": view(primary_env), "effective": view(os.environ)
-          }), flush=True)
+          evidence = {"phase": sys.argv[1], "primary": view(primary_env), "effective": view(os.environ)}
+          line = json.dumps(evidence)
+          print("frontend-git-history " + line, flush=True)
+          with (Path(os.environ["RUNNER_TEMP"]) / "base2-git-history-safe.jsonl").open("a") as out:
+              print(line, file=out)
           PYTHON
           python3 "$RUNNER_TEMP/base2-history-observe.py" checkout
 
@@ -328,7 +330,12 @@ jobs:
           bash -n "$helper"
           bash "$helper"
           snapshot="$RUNNER_TEMP/base2-visual-history.git"
-          git clone --bare --shared --no-tags "$GITHUB_WORKSPACE" "$snapshot"
+          # Isolate both the metadata and its object directory from later checkout changes.
+          # Local object hardlinks avoid copying history; Git objects themselves are immutable.
+          git clone --bare --local --no-tags "$GITHUB_WORKSPACE" "$snapshot"
+          test ! -e "$snapshot/objects/info/alternates"
+          test ! -e "$snapshot/shallow"
+          test ! -e "$snapshot/visual-review-shallow"
           git --git-dir="$snapshot" update-ref --no-deref HEAD "$GITHUB_SHA"
           git --git-dir="$snapshot" config core.bare false
           cp "$(git rev-parse --git-path index)" "$snapshot/index"
@@ -336,8 +343,32 @@ jobs:
           snapshot_index="$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git ls-files -s -z | sha256sum)"
           test "$actual_index" = "$snapshot_index"
           test "$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git rev-parse --show-toplevel)" = "$GITHUB_WORKSPACE"
-          GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" GIT_NO_REPLACE_OBJECTS=1 bash "$helper"
+          GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" GIT_NO_REPLACE_OBJECTS=1 \
+            GIT_COMMON_DIR="$snapshot" GIT_OBJECT_DIRECTORY="$snapshot/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES= \
+            GIT_INDEX_FILE="$snapshot/index" GIT_SHALLOW_FILE="$snapshot/visual-review-shallow" bash "$helper"
           echo 'visual-review-history: isolated metadata verified for unchanged checkout'
+
+      - name: Prepare native Workspace Git evidence
+        id: workspace_trace
+        if: >-
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+          && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
+          && steps.fonts.outcome == 'success'
+        env:
+          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_WORK_TREE: ${{ github.workspace }}
+          GIT_NO_REPLACE_OBJECTS: '1'
+          GIT_COMMON_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_OBJECT_DIRECTORY: ${{ runner.temp }}/base2-visual-history.git/objects
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ''
+          GIT_INDEX_FILE: ${{ runner.temp }}/base2-visual-history.git/index
+          GIT_SHALLOW_FILE: ${{ runner.temp }}/base2-visual-history.git/visual-review-shallow
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$RUNNER_TEMP/base2-history-observe.py" workspace-entry
+          trace="$(mktemp -d "$RUNNER_TEMP/base2-workspace-trace.XXXXXX")"
+          printf 'dir=%s\n' "$trace" >> "$GITHUB_OUTPUT"
 
       - name: Workspace responsive release matrix
         id: workspace_acceptance
@@ -349,14 +380,30 @@ jobs:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
           GIT_NO_REPLACE_OBJECTS: '1'
+          GIT_COMMON_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_OBJECT_DIRECTORY: ${{ runner.temp }}/base2-visual-history.git/objects
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ''
+          GIT_INDEX_FILE: ${{ runner.temp }}/base2-visual-history.git/index
+          GIT_SHALLOW_FILE: ${{ runner.temp }}/base2-visual-history.git/visual-review-shallow
+          GIT_TRACE_SETUP: ${{ steps.workspace_trace.outputs.dir != '' && format('{0}/setup', steps.workspace_trace.outputs.dir) || '' }}
+          GIT_TRACE2_EVENT: ${{ steps.workspace_trace.outputs.dir != '' && format('{0}/events', steps.workspace_trace.outputs.dir) || '' }}
+        run: npm run test:workspace-release -- --output=../.artifacts/workspace-124
+
+      - name: Summarize native Workspace Git evidence
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.workspace_trace.outputs.dir != ''
+        env:
+          WORKSPACE_NATIVE_TRACE: ${{ steps.workspace_trace.outputs.dir }}
+          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
+          WORKSPACE_BROWSER_RESULT: ${{ steps.workspace_acceptance.outcome }}
         shell: bash
         run: |
           set -euo pipefail
-          python3 "$RUNNER_TEMP/base2-history-observe.py" workspace-entry
-          trace="$(mktemp -d "$RUNNER_TEMP/base2-workspace-trace.XXXXXX")"
+          trace="$WORKSPACE_NATIVE_TRACE"
+          case "$trace" in
+            "$RUNNER_TEMP"/base2-workspace-trace.*) ;;
+            *) exit 1 ;;
+          esac
           trap 'rm -rf -- "$trace"' EXIT
-          status=0
-          GIT_TRACE_SETUP="$trace/setup" GIT_TRACE2_EVENT="$trace/events" npm run test:workspace-release -- --output=../.artifacts/workspace-124 || status=$?
           trace_status=0
           python3 - "$trace" <<'PYTHON' || trace_status=$?
           from collections import Counter
@@ -395,14 +442,31 @@ jobs:
                           view = ("isolated" if p.resolve() == expected else "primary"
                                   if p.resolve() == primary or str(p) == ".git" else "other")
                           views[view] += 1
-          print("frontend-workspace-git " + json.dumps({
+          complete = bool(ancestry and sum(allowed_results.values()) == len(ancestry) and views)
+          browser = os.environ.get("WORKSPACE_BROWSER_RESULT", "")
+          evidence = {
+              "browserOutcome": browser if browser in {"success", "failure", "skipped", "cancelled"} else "unavailable",
               "ancestryCommands": len(ancestry), "ancestryExits": allowed_results, "gitViews": views,
-          }), flush=True)
-          if not ancestry or sum(allowed_results.values()) != len(ancestry) or not views:
+              "traceComplete": complete,
+          }
+          line = json.dumps(evidence)
+          print("frontend-workspace-git " + line, flush=True)
+          (Path(os.environ["RUNNER_TEMP"]) / "base2-workspace-git-safe.json").write_text(line + "\n")
+          if not complete:
               sys.exit(1)
           PYTHON
-          printf 'frontend-workspace-verdict browser=%s trace=%s\n' "$status" "$trace_status"
-          exit "$status"
+          printf 'frontend-workspace-verdict browser=%s trace=%s\n' "$WORKSPACE_BROWSER_RESULT" "$trace_status"
+
+      - name: Retain bounded frontend history projections
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: frontend-git-history-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/base2-git-history-safe.jsonl
+            ${{ runner.temp }}/base2-workspace-git-safe.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload workspace acceptance evidence
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
@@ -468,6 +532,11 @@ jobs:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
           GIT_NO_REPLACE_OBJECTS: '1'
+          GIT_COMMON_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_OBJECT_DIRECTORY: ${{ runner.temp }}/base2-visual-history.git/objects
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ''
+          GIT_INDEX_FILE: ${{ runner.temp }}/base2-visual-history.git/index
+          GIT_SHALLOW_FILE: ${{ runner.temp }}/base2-visual-history.git/visual-review-shallow
         run: npm run test:media-release -- --project=chromium-high-contrast --reporter=line --output=../.artifacts/forced-colors-ci-${{ github.run_id }}-${{ github.run_attempt }}-media
 
       - name: Genuine forced-color operations diagnostics
@@ -480,6 +549,11 @@ jobs:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
           GIT_NO_REPLACE_OBJECTS: '1'
+          GIT_COMMON_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_OBJECT_DIRECTORY: ${{ runner.temp }}/base2-visual-history.git/objects
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ''
+          GIT_INDEX_FILE: ${{ runner.temp }}/base2-visual-history.git/index
+          GIT_SHALLOW_FILE: ${{ runner.temp }}/base2-visual-history.git/visual-review-shallow
         shell: bash
         run: |
           set -euo pipefail
@@ -516,6 +590,11 @@ jobs:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
           GIT_NO_REPLACE_OBJECTS: '1'
+          GIT_COMMON_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_OBJECT_DIRECTORY: ${{ runner.temp }}/base2-visual-history.git/objects
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ''
+          GIT_INDEX_FILE: ${{ runner.temp }}/base2-visual-history.git/index
+          GIT_SHALLOW_FILE: ${{ runner.temp }}/base2-visual-history.git/visual-review-shallow
           LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-layout
         run: npm exec playwright -- test --config=playwright.layout.config.mjs
 
@@ -529,6 +608,11 @@ jobs:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
           GIT_NO_REPLACE_OBJECTS: '1'
+          GIT_COMMON_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_OBJECT_DIRECTORY: ${{ runner.temp }}/base2-visual-history.git/objects
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ''
+          GIT_INDEX_FILE: ${{ runner.temp }}/base2-visual-history.git/index
+          GIT_SHALLOW_FILE: ${{ runner.temp }}/base2-visual-history.git/visual-review-shallow
           LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-volcano
         run: npm exec playwright -- test --config=playwright.volcano.config.mjs
 
@@ -542,6 +626,11 @@ jobs:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
           GIT_NO_REPLACE_OBJECTS: '1'
+          GIT_COMMON_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_OBJECT_DIRECTORY: ${{ runner.temp }}/base2-visual-history.git/objects
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ''
+          GIT_INDEX_FILE: ${{ runner.temp }}/base2-visual-history.git/index
+          GIT_SHALLOW_FILE: ${{ runner.temp }}/base2-visual-history.git/visual-review-shallow
           JOURNEY_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-journeys
         run: npm exec playwright -- test --config=playwright.journeys.config.mjs
 
@@ -555,6 +644,11 @@ jobs:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
           GIT_NO_REPLACE_OBJECTS: '1'
+          GIT_COMMON_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_OBJECT_DIRECTORY: ${{ runner.temp }}/base2-visual-history.git/objects
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ''
+          GIT_INDEX_FILE: ${{ runner.temp }}/base2-visual-history.git/index
+          GIT_SHALLOW_FILE: ${{ runner.temp }}/base2-visual-history.git/visual-review-shallow
           JOURNEY_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-modules
         run: npm exec playwright -- test --config=playwright.modules-journeys.config.mjs
 
