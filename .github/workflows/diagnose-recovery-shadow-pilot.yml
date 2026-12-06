@@ -1,4 +1,4 @@
-name: Trace native Git calls in one exact Workspace case
+name: Diagnose Workspace Git ancestry on an Azure runner
 on:
   push:
     branches: [diagnostics/ci-recovery-shadow-96]
@@ -9,31 +9,53 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
+      - name: Require an Azure allocation before setup
+        id: allocation
+        shell: bash
+        run: |
+          set -euo pipefail
+          kernel="$(uname -r)"
+          case "$kernel" in
+            *-azure) echo 'azure=true' >> "$GITHUB_OUTPUT"; echo 'diagnostic-allocation azure' ;;
+            *) echo 'azure=false' >> "$GITHUB_OUTPUT"; echo 'diagnostic-allocation wrong-runner-no-execution' ;;
+          esac
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: steps.allocation.outputs.azure == 'true'
         with:
           ref: 0ef1c7d7eaeadfdd152c4658843326fdd5c31349
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.allocation.outputs.azure == 'true'
         with:
           node-version: '24.20.0'
           cache: npm
           cache-dependency-path: react-app/package-lock.json
-      - name: Install browser for one affected case
+      - name: Prepare official frontend prerequisites
+        if: steps.allocation.outputs.azure == 'true'
         working-directory: react-app
         run: |
+          set -euo pipefail
+          history() { printf 'setup-history stage=%s shallow=%s\n' "$1" "$(git rev-parse --is-shallow-repository)"; }
+          history before-npm
           npm ci --legacy-peer-deps
+          history after-npm
           npm run lint
           npm exec tsc -- --noEmit
           node --test e2e/live/acceptance-contract.test.mjs
           npm run test:ci
           npm run build
+          history after-build
           npm exec playwright -- install --with-deps chromium firefox webkit
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
           fc-cache -f
+          history after-browser-install
           npm run test:account-e2e -- --output=../.artifacts/setup-account
+          history after-account
           npm run test:settings-release -- --output=../.artifacts/setup-settings
-      - name: Prove both Git metadata views and run one unchanged test
+          history after-settings
+      - name: Trace primary Git view and compare isolated view only on failure
+        if: steps.allocation.outputs.azure == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -42,36 +64,54 @@ jobs:
           expected_tree='658bad2f5327fec467312d9c7df0916600a15ce5'
           test "$(git rev-parse HEAD)" = "$candidate"
           test "$(git rev-parse 'HEAD^{tree}')" = "$expected_tree"
-          if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
-            echo 'native-trace-original-history shallow=true'
-            git fetch --unshallow --no-tags --no-recurse-submodules origin "$candidate"
-          fi
-          test "$(git rev-parse --is-shallow-repository)" = false
-          git merge-base --is-ancestor "$source" "$candidate"
-          snapshot="$RUNNER_TEMP/visual-review-history.git"
-          git clone --bare --shared --no-tags "$GITHUB_WORKSPACE" "$snapshot"
-          git --git-dir="$snapshot" update-ref --no-deref HEAD "$candidate"
-          git --git-dir="$snapshot" config core.bare false
-          cp "$(git rev-parse --git-path index)" "$snapshot/index"
-          original_index="$(git ls-files -s -z | sha256sum)"
-          snapshot_index="$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git ls-files -s -z | sha256sum)"
-          test "$original_index" = "$snapshot_index"
-          test "$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git rev-parse --show-toplevel)" = "$GITHUB_WORKSPACE"
-          export GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" GIT_NO_REPLACE_OBJECTS=1
-          unset BASH_ENV NODE_OPTIONS
-          test "$(git rev-parse HEAD)" = "$candidate"
-          test "$(git rev-parse 'HEAD^{tree}')" = "$expected_tree"
-          test "$(git rev-parse --is-shallow-repository)" = false
-          git diff --exit-code HEAD
+          unset BASH_ENV
+          export NODE_OPTIONS=--max_old_space_size=4096
           umask 077
           tracing="$(mktemp -d "$RUNNER_TEMP/base2-native-trace.XXXXXX")"
-          echo "native-trace-candidate head=$candidate tree=$expected_tree"
-          control=0
-          GIT_TRACE_SETUP="$tracing/control.setup" GIT_TRACE2_EVENT="$tracing/control.events" git merge-base --is-ancestor "$source" HEAD || control=$?
-          test_rc=0
-          cd react-app
-          GIT_TRACE_SETUP="$tracing/worker.setup" GIT_TRACE2_EVENT="$tracing/worker.events" npm run test:workspace-release -- --project=chromium-compact --grep='workspace records and schema are accessible' --output=../.artifacts/history-snapshot-proof || test_rc=$?
-          export BASE2_TRACE_SCOPE="$tracing"
+          trap 'rm -rf -- "$tracing"' EXIT
+          snapshot="$RUNNER_TEMP/visual-review-history.git"
+          run_lane() {
+            local lane="$1" control=0 worker=0
+            printf 'native-trace-candidate lane=%s head=%s tree=%s shallow=%s\n' "$lane" "$(git rev-parse HEAD)" "$(git rev-parse 'HEAD^{tree}')" "$(git rev-parse --is-shallow-repository)"
+            GIT_TRACE_SETUP="$tracing/$lane-control.setup" GIT_TRACE2_EVENT="$tracing/$lane-control.events" git merge-base --is-ancestor "$source" HEAD || control=$?
+            ( cd react-app && GIT_TRACE_SETUP="$tracing/$lane-worker.setup" GIT_TRACE2_EVENT="$tracing/$lane-worker.events" npm run test:workspace-release -- --project=chromium-compact --grep='workspace records and schema are accessible' --output="../.artifacts/history-snapshot-proof/$lane" ) || worker=$?
+            printf 'native-trace-verdict lane=%s control=%s browser=%s\n' "$lane" "$control" "$worker"
+            (( control == 0 && worker == 0 ))
+          }
+          primary_rc=0
+          run_lane primary || primary_rc=$?
+          isolated_rc=0
+          isolated_executed=false
+          prepare_isolated() {
+            if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+              echo 'native-trace-original-history shallow=true'
+              git fetch --unshallow --no-tags --no-recurse-submodules origin "$candidate" || return $?
+            fi
+            test "$(git rev-parse --is-shallow-repository)" = false || return $?
+            git merge-base --is-ancestor "$source" "$candidate" || return $?
+            git clone --bare --shared --no-tags "$GITHUB_WORKSPACE" "$snapshot" || return $?
+            git --git-dir="$snapshot" update-ref --no-deref HEAD "$candidate" || return $?
+            git --git-dir="$snapshot" config core.bare false || return $?
+            cp "$(git rev-parse --git-path index)" "$snapshot/index" || return $?
+            original_index="$(git ls-files -s -z | sha256sum)" || return $?
+            snapshot_index="$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git ls-files -s -z | sha256sum)" || return $?
+            test "$original_index" = "$snapshot_index" || return $?
+            test "$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git rev-parse --show-toplevel)" = "$GITHUB_WORKSPACE" || return $?
+            export GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" GIT_NO_REPLACE_OBJECTS=1
+            test "$(git rev-parse HEAD)" = "$candidate" || return $?
+            test "$(git rev-parse 'HEAD^{tree}')" = "$expected_tree" || return $?
+            test "$(git rev-parse --is-shallow-repository)" = false || return $?
+            git diff --exit-code HEAD || return $?
+          }
+          isolated_setup=0
+          if (( primary_rc != 0 )); then
+            prepare_isolated || isolated_setup=$?
+            if (( isolated_setup == 0 )); then
+              isolated_executed=true
+              run_lane isolated || isolated_rc=$?
+            fi
+          fi
+          export BASE2_TRACE_SCOPE="$tracing" BASE2_TRACE_ISOLATED="$snapshot"
           python3 - <<'PYTHON'
           import collections
           import json
@@ -79,10 +119,9 @@ jobs:
           from pathlib import Path
 
           root = Path(os.environ["BASE2_TRACE_SCOPE"])
-          iso = Path(os.environ["GIT_DIR"]).resolve()
+          iso = Path(os.environ["BASE2_TRACE_ISOLATED"]).resolve()
           checkout = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
-          cwd = checkout / "react-app"
-          for lane in ("control", "worker"):
+          for lane in ("primary-control", "primary-worker", "isolated-control", "isolated-worker"):
               starts = set()
               exits = collections.Counter()
               views = collections.Counter()
@@ -110,10 +149,10 @@ jobs:
                       views[view] += 1
               print("native-git-ancestry " + json.dumps({"lane": lane, "commands": len(starts), "exits": exits, "gitViews": views}), flush=True)
           PYTHON
-          printf 'native-trace-verdict control=%s browser=%s\n' "$control" "$test_rc"
-          test "$control" = 0 && test "$test_rc" = 0
+          printf 'azure-diagnostic-result primary=%s isolated-executed=%s isolated=%s isolated-setup=%s\n' "$primary_rc" "$isolated_executed" "$isolated_rc" "$isolated_setup"
+          exit "$primary_rc"
       - name: Retain narrow browser evidence
-        if: always() && !cancelled()
+        if: always() && !cancelled() && steps.allocation.outputs.azure == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: visual-history-snapshot-proof-${{ github.run_id }}
