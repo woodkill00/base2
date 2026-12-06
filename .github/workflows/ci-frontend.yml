@@ -138,12 +138,54 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Enable draft-only visual reference diagnostics
+        id: visual_observer
+        if: >-
+          ${{ always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.number == 96
+          && github.head_ref == 'process/ci-recovery-shadow' && steps.scope.outputs.mode == 'full'
+          && steps.deps.outcome == 'success' && steps.build.outcome == 'success'
+          && steps.browsers.outcome == 'success' && steps.fonts.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          hook="$RUNNER_TEMP/base2-visual-reference-observer.cjs"
+          cat > "$hook" <<'BASE2_VISUAL_OBSERVER'
+          'use strict';
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { syncBuiltinESMExports } = require('node:module');
+          const workspace = process.env.GITHUB_WORKSPACE;
+          if (!workspace) throw new Error('Visual logging requires GITHUB_WORKSPACE');
+          const target = path.resolve(workspace, 'react-app/e2e/sequence-reference.ts');
+          const anchor = "  try {\n    const manifestBytes = safeRead(manifestPath, SEQUENCE_LIMITS.receiptBytes);\n    manifestSha = digest(manifestBytes);\n    manifest = strictJson(manifestBytes.toString());\n    validateReference(manifest, binding, names);\n    verifyReview(manifest, manifestPath);\n  } catch {";
+          const patch = "  let diagnosticStage = 'read-manifest';\n  try {\n    const manifestBytes = safeRead(manifestPath, SEQUENCE_LIMITS.receiptBytes);\n    manifestSha = digest(manifestBytes);\n    diagnosticStage = 'parse-manifest';\n    manifest = strictJson(manifestBytes.toString());\n    diagnosticStage = 'validate-manifest';\n    validateReference(manifest, binding, names);\n    diagnosticStage = 'validate-review';\n    verifyReview(manifest, manifestPath);\n  } catch (error) {\n    const details = error as { message?: string; code?: string; status?: number };\n    const category = typeof details?.message === 'string' && [\n      'sequence state or schedule changed', 'missing sequence review provenance',\n      'sequence inventory changed', 'sequence image identity', 'review record hash',\n      'review record binding', 'review source tree', 'sequence file bound',\n      'sequence symlink', 'duplicate or invalid JSON keys', 'sequence schema keys',\n    ].includes(details.message) ? details.message\n      : details?.code === 'ETIMEDOUT' ? 'git-timeout'\n      : typeof details?.status === 'number' && [1, 128, 129].includes(details.status)\n        ? 'git-exit-' + details.status\n      : typeof details?.code === 'string' && ['ENOENT', 'EACCES', 'EPERM', 'EIO'].includes(details.code)\n        ? details.code\n      : diagnosticStage === 'parse-manifest' && error instanceof SyntaxError\n        ? 'invalid-json-syntax' : 'unclassified';\n    console.log('base2-visual-reference-rejection', JSON.stringify({\n      stage: diagnosticStage,\n      category,\n      state: /^[a-z0-9-]{1,90}$/.test(input.state) ? input.state : 'unavailable',\n      profile: /^[a-z0-9-]{1,90}$/.test(binding.project) ? binding.project : 'unavailable',\n      manifestSha256: manifestSha,\n    }));";
+          const read = fs.readFileSync;
+          let reported = false;
+          fs.readFileSync = function (...args) {
+            const value = read.apply(this, args);
+            // Only Playwright's text read is instrumented. Raw bytes used for render identity stay untouched.
+            if (typeof args[0] !== 'string' || path.resolve(args[0]) !== target || typeof value !== 'string') return value;
+            if (value.split(anchor).length !== 2) throw new Error('Visual logging anchor changed');
+            if (!reported) {
+              reported = true;
+              process.stderr.write('base2-visual-reference-logging-active\n');
+            }
+            return value.replace(anchor, patch);
+          };
+          syncBuiltinESMExports();
+          BASE2_VISUAL_OBSERVER
+          node --check "$hook"
+          grep -Fq 'manifestError = referencePresent(manifestPath)' e2e/sequence-reference.ts
+          printf 'node_options=%s --require="%s"\n' "$NODE_OPTIONS" "$hook" >> "$GITHUB_OUTPUT"
+
       - name: Workspace responsive release matrix
         id: workspace_acceptance
         if: >-
           always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
+        env:
+          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
         run: npm run test:workspace-release -- --output=../.artifacts/workspace-124
 
       - name: Upload workspace acceptance evidence
@@ -206,6 +248,8 @@ jobs:
           always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
+        env:
+          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
         run: npm run test:media-release -- --project=chromium-high-contrast --reporter=line --output=../.artifacts/forced-colors-ci-${{ github.run_id }}-${{ github.run_attempt }}-media
 
       - name: Genuine forced-color operations diagnostics
@@ -214,6 +258,8 @@ jobs:
           always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
+        env:
+          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -247,6 +293,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
           LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-layout
         run: npm exec playwright -- test --config=playwright.layout.config.mjs
 
@@ -257,6 +304,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
           LAYOUT_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-volcano
         run: npm exec playwright -- test --config=playwright.volcano.config.mjs
 
@@ -267,6 +315,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
           JOURNEY_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-journeys
         run: npm exec playwright -- test --config=playwright.journeys.config.mjs
 
@@ -277,6 +326,7 @@ jobs:
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success'
         env:
+          NODE_OPTIONS: ${{ steps.visual_observer.outputs.node_options || '--max_old_space_size=4096' }}
           JOURNEY_ATTEMPT: ci-${{ github.run_id }}-${{ github.run_attempt }}-modules
         run: npm exec playwright -- test --config=playwright.modules-journeys.config.mjs
 
