@@ -112,6 +112,8 @@ jobs:
           BASE2_VISUAL_HISTORY_CHECK
           entry="$RUNNER_TEMP/base2-visual-history-entry.bash"
           cat > "$entry" <<'BASE2_VISUAL_HISTORY_ENTRY'
+          export GITHUB_SHA="$BASE2_PROBE_SHA"
+          echo "proof-entry-loaded head=$(git rev-parse HEAD) expected=$GITHUB_SHA shallow=$(git rev-parse --is-shallow-repository)"
           (cd "$GITHUB_WORKSPACE" && env -u BASH_ENV bash "$RUNNER_TEMP/base2-visual-history-check.sh") || exit "$?"
           BASE2_VISUAL_HISTORY_ENTRY
           bash -n "$helper"
@@ -122,7 +124,7 @@ jobs:
         working-directory: react-app
         env:
           BASH_ENV: ${{ runner.temp }}/base2-visual-history-entry.bash
-          GITHUB_SHA: a765b5182afdb979325f285463bd831fa2ada298
+          BASE2_PROBE_SHA: a765b5182afdb979325f285463bd831fa2ada298
         run: npm run test:workspace-release -- --project=chromium-compact --grep='workspace records and schema are accessible' --output=../.artifacts/boundary-proof
       - name: Retain original probe evidence
         if: always() && !cancelled()
