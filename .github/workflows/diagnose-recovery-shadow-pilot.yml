@@ -1,4 +1,4 @@
-name: Test independent exact Git history in the visual process
+name: Compare one exact visual worker with the diagnostic observer on and off
 on:
   push:
     branches: [diagnostics/ci-recovery-shadow-96]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   exact-visual-history:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -23,9 +23,16 @@ jobs:
         working-directory: react-app
         run: |
           npm ci --legacy-peer-deps
-          npm exec playwright -- install --with-deps chromium
+          npm run lint
+          npm exec tsc -- --noEmit
+          node --test e2e/live/acceptance-contract.test.mjs
+          npm run test:ci
+          npm run build
+          npm exec playwright -- install --with-deps chromium firefox webkit
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
           fc-cache -f
+          npm run test:account-e2e -- --output=../.artifacts/setup-account
+          npm run test:settings-release -- --output=../.artifacts/setup-settings
       - name: Prove both Git metadata views and run one unchanged test
         shell: bash
         run: |
@@ -61,7 +68,76 @@ jobs:
           git diff --exit-code HEAD
           echo "visual-history-isolated shallow=false ancestry=0 index=same"
           cd react-app
-          npm run test:workspace-release -- --project=chromium-compact --grep='workspace records and schema are accessible' --output=../.artifacts/history-snapshot-proof
+          unset BASH_ENV
+          cat > "$RUNNER_TEMP/worker-git-observer.cjs" <<'WORKER_GIT_OBSERVER'
+          'use strict';
+          const cp = require('node:child_process');
+          const {syncBuiltinESMExports} = require('node:module');
+          const raw = cp.execFileSync;
+          const path = require('node:path');
+          let reported = false;
+          const exactCwd = path.resolve(process.env.GITHUB_WORKSPACE, 'react-app');
+          const isSha = value => /^[a-f0-9]{40}$/.test(value);
+          function state(args, cwd, exit) {
+            function query(...argv) {
+              try { return raw('git', argv, {cwd, encoding:'utf8', timeout:2000, stdio:['ignore','pipe','ignore']}).trim(); }
+              catch { return ''; }
+            }
+            const head = query('rev-parse', 'HEAD'), tree = query('rev-parse', 'HEAD^{tree}');
+            const shallow = query('rev-parse', '--is-shallow-repository');
+            console.log('visual-worker-git-state', JSON.stringify({
+              arm: process.env.BASE2_PROBE_ARM === 'observer-on' ? 'observer-on' : 'observer-off',
+              source: isSha(args[2]) ? args[2] : null,
+              head: isSha(head) ? head : null,
+              tree: isSha(tree) ? tree : null,
+              shallow: shallow === 'true' ? true : shallow === 'false' ? false : null,
+              isolated: process.env.GIT_DIR === path.join(process.env.RUNNER_TEMP, 'visual-review-history.git'),
+              inheritedBashStartup: Boolean(process.env.BASH_ENV),
+              exit,
+            }));
+          }
+          cp.execFileSync = function (file, args, options) {
+            if (reported || file !== 'git' || !Array.isArray(args) || args[0] !== 'merge-base' ||
+                args[1] !== '--is-ancestor' || options?.cwd !== exactCwd) return raw.apply(this, arguments);
+            reported = true;
+            try { const result = raw.apply(this, arguments); state(args, options.cwd, 0); return result; }
+            catch (error) { state(args, options.cwd, Number.isInteger(error.status) ? error.status : null); throw error; }
+          };
+          syncBuiltinESMExports();
+          WORKER_GIT_OBSERVER
+          cat > "$RUNNER_TEMP/base2-visual-reference-observer.cjs" <<'BASE2_VISUAL_OBSERVER'
+          'use strict';
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const { syncBuiltinESMExports } = require('node:module');
+          const workspace = process.env.GITHUB_WORKSPACE;
+          if (!workspace) throw new Error('Visual logging requires GITHUB_WORKSPACE');
+          const target = path.resolve(workspace, 'react-app/e2e/sequence-reference.ts');
+          const anchor = "  try {\n    const manifestBytes = safeRead(manifestPath, SEQUENCE_LIMITS.receiptBytes);\n    manifestSha = digest(manifestBytes);\n    manifest = strictJson(manifestBytes.toString());\n    validateReference(manifest, binding, names);\n    verifyReview(manifest, manifestPath);\n  } catch {";
+          const patch = "  let diagnosticStage = 'read-manifest';\n  try {\n    const manifestBytes = safeRead(manifestPath, SEQUENCE_LIMITS.receiptBytes);\n    manifestSha = digest(manifestBytes);\n    diagnosticStage = 'parse-manifest';\n    manifest = strictJson(manifestBytes.toString());\n    diagnosticStage = 'validate-manifest';\n    validateReference(manifest, binding, names);\n    diagnosticStage = 'validate-review';\n    verifyReview(manifest, manifestPath);\n  } catch (error) {\n    const details = error as { message?: string; code?: string; status?: number };\n    const category = typeof details?.message === 'string' && [\n      'sequence state or schedule changed', 'missing sequence review provenance',\n      'sequence inventory changed', 'sequence image identity', 'review record hash',\n      'review record binding', 'review source tree', 'sequence file bound',\n      'sequence symlink', 'duplicate or invalid JSON keys', 'sequence schema keys',\n    ].includes(details.message) ? details.message\n      : details?.code === 'ETIMEDOUT' ? 'git-timeout'\n      : typeof details?.status === 'number' && [1, 128, 129].includes(details.status)\n        ? 'git-exit-' + details.status\n      : typeof details?.code === 'string' && ['ENOENT', 'EACCES', 'EPERM', 'EIO'].includes(details.code)\n        ? details.code\n      : diagnosticStage === 'parse-manifest' && error instanceof SyntaxError\n        ? 'invalid-json-syntax' : 'unclassified';\n    console.log('base2-visual-reference-rejection', JSON.stringify({\n      stage: diagnosticStage,\n      category,\n      state: /^[a-z0-9-]{1,90}$/.test(input.state) ? input.state : 'unavailable',\n      profile: /^[a-z0-9-]{1,90}$/.test(binding.project) ? binding.project : 'unavailable',\n      manifestSha256: manifestSha,\n    }));";
+          const read = fs.readFileSync;
+          let reported = false;
+          fs.readFileSync = function (...args) {
+            const value = read.apply(this, args);
+            // Only Playwright's text read is instrumented. Raw bytes used for render identity stay untouched.
+            if (typeof args[0] !== 'string' || path.resolve(args[0]) !== target || typeof value !== 'string') return value;
+            if (value.split(anchor).length !== 2) throw new Error('Visual logging anchor changed');
+            if (!reported) {
+              reported = true;
+              process.stderr.write('base2-visual-reference-logging-active\n');
+            }
+            return value.replace(anchor, patch);
+          };
+          syncBuiltinESMExports();
+          BASE2_VISUAL_OBSERVER
+          status_a=0
+          BASE2_PROBE_ARM=observer-off NODE_OPTIONS="--max_old_space_size=4096 --require=$RUNNER_TEMP/worker-git-observer.cjs" npm run test:workspace-release -- --project=chromium-compact --grep='workspace records and schema are accessible' --output=../.artifacts/history-snapshot-proof/observer-off || status_a=$?
+          status_b=0
+          BASE2_PROBE_ARM=observer-on NODE_OPTIONS="--max_old_space_size=4096 --require=$RUNNER_TEMP/worker-git-observer.cjs --require=$RUNNER_TEMP/base2-visual-reference-observer.cjs" npm run test:workspace-release -- --project=chromium-compact --grep='workspace records and schema are accessible' --output=../.artifacts/history-snapshot-proof/observer-on || status_b=$?
+          status_w=0
+          node --input-type=module -e 'import {webkit} from "playwright"; const browser=await webkit.launch(); await browser.close(); console.log("native WebKit startup passed")' || status_w=$?
+          echo "probe-verdicts observer-off=$status_a observer-on=$status_b webkit=$status_w"
+          test "$status_a" = 0 && test "$status_b" = 0 && test "$status_w" = 0
       - name: Retain narrow browser evidence
         if: always() && !cancelled()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
