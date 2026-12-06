@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import sys
 
 import pytest
 import yaml
@@ -62,7 +63,7 @@ def test_actual_verdict_entrypoint_fails_closed(monkeypatch, tmp_path, failure, 
     value = yaml.safe_load(WORKFLOW.read_text())
     script = value["jobs"]["required-release-verdict"]["steps"][3]["run"].splitlines()
     assert script[0].endswith("<<'PY'") and script[-1] == "PY"
-    source = compile("\n".join(script[1:-1]), str(WORKFLOW), "exec")
+    source = "\n".join(script[1:-1])
     head, base, tree = "1" * 40, "2" * 40, "3" * 40
     raw = POLICY.read_bytes()
     rows = [{"id": row["id"], "required": True, "status": "passed", "exitCode": 0,
@@ -97,26 +98,39 @@ def test_actual_verdict_entrypoint_fails_closed(monkeypatch, tmp_path, failure, 
                      RUNNER_TEMP=str(tmp_path), GITHUB_EVENT_NAME=event).items():
         monkeypatch.setenv(k, v)
 
-    def git(command):
-        if command[1] == "ls-remote" and failure == "remote-unavailable":
-            raise subprocess.CalledProcessError(2, command)
-        expected = {
-            ("ls-remote", "--exit-code", "origin", "refs/heads/main"):
-                f"{head if failure == 'main-advanced' else base}\trefs/heads/main\n".encode(),
-            ("rev-parse", "HEAD"): head.encode(),
-            ("rev-parse", "HEAD^{tree}"): tree.encode(),
-            ("merge-base", "--is-ancestor", base, head): b"",
-            ("show", f"{base}:scripts/config/complete-gate-v1.json"): raw,
-            ("show", f"{head}:scripts/config/complete-gate-v1.json"): raw if failure != "manifest-changed" else b"{}",
-        }
-        assert command[0] == "git"
-        return expected[tuple(command[1:])]
-    monkeypatch.setattr(subprocess, "check_output", git)
+    # The inline verifier runs in a separate Python process. Only the fixed
+    # Git commands listed here can return fixture data; no source is executed
+    # in the test process and no actual remote is contacted.
+    command_results = {
+        ("ls-remote", "--exit-code", "origin", "refs/heads/main"):
+            (2, "") if failure == "remote-unavailable"
+            else (0, f"{head if failure == 'main-advanced' else base}\trefs/heads/main\n"),
+        ("rev-parse", "HEAD"): (0, head),
+        ("rev-parse", "HEAD^{tree}"): (0, tree),
+        ("merge-base", "--is-ancestor", base, head): (0, ""),
+        ("show", f"{base}:scripts/config/complete-gate-v1.json"): (0, raw.decode()),
+        ("show", f"{head}:scripts/config/complete-gate-v1.json"):
+            (0, raw.decode() if failure != "manifest-changed" else "{}"),
+    }
+    stub = tmp_path / "git"
+    stub.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        f"commands = {command_results!r}\n"
+        "code, output = commands.get(tuple(sys.argv[1:]), (93, ''))\n"
+        "sys.stdout.write(output)\n"
+        "raise SystemExit(code)\n"
+    )
+    stub.chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=":")
+    result = subprocess.run([sys.executable, "-"], input=source, text=True,
+                            capture_output=True, cwd=tmp_path, check=False)
     if failure:
-        with pytest.raises(SystemExit, match="Required full release verdict failed"):
-            exec(source, {})
+        assert result.returncode != 0
+        assert "Required full release verdict failed" in result.stderr
     else:
-        exec(source, {})
+        assert result.returncode == 0, result.stderr
+        assert "Verified all 134 required checks passed" in result.stdout
 
 
 @pytest.mark.parametrize("event", ["pull_request", "merge_group"])
