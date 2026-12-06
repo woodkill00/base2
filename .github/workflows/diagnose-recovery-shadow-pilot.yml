@@ -1,4 +1,4 @@
-name: Capture exact Workspace reference rejection
+name: Isolate Workspace after frontend setup
 on:
   push:
     branches: [diagnostics/ci-recovery-shadow-96]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   browser-proof:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
     env:
       NODE_OPTIONS: --max_old_space_size=4096
     steps:
@@ -21,7 +21,7 @@ jobs:
           node-version: '24.20.0'
           cache: npm
           cache-dependency-path: react-app/package-lock.json
-      - name: Set up exact candidate and one browser
+      - name: Reproduce frontend setup before one Workspace case
         working-directory: react-app
         shell: bash
         run: |
@@ -29,11 +29,14 @@ jobs:
           test "$(git rev-parse HEAD)" = '0c5c4dab50202b2a56186aeca6da4ab2d251fb22'
           test "$(git rev-parse 'HEAD^{tree}')" = '6af89700b5ba8fbd7e0ce1f0b53127337c10da54'
           npm ci --legacy-peer-deps
+          npm run test:ci
           npm run build
-          npm exec playwright -- install --with-deps chromium
+          npm exec playwright -- install --with-deps chromium firefox webkit
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
           fc-cache -f
           test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+          npm run test:account-e2e -- --output=../.artifacts/setup-account
+          npm run test:settings-release -- --output=../.artifacts/setup-settings
       - name: Observe one exact Workspace case without writing source
         working-directory: react-app
         shell: bash
