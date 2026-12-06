@@ -25,6 +25,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
+          # Fetch the immutable event commit, including both PR merge parents.
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -137,6 +139,71 @@ jobs:
           path: .artifacts/settings-121
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Verify visual review history before browser comparisons
+        id: visual_review_history
+        if: >-
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+          && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
+          && steps.fonts.outcome == 'success'
+        working-directory: .
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          # Check the actual checkout and its unmodified commit graph, not a substitute ref.
+          env = {**os.environ, "GIT_NO_REPLACE_OBJECTS": "1"}
+
+          def git(*args):
+              return subprocess.run(["git", *args], env=env, capture_output=True, check=False)
+
+          def required(*args):
+              result = git(*args)
+              if result.returncode:
+                  raise SystemExit(f"visual review Git preflight: {args[0]} exit {result.returncode}")
+              return result.stdout.decode().strip()
+
+          sha = re.compile(r"[0-9a-f]{40}")
+          head = required("rev-parse", "HEAD")
+          tree = required("rev-parse", "HEAD^{tree}")
+          shallow = required("rev-parse", "--is-shallow-repository")
+          if not sha.fullmatch(head) or not sha.fullmatch(tree) or head != os.environ["GITHUB_SHA"]:
+              raise SystemExit("visual review Git preflight: checkout identity mismatch")
+          print(f"visual-review-checkout head={head} tree={tree} shallow={shallow}", flush=True)
+          if shallow != "false":
+              raise SystemExit("visual review Git preflight: history is shallow")
+          records = git("ls-files", "-z", "--", ":(glob)react-app/e2e/**/*-snapshots/sequence-*.review.json")
+          if records.returncode != 0:
+              raise SystemExit("visual review Git preflight: tracked review inventory unavailable")
+          paths = [p for p in records.stdout.decode().split(chr(0)) if p]
+          if not (0 < len(paths) <= 4096):
+              raise SystemExit("visual review Git preflight: invalid review inventory size")
+          sources = set()
+          for name in paths:
+              path = Path(name)
+              if path.is_symlink() or not path.is_file() or path.stat().st_size > 256 * 1024:
+                  raise SystemExit("visual review Git preflight: invalid review file")
+              data = json.loads(path.read_bytes())
+              source, reviewed_tree = data.get("sourceCommit", ""), data.get("sourceTree", "")
+              if not all(isinstance(v, str) and sha.fullmatch(v) for v in (source, reviewed_tree)):
+                  raise SystemExit("visual review Git preflight: malformed review identity")
+              sources.add((source, reviewed_tree))
+          for source, reviewed_tree in sorted(sources):
+              found = git("rev-parse", f"{source}^{{tree}}")
+              if found.returncode or found.stdout.decode().strip() != reviewed_tree:
+                  raise SystemExit(f"visual review Git preflight: source tree unavailable or mismatched ({source})")
+              ancestor = git("merge-base", "--is-ancestor", source, head)
+              print(f"visual-review-ancestry source={source} tree={reviewed_tree} exit={ancestor.returncode}", flush=True)
+              if ancestor.returncode:
+                  raise SystemExit("visual review Git preflight: approved review ancestry not established")
+          print(f"visual-review-preflight passed: {len(paths)} records, {len(sources)} source identities", flush=True)
+          PYTHON
 
       - name: Enable draft-only visual reference diagnostics
         id: visual_observer
