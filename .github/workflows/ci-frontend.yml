@@ -230,11 +230,26 @@ jobs:
           BASE2_VISUAL_HISTORY_CHECK
           entry="$RUNNER_TEMP/base2-visual-history-entry.bash"
           cat > "$entry" <<'BASE2_VISUAL_HISTORY_ENTRY'
+          # Use the same verified source, tree and index without sharing checkout depth markers.
+          export GIT_DIR="$RUNNER_TEMP/base2-visual-history.git"
+          export GIT_WORK_TREE="$GITHUB_WORKSPACE"
+          export GIT_NO_REPLACE_OBJECTS=1
           (cd "$GITHUB_WORKSPACE" && env -u BASH_ENV bash "$RUNNER_TEMP/base2-visual-history-check.sh") || exit "$?"
           BASE2_VISUAL_HISTORY_ENTRY
           bash -n "$helper"
           bash -n "$entry"
           bash "$helper"
+          snapshot="$RUNNER_TEMP/base2-visual-history.git"
+          git clone --bare --shared --no-tags "$GITHUB_WORKSPACE" "$snapshot"
+          git --git-dir="$snapshot" update-ref --no-deref HEAD "$GITHUB_SHA"
+          git --git-dir="$snapshot" config core.bare false
+          cp "$(git rev-parse --git-path index)" "$snapshot/index"
+          actual_index="$(git ls-files -s -z | sha256sum)"
+          snapshot_index="$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git ls-files -s -z | sha256sum)"
+          test "$actual_index" = "$snapshot_index"
+          test "$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git rev-parse --show-toplevel)" = "$GITHUB_WORKSPACE"
+          GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" GIT_NO_REPLACE_OBJECTS=1 bash "$helper"
+          echo 'visual-review-history: isolated metadata verified for unchanged checkout'
 
       - name: Enable draft-only visual reference diagnostics
         id: visual_observer
