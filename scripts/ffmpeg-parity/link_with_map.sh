@@ -1,6 +1,10 @@
 #!/bin/sh
 # Use the reviewed native compiler driver; only final media executables get maps.
 set -eu
+case ${0##*/} in
+    *-cxx) driver=/usr/bin/g++ ;;
+    *) driver=/usr/bin/gcc ;;
+esac
 out=''
 next=0
 for arg in "$@"; do
@@ -22,7 +26,7 @@ case "$label" in
         token="$dir/$label"
         test ! -e "$token.map"
         printf '%s\n' "$PWD" > "$token.cwd"
-        exec /usr/bin/cc "$@" "-Wl,-Map,$token.map"
+        exec "$driver" "$@" "-Wl,-Map,$token.map"
         ;;
-    *) exec /usr/bin/cc "$@" ;;
+    *) exec "$driver" "$@" ;;
 esac

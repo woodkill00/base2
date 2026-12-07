@@ -28,3 +28,18 @@ separate private maps only for each final link.
 The prototype does not modify release requirements, severity handling, SBOM
 policy, existing builds, or the first integrated test. Run its offline check
 with python3 -m unittest discover -s scripts/ffmpeg-parity -p test_link_receipt.py.
+
+The opt-in `link_variant.py` generator takes the exact hash-pinned no-Expat
+Dockerfile. It preserves FFmpeg's GCC/G++ driver selection and all 52
+configuration switches, and creates a separate local export target for bounded
+JSON results. It is deliberately not called by the first integrated workflow.
+An incomplete origin report can leave the builder for diagnosis; it cannot
+qualify as complete security inventory.
+
+`bash scripts/ffmpeg-parity/freetype_inputs.sh NEW_DIRECTORY` stages only
+hash-verified source inputs: the original FreeType release, all three distro
+patches at the exact Alpine package origin, and the upstream advisory fix.
+Alpine's subpixel patch intentionally uses ordinary patch offset/fuzz handling
+against the verified package source. The upstream fix must apply and reverse
+cleanly after the distro patches. This is input preparation, not proof of the
+final archive, build options, or link ancestry.
