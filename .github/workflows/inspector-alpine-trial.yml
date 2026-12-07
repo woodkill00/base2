@@ -9,6 +9,8 @@ on:
       - 'api/tests/media_inspector_alpine_inputs.py'
       - 'scripts/ffmpeg-parity/**'
       - 'api/Dockerfile.media-inspector-fontconfig-trial'
+      - 'api/Dockerfile.media-inspector-alpine-runtime-trial'
+      - 'api/tests/media_inspector_alpine_native_trial.py'
       - 'api/tests/media_inspector_fontconfig_trial.c'
 
 permissions:
@@ -67,11 +69,24 @@ jobs:
           docker build --platform linux/amd64 --progress plain
           --file api/Dockerfile.media-inspector-fontconfig-trial api
 
+  native-python-pdf:
+    name: Alpine CPython, QPDF and cryptography wheel
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Build and test the exact native Alpine component
+        run: >
+          docker build --platform linux/amd64 --progress plain
+          --file api/Dockerfile.media-inspector-alpine-runtime-trial api
+
   ffmpeg-parity:
-    # The exact source build from the opening revision continues independently.
-    # A foundation-only follow-up does not restart its hour-long compile.
-    if: github.event.action != 'synchronize'
-    name: Build repaired FFmpeg and rerun codec parity
+    # This is a changed source recipe, not a rerun of the baseline.
+    name: Build FFmpeg with the verified libxml2 Fontconfig backend
+    env:
+      BASE2_FFMPEG_VARIANT: fontconfig-libxml2
     runs-on: ubuntu-24.04
     timeout-minutes: 130
     steps:
@@ -83,6 +98,10 @@ jobs:
       - name: Set up independent fixtures and a private diagnostics directory
         run: |
           mkdir -m 0700 "$RUNNER_TEMP/base2-ffmpeg-receipts"
+          if [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
+            sudo apt-get update -qq
+            sudo apt-get -q -y --no-install-recommends install fonts-dejavu-core
+          fi
           if [ ! -x /usr/bin/ffmpeg ]; then
             sudo apt-get update -qq
             sudo apt-get -q -y --no-install-recommends install ffmpeg

@@ -71,6 +71,18 @@ git -C recipe checkout -q --detach "$launch_sha"
 test "$(git -C recipe rev-parse HEAD)" = "$launch_sha"
 printf '%s\n' "$launch_sha" > "$evidence/upstream-commit.txt"
 python3 "$scripts/transform.py" > "$evidence/recipe-check.log"
+case "${BASE2_FFMPEG_VARIANT:-baseline}" in
+  baseline) ;;
+  fontconfig-libxml2)
+    name=fontconfig-2.17.1.tar.xz
+    fetch "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1/$name" "context/verified/$name"
+    printf '%s  %s\n' 9f5cae93f4fffc1fbc05ae99cdfc708cd60dfd6612ffc0512827025c026fa541 "context/verified/$name" | sha256sum --strict -c -
+    (cd context/verified && sha256sum "$name") >> "$evidence/signed-sources.sha256"
+    python3 "$scripts/fontconfig_variant.py"
+    ;;
+  *) echo "Unknown FFmpeg build variant" >&2; exit 2 ;;
+esac
+
 expected_license=7680014da05e351ef9f0ebb11d6c101a85f061db
 test "$(git -C recipe rev-parse HEAD:LICENSE)" = "$expected_license"
 cp recipe/LICENSE "$evidence/LICENSE.upstream-static-ffmpeg"
@@ -96,6 +108,9 @@ progress container-build completed
 progress record-local-binaries started
 test -x "$bin/ffmpeg" && test -x "$bin/ffprobe"
 cp "$bin/versions.json" "$evidence/"
+if [[ ${BASE2_FFMPEG_VARIANT:-baseline} == fontconfig-libxml2 ]]; then
+  cp "$bin/ffmpeg-static-xml.json" "$evidence/"
+fi
 (cd "$bin" && sha256sum ffmpeg ffprobe versions.json) > "$evidence/output.sha256"
 "$bin/ffmpeg" -hide_banner -buildconf > "$evidence/buildconf.txt" 2>&1
 "$bin/ffmpeg" -hide_banner -protocols > "$evidence/protocols.txt" 2>&1

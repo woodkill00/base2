@@ -20,6 +20,8 @@ import time
 from encoder_diagnostics import Trace, EncoderFailure
 
 RECIPE_SHA256 = "0943114cc3b3e2d44d0c1ec8e6d8bfd86dc5dfb8243e6a087c105284be9ea0a7"
+FONTCONFIG_LIBXML2_RECIPE_SHA = "9b1cecbb806b505067733c767ceecf8107b16500fec115a50a8e40dd727db59f"
+ACCEPTED_RECIPES = {RECIPE_SHA256, FONTCONFIG_LIBXML2_RECIPE_SHA}
 OPENSSL_VERSION = "OpenSSL 3.5.10 1 Dec 2026"
 REQUIRED_PROTOCOLS = {"srt", "sftp", "rtmp", "amqp", "https"}
 FEATURE = re.compile(r"--(?:enable|disable)-[a-zA-Z0-9_-]+")
@@ -227,6 +229,34 @@ def encoder_output(ffmpeg, stock, target, trace):
     return proof
 
 
+def font_smoke(ffmpeg, target):
+    subtitle = target / "font-fixture.ass"
+    subtitle.write_text("""[Script Info]
+ScriptType: v4.00+
+PlayResX: 320
+PlayResY: 180
+[V4+ Styles]
+Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+Style: Default,DejaVu Sans,30,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,2,15,15,14,1
+[Events]
+Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+Dialogue: 0,0:00:00.00,0:00:00.20,Default,,0,0,0,,Base2 Subtitle
+""")
+    rendered, reference = (target / name for name in ("font-gray.bin", "baseline-gray.bin"))
+    for output, filter_chain in (
+        (rendered, f"subtitles={subtitle}:fontsdir=/usr/share/fonts/truetype/dejavu,format=gray"),
+        (reference, "format=gray"),
+    ):
+        command([ffmpeg, "-nostdin", "-v", "error", "-f", "lavfi", "-i",
+                 "color=c=black:size=320x180:rate=10", "-vf", filter_chain, "-frames:v", "1",
+                 "-c:v", "rawvideo", "-f", "rawvideo", output], "subtitle render", seconds=25)
+    pixels, baseline = rendered.read_bytes(), reference.read_bytes()
+    require(len(pixels) == len(baseline) == 320 * 180, "unexpected subtitle frame size")
+    changed = sum(left != right for left, right in zip(pixels, baseline, strict=True))
+    require(100 < changed < 10000, "subtitle was missing or drew outside fixture bounds")
+    return {"pixelsChanged": changed, "frameSha256": sha(rendered)}
+
+
 def https_smoke(ffprobe, target):
     cert, key = target / "certificate.pem", target / "key.pem"
     command(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt",
@@ -340,7 +370,7 @@ def main():
     if args.check_recipe_only:
         if not args.recipe:
             parser.error("--recipe is required")
-        require(sha(args.recipe) == RECIPE_SHA256, "unverified parity recipe")
+        require(sha(args.recipe) in ACCEPTED_RECIPES, "unverified parity recipe")
         recipe_flags(args.recipe.read_text())
         return
     if args.private_encoder_dir:
@@ -365,7 +395,7 @@ def main():
     progress("verify-recipe-inputs", "started")
     require(not args.evidence.exists(), "evidence destination already exists")
     exact_recipe = sha(args.recipe)
-    require(exact_recipe == RECIPE_SHA256, "unverified parity recipe")
+    require(exact_recipe in ACCEPTED_RECIPES, "unverified parity recipe")
     flags = recipe_flags(args.recipe.read_text())
     ffmpeg, ffprobe = (args.bin_dir.resolve() / name for name in ("ffmpeg", "ffprobe"))
     require(all(path.is_file() and not path.is_symlink() for path in (ffmpeg, ffprobe)),
@@ -380,6 +410,16 @@ def main():
             and declared.get("librsvg") == "2.62.2",
             "builder version receipt differs")
 
+    if exact_recipe == FONTCONFIG_LIBXML2_RECIPE_SHA:
+        proof = args.bin_dir / "ffmpeg-static-xml.json"
+        require(proof.is_file() and not proof.is_symlink() and proof.stat().st_size <= 1024,
+                "missing bounded static XML receipt")
+        require(json.loads(proof.read_text()) == {"backend": "libxml2",
+                "ffmpegNoExpatSymbols": True, "ffprobeNoExpatSymbols": True},
+                "static XML receipt failed")
+        require(declared.get("fontconfig_xml_backend") == "libxml2"
+                and declared.get("fontconfig") == "2.17.1" and "expat" not in declared,
+                "unexpected Fontconfig backend in builder version receipt")
     progress("verify-recipe-inputs", "completed")
     binaries = {}
     for binary in (ffmpeg, ffprobe):
@@ -409,6 +449,10 @@ def main():
             if key:
                 evidence[key] = result
             progress(phase, "completed")
+    if exact_recipe == FONTCONFIG_LIBXML2_RECIPE_SHA:
+        with tempfile.TemporaryDirectory(prefix="base2-font-") as font_workspace:
+            evidence["fontSubtitle"] = font_smoke(ffmpeg, Path(font_workspace))
+        evidence["staticXmlReceiptSha256"] = sha(proof)
     progress("write-parity-receipt", "started")
     if errors:
         raise ValueError("runtime checks failed: " + ", ".join(errors))
