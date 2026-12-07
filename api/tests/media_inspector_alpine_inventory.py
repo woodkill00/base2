@@ -10,7 +10,7 @@ import sys
 
 DIR = Path('/usr/local/share/base2')
 BOM = DIR / 'alpine-native.bom.json'
-RECIPE = 'd9bde60cb91c6c577d9244522f7b190425aac793140356933f406449ecaf649a'
+RECIPE = 'b603664b860c35e963243556b8c7427159ed76bb79a7d98b72e4ed2fd6d11afb'
 APK_DB = Path('/lib/apk/db/installed')
 
 

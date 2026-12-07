@@ -67,6 +67,7 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
     configure_fatal = {}
     configure_ok = set()
     jxl_phases = defaultdict(dict)
+    link_phases = defaultdict(dict)
     allowed_reasons = {*EARLY.values(), 'pkg_config_dependency_missing',
                        'required_dependency_missing', 'unclassified', 'console_too_large'}
     marker = re.compile(rb'^[0-9.]+ ' + LABEL.encode() +
@@ -76,6 +77,7 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
     jxl_allowed = {'system-lcms-version', 'configure', 'build', 'install', 'static-libraries'} | {
         f'{source}-{phase}' for source in jxl_sources for phase in ('download', 'checksum', 'extract')
     }
+    link_marker = re.compile(rb'^[0-9.]+ BASE2_LINK_PHASE (jpeg-xl-metadata|ffmpeg-receipt|ffprobe-receipt|origin-ledger-present) (started|passed|failed)(?: exit=([0-9]{1,3}))?$')
     for raw in lines:
         if len(raw) > 65536:
             continue
@@ -86,6 +88,14 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
                 location.append(int(p[1]))
             continue
         step, body = int(m[1]), m[2]
+        if link_match := link_marker.fullmatch(body):
+            phase, status, code = link_match.groups()
+            phase = phase.decode('ascii')
+            valid_exit = 0 < int(code) <= 255 if code else False
+            if (status == b'failed' and valid_exit) or (status != b'failed' and not code):
+                previous = link_phases[step].get(phase)
+                if previous is None or previous['status'] == 'started':
+                    link_phases[step][phase] = {'status': status.decode('ascii'), 'exitCode': int(code) if code else None}
         if phase_match := jxl_marker.fullmatch(body):
             phase, status, code = phase_match.groups()
             phase = phase.decode('ascii')
@@ -121,6 +131,7 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
             **({'configure': configure_fatal[step]} if step in configure_fatal else {}),
             **({'configurePassed': True} if step in configure_ok else {}),
             **({'jpegXlPhases': jxl_phases[step]} if jxl_phases.get(step) else {}),
+            **({'linkPhases': link_phases[step]} if link_phases.get(step) else {}),
         })
     return {'run': run, 'job': job, 'sourceCommit': head, 'exitCode': result, 'failedVertices': steps,
             'dockerfileLineNumbers': sorted(set(location)), 'status': 'classified' if steps else 'compiler_vertex_unavailable'}

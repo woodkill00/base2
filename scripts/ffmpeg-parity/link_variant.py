@@ -30,13 +30,17 @@ ARG FFMPEG_VERSION=9.0.3
     patch("FROM scratch AS parity-export\n", """# Keep maps and APK database local to the builder.
 FROM builder AS parity-link-evidence
 RUN --network=none set -eu; \\
+  phase() { step="$1"; shift; printf 'BASE2_LINK_PHASE %s started\\n' "$step"; \\
+    if "$@"; then printf 'BASE2_LINK_PHASE %s passed\\n' "$step"; \\
+    else rc=$?; printf 'BASE2_LINK_PHASE %s failed exit=%s\\n' "$step" "$rc"; return "$rc"; fi; }; \\
+  phase jpeg-xl-metadata test "$(jq -r .libjxl /versions.json)" = 0.11.2; \\
   for b in ffmpeg ffprobe; do \\
     d=/tmp/base2-final-link-maps; \\
     if [ -f "$d/${b}_g.map" ]; then \\
       test ! -e "$d/$b.map"; \\
       token="$d/${b}_g"; \\
     else token="$d/$b"; fi; \\
-    python3 /base2-link/link_receipt.py --apk --map "$token.map" \\
+    phase "$b-receipt" python3 /base2-link/link_receipt.py --apk --map "$token.map" \\
       --link-root "$(cat "$token.cwd")" --binary "/usr/local/bin/$b" \\
       --output "/$b.link.json"; \\
   done; \\
@@ -45,7 +49,7 @@ RUN --network=none set -eu; \\
     --ffmpeg /usr/local/bin/ffmpeg --ffmpeg-receipt /ffmpeg.link.json \\
     --ffprobe /usr/local/bin/ffprobe --ffprobe-receipt /ffprobe.link.json \\
     --output /linked-origins.json || result=$?; \\
-  test -s /linked-origins.json; \\
+  phase origin-ledger-present test -s /linked-origins.json; \\
   test "$result" -le 1
 FROM scratch AS parity-export
 """)

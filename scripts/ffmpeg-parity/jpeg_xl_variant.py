@@ -16,6 +16,7 @@ def replace_jxl(source: str) -> str:
     ):
         raise ValueError("unexpected pinned JPEG XL block")
     insert = (
+        "ARG LIBJXL_VERSION=0.11.2\n"
         "COPY jpeg-xl-layer.sh /base2-jpeg-xl-layer.sh\n"
         "RUN bash /base2-jpeg-xl-layer.sh\n\n"
     )

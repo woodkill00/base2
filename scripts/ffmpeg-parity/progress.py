@@ -15,7 +15,7 @@ PHASES = {
               "container-build", "record-local-binaries"),
     "runtime": ("verify-recipe-inputs", "check-ffmpeg-binary", "check-ffprobe-binary",
                 "decode-media", "encode-media", "https-loopback", "srt-loopback",
-                "write-parity-receipt"),
+                "jpeg-xl-roundtrip", "render-svg-text", "write-parity-receipt"),
 }
 HOST = re.compile(rb"BASE2_PROGRESS ([a-z-]{1,32}) (started|completed)")
 STEP = re.compile(rb"#([1-9][0-9]{0,2}) (.+)")

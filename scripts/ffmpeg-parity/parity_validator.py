@@ -22,7 +22,7 @@ from svg_text_fixture import svg_text_smoke
 
 RECIPE_SHA256 = "0943114cc3b3e2d44d0c1ec8e6d8bfd86dc5dfb8243e6a087c105284be9ea0a7"
 FONTCONFIG_LIBXML2_RECIPE_SHA = "9b1cecbb806b505067733c767ceecf8107b16500fec115a50a8e40dd727db59f"
-FONTCONFIG_LINK_VERIFIED_RECIPE_SHA = "d9bde60cb91c6c577d9244522f7b190425aac793140356933f406449ecaf649a"
+FONTCONFIG_LINK_VERIFIED_RECIPE_SHA = "b603664b860c35e963243556b8c7427159ed76bb79a7d98b72e4ed2fd6d11afb"
 FONTCONFIG_RECIPES = {FONTCONFIG_LIBXML2_RECIPE_SHA, FONTCONFIG_LINK_VERIFIED_RECIPE_SHA}
 ACCEPTED_RECIPES = {RECIPE_SHA256} | FONTCONFIG_RECIPES
 OPENSSL_VERSION = "OpenSSL 3.5.10 1 Dec 2026"
@@ -48,6 +48,30 @@ def command(argv, stage, seconds=20):
         raise ValueError(stage + ": command unavailable or timed out") from None
     require(result.returncode == 0, stage + ": command failed")
     return result.stdout.decode("utf-8", "replace")
+
+
+def jpeg_xl_smoke(ffmpeg, ffprobe, target):
+    width, height = 32, 24
+    rgb = bytes((x * 11 + y * 7 + c * 73) % 256
+                for y in range(height) for x in range(width) for c in range(3))
+    sample, encoded, decoded = (target / name for name in ("fixture.rgb", "fixture.jxl", "decoded.rgb"))
+    sample.write_bytes(rgb)
+    command([ffmpeg, "-nostdin", "-v", "error", "-xerror", "-f", "rawvideo",
+             "-pixel_format", "rgb24", "-video_size", f"{width}x{height}", "-i", sample,
+             "-frames:v", "1", "-c:v", "libjxl", "-distance", "0", "-effort", "1",
+             "-threads", "1", "-f", "image2", "-update", "1", encoded],
+            "jpeg-xl lossless encode")
+    streams = json.loads(command(
+        [ffprobe, "-v", "error", "-show_entries", "stream=codec_name,width,height",
+         "-of", "json", encoded], "jpeg-xl stream metadata"))["streams"]
+    require(streams == [{"codec_name": "jpegxl", "width": width, "height": height}],
+            "jpeg-xl stream codec or dimensions changed")
+    command([ffmpeg, "-nostdin", "-v", "error", "-xerror", "-threads", "1", "-i", encoded,
+             "-frames:v", "1", "-c:v", "rawvideo", "-threads", "1", "-pix_fmt", "rgb24",
+             "-f", "rawvideo", decoded], "jpeg-xl lossless decode")
+    require(decoded.stat().st_size == len(rgb) and decoded.read_bytes() == rgb,
+            "jpeg-xl lossless round trip changed RGB pixels")
+    return {"codec": "jpegxl", "width": width, "height": height, "rgbSha256": sha(sample)}
 
 
 def sha(path):
@@ -373,8 +397,14 @@ def main():
     if args.check_recipe_only:
         if not args.recipe:
             parser.error("--recipe is required")
-        require(sha(args.recipe) in ACCEPTED_RECIPES, "unverified parity recipe")
-        recipe_flags(args.recipe.read_text())
+        exact = sha(args.recipe)
+        require(exact in ACCEPTED_RECIPES, "unverified parity recipe")
+        recipe = args.recipe.read_text()
+        if exact == FONTCONFIG_LINK_VERIFIED_RECIPE_SHA:
+            require(recipe.count("ARG LIBJXL_VERSION=0.11.2\n") == 1 and
+                    recipe.count("libjxl: env.LIBJXL_VERSION") == 1,
+                    "JPEG XL source identity is absent from the versions receipt")
+        recipe_flags(recipe)
         return
     if args.private_encoder_dir:
         if os.getenv("GITHUB_ACTIONS") or os.getenv("CI"):
@@ -457,6 +487,10 @@ def main():
             evidence["fontSubtitle"] = font_smoke(ffmpeg, Path(font_workspace))
         evidence["staticXmlReceiptSha256"] = sha(proof)
     if exact_recipe == FONTCONFIG_LINK_VERIFIED_RECIPE_SHA:
+        progress("jpeg-xl-roundtrip", "started")
+        with tempfile.TemporaryDirectory(prefix="base2-jpeg-xl-") as jpeg_xl_workspace:
+            evidence["jpegXl"] = jpeg_xl_smoke(ffmpeg, ffprobe, Path(jpeg_xl_workspace))
+        progress("jpeg-xl-roundtrip", "completed")
         progress("render-svg-text", "started")
         evidence["svgText"] = {"redPixels": svg_text_smoke(
             ffmpeg, Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))}
