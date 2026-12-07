@@ -86,3 +86,21 @@ yield a category or exit code; a missing receipt or ambiguous log is evidence
 unavailable, not a guessed launch failure. Inspect the matching gate-summary
 source and attempt before deciding what to rerun. This artifact does not
 publish raw logs or start new jobs.
+
+### Bounded recovery and retrying a build consumer
+
+In the frontend reuse shadow, a consumer selects the successful producer's
+immutable artifact ID and attempt, not its own current attempt. The child
+verifier checks the original package and receipt digests before running the
+unchanged source, tree, input, toolchain, and trust checks. A missing producer,
+different bytes, newer producer, or changed runner inputs blocks reuse instead
+of rebuilding silently.
+
+A single-job GitHub retry also reruns its dependent jobs. Before using it for
+recovery, prove the exact dependent job set is within the approved diagnostic
+scope and contains no deployment, publication, or other mutable step. Preserve
+the original terminal evidence, confirm the exact candidate is still current,
+and require an atomic claim for the sole retry. A test assertion, security
+finding, incomplete observation, or malformed artifact is not a transient
+runner fault. A shadow recommendation does not issue a provider command and
+cannot turn red or unobserved acceptance into green.
