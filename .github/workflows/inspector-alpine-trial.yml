@@ -8,6 +8,8 @@ on:
       - 'api/media-inspector-alpine.lock.json'
       - 'api/tests/media_inspector_alpine_inputs.py'
       - 'scripts/ffmpeg-parity/**'
+      - 'api/Dockerfile.media-inspector-fontconfig-trial'
+      - 'api/tests/media_inspector_fontconfig_trial.c'
 
 permissions:
   contents: read
@@ -51,6 +53,19 @@ jobs:
             --mount "type=bind,src=$RUNNER_TEMP/base2-clean.txt,dst=/fixture.txt,readonly" \
             --entrypoint /usr/bin/clamscan "$FOUNDATION_IMAGE" \
             --database=/var/lib/clamav --cvdcertsdir=/etc/clamav/certs --stdout --no-summary /fixture.txt
+
+  fontconfig-parser:
+    name: Fontconfig backend (libxml2 without statically linked Expat)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Build the isolated Fontconfig parser and verify the static link
+        run: >
+          docker build --platform linux/amd64 --progress plain
+          --file api/Dockerfile.media-inspector-fontconfig-trial api
 
   ffmpeg-parity:
     # The exact source build from the opening revision continues independently.
