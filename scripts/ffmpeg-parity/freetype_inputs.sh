@@ -11,15 +11,36 @@ dest="$(realpath -m -- "$1")"
 stage="$(mktemp -d -- "$(dirname -- "$dest")/.freetype-inputs.XXXXXX")"
 trap 'rm -rf -- "$stage"' EXIT
 cd -- "$stage"
-aports=https://gitlab.alpinelinux.org/alpine/aports/-/raw/ad16b0afc1a315c4095a75ff72ebbe3cfa29b671/main/freetype
+aports=https://raw.githubusercontent.com/alpinelinux/aports/ad16b0afc1a315c4095a75ff72ebbe3cfa29b671/main/freetype
+alpine=https://gitlab.alpinelinux.org/alpine/aports/-/raw/ad16b0afc1a315c4095a75ff72ebbe3cfa29b671/main/freetype
 fetch() {
-  curl --proto '=https' --proto-redir '=https' --max-time 60 --retry 1 -fsSL "$1" -o "$2"
+  local file="$1" url
+  shift
+  for url in "$@"; do
+    printf 'BASE2_FREETYPE_INPUT %s %s\n' "$file" "$url"
+    if curl --proto '=https' --proto-redir '=https' --max-time 30 -fsSL "$url" -o "$file"; then
+      return
+    fi
+  done
+  echo "All official endpoints failed for $file" >&2
+  return 1
 }
-fetch https://download.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.xz source.tar.xz
+fetch source.tar.xz \
+  https://distfiles.alpinelinux.org/distfiles/v3.24/freetype-2.14.3.tar.xz \
+  https://download-mirror.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.xz \
+  https://download.savannah.gnu.org/releases/freetype/freetype-2.14.3.tar.xz
 for patch in pcf-family-names subpixel table-validation-modules; do
-  fetch "$aports/$patch.patch" "$patch.patch"
+  fetch "$patch.patch" "$aports/$patch.patch" "$alpine/$patch.patch"
 done
-fetch https://gitlab.freedesktop.org/freetype/freetype/-/commit/f3ca71c9900fe860849b3163a6e2c1e765b291d9.patch upstream-fix.patch
+fix=f3ca71c9900fe860849b3163a6e2c1e765b291d9
+if ! fetch upstream-fix.patch "https://gitlab.freedesktop.org/freetype/freetype/-/commit/$fix.patch"; then
+  fetch upstream-fix.patch "https://github.com/freetype/freetype/commit/$fix.patch"
+  # Official GitHub mirror's patch has identical bytes except for GitLab's
+  # fixed signature trailer. Verify mirror bytes before normalization and
+  # always verify the resulting canonical patch again below.
+  printf '%s  %s\n' ae619a0bec3e80bc279b50e8b56d580942d9446b8636a6b01342c3b108aee134 upstream-fix.patch | sha256sum --strict -c -
+  printf '%s\n' '--- ' GitLab '' >> upstream-fix.patch
+fi
 cat > Alpine.sha512 <<'SUM'
 43de86ea70b4b47f6efaae67f3440f65a24ffac29dc6d11203a9764e4f1a749ce1ba7645acd23525220b3ba12ddad8687b962b9f1254e2c0a86070854e85d5a0  source.tar.xz
 78ad6b1de388d3986fd5a51a7076b0a9d782733e85f400fc8c070b40e5e48130a562a67a7a9b251169b74ae052f571ea8e6b0f9435c271520d93dd72c1845d59  pcf-family-names.patch
