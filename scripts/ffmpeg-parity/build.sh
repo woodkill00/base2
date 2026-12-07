@@ -113,7 +113,7 @@ if [[ ${BASE2_FFMPEG_VARIANT:-baseline} == fontconfig-link-verified ]]; then
   mv context/Dockerfile.link-verified context/Dockerfile
   cp "$scripts/jpeg-xl-layer.sh" context/
   python3 "$scripts/jpeg_xl_variant.py" context/Dockerfile
-  (cd context && printf '%s  %s\n' 7f11a6969e5aae6deaa7be2228027382e211095fe71fc5cb91c3016f6bc76327 jpeg-xl-layer.sh | sha256sum -c -)
+  (cd context && printf '%s  %s\n' b684c3acbdebeacc5f4b26d8d5b2abd492dfea83738ecff53db0d2288fdafe69 jpeg-xl-layer.sh | sha256sum -c -)
   (cd context && sha256sum jpeg-xl-layer.sh) > "$evidence/jpeg-xl-inputs.sha256"
 fi
 cp context/Dockerfile "$evidence/Dockerfile.candidate"
