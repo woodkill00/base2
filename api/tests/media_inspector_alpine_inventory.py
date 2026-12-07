@@ -10,7 +10,7 @@ import sys
 
 DIR = Path('/usr/local/share/base2')
 BOM = DIR / 'alpine-native.bom.json'
-RECIPE = '89ecf83e39b6e13ecc93d824c519ff9e4c5bcce5c1cdb1a8b65f9a48440b6348'
+RECIPE = '20e399b42b96399ab5a64c9f12ca71af94489a7d103ccec6d70f647398cab244'
 APK_DB = Path('/lib/apk/db/installed')
 
 
@@ -188,6 +188,11 @@ def require_link_coverage(path):
     unknown = sorted({row['archive'] for row in ledger['unresolved']})
     assert ledger['coverageComplete'] and not missing and not unknown, (
         f'Incomplete archive provenance: missing {missing}; unresolved {unknown}')
+    replacements = {'pcre2': '10.49-r0', 'libffi': '3.8.2-r0', 'pixman': '0.46.4-r0'}
+    for row in ledger['linked']:
+        if row['name'] in replacements:
+            assert row['version'] == replacements[row['name']] and row['purl'].startswith('pkg:apk/alpine/'), (
+                f"Unexpected source for linked {row['name']}")
     fixes = {row.get('sourcePatch') for row in ledger['linked'] if row['name'] == 'freetype'}
     assert fixes == {'f3ca71c9900fe860849b3163a6e2c1e765b291d9'}, 'Unexpected linked FreeType patch'
     print('Verified known font and media source identities against the shipped binaries')
