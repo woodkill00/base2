@@ -486,3 +486,99 @@ def test_critical_diagnostic_registry_uses_current_observer_step_and_upload_name
     gate = registry['.github/workflows/ci-complete-gate.yml']
     assert 'Project validated private receipts onto public fields' in gate['steps']
     assert 'Retain public verdict and safe stage summary' in gate['uploadPatterns']
+
+
+def test_exec_failure_preserves_previous_and_unrelated_checks(tmp_path):
+    from scripts.python.run_complete_gate import run_gate
+
+    invalid = tmp_path / "invalid-private-executable"
+    invalid.write_text("invalid executable; subprocess cannot start")
+    invalid.chmod(0o700)
+    _, manifest = write_manifest(tmp_path, [
+        fixture("first-success"),
+        fixture("launch-failure", [str(invalid)], tools=[str(invalid)], depends=["first-success"]),
+        fixture("dependent", depends=["launch-failure"]),
+        fixture("later-independent", depends=["first-success"]),
+    ])
+    private = tmp_path / ".artifacts/complete-gate/launch-failure"
+    result = run_gate(manifest, tmp_path, private, source_commit=HEAD_SHA)
+    assert result["overallStatus"] == "failed"
+    assert (private / "launch-failure.log").read_text().strip() == "=== attempt 1 process launch failed ==="
+    child, output = run_report(tmp_path, outcome="failure")
+    assert child.returncode == 0, child.stderr
+    report = json.loads(output.read_text())
+    rows = {row["id"]: row for row in report["checks"]}
+    assert rows["first-success"]["status"] == rows["later-independent"]["status"] == "passed"
+    assert rows["dependent"]["blockedBy"] == ["launch-failure"]
+    failed = rows["launch-failure"]
+    assert (failed["status"], failed["reason"], failed["exitCode"], failed["attempts"]) == (
+        "failed", "process-launch-failed", None, 1,
+    )
+    assert str(tmp_path) not in output.read_text()
+    assert invalid.name not in (tmp_path / "job-summary.md").read_text()
+
+
+def test_allowlisted_first_failure_evidence_never_projects_output(tmp_path):
+    from scripts.python.run_complete_gate import run_gate
+
+    marker = ("FAIL: test_repository_baseline_is_an_ancestor (scripts.tests."
+              "test_production_readiness_contract.ProductionReadinessContractTests.test_repository_baseline_is_an_ancestor)")
+    _, manifest = write_manifest(tmp_path, [
+        fixture("production-readiness-contract", [
+            sys.executable, "-c", f"import sys; print({marker!r}); print({MARKER!r}); sys.exit(1)",
+        ]),
+        fixture("other-failure", [
+            sys.executable, "-c", f"import sys; print({MARKER!r}); sys.exit(42)",
+        ]),
+    ])
+    run_gate(manifest, tmp_path, tmp_path / ".artifacts/complete-gate/allowlist",
+             source_commit=HEAD_SHA)
+    child, output = run_report(tmp_path, outcome="failure")
+    assert child.returncode == 0, child.stderr
+    data = output.read_text()
+    summary = (tmp_path / "job-summary.md").read_text()
+    assert marker not in data + summary
+    assert MARKER not in data + summary
+    rows = {row["id"]: row for row in json.loads(data)["checks"]}
+    assert rows["production-readiness-contract"]["reason"] == "nonzero-exit"
+    assert rows["production-readiness-contract"]["firstFailureCause"] == "planning-baseline-ancestry-failed"
+    assert "planning-baseline-ancestry-failed" in summary
+    assert "firstFailureCause" not in rows["other-failure"]
+
+
+def test_successful_retry_keeps_first_failure_reason_and_redacts_log(tmp_path):
+    from scripts.python.run_complete_gate import run_gate
+
+    marker = ("FAIL: test_repository_baseline_is_an_ancestor (scripts.tests."
+              "test_production_readiness_contract.ProductionReadinessContractTests.test_repository_baseline_is_an_ancestor)")
+    command = [
+        sys.executable, "-c",
+        "from pathlib import Path; import sys; attempt = Path('attempt-marker'); "
+        "retried = attempt.exists(); attempt.touch(); "
+        f"print('ok' if retried else {('segmentation fault' + chr(10) + marker + chr(10) + MARKER)!r}); "
+        "sys.exit(0 if retried else 1)",
+    ]
+    first = fixture("production-readiness-contract", command)
+    last = fixture("unrelated-fails", [sys.executable, "-c", "raise SystemExit(2)"])
+    _, manifest = write_manifest(tmp_path, [first, last])
+    private = tmp_path / ".artifacts/complete-gate/first-failure-retry"
+    result = run_gate(manifest, tmp_path, private, source_commit=HEAD_SHA)
+    assert result["overallStatus"] == "failed"
+    raw_log = (private / "production-readiness-contract.log").read_text()
+    assert "=== attempt 1 exit 1 ===" in raw_log
+    assert "=== attempt 2 exit 0 ===" in raw_log
+    child, output = run_report(tmp_path, outcome="failure")
+    assert child.returncode == 0, child.stderr
+    report = json.loads(output.read_text())
+    rows = {row["id"]: row for row in report["checks"]}
+    recovered = rows["production-readiness-contract"]
+    assert (recovered["status"], recovered["reason"], recovered["attempts"]) == (
+        "passed", "recovered-after-retry", 2,
+    )
+    assert recovered["firstFailureReason"] == "nonzero-exit"
+    assert recovered["firstFailureCause"] == "planning-baseline-ancestry-failed"
+    summary = (tmp_path / "job-summary.md").read_text()
+    assert "Recovered" in summary
+    assert "planning-baseline-ancestry-failed" in summary
+    assert marker not in output.read_text() + summary
+    assert MARKER not in output.read_text() + summary

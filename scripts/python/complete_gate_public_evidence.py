@@ -12,6 +12,8 @@ from pathlib import Path
 from digital_ocean.scripts.python.feature_106_repetitions import _validate_existing
 from scripts.python.complete_gate_summary import render_failure_summary
 from scripts.python.run_complete_gate import (
+    SAFE_FAILURE_CAUSES,
+    SAFE_FIRST_FAILURE_REASONS,
     manifest_definition_sha256,
     validate_gate_evidence,
     validate_manifest,
@@ -117,7 +119,24 @@ def project(
             or (status in {"not_run", "unavailable"} and (code is not None or tries != 0))
         ):
             raise PublicEvidenceError("invalid_gate_row")
-        reason = {
+        cause = row.get("failureCause")
+        if cause is not None and (
+            not isinstance(cause, str)
+            or cause not in SAFE_FAILURE_CAUSES
+            or not (status == "failed" or (status == "passed" and tries > 1))
+        ):
+            raise PublicEvidenceError("invalid_gate_failure_cause")
+        first = row.get("firstFailureReason")
+        if first is not None and (
+            not isinstance(first, str)
+            or first not in SAFE_FIRST_FAILURE_REASONS
+            or not (status == "failed" or (status == "passed" and tries > 1))
+        ):
+            raise PublicEvidenceError("invalid_first_failure_reason")
+        launch_failed = row.get("launchFailed", False)
+        if type(launch_failed) is not bool or (launch_failed and (status != "failed" or code is not None)):
+            raise PublicEvidenceError("invalid_gate_launch_result")
+        reason = "process-launch-failed" if launch_failed else {
             "passed": "recovered-after-retry" if tries > 1 else "completed",
             "failed": "timeout" if code is None else ("process-signal" if code < 0 else "nonzero-exit"),
             "not_run": "dependency-did-not-pass",
@@ -127,6 +146,10 @@ def project(
             "id": cid, "required": row["required"], "status": status, "reason": reason,
             "exitCode": code, "attempts": tries, **timestamps(row),
         }
+        if first is not None:
+            published[cid]["firstFailureReason"] = first
+        if cause is not None:
+            published[cid]["firstFailureCause"] = cause
     for cid, row in published.items():
         blocked = [key for key in checks[cid]["dependsOn"] if published[key]["status"] != "passed"]
         if bool(blocked) != (row["status"] == "not_run"):
