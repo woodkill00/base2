@@ -24,6 +24,64 @@ class CiPolicyTests(unittest.TestCase):
     def scan(self, body):
         return self.policy.scan_workflow("fixture.yml", body, ["gate"], "ci-policy: diagnostic-cleanup")
 
+    def test_media_sbom_uses_hash_locked_tool_and_preserves_both_artifacts(self):
+        root = MODULE_PATH.parents[2]
+        workflow = (root / '.github/workflows/security.yml').read_text()
+        prepare = workflow.split('name: Prepare hash-verified media Syft', 1)[1].split('      - name:', 1)[0]
+        self.assertIn('https://github.com/anchore/syft/releases/download/v1.55.0/syft_1.55.0_linux_amd64.tar.gz', prepare)
+        self.assertIn('bb65249542db5fedeeb4d3f9b018b75e7264dbfbbb10486f044581a92f90490d', prepare)
+        self.assertIn('sha256sum -c -', prepare)
+        self.assertIn("value = json.load(sys.stdin); assert value['application'] == 'syft'", prepare)
+        self.assertIn("value['platform'] == 'linux/amd64'", prepare)
+        self.assertLess(prepare.index('sha256sum -c -'), prepare.index('tar --no-same-owner'))
+        self.assertIn('== \'1.55.0\'', prepare)
+        self.assertNotIn('install.sh', prepare)
+        for step_name, output in (
+            ('Preserve default media inspector image SBOM', 'media-inspector-sbom.raw.cdx.json'),
+            ('Generate media inspector image SBOM', 'media-inspector-sbom.cdx.json'),
+        ):
+            step = workflow.split('name: ' + step_name, 1)[1].split('      - name:', 1)[0]
+            self.assertIn('"$RUNNER_TEMP/base2-media-syft/syft" scan "docker:$BASE2_INSPECTOR_IMAGE_ID"', step)
+            self.assertIn('> ' + output, step)
+            self.assertNotIn('uses:', step)
+            self.assertIn("SYFT_CHECK_FOR_APP_UPDATE: 'false'", step)
+        self.assertEqual(2, workflow.count('"$RUNNER_TEMP/base2-media-syft/syft" scan'))
+        final_upload = workflow.split('name: Upload SBOM artifact', 1)[1].split('  npm-audit:', 1)[0]
+        for name in ('media-inspector-sbom.raw.cdx.json', 'media-inspector-sbom.cdx.json',
+                     'media-inspector-syft-version.json', 'media-inspector-syft-checksums.txt'):
+            self.assertIn(name, final_upload)
+
+    def test_media_grype_is_hash_locked_and_keeps_failure_and_both_reports(self):
+        root = MODULE_PATH.parents[2]
+        workflow = (root / '.github/workflows/security.yml').read_text()
+        prepare = workflow.split('name: Prepare hash-verified media Grype', 1)[1].split('      - name:', 1)[0]
+        self.assertIn('https://github.com/anchore/grype/releases/download/v0.121.0/grype_0.121.0_linux_amd64.tar.gz', prepare)
+        self.assertIn('64e07133d3486115de647a66581461dccf5c732748a0a3119077395565f15519', prepare)
+        self.assertLess(prepare.index('sha256sum -c -'), prepare.index('tar --no-same-owner'))
+        self.assertIn("value['application'] == 'grype'", prepare)
+        self.assertIn("value['version'] == '0.121.0'", prepare)
+        self.assertIn("value['platform'] == 'linux/amd64'", prepare)
+        scan = workflow.split('name: Scan media inspector image', 1)[1].split('      - name:', 1)[0]
+        self.assertIn('id: inspector-grype', scan)
+        self.assertIn('"$RUNNER_TEMP/base2-media-grype/grype" sbom:media-inspector-sbom.cdx.json', scan)
+        self.assertIn('--fail-on high', scan)
+        self.assertIn('--output sarif=media-inspector-grype.sarif.json', scan)
+        self.assertIn('--output json=media-inspector-grype.json', scan)
+        self.assertLess(scan.index('sarif=media-inspector-grype.sarif.json'), scan.index('/grype" sbom:'))
+        self.assertIn('>> "$GITHUB_OUTPUT"', scan)
+        self.assertIn("GRYPE_CHECK_FOR_APP_UPDATE: 'false'", scan)
+        for forbidden in ('GRYPE_DB_', '--only-fixed', '--only-notfixed', '--exclude', '--ignore',
+                          '--vex', 'continue-on-error', 'set +e', '||', 'exit 0'):
+            self.assertNotIn(forbidden, prepare + scan)
+        attribution = workflow.split('name: Preserve exact inspector package attribution', 1)[1].split('      - name:', 1)[0]
+        for field in ('always()', '--image "$BASE2_INSPECTOR_IMAGE_ID"', '--source "$GITHUB_SHA"',
+                      '--json media-inspector-grype.json', '--sbom media-inspector-sbom.cdx.json'):
+            self.assertIn(field, attribution)
+        final_upload = workflow.split('name: Upload SBOM artifact', 1)[1].split('  npm-audit:', 1)[0]
+        for name in ('media-inspector-grype.attribution.json', 'media-inspector-grype.json', 'media-inspector-grype-version.json',
+                     'media-inspector-grype-checksums.txt'):
+            self.assertIn(name, final_upload)
+
     def test_accepts_pinned_blocking_required_job(self):
         body = "on:\n  pull_request:\njobs:\n  gate:\n    steps:\n      - uses: actions/checkout@" + "a" * 40 + "\n"
         self.assertEqual([], self.scan(body))
@@ -123,19 +181,26 @@ class CiPolicyTests(unittest.TestCase):
             "FROM --platform=linux/amd64 clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422 AS clamav-definitions",
             dockerfile,
         )
-        self.assertIn("cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS inspector-builder", dockerfile)
-        self.assertIn("cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS definition-verifier", dockerfile)
-        self.assertIn("cgr.dev/chainguard/python@sha256:000481dc8c0792af1b8f1d6ef8d75acc95bda5f716e03c86f77d9ce3d6870fb0 AS media-inspector-production", dockerfile)
+        # Official 3.15.2 source rebuilt natively, not a relabeled Wolfi Python APK.
+        self.assertIn("python@sha256:c6ecb2f3c3dc85a75350f36560e1f49d35d6a9f7ce11fd775bd6834a69a9a0e1", dockerfile)
+        self.assertIn("ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a AS python-native-builder", dockerfile)
+        self.assertNotIn("cgr.dev/chainguard/python", dockerfile)
         self.assertIn("mwader/static-ffmpeg@sha256:54e55b0c", dockerfile)
-        self.assertIn("clamav-1.5.4.linux.x86_64.deb", dockerfile)
+        self.assertIn("clamav-1.5.5.linux.x86_64.deb", dockerfile)
         self.assertIn(
-            "28d6efc5b4423e7830c3559339552eb53870a9eac51ac4efb37d60530d329886",
+            "fff17fb1f8917d1ea1308c9736dabe376077458aba000a5dadcce7193a8c538c",
             dockerfile,
         )
         self.assertNotIn("clamav-1.5-scanner=", dockerfile)
-        self.assertIn("/tmp/clamav/control /var/lib/dpkg/status", dockerfile)
+        self.assertNotIn("/var/lib/dpkg/status", dockerfile)
+        self.assertIn("scanner-bom", dockerfile)
+        self.assertIn("media_inspector_noble_inputs.py prepare /build/media-inspector-runtime.lock.json /locked-inputs", dockerfile)
+        self.assertIn("media_inspector_noble_inputs.py verify-builder /build/media-inspector-runtime.lock.json", dockerfile)
+        self.assertIn("media_inspector_noble_inputs.py compose /build/media-inspector-runtime.lock.json /locked-inputs /runtime-root", dockerfile)
+        production = dockerfile.split("FROM scratch AS media-inspector-production", 1)[1]
+        self.assertIn("COPY --from=python-native-builder /runtime-root/ /", production)
         self.assertNotIn("apk add", dockerfile)
-        self.assertNotIn("apt-get", dockerfile)
+        self.assertNotIn("apt-get", production)
         self.assertIn("--only-binary=:all: --no-deps --require-hashes", dockerfile)
         self.assertIn("--target /tmp/vendor", dockerfile)
         self.assertIn("PYTHONPATH=/app/vendor:/app", dockerfile)
@@ -145,8 +210,12 @@ class CiPolicyTests(unittest.TestCase):
         self.assertTrue(package_lines)
         pins = [line for line in package_lines if "==" in line]
         hashes = [line for line in package_lines if "--hash=sha256:" in line]
-        self.assertEqual(5, len(pins))
-        self.assertEqual(5, len(hashes))
+        self.assertEqual(
+            {"cffi", "cryptography", "pillow", "pycparser"},
+            {line.split("==", 1)[0] for line in pins},
+        )
+        self.assertEqual(4, len(pins))
+        self.assertEqual(len(pins), len(hashes))
         self.assertTrue(all(len(line.rsplit(":", 1)[1]) == 64 for line in hashes))
         self.assertIn("docker build --platform linux/amd64", workflow)
         self.assertIn("--target media-inspector-production", workflow)
