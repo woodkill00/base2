@@ -1,0 +1,155 @@
+name: Base2 native launch alternate runner capture
+on:
+  push:
+    branches: [process/native-launch-visual-capture]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: aws
+            kernel: 7.0.0-1018-aws
+            suites: media
+          - profile: azure
+            kernel: 7.0.0-1020-azure
+            suites: operations workspace layout journeys
+    env:
+      CI: '1'
+      HUSKY: '0'
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+      CANDIDATE_SHA: a5d9293f7d6b29e60e81318475f2ff2c462d01c5
+      CANDIDATE_TREE: 98d94c2a0027e448294faef2463dfdb1fef9a053
+      TARGET_KERNEL: ${{ matrix.kernel }}
+      TARGET_SUITES: ${{ matrix.suites }}
+    steps:
+      - name: Require the missing native runner before setup
+        id: profile
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native-capture"
+          state=wrong-profile
+          if [[ "$(uname -r)" == "$TARGET_KERNEL" && "$ImageOS" == ubuntu24 && "$ImageVersion" == 20261129.29.1 ]]; then
+            state=matched
+          fi
+          printf 'profile=%s\nactual-kernel=%s\nimage=%s\nversion=%s\n' "$state" "$(uname -r)" "$ImageOS" "$ImageVersion" > "$RUNNER_TEMP/native-capture/runner.txt"
+          cat "$RUNNER_TEMP/native-capture/runner.txt"
+          printf 'state=%s\n' "$state" >> "$GITHUB_OUTPUT"
+      - name: Checkout the unchanged logging candidate
+        if: steps.profile.outputs.state == 'matched'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm the exact capture source
+        if: steps.profile.outputs.state == 'matched'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse HEAD^{tree})" = "$CANDIDATE_TREE"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+      - if: steps.profile.outputs.state == 'matched'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Install locked browser and font inputs
+        if: steps.profile.outputs.state == 'matched'
+        working-directory: react-app
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --legacy-peer-deps
+          npm exec -- playwright install --with-deps chromium firefox webkit
+          sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+          dpkg-query -W fonts-ubuntu
+      - name: Capture missing suites without updating any reference
+        if: steps.profile.outputs.state == 'matched'
+        id: capture
+        working-directory: react-app
+        shell: bash
+        run: |
+          set -euo pipefail
+          original="$RUNNER_TEMP/native-original"
+          destination="$RUNNER_TEMP/native-capture"
+          mkdir -p "$original"
+          for suite in $TARGET_SUITES; do
+            filters=()
+            case "$suite" in
+              media|operations|workspace) config="playwright.$suite-release.config.mjs" ;;
+              layout) config=playwright.layout.config.mjs; filters=(volcano-preservation.spec.ts) ;;
+              journeys) config=playwright.journeys.config.mjs; filters=(public-journeys.spec.ts) ;;
+              *) exit 2 ;;
+            esac
+            rc=0
+            PLAYWRIGHT_JSON_OUTPUT_NAME="$destination/$suite-report.json" npm exec -- playwright test \
+              --config="$config" --update-snapshots=none --reporter=line,json \
+              --output="$original/$suite" "${filters[@]}" || rc=$?
+            printf '%s\t%s\n' "$suite" "$rc" >> "$destination/exit-codes.tsv"
+          done
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          python3 - "$original" "$destination" <<'PY'
+          import json
+          import re
+          import shutil
+          import sys
+          from pathlib import Path
+
+          source, target = map(Path, sys.argv[1:])
+          copied = 0
+          receipts = 0
+          for manifest in sorted(source.rglob('sequence-*.json')):
+              if not re.fullmatch(r'sequence-[a-z0-9-]+\.json', manifest.name):
+                  continue
+              if manifest.is_symlink() or manifest.stat().st_size > 524288:
+                  raise SystemExit('unsafe visual receipt')
+              row = json.loads(manifest.read_bytes())
+              if row.get('kind') != 'sequence-comparison':
+                  continue
+              files = [manifest]
+              for result in row['results']:
+                  name = result['actual']['file']
+                  if not re.fullmatch(r'sequence-[a-z0-9-]+-actual\.png', name):
+                      raise SystemExit('unsafe capture name')
+                  files.append(manifest.parent / name)
+              receipts += 1
+              for item in files:
+                  if item.is_symlink() or not item.is_file() or item.stat().st_size > 10485760:
+                      raise SystemExit('unsafe capture bytes')
+                  copied += item.stat().st_size
+                  if copied > 805306368 or receipts > 256:
+                      raise SystemExit('capture artifact budget exceeded')
+                  dest = target / item.relative_to(source)
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copyfile(item, dest)
+          if not receipts:
+              raise SystemExit('no native capture receipts')
+          print('retained native comparison receipts:', receipts)
+          PY
+      - name: Keep native comparison evidence and actual frames
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: alternate-native-${{ matrix.profile }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-capture/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Report runner mismatch or visual check failures
+        if: always() && !cancelled()
+        shell: bash
+        env:
+          PROFILE: ${{ steps.profile.outputs.state }}
+        run: |
+          set -euo pipefail
+          test "$PROFILE" = matched || { echo 'Missing profile: no visual checks ran.'; exit 1; }
+          test -s "$RUNNER_TEMP/native-capture/exit-codes.tsv"
+          awk -F '\t' 'NF != 2 || $2 != 0 {failed=1} END { exit failed }' "$RUNNER_TEMP/native-capture/exit-codes.tsv"
