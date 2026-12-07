@@ -19,6 +19,7 @@ on:
       - 'scripts/bash/e2e-isolated*.sh'
       - 'scripts/powershell/e2e-isolated*.ps1'
       - '.github/tools/**'
+      - 'tools/ci-recovery-shadow/**'
       - '.github/workflows/release-process-contract.yml'
 permissions:
   contents: read
@@ -39,6 +40,8 @@ jobs:
         run: python3 -m unittest discover -s .github/tools -p test_workspace_gate_progress.py -v
       - name: Verify the isolated Workspace probe and timeout path
         run: python3 -m unittest discover -s .github/tools -p test_workspace_gate_probe.py -v
+      - name: Verify the bounded retry planner without dispatching
+        run: python3 -m unittest discover -s tools/ci-recovery-shadow -v
       - name: Verify process contracts and exercise failure receipts
         run: |
           python3 -m unittest scripts.tests.test_release_process_evidence scripts.tests.test_compose_start_evidence scripts.tests.test_isolated_compose_evidence

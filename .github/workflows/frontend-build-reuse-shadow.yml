@@ -7,6 +7,8 @@ on:
       - 'scripts/tests/test_frontend_build_reuse.py'
       - 'scripts/python/release_process_evidence.py'
       - 'react-app/vite.config.mjs'
+      - '.github/tools/reuse_frontend_producer.sh'
+      - '.github/tools/test_reuse_frontend_producer.py'
 permissions:
   contents: read
 env:
@@ -15,6 +17,12 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      bundle_sha: ${{ steps.freeze-build-attempt.outputs.bundle_sha }}
+      receipt_sha: ${{ steps.freeze-build-attempt.outputs.receipt_sha }}
+      producer_attempt: ${{ steps.freeze-build-attempt.outputs.attempt }}
+      artifact_id: ${{ steps.publish-build.outputs.artifact-id }}
+      artifact_digest: ${{ steps.publish-build.outputs.artifact-digest }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -25,7 +33,9 @@ jobs:
           cache: npm
           cache-dependency-path: react-app/package-lock.json
       - name: Validate archive boundaries and build receipt contract
-        run: python3 -m unittest scripts.tests.test_frontend_build_reuse
+        run: |
+          python3 -m unittest scripts.tests.test_frontend_build_reuse
+          python3 -m unittest discover -s .github/tools -p test_reuse_frontend_producer.py -v
       - name: Build the exact frontend once and retain bounded outcomes
         run: |
           python3 - <<'PY'
@@ -66,7 +76,15 @@ jobs:
           path: ${{ runner.temp }}/frontend-build-stages.json
           if-no-files-found: warn
           retention-days: 14
+      - name: Freeze the successful build's attempt
+        id: freeze-build-attempt
+        run: |
+          tar_digest="$(sha256sum "$RUNNER_TEMP/frontend-build/frontend.tar.gz")"
+          receipt_digest="$(sha256sum "$RUNNER_TEMP/frontend-build/build.json")"
+          printf 'attempt=%s\nbundle_sha=%s\nreceipt_sha=%s\n' \
+            "$GITHUB_RUN_ATTEMPT" "${tar_digest%% *}" "${receipt_digest%% *}" >> "$GITHUB_OUTPUT"
       - name: Publish same-run build to read-only consumers
+        id: publish-build
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: frontend-build-${{ github.run_id }}-${{ github.run_attempt }}
@@ -92,6 +110,12 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    env:
+      BASE2_PRODUCER_BUNDLE_SHA: ${{ needs.build.outputs.bundle_sha }}
+      BASE2_PRODUCER_RECEIPT_SHA: ${{ needs.build.outputs.receipt_sha }}
+      BASE2_PRODUCER_ATTEMPT: ${{ needs.build.outputs.producer_attempt }}
+      BASE2_PRODUCER_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+      BASE2_PRODUCER_ARTIFACT_DIGEST: ${{ needs.build.outputs.artifact_digest }}
     strategy:
       fail-fast: false
       matrix:
@@ -103,15 +127,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '20'
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+      - name: Verify the original successful build identity
+        run: bash .github/tools/reuse_frontend_producer.sh --validate
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
-          name: frontend-build-${{ github.run_id }}-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          merge-multiple: true
           path: ${{ runner.temp }}/frontend-build
       - name: Check the same build without installing app dependencies
         env:
           CHECK: ${{ matrix.check }}
         run: |
-          python3 -m scripts.python.frontend_build_reuse consume "$RUNNER_TEMP/frontend-build" "$CHECK"
+          bash .github/tools/reuse_frontend_producer.sh "$RUNNER_TEMP/frontend-build" "$CHECK"
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
         shell: bash
