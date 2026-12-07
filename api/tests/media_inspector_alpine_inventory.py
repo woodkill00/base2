@@ -10,7 +10,7 @@ import sys
 
 DIR = Path('/usr/local/share/base2')
 BOM = DIR / 'alpine-native.bom.json'
-RECIPE = 'b603664b860c35e963243556b8c7427159ed76bb79a7d98b72e4ed2fd6d11afb'
+RECIPE = 'fa08c9a286b772caf422aeccecf4eb391fe7b1c9ebc9e076c5837219bc633563'
 APK_DB = Path('/lib/apk/db/installed')
 
 
@@ -66,7 +66,7 @@ def write():
     assert parity['staticXmlReceiptSha256'] == digest(proof_path)
     assert read(proof_path) == {'backend': 'libxml2', 'ffmpegNoExpatSymbols': True, 'ffprobeNoExpatSymbols': True}
     assert parity['fontSubtitle']['pixelsChanged'] > 100
-    assert versions['ffmpeg'] == '9.0.3' and versions['openssl'] == '3.5.10'
+    assert versions['ffmpeg'] == '9.1' and versions['openssl'] == '3.5.10'
     assert versions['fontconfig'] == '2.17.1' and versions['libxml2'] == '2.13.9'
     assert 'expat' not in versions
     for label in ('ffmpeg', 'ffprobe'):

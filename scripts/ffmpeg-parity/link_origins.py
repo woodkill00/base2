@@ -20,6 +20,9 @@ EXPECTED_ALPINE_ORIGINS = {
     "libpng.a": "libpng", "libpng16.a": "libpng",
 }
 SOURCE_ALIASES = {
+    "libopenjp2.a": "libopenjpeg", "libsharpyuv.a": "libwebp",
+    "libtheoraenc.a": "libtheora", "libwebpmux.a": "libwebp",
+    "libxvidcore.a": "libxvid",
     "libavcodec.a": "ffmpeg", "libavdevice.a": "ffmpeg", "libavfilter.a": "ffmpeg",
     "libavformat.a": "ffmpeg", "libavutil.a": "ffmpeg", "libswresample.a": "ffmpeg", "libswscale.a": "ffmpeg",
     "libjxl_cms.a": "libjxl", "libjxl_threads.a": "libjxl", "libopencore-amrnb.a": "libopencoreamr",

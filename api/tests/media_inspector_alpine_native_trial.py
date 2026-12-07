@@ -19,7 +19,13 @@ from api.services.media_inspector_pdf import generate_inspector_pdf_preview, ins
 
 def smoke():
     lock = json.loads(Path('/usr/local/share/base2/media-inspector-alpine.lock.json').read_text())
-    assert os.geteuid() == os.getegid() == 65534 and not os.getgroups()
+    uid, gid, groups = os.geteuid(), os.getegid(), os.getgroups()
+    print(json.dumps({'phase': 'python-runtime-credential-check', 'effectiveUid': uid,
+                      'effectiveGid': gid, 'supplementaryGroupCount': len(groups)},
+                     sort_keys=True), flush=True)
+    assert uid == 65534, 'Unexpected effective UID'
+    assert gid == 65534, 'Unexpected effective GID'
+    assert not groups, 'Unexpected supplementary groups'
     status = dict(line.split(':', 1) for line in Path('/proc/self/status').read_text().splitlines())
     assert status['NoNewPrivs'].strip() == '1'
     assert all(int(status[key], 16) == 0 for key in ('CapBnd', 'CapEff', 'CapPrm', 'CapAmb', 'CapInh'))

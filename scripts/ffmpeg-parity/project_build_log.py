@@ -32,7 +32,7 @@ COMPONENTS = {
     'libgme': (b'$LIBGME_URL', b'libgme.tar'),
     'libssh': (b'$LIBSSH_URL', b'libssh.tar'),
     'zimg': (b'$ZIMG_URL', b'zimg.tar'),
-    'ffmpeg': (b'ffmpeg-9.0.3.tar.xz', b'./configure --toolchain=hardened'),
+    'ffmpeg': (b'ffmpeg-9.0.3.tar.xz', b'ffmpeg-9.1.tar.xz', b'./configure --toolchain=hardened'),
     'hardening': (b'RUN /checkelf', b'RUN /checkdupsym'),
 }
 SIGNATURES = {

@@ -58,15 +58,24 @@ signed() {
 }
 progress() { printf "BASE2_PROGRESS %s %s\n" "$1" "$2"; }
 launch_sha=5a8b545e932da0dca1e0a3ba17f648b89848b51b
+ffmpeg_release=${BASE2_FFMPEG_RELEASE:-9.0.3}
+case "$ffmpeg_release" in
+  9.0.3) ffmpeg_sha=ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da ;;
+  9.1)
+    test "${BASE2_FFMPEG_VARIANT:-baseline}" = fontconfig-link-verified
+    ffmpeg_sha=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433 ;;
+  *) echo 'Unknown FFmpeg source pin' >&2; exit 2 ;;
+esac
+ffmpeg_archive="ffmpeg-$ffmpeg_release.tar.xz"
 progress verify-ffmpeg-source started
-signed https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz ffmpeg-9.0.3.tar.xz https://ffmpeg.org/ffmpeg-devel.asc FCF986EA15E6E293A5644F10B4322F04D67658D8 ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da
+signed "https://ffmpeg.org/releases/$ffmpeg_archive" "$ffmpeg_archive" https://ffmpeg.org/ffmpeg-devel.asc FCF986EA15E6E293A5644F10B4322F04D67658D8 "$ffmpeg_sha"
 progress verify-ffmpeg-source completed
 progress verify-openssl-source started
 signed https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz openssl-3.5.10.tar.gz https://openssl-library.org/source/pubkeys.asc B146647E45A7B33947AB226B2A2C87D161692D40 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
 progress verify-openssl-source completed
 progress prepare-recipe started
 cp attest/*.signature "$evidence/"
-mv attest/{ffmpeg-9.0.3.tar.xz,openssl-3.5.10.tar.gz} context/verified/
+mv "attest/$ffmpeg_archive" attest/openssl-3.5.10.tar.gz context/verified/
 (cd context/verified && sha256sum -- *) > "$evidence/signed-sources.sha256"
 git init -q recipe
 timeout 120s git -C recipe -c fetch.fsckObjects=true -c protocol.file.allow=never fetch -q --depth=1 \
@@ -115,6 +124,9 @@ if [[ ${BASE2_FFMPEG_VARIANT:-baseline} == fontconfig-link-verified ]]; then
   python3 "$scripts/jpeg_xl_variant.py" context/Dockerfile
   (cd context && printf '%s  %s\n' b684c3acbdebeacc5f4b26d8d5b2abd492dfea83738ecff53db0d2288fdafe69 jpeg-xl-layer.sh | sha256sum -c -)
   (cd context && sha256sum jpeg-xl-layer.sh) > "$evidence/jpeg-xl-inputs.sha256"
+fi
+if [[ "$ffmpeg_release" == 9.1 ]]; then
+  python3 "$scripts/ffmpeg_91_variant.py" context/Dockerfile
 fi
 cp context/Dockerfile "$evidence/Dockerfile.candidate"
 (cd context && sha256sum Dockerfile checkelf checkdupsym check-cargo-lock.py patch-xavs2.py project_configure_failure.py) > "$evidence/build-context.sha256"
