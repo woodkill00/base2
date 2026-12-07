@@ -26,6 +26,10 @@ SOURCE_ALIASES = {
     "libmp3lame.a": "libmp3lame", "libcrypto.a": "openssl", "libssl.a": "openssl",
     "libSvtAv1Enc.a": "libsvtav1", "librav1e.a": "librav1e",
     "libfdk-aac.a": "libfdk-aac", "liblcms2.a": "lcms2", "libfontconfig.a": "fontconfig",
+    "libcairo.a": "cairo", "libcairo-gobject.a": "cairo",
+    "libpango-1.0.a": "pango", "libpangoft2-1.0.a": "pango", "libpangocairo-1.0.a": "pango",
+    "libglib-2.0.a": "glib", "libgobject-2.0.a": "glib", "libgio-2.0.a": "glib",
+    "libgmodule-2.0.a": "glib", "libgthread-2.0.a": "glib",
     "libzimg.a": "libzimg", "libfftw3.a": "fftw", "libfftw3f.a": "fftw",
 }
 

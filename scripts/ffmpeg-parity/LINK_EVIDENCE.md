@@ -43,3 +43,17 @@ Alpine's subpixel patch intentionally uses ordinary patch offset/fuzz handling
 against the verified package source. The upstream fix must apply and reverse
 cleanly after the distro patches. This is input preparation, not proof of the
 final archive, build options, or link ancestry.
+
+The independent `font_order_variant.py` first creates the opt-in linker
+variant, then moves the verified Fontconfig install and identity checks ahead
+of Cairo and Pango. Its Pango configuration cannot fetch a fallback, and the
+build checks for the Cairo and Pango font backends instead of inferring them
+from FFmpeg's final configuration. Its builder metadata supplies pinned
+Cairo, Pango and GLib versions for reconciliation only when their archives
+contributed to the exact executable. It is not part of the active first run
+and does not yet include the FreeType rebuild.
+
+`svg_text_fixture.py FFMPEG /path/to/DejaVuSans.ttf` is a targeted smoke with
+a known font and a blank control. It tests ordinary text, unlike a solid SVG
+rectangle or a separate subtitle render. The fixture font is isolated and is
+not a claim that the release image includes a system font.
