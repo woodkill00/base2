@@ -26,11 +26,10 @@ def test_api_decoder_security_patch_floor(filename, name, minimum):
     assert tuple(map(int, version.split("."))) >= minimum
 
 
-def test_media_decoder_lock_remains_closed_hashed_and_matches_api():
+def test_media_decoder_lock_remains_closed_and_hashed():
     filename = "api/requirements-media-inspector.txt"
     pins = pinned_versions(filename)
-    assert set(pins) == {"cffi", "cryptography", "pillow", "pycparser", "pypdf"}
-    assert pins["pypdf"] == pinned_versions("api/requirements.txt")["pypdf"]
+    assert set(pins) == {"cffi", "cryptography", "pillow", "pycparser"}
     text = (ROOT / filename).read_text()
     declaration = r"^([\w-]+)==([\d.]+) \\\n    --hash=sha256:([a-f0-9]{64})$"
     entries = re.findall(declaration, text, re.M)
@@ -38,11 +37,6 @@ def test_media_decoder_lock_remains_closed_hashed_and_matches_api():
     # Do not let an extra unpinned dependency, URL, or index option evade the allowlist.
     uncommented = re.sub(r"^#.*$", "", text, flags=re.M)
     assert not re.sub(declaration, "", uncommented, flags=re.M).strip()
-    # Official 6.21.4 wheel bytes independently checked against PyPI JSON.
-    if pins["pypdf"] == "6.21.4":
-        assert next(digest for name, _, digest in entries if name == "pypdf") == (
-            "33e4fb41ca352810eb4e9838aa0d82d6888a5f8bf682f43e99cce5faa666255c"
-        )
 
 
 @pytest.mark.parametrize("decoder", (ber, cer))

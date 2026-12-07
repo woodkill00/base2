@@ -145,6 +145,28 @@
       ]
     },
     {
+      "name": "libjpeg-turbo8",
+      "version": "2.1.5-2ubuntu2",
+      "architecture": "amd64",
+      "suite": "noble",
+      "archivePath": "pool/main/libj/libjpeg-turbo/libjpeg-turbo8_2.1.5-2ubuntu2_amd64.deb",
+      "sha256": "f68b5b23bc8a1688fb787d2aed7e2cdf895a73022f6a5025e183162dac4500b2",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libjpeg-turbo8-dev",
+      "version": "2.1.5-2ubuntu2",
+      "architecture": "amd64",
+      "suite": "noble",
+      "archivePath": "pool/main/libj/libjpeg-turbo/libjpeg-turbo8-dev_2.1.5-2ubuntu2_amd64.deb",
+      "sha256": "839aec481a9f365c5f1a9e444975f4cc9e944843ff54a849b18161f5be9a963d",
+      "roles": [
+        "build"
+      ]
+    },
+    {
       "name": "liblzma-dev",
       "version": "5.6.1+really5.4.5-1ubuntu0.4",
       "architecture": "amd64",
@@ -184,6 +206,17 @@
       "suite": "noble-security",
       "archivePath": "pool/main/o/openssl/libssl3t64_3.0.13-0ubuntu3.18_amd64.deb",
       "sha256": "c2c941886904b537c1ce781eb0f6a4ff212c57daa699a1c721863693422049b9",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libstdc++6",
+      "version": "14.2.0-4ubuntu2~24.04.1",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/g/gcc-14/libstdc++6_14.2.0-4ubuntu2~24.04.1_amd64.deb",
+      "sha256": "a51f8de7829211db961a31f02158058ad1a95f92ac6d0a5dff6350e2821c54c0",
       "roles": [
         "runtime"
       ]
@@ -247,5 +280,10 @@
         "build"
       ]
     }
-  ]
+  ],
+  "qpdf": {
+    "version": "12.4.3",
+    "url": "https://github.com/qpdf/qpdf/releases/download/v12.4.3/qpdf-12.4.3.tar.gz",
+    "sha256": "c65364f01a47bdbbe3347288fcb47974138192b780827ef815fc677429733563"
+  }
 }

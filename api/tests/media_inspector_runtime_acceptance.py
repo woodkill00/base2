@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import importlib
 import importlib.metadata
@@ -82,15 +83,14 @@ def verify_runtime() -> dict[str, str]:
     assert not Path('/usr/local/lib/python3.15/test').exists(), 'Upstream fixtures leaked'
     # Import native extension modules, not just each package's pure-Python facade.
     for module in ('_ssl', '_hashlib', '_ctypes', '_cffi_backend', 'PIL._imaging',
-                   'cryptography.hazmat.bindings._rust', 'pycparser', 'pypdf'):
+                   'cryptography.hazmat.bindings._rust', 'pycparser'):
         importlib.import_module(module)
     expected = {'cffi': '2.1.1', 'cryptography': '50.0.1', 'pillow': '13.0.0',
-                'pycparser': '3.0', 'pypdf': '6.21.4'}
+                'pycparser': '3.0'}
     for package, version in expected.items():
         assert importlib.metadata.version(package) == version
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from PIL import Image
-    from pypdf import PdfReader, PdfWriter
 
     signing_key = Ed25519PrivateKey.generate()
     message = b'base2 media runtime ABI acceptance'
@@ -101,12 +101,17 @@ def verify_runtime() -> dict[str, str]:
     with Image.open(png) as decoded:
         decoded.load()
         assert decoded.size == (2, 2)
-    pdf = io.BytesIO()
-    writer = PdfWriter()
-    writer.add_blank_page(width=72, height=72)
-    writer.write(pdf)
-    pdf.seek(0)
-    assert len(PdfReader(pdf).pages) == 1
+    assert importlib.util.find_spec('pypdf') is None
+    from api.services.media_inspector_pdf import generate_inspector_pdf_preview, inspector_qpdf_version
+    assert inspector_qpdf_version() == lock['qpdf']['version'] == '12.4.3'
+    derivative = generate_inspector_pdf_preview(content=base64.b64decode('JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9Db3VudCAxIC9LaWRzIFszIDAgUl0gPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA3MiA3Ml0gL1Jlc291cmNlcyA8PCA+PiA+PgplbmRvYmoKeHJlZgowIDQKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDQgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjIwMQolJUVPRgo='))
+    assert derivative.content.startswith(b'%PDF-')
+    provenance = json.loads(Path('/usr/local/share/base2/qpdf.bom.json').read_text())['components'][0]
+    entries = {p['name']: p['value'] for p in provenance['properties']}
+    assert entries['base2:source:archiveSha256'] == lock['qpdf']['sha256']
+    for name in ('/usr/bin/base2-qpdf-preview', '/usr/local/lib/libqpdf.so.30.4.3',
+                 '/usr/local/lib/libqpdf.so.30'):
+        assert entries[f'base2:file:sha256:{name}'] == hashlib.sha256(Path(name).read_bytes()).hexdigest()
     for binary in ('setpriv', 'clamscan', 'ffmpeg', 'ffprobe'):
         option = '--version' if binary in ('setpriv', 'clamscan') else '-version'
         subprocess.run([f'/usr/bin/{binary}', option], check=True,

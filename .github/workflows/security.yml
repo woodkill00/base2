@@ -118,7 +118,7 @@ jobs:
 
       - name: Export executed scanner and native build provenance
         run: |
-          for name in clamav.bom python-provenance repository-evidence native-slices; do
+          for name in clamav.bom qpdf.bom python-provenance repository-evidence native-slices; do
             docker run --rm --user 65534:65534 --network none --read-only --cap-drop ALL \
               --security-opt no-new-privileges --entrypoint /usr/bin/python \
               base2-media-inspector:security -c \
@@ -131,6 +131,12 @@ jobs:
           python api/tests/media_inspector_sbom_acceptance.py media-inspector-sbom.cdx.json
           media-inspector-sbom.raw.cdx.json media-inspector-clamav.bom.json
           api/media-inspector-runtime.lock.json
+
+      - name: Verify added QPDF component without dropping existing inventory
+        run: >-
+          python api/tests/media_inspector_qpdf_inventory.py /
+          --raw media-inspector-sbom.raw.cdx.json --enriched media-inspector-sbom.cdx.json
+          --exported-bom media-inspector-qpdf.bom.json
 
       - name: Prepare hash-verified media Grype
         env:
@@ -221,6 +227,7 @@ jobs:
             media-inspector-syft-version.json
             media-inspector-syft-checksums.txt
             media-inspector-clamav.bom.json
+            media-inspector-qpdf.bom.json
             media-inspector-python-provenance.json
             media-inspector-repository-evidence.json
             media-inspector-native-slices.json

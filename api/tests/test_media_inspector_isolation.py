@@ -535,10 +535,12 @@ def test_runner_decodes_image_pdf_and_stream_metadata(monkeypatch):
         height=2,
     )
     monkeypatch.setattr(runner, 'generate_media_preview', lambda **_kwargs: preview)
+    monkeypatch.setattr(runner, 'generate_inspector_pdf_preview', lambda **_kwargs: preview)
+    monkeypatch.setattr(runner, 'inspector_qpdf_version', lambda: '12.4.3')
     monkeypatch.setattr(runner.importlib.metadata, 'version', lambda name: f'{name}-version')
     image = runner.decode(b'image', 'image/png')
     assert image['decoderName'] == 'pillow' and image['measurements'] == {'pixels': 6}
-    assert runner.decode(b'pdf', 'application/pdf')['decoderName'] == 'pypdf'
+    assert runner.decode(b'pdf', 'application/pdf')['decoderName'] == 'qpdf'
 
     probe = SimpleNamespace(duration_seconds=3.5, stream_count=2, width=4, height=5)
     monkeypatch.setattr(runner, 'probe_media_no_network', lambda *_args: probe)

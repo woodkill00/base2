@@ -9,7 +9,7 @@ import sys
 
 
 WHEELS = {'cffi': '2.1.1', 'cryptography': '50.0.1', 'pillow': '13.0.0',
-          'pycparser': '3.0', 'pypdf': '6.21.4'}
+          'pycparser': '3.0'}
 
 
 def identity(item: dict) -> tuple[str, str, str, str]:
@@ -50,13 +50,18 @@ def validate_inventory(sbom: dict, raw: dict, provenance: dict, lock: dict, prov
         # Keep Ubuntu's duplicate ELF package note alongside the dpkg record.
         if cataloger == 'elf-binary-package-cataloger':
             assert purl.lower().startswith('pkg:deb/ubuntu/'), 'Foreign ELF package identity'
-            source_identities = {'libzstd': ('libzstd1', 'libzstd.so.'),
-                                 'gcc-14': ('libgcc-s1', 'libgcc_s.so.')}
+            source_identities = {
+                'libzstd': (('libzstd1', 'libzstd.so.'),),
+                'gcc-14': (('libgcc-s1', 'libgcc_s.so.'), ('libstdc++6', 'libstdc++.so.')),
+                'libstdc++6': (('libstdc++6', 'libstdc++.so.'),),
+                'libjpeg-turbo': (('libjpeg-turbo8', 'libjpeg.so.'),),
+            }
             assert item['name'] in source_identities, 'Unexpected ELF package note'
-            owner, library = source_identities[item['name']]
-            assert (owner, item['version']) in expected, 'ELF package note does not match native lock'
-            assert locations and all(path.startswith('/usr/lib/x86_64-linux-gnu/' + library)
-                                     for path in locations)
+            assert locations and all(
+                any((owner, item['version']) in expected and
+                    path.startswith('/usr/lib/x86_64-linux-gnu/' + library)
+                    for owner, library in source_identities[item['name']])
+                for path in locations), 'ELF package note does not match native lock'
             continue
         assert purl.startswith('pkg:deb/ubuntu/'), 'Foreign OS package identity'
         assert cataloger == 'dpkg-db-cataloger' and '/var/lib/dpkg/status' in locations, 'Unbound native package'
@@ -67,6 +72,9 @@ def validate_inventory(sbom: dict, raw: dict, provenance: dict, lock: dict, prov
         matches = [item for item in components if item.get('name', '').lower() == name
                    and item.get('purl', '').startswith('pkg:pypi/')]
         assert matches and all(item.get('version') == version for item in matches), f'SBOM omits/changes wheel: {name}'
+    assert not any(item.get('purl', '').startswith(('pkg:pypi/pypdf@', 'pkg:pypi/lxml@',
+                                                      'pkg:pypi/pikepdf@')) for item in components), (
+        'Unexpected PDF or XML wheel in isolated inspector')
     scanner = lock['clamav']
     purl = f'pkg:generic/clamav@{scanner["version"]}'
     expected_cpe = f'cpe:2.3:a:clamav:clamav:{scanner["version"]}:*:*:*:*:*:*:*'

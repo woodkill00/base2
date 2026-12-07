@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import io
 import json
 import os
 import subprocess
@@ -17,7 +16,6 @@ from uuid import UUID
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from pypdf import PdfWriter
 
 from api.services import media_inspector_client as inspector_client
 from api.services.media_inspector_client import (
@@ -58,10 +56,7 @@ def _ffmpeg(*arguments: str) -> bytes:
 
 
 def _fixtures() -> list[tuple[str, bytes]]:
-    pdf_output = io.BytesIO()
-    pdf = PdfWriter()
-    pdf.add_blank_page(width=72, height=72)
-    pdf.write(pdf_output)
+    pdf_output = base64.b64decode('JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9Db3VudCAxIC9LaWRzIFszIDAgUl0gPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA3MiA3Ml0gL1Jlc291cmNlcyA8PCA+PiA+PgplbmRvYmoKeHJlZgowIDQKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDQgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjIwMQolJUVPRgo=')
     audio = _ffmpeg(
         '-f',
         'lavfi',
@@ -91,7 +86,7 @@ def _fixtures() -> list[tuple[str, bytes]]:
     large_png = PNG_1X1 + b'\0' * (8 * 1024 * 1024 - len(PNG_1X1))
     return [
         ('image/png', large_png),
-        ('application/pdf', pdf_output.getvalue()),
+        ('application/pdf', pdf_output),
         ('audio/ogg', audio),
         ('video/mp4', video),
     ]

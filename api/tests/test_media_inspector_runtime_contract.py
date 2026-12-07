@@ -80,7 +80,7 @@ def test_sbom_rejects_incomplete_or_misleading_inventory(change):
     elif change == 'wrong-clamav':
         next(item for item in items if item['name'] == 'clamav')['version'] = '1.4.3'
     elif change == 'wrong-wheel':
-        next(item for item in items if item['name'] == 'pypdf')['version'] = '6.21.2'
+        next(item for item in items if item['name'] == 'pillow')['version'] = '12.0.0'
     elif change == 'missing-archive':
         provenance['components'].pop()
     elif change == 'missing-source-bom':

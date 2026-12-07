@@ -79,7 +79,7 @@ def test_runtime_lock_uses_verified_noble_and_no_build_tool_payloads():
     lock = json.loads((root / 'media-inspector-runtime.lock.json').read_text())
     runtime = [item for item in noble.check(lock) if 'runtime' in item['roles']]
     assert not any(item['name'].startswith(('python', 'apt', 'dpkg', 'busybox')) for item in runtime)
-    assert next(item for item in runtime if item['name'] == 'libexpat1')['version'] == '2.6.1-2ubuntu0.8'
+    assert {'libexpat1', 'libexpat1-dev'}.isdisjoint(item['name'] for item in noble.check(lock))
     assert next(item for item in runtime if item['name'] == 'util-linux')['files'] == noble.SET_PRIV_SLICE
     assert lock['patches'] == []
 
