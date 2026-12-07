@@ -1,0 +1,16 @@
+name: JPEG XL focused build
+on:
+  push:
+    branches: [experiment/inspector-jxl-build]
+permissions:
+  contents: read
+jobs:
+  jxl-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Run only the JPEG XL layer with phase diagnostics
+        run: docker buildx build --platform linux/amd64 --progress plain --file scripts/ffmpeg-parity/Dockerfile.jpeg-xl-replay .
