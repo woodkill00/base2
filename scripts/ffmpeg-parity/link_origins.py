@@ -14,6 +14,7 @@ VENDORED = {
     "libhwy_contrib.a": ("highway", "1.2.0", "457c891775a7397bdb0376bb1031e6e027af1c48"),
 }
 EXPECTED_ALPINE_ORIGINS = {
+    "libffi.a": "libffi", "libpcre2-8.a": "pcre2", "libpixman-1.a": "pixman",
     "libfreetype.a": "freetype", "libbrotlicommon.a": "brotli",
     "libbrotlidec.a": "brotli", "libbrotlienc.a": "brotli",
     "libpng.a": "libpng", "libpng16.a": "libpng",
@@ -26,6 +27,7 @@ SOURCE_ALIASES = {
     "libmp3lame.a": "libmp3lame", "libcrypto.a": "openssl", "libssl.a": "openssl",
     "libSvtAv1Enc.a": "libsvtav1", "librav1e.a": "librav1e",
     "libfdk-aac.a": "libfdk-aac", "liblcms2.a": "lcms2", "libfontconfig.a": "fontconfig",
+    "librsvg-2.a": "librsvg",
     "libcairo.a": "cairo", "libcairo-gobject.a": "cairo",
     "libpango-1.0.a": "pango", "libpangoft2-1.0.a": "pango", "libpangocairo-1.0.a": "pango",
     "libglib-2.0.a": "glib", "libgobject-2.0.a": "glib", "libgio-2.0.a": "glib",
@@ -75,6 +77,12 @@ def normalized(archive, packages, versions):
                     "purl": f"pkg:generic/freetype@{release}"}
     if expected_origin is not None:
         return None  # Never substitute unbound metadata for a matched archive.
+    if archive_name == "libintl.a":
+        revision = "33934de09af6a6627eb44e310a8079df009abdbb"
+        if versions.get("glib") == "2.84.1" and versions.get("glib_proxy_libintl") == revision:
+            return {"name": "proxy-libintl", "version": revision, "sourceRevision": revision,
+                    "purl": f"pkg:generic/proxy-libintl@{revision}"}
+        return None
     if archive_name in VENDORED:
         name, ver, revision = VENDORED[archive_name]
         if versions.get("libjxl") != "0.11.2":

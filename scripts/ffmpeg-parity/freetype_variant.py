@@ -17,6 +17,30 @@ def freetype_variant(source: bytes, *, component: bool) -> str:
     bs = " " + chr(92) + "\n"
     patch("  freetype freetype-dev freetype-static" + bs,
           "  freetype=2.14.3-r0 freetype-dev=2.14.3-r0 patch" + bs)
+    patch("  bzip2-dev bzip2-static" + bs,
+          "  bzip2-dev bzip2-static" + bs
+          + "  libffi-dev=3.8.2-r0 pcre2-dev=10.49-r0 pcre2-static=10.49-r0" + bs
+          + "  pixman-dev=0.46.4-r0 pixman-static=0.46.4-r0" + bs)
+    patch('  tar $TAR_OPTS glib.tar.xz && cd glib-* &&' + bs,
+          '  tar $TAR_OPTS glib.tar.xz && cd glib-* &&' + bs
+          + '  test "$(pkg-config --modversion libffi)" = 3.8.2 &&' + bs
+          + '  test "$(pkg-config --modversion libpcre2-8)" = 10.49 &&' + bs
+          + '  test -f /usr/lib/libffi.a && test -f /usr/lib/libpcre2-8.a &&' + bs
+          + '  rm subprojects/libffi.wrap subprojects/pcre2.wrap &&' + bs
+          + '  echo BASE2_GLIB_SIGNED_STATIC libffi-3.8.2 pcre2-10.49 &&' + bs)
+    patch('    -Dlibmount=disabled &&' + bs + '  ninja -j4 -vC build install',
+          '    -Dlibmount=disabled &&' + bs
+          + '  test "$(git -C subprojects/proxy-libintl rev-parse HEAD)" = '
+          + '33934de09af6a6627eb44e310a8079df009abdbb &&' + bs
+          + '  ninja -j4 -vC build install')
+    patch('  tar $TAR_OPTS cairo.tar.xz && cd cairo-* &&' + bs,
+          '  tar $TAR_OPTS cairo.tar.xz && cd cairo-* &&' + bs
+          + '  test "$(pkg-config --modversion pixman-1)" = 0.46.4 &&' + bs
+          + '  test -f /usr/lib/libpixman-1.a && rm subprojects/pixman.wrap &&' + bs
+          + '  echo BASE2_CAIRO_SIGNED_STATIC pixman-0.46.4 &&' + bs)
+    patch("  glib: env.GLIB_VERSION," + bs,
+          "  glib: env.GLIB_VERSION," + bs
+          + '  glib_proxy_libintl: "33934de09af6a6627eb44e310a8079df009abdbb",' + bs)
     mark = "ARG LIBHARFBUZZ_VERSION=14.3.1\n"
     patch(mark, """COPY verified/freetype/ /base2-verified/freetype/
 COPY freetype_patch_build.sh /base2-freetype-patch-build.sh

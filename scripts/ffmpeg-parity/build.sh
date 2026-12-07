@@ -77,7 +77,7 @@ printf '%s\n' "$launch_sha" > "$evidence/upstream-commit.txt"
 python3 "$scripts/transform.py" > "$evidence/recipe-check.log"
 case "${BASE2_FFMPEG_VARIANT:-baseline}" in
   baseline) ;;
-  fontconfig-libxml2)
+  fontconfig-libxml2|fontconfig-link-verified)
     name=fontconfig-2.17.1.tar.xz
     fetch "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1/$name" "context/verified/$name"
     printf '%s  %s\n' 9f5cae93f4fffc1fbc05ae99cdfc708cd60dfd6612ffc0512827025c026fa541 "context/verified/$name" | sha256sum --strict -c -
@@ -97,7 +97,7 @@ if [[ "$mode" == --font-stack-only ]]; then
   bash "$scripts/freetype_inputs.sh" context/verified/freetype
   cp "$scripts/freetype_patch_build.sh" context/
   python3 "$scripts/freetype_variant.py" context/Dockerfile context/Dockerfile.font-stack --component
-  printf '%s  %s\n' afd77b72a34bd4ff7ecb82b14ddd30abe5faf9791f67643c543cd04815fd11d8 context/Dockerfile.font-stack | sha256sum -c -
+  printf '%s  %s\n' e862cba54a4e864e4708bbf05e8bc5bbebe856c598dedef1c620416638bdea6c context/Dockerfile.font-stack | sha256sum -c -
   cp context/Dockerfile.font-stack "$evidence/"
   progress prepare-recipe completed
   progress font-stack-compile started
@@ -105,6 +105,12 @@ if [[ "$mode" == --font-stack-only ]]; then
     --file context/Dockerfile.font-stack "$d/context" 2>&1
   progress font-stack-compile completed
   exit 0
+fi
+if [[ ${BASE2_FFMPEG_VARIANT:-baseline} == fontconfig-link-verified ]]; then
+  bash "$scripts/freetype_inputs.sh" context/verified/freetype
+  cp "$scripts/"{freetype_patch_build.sh,link_with_map.sh,link_receipt.py,link_origins.py} context/
+  python3 "$scripts/freetype_variant.py" context/Dockerfile context/Dockerfile.link-verified
+  mv context/Dockerfile.link-verified context/Dockerfile
 fi
 cp context/Dockerfile "$evidence/Dockerfile.candidate"
 (cd context && sha256sum Dockerfile checkelf checkdupsym check-cargo-lock.py patch-xavs2.py project_configure_failure.py) > "$evidence/build-context.sha256"
@@ -125,8 +131,13 @@ progress container-build completed
 progress record-local-binaries started
 test -x "$bin/ffmpeg" && test -x "$bin/ffprobe"
 cp "$bin/versions.json" "$evidence/"
-if [[ ${BASE2_FFMPEG_VARIANT:-baseline} == fontconfig-libxml2 ]]; then
+if [[ ${BASE2_FFMPEG_VARIANT:-baseline} != baseline ]]; then
   cp "$bin/ffmpeg-static-xml.json" "$evidence/"
+fi
+if [[ ${BASE2_FFMPEG_VARIANT:-baseline} == fontconfig-link-verified ]]; then
+  cp "$bin/"{ffmpeg.link.json,ffprobe.link.json,linked-origins.json} "$evidence/"
+  (cd context && sha256sum freetype_patch_build.sh link_with_map.sh link_receipt.py link_origins.py verified/freetype/Alpine.sha512) \
+    >> "$evidence/build-context.sha256"
 fi
 (cd "$bin" && sha256sum ffmpeg ffprobe versions.json) > "$evidence/output.sha256"
 "$bin/ffmpeg" -hide_banner -buildconf > "$evidence/buildconf.txt" 2>&1
