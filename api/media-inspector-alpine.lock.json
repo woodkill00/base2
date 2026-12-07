@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 3,
+  "pythonVersion": "3.15.2",
+  "platform": "linux/amd64",
+  "source": {
+    "url": "https://www.python.org/ftp/python/3.15.2/Python-3.15.2.tar.xz",
+    "sha256": "8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de",
+    "release": "https://www.python.org/downloads/release/python-3152/"
+  },
+  "patches": [],
+  "qpdf": {
+    "version": "12.4.3",
+    "url": "https://github.com/qpdf/qpdf/releases/download/v12.4.3/qpdf-12.4.3.tar.gz",
+    "sha256": "c65364f01a47bdbbe3347288fcb47974138192b780827ef815fc677429733563"
+  },
+  "distribution": "alpine",
+  "release": "3.24.4",
+  "repository": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64",
+  "repositoryKeySha256": "8a70fc55f1a6fb2a392ad5a3e71aff82a637b2b33659c046f6b6a909bb5d1ab7",
+  "apks": [
+    {
+      "name": "ca-certificates-bundle",
+      "version": "20261020-r0",
+      "sha256": "bb008f6d214b6af7576324659856fb63dc8dcb4373f8345ff706388696f1254d"
+    },
+    {
+      "name": "json-c",
+      "version": "0.18-r1",
+      "sha256": "22dc7a8fe3eda0d22635615cca682b2a575ef25e8c2f401445e12be4cbf77302"
+    },
+    {
+      "name": "libbz2",
+      "version": "1.0.8-r6",
+      "sha256": "2737e2b23ed08d4911ee62cd0163b5f4bf0379cacf4dc35b23a00209584c98fd"
+    },
+    {
+      "name": "libcap-ng",
+      "version": "0.8.5-r2",
+      "sha256": "feeb65b050ec75766057ce8f3e9611eef3c03d9eeed17d31a900ab900ed2bcf2"
+    },
+    {
+      "name": "libcrypto3",
+      "version": "3.5.10-r0",
+      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817"
+    },
+    {
+      "name": "libeconf",
+      "version": "0.8.3-r0",
+      "sha256": "2a791c7957961f830cf31b04f35f814a63afcf633badc9052425ff1cf2f64380"
+    },
+    {
+      "name": "libffi",
+      "version": "3.8.2-r0",
+      "sha256": "626b8ca00072038446b7d3a369fa466e185f1d0de10125c00873768a65eeb368"
+    },
+    {
+      "name": "libgcc",
+      "version": "15.2.0-r5",
+      "sha256": "393dcd32629f06d7d85409c272d142d0c082772d10b87ef55ee82f47de3be637"
+    },
+    {
+      "name": "libjpeg-turbo",
+      "version": "3.1.3-r0",
+      "sha256": "6299627dd0a9156a7463511e4915a6294dfb592d8b4bdf85e55265adf1b8ea04"
+    },
+    {
+      "name": "libssl3",
+      "version": "3.5.10-r0",
+      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4"
+    },
+    {
+      "name": "libstdc++",
+      "version": "15.2.0-r5",
+      "sha256": "14c987b556f5385a5db18376e788c75f37d85321b8dc1920d926ea7daac1d6f6"
+    },
+    {
+      "name": "musl",
+      "version": "1.2.6-r3",
+      "sha256": "e142255d0fa397f14318996bc10378093dcc069dc3dd1b6818c8f28a789c21da"
+    },
+    {
+      "name": "pcre2",
+      "version": "10.49-r0",
+      "sha256": "2919897914820f42a17a8d7d37df310d2dfad1c82ebe5f539cc5c765f916752a"
+    },
+    {
+      "name": "setpriv",
+      "version": "2.42.3-r1",
+      "sha256": "6a6290ca1f0fb61d0a47e15ed921dd44cb54cf15981c26923dcdf79095c7aff8"
+    },
+    {
+      "name": "xz-libs",
+      "version": "5.8.5-r0",
+      "sha256": "5cd1ac132a17db86562fa5858331739d54e07186981595dd7e878e25f9f7af2c"
+    },
+    {
+      "name": "zlib",
+      "version": "1.4-r0",
+      "sha256": "7b05bc778b8b25cd880835b40114182bd4d1581717504d0129c810c0a14291cb"
+    },
+    {
+      "name": "zstd-libs",
+      "version": "1.6.0-r1",
+      "sha256": "69243fd7b0633f20fee47ccf566ecfe2802a7a9d18700f10abc54aa8060774ab"
+    }
+  ],
+  "clamav": {
+    "version": "1.5.5",
+    "registryManifest": "sha256:17d3a33d669ee151d754c8346631ba77e33e64f16319e089364b4c038af57d65",
+    "files": {
+      "/usr/bin/clamscan": "67d0546a451e46e2c240edc29bf4d36afd591166fad33e8e42c0d3e98b4d8b09",
+      "/usr/lib/libclamav.so.12": "09a292bd8b949737a72673871653d4cf977dcfb23365ab9d2420303dae599b13",
+      "/usr/lib/libclammspack.so.0": "479df82a075a0347509d408933d2cdf4422e1875e744606ea0bf2f8a97a18c5c",
+      "/usr/lib/libxml2.so.16": "04a7e1d1ad2baf45ecb48efc7cf1deb16cec16d36c64448d176e2e742f30eb9b",
+      "/etc/clamav/certs/clamav.crt": "60200e4b4b1b1b7257bb4550487aeb142034341f3300a8526e77a3134a940e9d"
+    },
+    "libxml2": {
+      "version": "2.15.4",
+      "sha256": "98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821"
+    }
+  },
+  "wheelOpenSSL": {
+    "version": "4.1.1",
+    "parent": "cryptography",
+    "parentVersion": "51.0.1",
+    "wheelSha256": "cd58d026106a02004e3ddb0e4c117ae6dcd84efb2db406d5732e6410580d5dc9"
+  },
+  "ffmpeg": {
+    "version": "9.0.3",
+    "opensslVersion": "3.5.10",
+    "recipeCommit": "0c8c1094fbcdf4619921c8c8818d731e427cc651"
+  }
+}

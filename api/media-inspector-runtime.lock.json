@@ -1,0 +1,290 @@
+{
+  "schemaVersion": 3,
+  "pythonVersion": "3.15.2",
+  "platform": "linux/amd64",
+  "resolvedOn": "2026-12-01",
+  "images": {
+    "downloads": {
+      "reference": "python@sha256:c6ecb2f3c3dc85a75350f36560e1f49d35d6a9f7ce11fd775bd6834a69a9a0e1",
+      "upstreamTag": "3.15.2-trixie",
+      "configDigest": "sha256:6f62299a884c5c5d9faff5e97f231bb2dcc223d5055abd8694bc92dda36c3428"
+    },
+    "builder": {
+      "reference": "ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a",
+      "configDigest": "sha256:2b147973fd863c93ced60f325461fe0e262b91317b008e6a2d961f13e81af0e4"
+    }
+  },
+  "source": {
+    "url": "https://www.python.org/ftp/python/3.15.2/Python-3.15.2.tar.xz",
+    "sha256": "8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de",
+    "release": "https://www.python.org/downloads/release/python-3152/"
+  },
+  "patches": [],
+  "repository": {
+    "distribution": "ubuntu",
+    "suite": "noble",
+    "version": "24.04",
+    "signer": "F6ECB3762474EDA9D21B7022871920D1991BC93C",
+    "indexPolicy": "Verify signed amd64 package lists; allow archive metadata refresh only when exact locked package archives remain present."
+  },
+  "clamav": {
+    "version": "1.5.5",
+    "packageVersion": "1.5.5-1",
+    "url": "https://www.clamav.net/downloads/production/clamav-1.5.5.linux.x86_64.deb",
+    "sha256": "fff17fb1f8917d1ea1308c9736dabe376077458aba000a5dadcce7193a8c538c"
+  },
+  "debs": [
+    {
+      "name": "base-files",
+      "version": "13ubuntu10.5",
+      "architecture": "amd64",
+      "suite": "noble-updates",
+      "archivePath": "pool/main/b/base-files/base-files_13ubuntu10.5_amd64.deb",
+      "sha256": "87e8c41e62f61625fb78a982d0bc0a70f40ef8375bc313b154914d1b3759c823",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "gcc-14-base",
+      "version": "14.2.0-4ubuntu2~24.04.1",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/g/gcc-14/gcc-14-base_14.2.0-4ubuntu2~24.04.1_amd64.deb",
+      "sha256": "b95c172411a7fdae70307cf33a9f5320ba5e056b556454543dd5b679d5ce1c4f",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libbz2-1.0",
+      "version": "1.0.8-5.1ubuntu0.1",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/b/bzip2/libbz2-1.0_1.0.8-5.1ubuntu0.1_amd64.deb",
+      "sha256": "36ee08b00b1ee5018b2fce02881b7d2d73c9b4e32990bde3388400d86c48126a",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libbz2-dev",
+      "version": "1.0.8-5.1ubuntu0.1",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/b/bzip2/libbz2-dev_1.0.8-5.1ubuntu0.1_amd64.deb",
+      "sha256": "f055bb5cb47117020a76dc40fcdb8164f4fa529df2b7f485faacc0b0f5083614",
+      "roles": [
+        "build"
+      ]
+    },
+    {
+      "name": "libc6",
+      "version": "2.39-0ubuntu8.12",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/g/glibc/libc6_2.39-0ubuntu8.12_amd64.deb",
+      "sha256": "d821b41fc59cb4978ecd53bc83e5c964ac15d305c8d2ac4c8a35aebe55010fb9",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libc6-dev",
+      "version": "2.39-0ubuntu8.12",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/g/glibc/libc6-dev_2.39-0ubuntu8.12_amd64.deb",
+      "sha256": "d81dd6dc9d515762cc93f338efa6219252acf3e2e87b5b89dd7dc517741e6eed",
+      "roles": [
+        "build"
+      ]
+    },
+    {
+      "name": "libcap-ng0",
+      "version": "0.8.4-2build2",
+      "architecture": "amd64",
+      "suite": "noble",
+      "archivePath": "pool/main/libc/libcap-ng/libcap-ng0_0.8.4-2build2_amd64.deb",
+      "sha256": "cf1e9437ac7ddf6539dbe87b68858cbdef84d78c6aac243ab3b6e564a52ed930",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libcap-ng-dev",
+      "version": "0.8.4-2build2",
+      "architecture": "amd64",
+      "suite": "noble",
+      "archivePath": "pool/main/libc/libcap-ng/libcap-ng-dev_0.8.4-2build2_amd64.deb",
+      "sha256": "aacbd02897f02c7c9ab95ee825b0065153721cc76d40c87a189ed164657549db",
+      "roles": [
+        "build"
+      ]
+    },
+    {
+      "name": "libffi-dev",
+      "version": "3.4.6-1build1",
+      "architecture": "amd64",
+      "suite": "noble",
+      "archivePath": "pool/main/libf/libffi/libffi-dev_3.4.6-1build1_amd64.deb",
+      "sha256": "7009959b8a3b77206325026917fb45150ac81bf6139468abc0841d5a29c8619d",
+      "roles": [
+        "build"
+      ]
+    },
+    {
+      "name": "libffi8",
+      "version": "3.4.6-1build1",
+      "architecture": "amd64",
+      "suite": "noble",
+      "archivePath": "pool/main/libf/libffi/libffi8_3.4.6-1build1_amd64.deb",
+      "sha256": "637e6a7744de08cd331a41f4efd0d24e6ea9064843dea9d1c6ca87bdb5f038a2",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libgcc-s1",
+      "version": "14.2.0-4ubuntu2~24.04.1",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/g/gcc-14/libgcc-s1_14.2.0-4ubuntu2~24.04.1_amd64.deb",
+      "sha256": "aa7fadbe33b78bcf99885318040601c550c208929565b179891d9a3cc2aa68cd",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libjpeg-turbo8",
+      "version": "2.1.5-2ubuntu2",
+      "architecture": "amd64",
+      "suite": "noble",
+      "archivePath": "pool/main/libj/libjpeg-turbo/libjpeg-turbo8_2.1.5-2ubuntu2_amd64.deb",
+      "sha256": "f68b5b23bc8a1688fb787d2aed7e2cdf895a73022f6a5025e183162dac4500b2",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libjpeg-turbo8-dev",
+      "version": "2.1.5-2ubuntu2",
+      "architecture": "amd64",
+      "suite": "noble",
+      "archivePath": "pool/main/libj/libjpeg-turbo/libjpeg-turbo8-dev_2.1.5-2ubuntu2_amd64.deb",
+      "sha256": "839aec481a9f365c5f1a9e444975f4cc9e944843ff54a849b18161f5be9a963d",
+      "roles": [
+        "build"
+      ]
+    },
+    {
+      "name": "liblzma-dev",
+      "version": "5.6.1+really5.4.5-1ubuntu0.4",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/x/xz-utils/liblzma-dev_5.6.1+really5.4.5-1ubuntu0.4_amd64.deb",
+      "sha256": "a6af1ee2bd2d5c532465734f474d03d8e08977c881f10898eda0c88b70ff2e5d",
+      "roles": [
+        "build"
+      ]
+    },
+    {
+      "name": "liblzma5",
+      "version": "5.6.1+really5.4.5-1ubuntu0.4",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/x/xz-utils/liblzma5_5.6.1+really5.4.5-1ubuntu0.4_amd64.deb",
+      "sha256": "5bcf5da2339331e21d3f42a831e82c61c54c6b2f29804010e8d59abd0ae52167",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libssl-dev",
+      "version": "3.0.13-0ubuntu3.18",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/o/openssl/libssl-dev_3.0.13-0ubuntu3.18_amd64.deb",
+      "sha256": "a45c99ce55d665a421ad64762bd9d764c6036e0c88fe8355108522497989e74e",
+      "roles": [
+        "build"
+      ]
+    },
+    {
+      "name": "libssl3t64",
+      "version": "3.0.13-0ubuntu3.18",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/o/openssl/libssl3t64_3.0.13-0ubuntu3.18_amd64.deb",
+      "sha256": "c2c941886904b537c1ce781eb0f6a4ff212c57daa699a1c721863693422049b9",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libstdc++6",
+      "version": "14.2.0-4ubuntu2~24.04.1",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/g/gcc-14/libstdc++6_14.2.0-4ubuntu2~24.04.1_amd64.deb",
+      "sha256": "a51f8de7829211db961a31f02158058ad1a95f92ac6d0a5dff6350e2821c54c0",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "libzstd-dev",
+      "version": "1.5.5+dfsg2-2build1.1",
+      "architecture": "amd64",
+      "suite": "noble-updates",
+      "archivePath": "pool/main/libz/libzstd/libzstd-dev_1.5.5+dfsg2-2build1.1_amd64.deb",
+      "sha256": "6c9d2b5677a4677e9ead62f74723bb919113621a8028ed543a4d78952d54d165",
+      "roles": [
+        "build"
+      ]
+    },
+    {
+      "name": "libzstd1",
+      "version": "1.5.5+dfsg2-2build1.1",
+      "architecture": "amd64",
+      "suite": "noble-updates",
+      "archivePath": "pool/main/libz/libzstd/libzstd1_1.5.5+dfsg2-2build1.1_amd64.deb",
+      "sha256": "dfcf25061e07aad7efd3f4f880ba5ad4d4d09ebe7fc8cc77ab6b8a161d6d4727",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "zlib1g",
+      "version": "1:1.3.dfsg-3.1ubuntu2.3",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/z/zlib/zlib1g_1.3.dfsg-3.1ubuntu2.3_amd64.deb",
+      "sha256": "376249c8de139568221dbb242318cc8cb8f02299e3a62b7432948e1754fbddf9",
+      "roles": [
+        "runtime"
+      ]
+    },
+    {
+      "name": "zlib1g-dev",
+      "version": "1:1.3.dfsg-3.1ubuntu2.3",
+      "architecture": "amd64",
+      "suite": "noble-security",
+      "archivePath": "pool/main/z/zlib/zlib1g-dev_1.3.dfsg-3.1ubuntu2.3_amd64.deb",
+      "sha256": "419902a649e1078f24596cdf31ced9c839519828790f59888056fcdcd58e8a28",
+      "roles": [
+        "build"
+      ]
+    }
+  ],
+  "qpdf": {
+    "version": "12.4.3",
+    "url": "https://github.com/qpdf/qpdf/releases/download/v12.4.3/qpdf-12.4.3.tar.gz",
+    "sha256": "c65364f01a47bdbbe3347288fcb47974138192b780827ef815fc677429733563"
+  },
+  "setpriv": {
+    "version": "2.42.4",
+    "url": "https://www.kernel.org/pub/linux/utils/util-linux/v2.42/util-linux-2.42.4.tar.xz",
+    "sha256": "fbd62a100ab7bb8746ba0661255c3c48185b1e9021507c624da01fbc696330ec"
+  }
+}
