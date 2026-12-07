@@ -1,0 +1,16 @@
+name: Little CMS metadata guard
+on:
+  push:
+    branches: [experiment/inspector-lcms-guard]
+permissions:
+  contents: read
+jobs:
+  lcms-guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Check release source, pkg-config identity, and static archive
+        run: docker buildx build --platform linux/amd64 --progress plain --file scripts/ffmpeg-parity/Dockerfile.lcms-guard .
