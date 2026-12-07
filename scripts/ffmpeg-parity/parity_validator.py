@@ -18,10 +18,13 @@ import threading
 import time
 
 from encoder_diagnostics import Trace, EncoderFailure
+from svg_text_fixture import svg_text_smoke
 
 RECIPE_SHA256 = "0943114cc3b3e2d44d0c1ec8e6d8bfd86dc5dfb8243e6a087c105284be9ea0a7"
 FONTCONFIG_LIBXML2_RECIPE_SHA = "9b1cecbb806b505067733c767ceecf8107b16500fec115a50a8e40dd727db59f"
-ACCEPTED_RECIPES = {RECIPE_SHA256, FONTCONFIG_LIBXML2_RECIPE_SHA}
+FONTCONFIG_LINK_VERIFIED_RECIPE_SHA = "89ecf83e39b6e13ecc93d824c519ff9e4c5bcce5c1cdb1a8b65f9a48440b6348"
+FONTCONFIG_RECIPES = {FONTCONFIG_LIBXML2_RECIPE_SHA, FONTCONFIG_LINK_VERIFIED_RECIPE_SHA}
+ACCEPTED_RECIPES = {RECIPE_SHA256} | FONTCONFIG_RECIPES
 OPENSSL_VERSION = "OpenSSL 3.5.10 1 Dec 2026"
 REQUIRED_PROTOCOLS = {"srt", "sftp", "rtmp", "amqp", "https"}
 FEATURE = re.compile(r"--(?:enable|disable)-[a-zA-Z0-9_-]+")
@@ -410,7 +413,7 @@ def main():
             and declared.get("librsvg") == "2.62.2",
             "builder version receipt differs")
 
-    if exact_recipe == FONTCONFIG_LIBXML2_RECIPE_SHA:
+    if exact_recipe in FONTCONFIG_RECIPES:
         proof = args.bin_dir / "ffmpeg-static-xml.json"
         require(proof.is_file() and not proof.is_symlink() and proof.stat().st_size <= 1024,
                 "missing bounded static XML receipt")
@@ -449,10 +452,30 @@ def main():
             if key:
                 evidence[key] = result
             progress(phase, "completed")
-    if exact_recipe == FONTCONFIG_LIBXML2_RECIPE_SHA:
+    if exact_recipe in FONTCONFIG_RECIPES:
         with tempfile.TemporaryDirectory(prefix="base2-font-") as font_workspace:
             evidence["fontSubtitle"] = font_smoke(ffmpeg, Path(font_workspace))
         evidence["staticXmlReceiptSha256"] = sha(proof)
+    if exact_recipe == FONTCONFIG_LINK_VERIFIED_RECIPE_SHA:
+        progress("render-svg-text", "started")
+        evidence["svgText"] = {"redPixels": svg_text_smoke(
+            ffmpeg, Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))}
+        progress("render-svg-text", "completed")
+        origins = args.bin_dir / "linked-origins.json"
+        require(origins.is_file() and not origins.is_symlink() and origins.stat().st_size <= 262144,
+                "missing bounded static-origin receipt")
+        ledger = json.loads(origins.read_text())
+        require(ledger.get("schemaVersion") == 1 and isinstance(ledger.get("linked"), list),
+                "invalid static-origin receipt")
+        evidence["linkedOriginsSha256"] = sha(origins)
+        for label, path in (("ffmpeg", ffmpeg), ("ffprobe", ffprobe)):
+            receipt = args.bin_dir / f"{label}.link.json"
+            require(receipt.is_file() and not receipt.is_symlink() and receipt.stat().st_size <= 262144,
+                    "missing bounded binary link receipt")
+            require(json.loads(receipt.read_text()).get("binarySha256") == sha(path),
+                    f"{label} link receipt does not match its binary")
+        evidence["linkReceiptsSha256"] = {
+            label: sha(args.bin_dir / f"{label}.link.json") for label in ("ffmpeg", "ffprobe")}
     progress("write-parity-receipt", "started")
     if errors:
         raise ValueError("runtime checks failed: " + ", ".join(errors))

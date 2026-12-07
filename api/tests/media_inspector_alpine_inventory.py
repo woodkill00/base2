@@ -10,7 +10,7 @@ import sys
 
 DIR = Path('/usr/local/share/base2')
 BOM = DIR / 'alpine-native.bom.json'
-RECIPE = '9b1cecbb806b505067733c767ceecf8107b16500fec115a50a8e40dd727db59f'
+RECIPE = '89ecf83e39b6e13ecc93d824c519ff9e4c5bcce5c1cdb1a8b65f9a48440b6348'
 APK_DB = Path('/lib/apk/db/installed')
 
 
@@ -107,7 +107,7 @@ def write():
     ]
     cpes = {
         'ffmpeg': ('ffmpeg', 'ffmpeg'), 'openssl': ('openssl', 'openssl'),
-        'libfreetype': ('freetype', 'freetype'), 'fontconfig': ('freedesktop', 'fontconfig'),
+        'freetype': ('freetype', 'freetype'), 'fontconfig': ('freedesktop', 'fontconfig'),
         'librsvg': ('gnome', 'librsvg'), 'libaom': ('aomedia', 'aomedia'),
         'libass': ('libass_project', 'libass'), 'libdav1d': ('videolan', 'dav1d'),
         'libopus': ('xiph', 'opus'), 'libvpx': ('webmproject', 'libvpx'),
@@ -115,12 +115,39 @@ def write():
         'libssh': ('libssh', 'libssh'), 'libpng': ('libpng', 'libpng'),
         'libjxl': ('jpeg', 'jpeg_xl_reference_implementation'), 'libzmq': ('zeromq', 'libzmq'),
     }
-    for name, version in sorted(versions.items()):
-        if name in {'fontconfig_xml_backend', 'libxml2'} or not version:
-            continue
-        vendor, product = cpes.get(name, (None, None))
-        components.append(component(name, version, vendor=vendor, product=product, properties=ffmpeg_ref))
-    assert len(components) > 45 and len({c['purl'] for c in components}) == len(components)
+    ledger_path = DIR / 'ffmpeg-linked-origins.json'
+    assert parity['linkedOriginsSha256'] == digest(ledger_path)
+    assert 120 <= parity['svgText']['redPixels'] <= 1400
+    ledger = read(ledger_path)
+    assert ledger['schemaVersion'] == 1
+    assert bool(ledger['coverageComplete']) == (not ledger['unresolved'])
+    rows = {}
+    for row in ledger['linked']:
+        name, version, purl = (row[key] for key in ('name', 'version', 'purl'))
+        assert row['binary'] in {'ffmpeg', 'ffprobe'}
+        assert re.fullmatch('[0-9a-f]{64}', row['archiveSha256'])
+        assert isinstance(row['members'], int) and 0 < row['members']
+        rows.setdefault((name, version, purl), []).append(row)
+
+    for (name, version, purl), records in sorted(rows.items()):
+        props = dict(ffmpeg_ref)
+        for row in records:
+            key = f"{row['binary']}:{row['archive']}:{row['archiveSha256']}"
+            props[f'base2:link:{key}'] = str(row['members'])
+            if 'sourcePatch' in row:
+                props['base2:source:patch'] = row['sourcePatch']
+            if 'sourceRevision' in row:
+                props['base2:source:revision'] = row['sourceRevision']
+        apk = purl.startswith('pkg:apk/alpine/')
+        vendor, product = (None, None) if apk else cpes.get(name, (None, None))
+        item = component(name, version, vendor=vendor, product=product, apk=apk, properties=props)
+        assert item['purl'] == purl, 'Unexpected source identity'
+        same = next((x for x in components if x['purl'] == purl), None)
+        if same:
+            same['properties'].extend(z for z in item['properties'] if z not in same['properties'])
+        else:
+            components.append(item)
+    assert len({c['purl'] for c in components}) == len(components)
     BOM.write_text(json.dumps({'bomFormat': 'CycloneDX', 'specVersion': '1.6', 'version': 1,
                                'components': components}, sort_keys=True) + '\n')
 
@@ -144,12 +171,26 @@ def verify(raw_path, enriched_path, supplemental_path, lock_path):
                    item.get('name', '') in {'libc6', 'libexpat1'} for item in components)
     assert not any(re.match(r'^(?:lib)?expat(?:$|-|[0-9])|^pyexpat', item.get('name', '')) for item in components)
     extras = {item.get('purl') for item in supplemental['components']}
-    assert len(extras) > 45
+    assert extras, 'No positively identified native components supplied'
     assert extras <= {item.get('purl') for item in components}
     assert any(item.get('type') == 'file' and item.get('name') == str(BOM) and
                {'alg': 'SHA-256', 'content': digest(supplemental_path)} in item.get('hashes', [])
                for item in components), 'Supplemental provenance file is not bound'
     print(f'Preserved raw inventory, locked ALPINE APKs and {len(extras)} source-identified native components')
+
+
+def require_link_coverage(path):
+    ledger = read(path)
+    required = {'ffmpeg', 'openssl', 'fontconfig', 'freetype', 'librsvg',
+                'cairo', 'pango', 'glib', 'libxml2'}
+    names = {row['name'] for row in ledger['linked']}
+    missing = sorted(required - names)
+    unknown = sorted({row['archive'] for row in ledger['unresolved']})
+    assert ledger['coverageComplete'] and not missing and not unknown, (
+        f'Incomplete archive provenance: missing {missing}; unresolved {unknown}')
+    fixes = {row.get('sourcePatch') for row in ledger['linked'] if row['name'] == 'freetype'}
+    assert fixes == {'f3ca71c9900fe860849b3163a6e2c1e765b291d9'}, 'Unexpected linked FreeType patch'
+    print('Verified known font and media source identities against the shipped binaries')
 
 
 if __name__ == '__main__':
@@ -158,5 +199,7 @@ if __name__ == '__main__':
         write()
     elif action == 'verify' and len(args) == 4:
         verify(*(Path(arg) for arg in args))
+    elif action == 'require-link-coverage' and len(args) == 1:
+        require_link_coverage(Path(args[0]))
     else:
-        raise SystemExit('Expected write or verify with four paths')
+        raise SystemExit('Expected write, verify, or require-link-coverage')

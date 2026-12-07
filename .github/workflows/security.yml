@@ -43,7 +43,7 @@ jobs:
 
       - name: Build the authenticated Expat-free FFmpeg in the same runner
         env:
-          BASE2_FFMPEG_VARIANT: fontconfig-libxml2
+          BASE2_FFMPEG_VARIANT: fontconfig-link-verified
         run: |
           bash scripts/ffmpeg-parity/observed.sh build "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
             timeout --signal=TERM --kill-after=20s 112m bash scripts/ffmpeg-parity/build.sh \
@@ -66,7 +66,7 @@ jobs:
           mkdir -m 0755 "$input"
           trap 'rm -rf -- "$input"' EXIT
           install -m 0755 "$RUNNER_TEMP/base2-ffmpeg-bin/"{ffmpeg,ffprobe} "$input/"
-          install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-bin/"{versions.json,ffmpeg-static-xml.json} "$input/"
+          install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-bin/"{versions.json,ffmpeg-static-xml.json,linked-origins.json} "$input/"
           install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json" "$input/"
           docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-production --tag base2-media-inspector:security api
           docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-acceptance --tag base2-media-inspector:acceptance api
@@ -151,7 +151,7 @@ jobs:
 
       - name: Export executed scanner and native build provenance
         run: |
-          for name in alpine-native.bom qpdf.bom python-provenance ffmpeg-codec-parity ffmpeg-versions ffmpeg-static-xml; do
+          for name in alpine-native.bom qpdf.bom python-provenance ffmpeg-codec-parity ffmpeg-versions ffmpeg-static-xml ffmpeg-linked-origins; do
             docker run --rm --user 65534:65534 --network none --read-only --cap-drop ALL \
               --security-opt no-new-privileges --entrypoint /usr/bin/python \
               base2-media-inspector:security -c \
@@ -245,6 +245,10 @@ jobs:
             --image "$BASE2_INSPECTOR_IMAGE_ID" --source "$GITHUB_SHA" \
             --output media-inspector-grype.attribution.json
 
+      - name: Require verified static dependency coverage
+        if: always() && steps.inspector-grype.outputs.sarif != ''
+        run: python api/tests/media_inspector_alpine_inventory.py require-link-coverage media-inspector-ffmpeg-linked-origins.json
+
       - name: Upload SBOM artifact
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
@@ -265,6 +269,7 @@ jobs:
             media-inspector-ffmpeg-codec-parity.json
             media-inspector-ffmpeg-versions.json
             media-inspector-ffmpeg-static-xml.json
+            media-inspector-ffmpeg-linked-origins.json
             ${{ runner.temp }}/base2-ffmpeg-receipts/*.json
             ${{ runner.temp }}/base2-ffmpeg-receipts/*.sha256
             ${{ steps.inspector-grype.outputs.sarif }}

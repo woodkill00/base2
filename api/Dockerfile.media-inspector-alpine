@@ -79,13 +79,21 @@ RUN --network=none ["/usr/local/bin/python3.15", "-c", "from pathlib import Path
 RUN --network=none --mount=type=bind,source=tests/media_inspector_alpine_native_trial.py,target=/tmp/native.py,readonly \
     ["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all", "/usr/bin/python", "/tmp/native.py"]
 
-FROM native-runtime AS media-inspector-production
+# Reusable early check for the exact native TLS runtime; no FFmpeg rebuild needed.
+FROM native-runtime AS media-inspector-native-ssl
+RUN --network=none --mount=type=bind,from=native-build,source=/build/cpython/Lib/test,target=/tmp/cpython-tests/test,readonly \
+    --mount=type=bind,source=tests/media_inspector_runtime_acceptance.py,target=/tmp/runtime_acceptance.py,readonly \
+    --mount=type=bind,source=tests/media_inspector_ssl_build_trial.py,target=/tmp/ssl_build_trial.py,readonly \
+    ["/usr/bin/python", "/tmp/ssl_build_trial.py"]
+
+FROM media-inspector-native-ssl AS media-inspector-production
 WORKDIR /app
 COPY --from=native-build /qpdf-runtime/libqpdf.so.30.4.3 /usr/local/lib/libqpdf.so.30.4.3
 COPY --chmod=0755 base2-generated-ffmpeg/ffmpeg /usr/bin/ffmpeg
 COPY --chmod=0755 base2-generated-ffmpeg/ffprobe /usr/bin/ffprobe
 COPY --chmod=0644 base2-generated-ffmpeg/versions.json /usr/local/share/base2/ffmpeg-versions.json
 COPY --chmod=0644 base2-generated-ffmpeg/ffmpeg-static-xml.json /usr/local/share/base2/ffmpeg-static-xml.json
+COPY --chmod=0644 base2-generated-ffmpeg/linked-origins.json /usr/local/share/base2/ffmpeg-linked-origins.json
 COPY --chmod=0644 base2-generated-ffmpeg/codec-parity.json /usr/local/share/base2/ffmpeg-codec-parity.json
 COPY --chown=65532:65532 services/media_inspector_client.py ./api/services/media_inspector_client.py
 COPY --chown=65532:65532 services/media_inspector_receipt.py ./api/services/media_inspector_receipt.py
@@ -99,10 +107,6 @@ RUN --network=none --mount=type=bind,from=native-build,source=/build/qpdf.tar.gz
     ["/usr/bin/python", "/tmp/qpdf_inventory.py", "/", "--source-archive", "/tmp/qpdf.tar.gz"]
 RUN --network=none --mount=type=bind,source=tests/media_inspector_alpine_inventory.py,target=/tmp/inventory.py,readonly \
     ["/usr/bin/python", "/tmp/inventory.py", "write"]
-# Run the identical existing SSL cases as the old immutable installer, not a mock.
-RUN --network=none --mount=type=bind,from=native-build,source=/build/cpython/Lib/test,target=/tmp/cpython-tests/test,readonly \
-    --mount=type=bind,source=tests/media_inspector_runtime_acceptance.py,target=/tmp/runtime_acceptance.py,readonly \
-    ["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all", "/usr/bin/python", "-c", "import sys; sys.path.insert(0, '/tmp'); from runtime_acceptance import verify_ssl; verify_ssl('/tmp/cpython-tests')"]
 RUN --network=none --mount=type=bind,source=tests/media_inspector_runtime_acceptance.py,target=/tmp/runtime_acceptance.py,readonly \
     ["/usr/bin/python", "/tmp/runtime_acceptance.py", "--audit-elevated-files"]
 USER 0:0
