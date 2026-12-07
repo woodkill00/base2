@@ -10,7 +10,7 @@ import sys
 
 DIR = Path('/usr/local/share/base2')
 BOM = DIR / 'alpine-native.bom.json'
-RECIPE = '20e399b42b96399ab5a64c9f12ca71af94489a7d103ccec6d70f647398cab244'
+RECIPE = 'd9bde60cb91c6c577d9244522f7b190425aac793140356933f406449ecaf649a'
 APK_DB = Path('/lib/apk/db/installed')
 
 
@@ -126,7 +126,7 @@ def write():
         name, version, purl = (row[key] for key in ('name', 'version', 'purl'))
         assert row['binary'] in {'ffmpeg', 'ffprobe'}
         assert re.fullmatch('[0-9a-f]{64}', row['archiveSha256'])
-        assert isinstance(row['members'], int) and 0 < row['members']
+        assert isinstance(row['members'], int) and row['members'] > 0
         rows.setdefault((name, version, purl), []).append(row)
 
     for (name, version, purl), records in sorted(rows.items()):

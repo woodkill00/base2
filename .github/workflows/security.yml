@@ -58,44 +58,65 @@ jobs:
               --encoder-evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/candidate-encoder-fixtures.json" \
               --evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
 
-      - name: Build immutable media inspector image
+      - name: Stage verified FFmpeg media inspector inputs
+        id: inspector-context
         run: |
           set -euo pipefail
           input=api/base2-generated-ffmpeg
           test ! -e "$input"
           mkdir -m 0755 "$input"
-          trap 'rm -rf -- "$input"' EXIT
           install -m 0755 "$RUNNER_TEMP/base2-ffmpeg-bin/"{ffmpeg,ffprobe} "$input/"
           install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-bin/"{versions.json,ffmpeg-static-xml.json,linked-origins.json} "$input/"
           install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json" "$input/"
+
+      - name: Build immutable production media inspector image
+        id: inspector-production
+        if: ${{ !cancelled() && steps.inspector-context.outcome == 'success' }}
+        run: |
           docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-production --tag base2-media-inspector:security api
-          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-acceptance --tag base2-media-inspector:acceptance api
 
       - name: Bind inspector diagnostics to the production image
+        id: inspector-image-id
+        if: ${{ !cancelled() && steps.inspector-production.outcome == 'success' }}
         run: |
           image="$(docker image inspect --format '{{.Id}}' base2-media-inspector:security)"
           [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
           printf 'BASE2_INSPECTOR_IMAGE_ID=%s\n' "$image" >> "$GITHUB_ENV"
+          printf '%s\n' "$image" > media-inspector-image-id.txt
+
+      - name: Build media inspector acceptance image from the same inputs
+        id: inspector-acceptance
+        if: ${{ !cancelled() && steps.inspector-context.outcome == 'success' }}
+        run: |
+          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-acceptance --tag base2-media-inspector:acceptance api
+
+      - name: Remove generated FFmpeg staging files
+        if: always()
+        run: rm -rf -- api/base2-generated-ffmpeg
 
       - name: Exercise hardened ClamAV updater lifecycle
+        if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         run: bash api/tests/clamav_updater_container_acceptance.sh
 
       - name: Verify production inspector excludes acceptance code
+        if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         run: >-
           docker run --rm --entrypoint /usr/bin/python
-          base2-media-inspector:security -c
+          "$BASE2_INSPECTOR_IMAGE_ID" -c
           "from pathlib import Path; raise SystemExit(Path('/app/api/tests/media_inspector_acceptance_entrypoint.py').exists())"
 
       - name: Verify final Python runtime and binary wheel imports
+        if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         run: >-
           docker run --rm --user 65534:65534 --network none --read-only --cap-drop ALL
           --security-opt no-new-privileges
           --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m
           --mount type=bind,src="$PWD/api/tests/media_inspector_alpine_native_trial.py",dst=/tmp/runtime_acceptance.py,readonly
-          --entrypoint /usr/bin/python base2-media-inspector:security
+          --entrypoint /usr/bin/python "$BASE2_INSPECTOR_IMAGE_ID"
           /tmp/runtime_acceptance.py
 
       - name: Exercise hardened media inspector supervisor
+        if: ${{ !cancelled() && steps.inspector-acceptance.outcome == 'success' }}
         run: |
           docker run --rm \
             --network none \
@@ -116,9 +137,12 @@ jobs:
             /app/api/tests/media_inspector_container_acceptance.py
 
       - name: Exercise fresh-volume two-UID spool lifecycle
+        if: ${{ !cancelled() && steps.inspector-acceptance.outcome == 'success' }}
         run: MEDIA_INSPECTOR_TEST_IMAGE=base2-media-inspector:acceptance bash api/tests/media_inspector_two_uid_container_acceptance.sh
 
       - name: Prepare hash-verified media Syft
+        id: inspector-syft
+        if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         env:
           SYFT_CHECK_FOR_APP_UPDATE: 'false'
         run: |
@@ -136,6 +160,8 @@ jobs:
           sha256sum "$RUNNER_TEMP/base2-media-syft/syft.tar.gz" "$RUNNER_TEMP/base2-media-syft/syft" > media-inspector-syft-checksums.txt
 
       - name: Preserve default media inspector image SBOM
+        id: inspector-raw-sbom
+        if: ${{ !cancelled() && steps.inspector-syft.outcome == 'success' }}
         env:
           SYFT_CHECK_FOR_APP_UPDATE: 'false'
         run: >-
@@ -143,6 +169,8 @@ jobs:
           -o cyclonedx-json > media-inspector-sbom.raw.cdx.json
 
       - name: Generate media inspector image SBOM
+        id: inspector-enriched-sbom
+        if: ${{ !cancelled() && steps.inspector-syft.outcome == 'success' }}
         env:
           SYFT_CHECK_FOR_APP_UPDATE: 'false'
         run: >-
@@ -150,28 +178,34 @@ jobs:
           --config api/media-inspector-syft.yaml -o cyclonedx-json > media-inspector-sbom.cdx.json
 
       - name: Export executed scanner and native build provenance
+        id: inspector-native-provenance
+        if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         run: |
           for name in alpine-native.bom qpdf.bom python-provenance ffmpeg-codec-parity ffmpeg-versions ffmpeg-static-xml ffmpeg-linked-origins; do
             docker run --rm --user 65534:65534 --network none --read-only --cap-drop ALL \
               --security-opt no-new-privileges --entrypoint /usr/bin/python \
-              base2-media-inspector:security -c \
+              "$BASE2_INSPECTOR_IMAGE_ID" -c \
               "import sys; from pathlib import Path; sys.stdout.write(Path('/usr/local/share/base2/$name.json').read_text())" \
               > "media-inspector-$name.json"
           done
 
       - name: Verify the Alpine and static component identities supplement the actual SBOM
+        if: ${{ !cancelled() && steps.inspector-raw-sbom.outcome == 'success' && steps.inspector-enriched-sbom.outcome == 'success' && steps.inspector-native-provenance.outcome == 'success' }}
         run: >-
           python api/tests/media_inspector_alpine_inventory.py verify
           media-inspector-sbom.raw.cdx.json media-inspector-sbom.cdx.json
           media-inspector-alpine-native.bom.json api/media-inspector-alpine.lock.json
 
       - name: Verify added QPDF component without dropping existing inventory
+        if: ${{ !cancelled() && steps.inspector-raw-sbom.outcome == 'success' && steps.inspector-enriched-sbom.outcome == 'success' && steps.inspector-native-provenance.outcome == 'success' }}
         run: >-
           python api/tests/media_inspector_qpdf_inventory.py /
           --raw media-inspector-sbom.raw.cdx.json --enriched media-inspector-sbom.cdx.json
           --exported-bom media-inspector-qpdf.bom.json
 
       - name: Prepare hash-verified media Grype
+        id: inspector-grype-tool
+        if: ${{ !cancelled() && steps.inspector-enriched-sbom.outcome == 'success' }}
         env:
           GRYPE_CHECK_FOR_APP_UPDATE: 'false'
         run: |
@@ -189,6 +223,7 @@ jobs:
           sha256sum "$RUNNER_TEMP/base2-media-grype/grype.tar.gz" "$RUNNER_TEMP/base2-media-grype/grype" > media-inspector-grype-checksums.txt
 
       - name: Scan media inspector image
+        if: ${{ !cancelled() && steps.inspector-grype-tool.outcome == 'success' && steps.inspector-enriched-sbom.outcome == 'success' }}
         id: inspector-grype
         env:
           GRYPE_CHECK_FOR_APP_UPDATE: 'false'
@@ -255,6 +290,7 @@ jobs:
         with:
           name: sbom
           path: |
+            media-inspector-image-id.txt
             sbom.cdx.json
             ${{ steps.grype.outputs.sarif }}
             sbom.normalized.json

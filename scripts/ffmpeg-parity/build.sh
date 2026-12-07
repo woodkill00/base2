@@ -111,6 +111,10 @@ if [[ ${BASE2_FFMPEG_VARIANT:-baseline} == fontconfig-link-verified ]]; then
   cp "$scripts/"{freetype_patch_build.sh,link_with_map.sh,link_receipt.py,link_origins.py} context/
   python3 "$scripts/freetype_variant.py" context/Dockerfile context/Dockerfile.link-verified
   mv context/Dockerfile.link-verified context/Dockerfile
+  cp "$scripts/jpeg-xl-layer.sh" context/
+  python3 "$scripts/jpeg_xl_variant.py" context/Dockerfile
+  (cd context && printf '%s  %s\n' 7f11a6969e5aae6deaa7be2228027382e211095fe71fc5cb91c3016f6bc76327 jpeg-xl-layer.sh | sha256sum -c -)
+  (cd context && sha256sum jpeg-xl-layer.sh) > "$evidence/jpeg-xl-inputs.sha256"
 fi
 cp context/Dockerfile "$evidence/Dockerfile.candidate"
 (cd context && sha256sum Dockerfile checkelf checkdupsym check-cargo-lock.py patch-xavs2.py project_configure_failure.py) > "$evidence/build-context.sha256"

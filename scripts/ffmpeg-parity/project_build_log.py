@@ -19,7 +19,7 @@ COMPONENTS = {
     'xeve': (b'$XEVE_URL', b'xeve.tar'),
     'xevd': (b'$XEVD_URL', b'xevd.tar'),
     'libvpl': (b'$LIBVPL_URL', b'libvpl.tar', b'$VPL_URL'),
-    'libjxl': (b'$LIBJXL_URL', b'libjxl.tar'),
+    'libjxl': (b'$LIBJXL_URL', b'libjxl.tar', b'base2-jpeg-xl-layer.sh'),
     'x265': (b'$X265_URL', b'x265.tar'),
     'xavs2': (b'$XAVS2_URL', b'xavs2.tar'),
     'vvenc': (b'$VVENC_URL', b'vvenc.tar', b'$LIBVVENC_URL'),
@@ -66,10 +66,16 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
     exits = {}
     configure_fatal = {}
     configure_ok = set()
+    jxl_phases = defaultdict(dict)
     allowed_reasons = {*EARLY.values(), 'pkg_config_dependency_missing',
                        'required_dependency_missing', 'unclassified', 'console_too_large'}
     marker = re.compile(rb'^[0-9.]+ ' + LABEL.encode() +
                         rb' reason=([a-z_]{1,40}) dependency=([a-z0-9_.-]{1,48})$')
+    jxl_marker = re.compile(rb'^[0-9.]+ BASE2_JXL_PHASE ([a-z0-9-]{1,40}) (started|passed|failed)(?: exit=([0-9]{1,3}))?$')
+    jxl_sources = {'libjxl', 'testdata', 'brotli', 'googletest', 'highway', 'sjpeg', 'zlib', 'libpng', 'libjpeg-turbo'}
+    jxl_allowed = {'system-lcms-version', 'configure', 'build', 'install', 'static-libraries'} | {
+        f'{source}-{phase}' for source in jxl_sources for phase in ('download', 'checksum', 'extract')
+    }
     for raw in lines:
         if len(raw) > 65536:
             continue
@@ -80,6 +86,14 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
                 location.append(int(p[1]))
             continue
         step, body = int(m[1]), m[2]
+        if phase_match := jxl_marker.fullmatch(body):
+            phase, status, code = phase_match.groups()
+            phase = phase.decode('ascii')
+            valid_exit = 0 < int(code) <= 255 if code else False
+            if phase in jxl_allowed and ((status == b'failed' and valid_exit) or (status != b'failed' and not code)):
+                previous = jxl_phases[step].get(phase)
+                if previous is None or previous['status'] == 'started':
+                    jxl_phases[step][phase] = {'status': status.decode('ascii'), 'exitCode': int(code) if code else None}
         if note := marker.fullmatch(body):
             reason, dep = (part.decode('ascii') for part in note.groups())
             if reason in allowed_reasons and (dep in DEPENDENCIES or dep == 'none'):
@@ -106,6 +120,7 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
             'exitCode': exits.get(step),
             **({'configure': configure_fatal[step]} if step in configure_fatal else {}),
             **({'configurePassed': True} if step in configure_ok else {}),
+            **({'jpegXlPhases': jxl_phases[step]} if jxl_phases.get(step) else {}),
         })
     return {'run': run, 'job': job, 'sourceCommit': head, 'exitCode': result, 'failedVertices': steps,
             'dockerfileLineNumbers': sorted(set(location)), 'status': 'classified' if steps else 'compiler_vertex_unavailable'}
