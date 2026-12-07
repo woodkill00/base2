@@ -36,7 +36,7 @@ COPY tests/media_inspector_build_inputs.py tests/media_inspector_noble_inputs.py
 # The Ubuntu tools and native development packages are build-only. The final
 # filesystem is assembled separately from exact authenticated archive blobs.
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y ca-certificates cmake curl g++ gcc gpgv make pkg-config python3 \
+    && apt-get install --no-install-recommends -y ca-certificates cmake curl g++ gcc gpgv make pkg-config python3 xz-utils \
     && python3 /build/media_inspector_noble_inputs.py prepare /build/media-inspector-runtime.lock.json /locked-inputs \
     && apt-get install --no-install-recommends -y \
       /locked-inputs/libc6.deb /locked-inputs/libgcc-s1.deb /locked-inputs/gcc-14-base.deb \
