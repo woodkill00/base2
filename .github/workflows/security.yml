@@ -33,10 +33,43 @@ jobs:
           severity-cutoff: high
           output-format: sarif
 
+      - name: Prepare the independent FFmpeg fixture decoder
+        run: |
+          mkdir -m 0700 "$RUNNER_TEMP/base2-ffmpeg-receipts"
+          if [ ! -x /usr/bin/ffmpeg ] || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
+            sudo apt-get update -qq
+            sudo apt-get -q -y --no-install-recommends install ffmpeg fonts-dejavu-core
+          fi
+
+      - name: Build the authenticated Expat-free FFmpeg in the same runner
+        env:
+          BASE2_FFMPEG_VARIANT: fontconfig-libxml2
+        run: |
+          bash scripts/ffmpeg-parity/observed.sh build "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
+            timeout --signal=TERM --kill-after=20s 112m bash scripts/ffmpeg-parity/build.sh \
+            "$RUNNER_TEMP/base2-ffmpeg-receipts" "$RUNNER_TEMP/base2-ffmpeg-bin"
+
+      - name: Bind the FFmpeg runtime verdict to its exact binaries
+        run: |
+          bash scripts/ffmpeg-parity/observed.sh runtime "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
+            python3 scripts/ffmpeg-parity/parity_validator.py \
+              --recipe "$RUNNER_TEMP/base2-ffmpeg-receipts/Dockerfile.candidate" \
+              --bin-dir "$RUNNER_TEMP/base2-ffmpeg-bin" \
+              --encoder-evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/candidate-encoder-fixtures.json" \
+              --evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
+
       - name: Build immutable media inspector image
         run: |
-          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector --target media-inspector-production --tag base2-media-inspector:security api
-          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector --target media-inspector-acceptance --tag base2-media-inspector:acceptance api
+          set -euo pipefail
+          input=api/base2-generated-ffmpeg
+          test ! -e "$input"
+          mkdir -m 0755 "$input"
+          trap 'rm -rf -- "$input"' EXIT
+          install -m 0755 "$RUNNER_TEMP/base2-ffmpeg-bin/"{ffmpeg,ffprobe} "$input/"
+          install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-bin/"{versions.json,ffmpeg-static-xml.json} "$input/"
+          install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json" "$input/"
+          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-production --tag base2-media-inspector:security api
+          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-acceptance --tag base2-media-inspector:acceptance api
 
       - name: Bind inspector diagnostics to the production image
         run: |
@@ -58,9 +91,9 @@ jobs:
           docker run --rm --user 65534:65534 --network none --read-only --cap-drop ALL
           --security-opt no-new-privileges
           --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m
-          --mount type=bind,src="$PWD/api/tests/media_inspector_runtime_acceptance.py",dst=/tmp/runtime_acceptance.py,readonly
+          --mount type=bind,src="$PWD/api/tests/media_inspector_alpine_native_trial.py",dst=/tmp/runtime_acceptance.py,readonly
           --entrypoint /usr/bin/python base2-media-inspector:security
-          /tmp/runtime_acceptance.py --runtime-user 65534
+          /tmp/runtime_acceptance.py
 
       - name: Exercise hardened media inspector supervisor
         run: |
@@ -118,7 +151,7 @@ jobs:
 
       - name: Export executed scanner and native build provenance
         run: |
-          for name in clamav.bom qpdf.bom setpriv.bom python-provenance repository-evidence native-slices; do
+          for name in alpine-native.bom qpdf.bom python-provenance ffmpeg-codec-parity ffmpeg-versions ffmpeg-static-xml; do
             docker run --rm --user 65534:65534 --network none --read-only --cap-drop ALL \
               --security-opt no-new-privileges --entrypoint /usr/bin/python \
               base2-media-inspector:security -c \
@@ -126,22 +159,17 @@ jobs:
               > "media-inspector-$name.json"
           done
 
-      - name: Verify media inspector SBOM includes the actual fixed interpreter
+      - name: Verify the Alpine and static component identities supplement the actual SBOM
         run: >-
-          python api/tests/media_inspector_sbom_acceptance.py media-inspector-sbom.cdx.json
-          media-inspector-sbom.raw.cdx.json media-inspector-clamav.bom.json
-          api/media-inspector-runtime.lock.json
+          python api/tests/media_inspector_alpine_inventory.py verify
+          media-inspector-sbom.raw.cdx.json media-inspector-sbom.cdx.json
+          media-inspector-alpine-native.bom.json api/media-inspector-alpine.lock.json
 
       - name: Verify added QPDF component without dropping existing inventory
         run: >-
           python api/tests/media_inspector_qpdf_inventory.py /
           --raw media-inspector-sbom.raw.cdx.json --enriched media-inspector-sbom.cdx.json
           --exported-bom media-inspector-qpdf.bom.json
-
-      - name: Verify the actual upstream setpriv inventory
-        run: >-
-          python api/tests/media_inspector_setpriv_inventory.py verify
-          media-inspector-setpriv.bom.json media-inspector-sbom.cdx.json
 
       - name: Prepare hash-verified media Grype
         env:
@@ -231,12 +259,14 @@ jobs:
             media-inspector-sbom.raw.cdx.json
             media-inspector-syft-version.json
             media-inspector-syft-checksums.txt
-            media-inspector-clamav.bom.json
+            media-inspector-alpine-native.bom.json
             media-inspector-qpdf.bom.json
-            media-inspector-setpriv.bom.json
             media-inspector-python-provenance.json
-            media-inspector-repository-evidence.json
-            media-inspector-native-slices.json
+            media-inspector-ffmpeg-codec-parity.json
+            media-inspector-ffmpeg-versions.json
+            media-inspector-ffmpeg-static-xml.json
+            ${{ runner.temp }}/base2-ffmpeg-receipts/*.json
+            ${{ runner.temp }}/base2-ffmpeg-receipts/*.sha256
             ${{ steps.inspector-grype.outputs.sarif }}
             media-inspector-grype.normalized.json
             media-inspector-grype.json
