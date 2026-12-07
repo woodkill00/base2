@@ -40,14 +40,15 @@ RUN apt-get update \
     && python3 /build/media_inspector_noble_inputs.py prepare /build/media-inspector-runtime.lock.json /locked-inputs \
     && apt-get install --no-install-recommends -y \
       /locked-inputs/libc6.deb /locked-inputs/libgcc-s1.deb /locked-inputs/gcc-14-base.deb \
-      /locked-inputs/libexpat1.deb /locked-inputs/libssl3t64.deb /locked-inputs/libffi8.deb \
+      /locked-inputs/libssl3t64.deb /locked-inputs/libffi8.deb \
       /locked-inputs/zlib1g.deb /locked-inputs/libbz2-1.0.deb /locked-inputs/liblzma5.deb \
       /locked-inputs/libzstd1.deb /locked-inputs/*-dev.deb \
     && python3 /build/media_inspector_noble_inputs.py verify-builder /build/media-inspector-runtime.lock.json
 COPY --from=inspector-builder /tmp/python-source /usr/src/python
 WORKDIR /usr/src/python
-RUN --network=none ./configure --prefix=/usr/local --enable-shared --without-ensurepip \
-      --with-system-expat --with-openssl=/usr \
+RUN --network=none printf '%s\n' '*disabled*' 'pyexpat _elementtree' > Modules/Setup.local \
+    && ./configure --prefix=/usr/local --enable-shared --without-ensurepip \
+      --with-openssl=/usr \
       LDFLAGS='-Wl,-rpath,/usr/local/lib' \
     && make -j2 \
     && make DESTDIR=/python-root install \

@@ -112,28 +112,6 @@
       ]
     },
     {
-      "name": "libexpat1",
-      "version": "2.6.1-2ubuntu0.8",
-      "architecture": "amd64",
-      "suite": "noble-security",
-      "archivePath": "pool/main/e/expat/libexpat1_2.6.1-2ubuntu0.8_amd64.deb",
-      "sha256": "2f602b6436fc3364c17cdc185c9108f8a7ed223577966bac300a4dc3a2291417",
-      "roles": [
-        "runtime"
-      ]
-    },
-    {
-      "name": "libexpat1-dev",
-      "version": "2.6.1-2ubuntu0.8",
-      "architecture": "amd64",
-      "suite": "noble-security",
-      "archivePath": "pool/main/e/expat/libexpat1-dev_2.6.1-2ubuntu0.8_amd64.deb",
-      "sha256": "6bde88af6f9dcf1d8da27ef876a41fd27c4f7bf9c397290af6ebc243a2624cf2",
-      "roles": [
-        "build"
-      ]
-    },
-    {
       "name": "libffi-dev",
       "version": "3.4.6-1build1",
       "architecture": "amd64",

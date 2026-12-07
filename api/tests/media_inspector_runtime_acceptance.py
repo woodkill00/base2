@@ -61,6 +61,11 @@ def verify_runtime() -> dict[str, str]:
     assert installed == expected, 'Runtime dpkg inventory differs from the pinned Noble closure'
     assert not any(name.startswith('python') for name in installed), 'Vendor Python package remains'
     assert not Path('/lib/apk/db/installed').exists(), 'Foreign OS package database remains'
+    assert 'libexpat1' not in installed, 'Expat package remains in the inspector runtime'
+    assert importlib.util.find_spec('pyexpat') is None, 'Expat Python extension is present'
+    assert importlib.util.find_spec('_elementtree') is None, 'Native XML extension is present'
+    for lib in (Path('/lib'), Path('/usr/lib'), Path('/usr/local/lib')):
+        assert not list(lib.rglob('libexpat.so*')), f'Unexpected Expat library under {lib}'
     slices = json.loads(Path('/usr/local/share/base2/native-slices.json').read_text())
     expected_slices = {path: item['name'] for item in lock['debs'] for path in item.get('files', [])}
     assert set(slices) == set(expected_slices), 'Missing or extra native slice payload'
