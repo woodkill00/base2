@@ -53,6 +53,9 @@ jobs:
             --database=/var/lib/clamav --cvdcertsdir=/etc/clamav/certs --stdout --no-summary /fixture.txt
 
   ffmpeg-parity:
+    # The exact source build from the opening revision continues independently.
+    # A foundation-only follow-up does not restart its hour-long compile.
+    if: github.event.action != 'synchronize'
     name: Build repaired FFmpeg and rerun codec parity
     runs-on: ubuntu-24.04
     timeout-minutes: 130

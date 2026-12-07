@@ -63,6 +63,11 @@ def compose(lock):
                     *(str(path) for _, path in records)], check=True)
     keys.joinpath(KEY).unlink()
     assert installed(ROOT) == {row['name']: row['version'] for row, _ in records}
+    launcher = ROOT.joinpath('bin/setpriv')
+    assert launcher.is_file() and not launcher.is_symlink(), 'Signed setpriv payload missing'
+    compat = ROOT.joinpath('usr/bin/setpriv')
+    compat.parent.mkdir(parents=True, exist_ok=True)
+    compat.symlink_to('/bin/setpriv')
     ROOT.joinpath('etc/os-release').write_text(
         'NAME="Alpine Linux"\nID=alpine\nVERSION_ID=3.24.4\nPRETTY_NAME="Alpine Linux v3.24"\n'
         'HOME_URL="https://alpinelinux.org/"\n')
