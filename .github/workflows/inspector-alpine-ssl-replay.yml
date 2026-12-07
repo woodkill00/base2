@@ -1,0 +1,27 @@
+name: Inspector Alpine SSL replay
+
+on:
+  push:
+    branches: [experiment/inspector-alpine-ssl-replay]
+
+permissions:
+  contents: read
+
+jobs:
+  native-ssl-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - name: Build exact restricted SSL target without FFmpeg
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 --progress plain \
+            --file api/Dockerfile.media-inspector-alpine \
+            --target media-inspector-native-ssl \
+            --tag base2-native-ssl:trial api
+      - name: Check that scratch and test files are absent from the resulting image
+        run: |
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --entrypoint /usr/bin/python \
+            base2-native-ssl:trial -c "from pathlib import Path; assert not list(Path('/').glob('.base2-ssl-check-*')); assert not Path('/tmp/runtime_acceptance.py').exists(); assert not Path('/tmp/ssl_build_trial.py').exists(); assert not Path('/usr/bin/ffmpeg').exists()"
