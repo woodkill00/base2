@@ -66,8 +66,15 @@ def normalized(archive, packages, versions):
             "name": source_package, "version": version, "apk": name,
             "purl": f"pkg:apk/alpine/{source_package}@{version}?arch=x86_64&distro=alpine-3.24",
         }
+    if archive_name == "libfreetype.a":
+        fixed = "f3ca71c9900fe860849b3163a6e2c1e765b291d9"
+        release = versions.get("libfreetype")
+        if (release == "2.14.3" and versions.get("freetype_patch") == fixed
+                and versions.get("freetype_archive_sha256") == archive["sha256"]):
+            return {"name": "freetype", "version": release, "sourcePatch": fixed,
+                    "purl": f"pkg:generic/freetype@{release}"}
     if expected_origin is not None:
-        return None  # Never substitute an ABI/pkg-config label for APK attribution.
+        return None  # Never substitute unbound metadata for a matched archive.
     if archive_name in VENDORED:
         name, ver, revision = VENDORED[archive_name]
         if versions.get("libjxl") != "0.11.2":

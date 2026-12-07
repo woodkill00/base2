@@ -2,9 +2,13 @@
 # Build-only AMD64 validation; binary export is local to the runner and never uploaded.
 set -euo pipefail
 umask 077
-if [[ $# -lt 2 || $# -gt 3 || ( $# == 3 && $3 != --prepare-only ) ]]; then
-  echo "usage: $0 EVIDENCE_DIR LOCAL_BIN_DIR [--prepare-only]" >&2
+if [[ $# -lt 2 || $# -gt 3 || ( $# == 3 && $3 != --prepare-only && $3 != --font-stack-only ) ]]; then
+  echo "usage: $0 EVIDENCE_DIR LOCAL_BIN_DIR [--prepare-only|--font-stack-only]" >&2
   exit 2
+fi
+mode=${3:-full}
+if [[ "$mode" == --font-stack-only && ${BASE2_FFMPEG_VARIANT:-baseline} != fontconfig-libxml2 ]]; then
+  echo "Font-stack trial requires the authenticated libxml2 variant" >&2; exit 2
 fi
 scripts="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 mkdir -p -- "$1"
@@ -89,6 +93,19 @@ cp recipe/LICENSE "$evidence/LICENSE.upstream-static-ffmpeg"
 cp Dockerfile.supported "$evidence/"
 cp Dockerfile.candidate context/Dockerfile
 cp recipe/checkelf recipe/checkdupsym "$scripts/check-cargo-lock.py" "$scripts/patch-xavs2.py" "$scripts/project_configure_failure.py" context/
+if [[ "$mode" == --font-stack-only ]]; then
+  bash "$scripts/freetype_inputs.sh" context/verified/freetype
+  cp "$scripts/freetype_patch_build.sh" context/
+  python3 "$scripts/freetype_variant.py" context/Dockerfile context/Dockerfile.font-stack --component
+  printf '%s  %s\n' afd77b72a34bd4ff7ecb82b14ddd30abe5faf9791f67643c543cd04815fd11d8 context/Dockerfile.font-stack | sha256sum -c -
+  cp context/Dockerfile.font-stack "$evidence/"
+  progress prepare-recipe completed
+  progress font-stack-compile started
+  docker buildx build --platform linux/amd64 --target builder --progress plain \
+    --file context/Dockerfile.font-stack "$d/context" 2>&1
+  progress font-stack-compile completed
+  exit 0
+fi
 cp context/Dockerfile "$evidence/Dockerfile.candidate"
 (cd context && sha256sum Dockerfile checkelf checkdupsym check-cargo-lock.py patch-xavs2.py project_configure_failure.py) > "$evidence/build-context.sha256"
 python3 "$scripts/parity_validator.py" --check-recipe-only --recipe "$evidence/Dockerfile.candidate"
