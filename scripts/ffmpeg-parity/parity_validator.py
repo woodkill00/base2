@@ -23,7 +23,9 @@ from svg_text_fixture import svg_text_smoke
 RECIPE_SHA256 = "0943114cc3b3e2d44d0c1ec8e6d8bfd86dc5dfb8243e6a087c105284be9ea0a7"
 FONTCONFIG_LIBXML2_RECIPE_SHA = "9b1cecbb806b505067733c767ceecf8107b16500fec115a50a8e40dd727db59f"
 FONTCONFIG_LINK_VERIFIED_RECIPE_SHA = "b603664b860c35e963243556b8c7427159ed76bb79a7d98b72e4ed2fd6d11afb"
-FONTCONFIG_RECIPES = {FONTCONFIG_LIBXML2_RECIPE_SHA, FONTCONFIG_LINK_VERIFIED_RECIPE_SHA}
+FFMPEG_91_RECIPE_SHA = "fa08c9a286b772caf422aeccecf4eb391fe7b1c9ebc9e076c5837219bc633563"
+LINK_VERIFIED_RECIPES = {FONTCONFIG_LINK_VERIFIED_RECIPE_SHA, FFMPEG_91_RECIPE_SHA}
+FONTCONFIG_RECIPES = {FONTCONFIG_LIBXML2_RECIPE_SHA} | LINK_VERIFIED_RECIPES
 ACCEPTED_RECIPES = {RECIPE_SHA256} | FONTCONFIG_RECIPES
 OPENSSL_VERSION = "OpenSSL 3.5.10 1 Dec 2026"
 REQUIRED_PROTOCOLS = {"srt", "sftp", "rtmp", "amqp", "https"}
@@ -80,7 +82,9 @@ def sha(path):
 
 
 def recipe_flags(content):
-    build_start = content.index("ARG FFMPEG_VERSION=9.0.3")
+    version_marker = re.search(r"^ARG FFMPEG_VERSION=(?:9\.0\.3|9\.1)$", content, re.M)
+    require(version_marker is not None, "missing pinned FFmpeg version marker")
+    build_start = version_marker.start()
     query = content.index("  ./configure", build_start)
     end = content.index("  || (cat ffbuild/config.log", query)
     flags = set(FEATURE.findall(content[query:end]))
@@ -91,9 +95,9 @@ def recipe_flags(content):
     return flags
 
 
-def validate_version(name, output, expected):
+def validate_version(name, output, expected, version="9.0.3"):
     lines = output.splitlines()
-    require(lines and re.match(rf"^{name} version 9\.0\.3(?:\s|$)", lines[0]),
+    require(lines and re.match(rf"^{name} version {re.escape(version)}(?:\s|$)", lines[0]),
             name + ": unexpected version")
     configs = [line.split(":", 1)[1] for line in lines if line.startswith("configuration:")]
     require(len(configs) == 1, name + ": expected one embedded configuration")
@@ -117,9 +121,9 @@ def validate_elf(header, segments, dynamic):
             and "".join(stacks[0][6:-1]) == "RW", "stack must be 2 MiB, non-executable")
 
 
-def validate_binary(path, flags):
+def validate_binary(path, flags, version):
     label = path.name
-    validate_version(label, command([path, "-version"], label + "-version"), flags)
+    validate_version(label, command([path, "-version"], label + "-version"), flags, version)
     validate_elf(*(command(["readelf", "-W", flag, path], label + "-ELF")
                    for flag in ("-h", "-l", "-d")))
     banner = command(["strings", path], label + "-OpenSSL", 40)
@@ -400,7 +404,7 @@ def main():
         exact = sha(args.recipe)
         require(exact in ACCEPTED_RECIPES, "unverified parity recipe")
         recipe = args.recipe.read_text()
-        if exact == FONTCONFIG_LINK_VERIFIED_RECIPE_SHA:
+        if exact in LINK_VERIFIED_RECIPES:
             require(recipe.count("ARG LIBJXL_VERSION=0.11.2\n") == 1 and
                     recipe.count("libjxl: env.LIBJXL_VERSION") == 1,
                     "JPEG XL source identity is absent from the versions receipt")
@@ -429,6 +433,7 @@ def main():
     require(not args.evidence.exists(), "evidence destination already exists")
     exact_recipe = sha(args.recipe)
     require(exact_recipe in ACCEPTED_RECIPES, "unverified parity recipe")
+    version = "9.1" if exact_recipe == FFMPEG_91_RECIPE_SHA else "9.0.3"
     flags = recipe_flags(args.recipe.read_text())
     ffmpeg, ffprobe = (args.bin_dir.resolve() / name for name in ("ffmpeg", "ffprobe"))
     require(all(path.is_file() and not path.is_symlink() for path in (ffmpeg, ffprobe)),
@@ -439,7 +444,7 @@ def main():
     require(versions.is_file() and not versions.is_symlink() and versions.stat().st_size <= 32768,
             "expected bounded builder version receipt")
     declared = json.loads(versions.read_text())
-    require(declared.get("ffmpeg") == "9.0.3" and declared.get("openssl") == "3.5.10"
+    require(declared.get("ffmpeg") == version and declared.get("openssl") == "3.5.10"
             and declared.get("librsvg") == "2.62.2",
             "builder version receipt differs")
 
@@ -458,7 +463,7 @@ def main():
     for binary in (ffmpeg, ffprobe):
         phase = "check-" + binary.name + "-binary"
         progress(phase, "started")
-        binaries[binary.name] = validate_binary(binary, flags)
+        binaries[binary.name] = validate_binary(binary, flags, version)
         progress(phase, "completed")
     evidence = {"schemaVersion": 1, "recipeSha256": exact_recipe,
                 "builderVersionsSha256": sha(versions),
@@ -486,7 +491,7 @@ def main():
         with tempfile.TemporaryDirectory(prefix="base2-font-") as font_workspace:
             evidence["fontSubtitle"] = font_smoke(ffmpeg, Path(font_workspace))
         evidence["staticXmlReceiptSha256"] = sha(proof)
-    if exact_recipe == FONTCONFIG_LINK_VERIFIED_RECIPE_SHA:
+    if exact_recipe in LINK_VERIFIED_RECIPES:
         progress("jpeg-xl-roundtrip", "started")
         with tempfile.TemporaryDirectory(prefix="base2-jpeg-xl-") as jpeg_xl_workspace:
             evidence["jpegXl"] = jpeg_xl_smoke(ffmpeg, ffprobe, Path(jpeg_xl_workspace))

@@ -33,6 +33,18 @@ class ArchiveOriginsTest(unittest.TestCase):
         self.assertNotIn(("libfreetype", "26.6.20"), includes)
         self.assertTrue(result["coverageComplete"])
 
+    def test_split_sources_require_their_version(self):
+        from link_origins import normalized
+        for archive, origin, version in (
+            ("libopenjp2.a", "libopenjpeg", "2.5.4"), ("libsharpyuv.a", "libwebp", "1.6.0"),
+            ("libtheoraenc.a", "libtheora", "1.2.0"), ("libwebpmux.a", "libwebp", "1.6.0"),
+            ("libxvidcore.a", "libxvid", "1.3.7"),
+        ):
+            row = {"name": archive, "sha256": "d" * 64, "apkOwner": None, "members": 1}
+            self.assertIsNone(normalized(row, {}, {}))
+            actual = normalized(row, {}, {origin: version})
+            self.assertEqual((actual["name"], actual["version"]), (origin, version))
+
     def test_unmapped_archive_is_not_green(self):
         copied = copy.deepcopy(self.receipts)
         copied["ffmpeg"]["archives"].append(
