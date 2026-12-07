@@ -42,6 +42,13 @@ class ArchiveOriginsTest(unittest.TestCase):
         self.assertFalse(result["coverageComplete"])
         self.assertEqual(result["unresolved"][0]["archive"], "libunknown.a")
 
+    def test_known_alpine_archive_cannot_fall_back_to_pkgconfig_version(self):
+        copied = copy.deepcopy(self.receipts)
+        copied["ffmpeg"]["archives"][1]["apkOwner"] = None
+        result = reconcile(self.versions, self.packages, copied, self.hashes)
+        self.assertFalse(result["coverageComplete"])
+        self.assertEqual(result["unresolved"][0]["archive"], "libfreetype.a")
+
     def test_expats_and_mismatched_binary_are_errors(self):
         copied = copy.deepcopy(self.receipts)
         copied["ffprobe"]["archives"][0]["name"] = "libexpat.a"

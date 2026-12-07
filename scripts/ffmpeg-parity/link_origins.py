@@ -13,6 +13,11 @@ VENDORED = {
     "libhwy.a": ("highway", "1.2.0", "457c891775a7397bdb0376bb1031e6e027af1c48"),
     "libhwy_contrib.a": ("highway", "1.2.0", "457c891775a7397bdb0376bb1031e6e027af1c48"),
 }
+EXPECTED_ALPINE_ORIGINS = {
+    "libfreetype.a": "freetype", "libbrotlicommon.a": "brotli",
+    "libbrotlidec.a": "brotli", "libbrotlienc.a": "brotli",
+    "libpng.a": "libpng", "libpng16.a": "libpng",
+}
 SOURCE_ALIASES = {
     "libavcodec.a": "ffmpeg", "libavdevice.a": "ffmpeg", "libavfilter.a": "ffmpeg",
     "libavformat.a": "ffmpeg", "libavutil.a": "ffmpeg", "libswresample.a": "ffmpeg", "libswscale.a": "ffmpeg",
@@ -45,15 +50,20 @@ def package_origins(database):
 
 def normalized(archive, packages, versions):
     archive_name = archive["name"]
+    expected_origin = EXPECTED_ALPINE_ORIGINS.get(archive_name)
     if archive.get("apkOwner") is not None:
         ident = packages.get(archive["apkOwner"])
         if not ident:
             raise ValueError("Linker APK owner is absent from the installed package records")
         name, version, source_package = ident
+        if expected_origin is not None and expected_origin != source_package:
+            raise ValueError("Static archive has the wrong Alpine source origin")
         return {
             "name": source_package, "version": version, "apk": name,
             "purl": f"pkg:apk/alpine/{source_package}@{version}?arch=x86_64&distro=alpine-3.24",
         }
+    if expected_origin is not None:
+        return None  # Never substitute an ABI/pkg-config label for APK attribution.
     if archive_name in VENDORED:
         name, ver, revision = VENDORED[archive_name]
         if versions.get("libjxl") != "0.11.2":
