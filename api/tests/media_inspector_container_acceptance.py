@@ -207,6 +207,8 @@ def main() -> int:
             raise AssertionError(startup_error)
         signing_probe.write_text(signing_key, encoding='ascii')
         signing_probe.chmod(0o600)
+        parent_status = dict(line.split(':', 1) for line in Path('/proc/self/status').read_text().splitlines())
+        assert int(parent_status['CapBnd'], 16), 'Isolation test parent has no capabilities to drop'
         child_source = """
 import json
 import os
@@ -225,6 +227,9 @@ def denied(path):
 status = open('/proc/self/status', encoding='ascii').read()
 print(json.dumps({
     'uid': os.getuid(),
+    'gid': os.getgid(),
+    'groups': os.getgroups(),
+    'removedCaps': all(f'{key}:\\t0000000000000000' in status for key in ('CapBnd', 'CapInh', 'CapAmb', 'CapPrm')),
     'noNewPrivs': 'NoNewPrivs:\\t1' in status,
     'effectiveCaps': 'CapEff:\\t0000000000000000' in status,
     'hasSigningKey': 'MEDIA_INSPECTOR_SIGNING_KEY' in os.environ,
@@ -245,6 +250,9 @@ print(json.dumps({
         isolation = json.loads(child.stdout)
         assert isolation == {
             'uid': 65534,
+            'gid': 65534,
+            'groups': [],
+            'removedCaps': True,
             'noNewPrivs': True,
             'effectiveCaps': True,
             'hasSigningKey': False,

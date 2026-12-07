@@ -124,7 +124,7 @@ def prepare(lock: dict, output: Path) -> None:
 
 def verify_builder(lock: dict) -> None:
     apis = {'libc6', 'libgcc-s1', 'gcc-14-base', 'libssl3t64',
-            'libffi8', 'libstdc++6', 'libjpeg-turbo8', 'zlib1g', 'libbz2-1.0', 'liblzma5', 'libzstd1'}
+            'libffi8', 'libstdc++6', 'libjpeg-turbo8', 'zlib1g', 'libbz2-1.0', 'liblzma5', 'libzstd1', 'libcap-ng0'}
     for item in check(lock):
         if 'build' not in item['roles'] and item['name'] not in apis:
             continue

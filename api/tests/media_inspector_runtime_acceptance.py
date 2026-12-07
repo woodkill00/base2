@@ -112,6 +112,11 @@ def verify_runtime() -> dict[str, str]:
     for name in ('/usr/bin/base2-qpdf-preview', '/usr/local/lib/libqpdf.so.30.4.3',
                  '/usr/local/lib/libqpdf.so.30'):
         assert entries[f'base2:file:sha256:{name}'] == hashlib.sha256(Path(name).read_bytes()).hexdigest()
+    setpriv = json.loads(Path('/usr/local/share/base2/setpriv.bom.json').read_text())['components'][0]
+    assert setpriv['version'] == lock['setpriv']['version']
+    assert setpriv['hashes'][0]['content'] == hashlib.sha256(Path('/usr/bin/setpriv').read_bytes()).hexdigest()
+    assert subprocess.check_output(['/usr/bin/setpriv', '--version'], text=True).strip() == (
+        f'setpriv from util-linux {setpriv["version"]}')
     for binary in ('setpriv', 'clamscan', 'ffmpeg', 'ffprobe'):
         option = '--version' if binary in ('setpriv', 'clamscan') else '-version'
         subprocess.run([f'/usr/bin/{binary}', option], check=True,
