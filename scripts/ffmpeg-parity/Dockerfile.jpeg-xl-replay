@@ -1,5 +1,5 @@
 FROM alpine:3.24.4@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b
-RUN apk add --no-cache bash coreutils tar curl ca-certificates build-base cmake pkgconfig brotli-dev brotli-static libjpeg-turbo-dev libpng-dev libpng-static zlib-dev zlib-static giflib-dev
+RUN apk add --no-cache bash coreutils tar curl ca-certificates build-base autoconf automake libtool cmake pkgconfig brotli-dev brotli-static libjpeg-turbo-dev libpng-dev libpng-static zlib-dev zlib-static giflib-dev
 ARG CFLAGS="-O3 -static-libgcc -fno-strict-overflow -fstack-protector-all -fPIC"
 ARG CXXFLAGS="-O3 -static-libgcc -fno-strict-overflow -fstack-protector-all -fPIC"
 ARG LDFLAGS="-Wl,-z,relro,-z,now"

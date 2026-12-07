@@ -29,11 +29,17 @@ receive testdata https://github.com/libjxl/testdata/tarball/873045a9c42ed6072175
 receive brotli https://github.com/google/brotli/tarball/36533a866ed1ca4b75cf049f4521e4ec5fe24727 0fda89edab0894a7ef19e0f50ecc678277d8892d1b7d232c72f95ec010c067b1 third_party/brotli 1
 receive googletest https://github.com/google/googletest/tarball/6910c9d9165801d8827d628cb72eb7ea9dd538c5 061303e831f819b3bc62cc3f2602f06b7c8a88f3ff69f855bf5d52112cde1bf4 third_party/googletest 1
 receive highway https://github.com/google/highway/tarball/457c891775a7397bdb0376bb1031e6e027af1c48 666239316815dc8c04a38e56fc9ca18a1fca6a4c46dfe774e9ec2a16c6d2a26d third_party/highway 1
-receive skcms https://skia.googlesource.com/skcms/+archive/b2e692629c1fb19342517d7fb61f1cf83d075492.tar.gz ff64d468c1939965439f3d2c4b9a317ae19dff53760bd230b9994aecebe7543e third_party/skcms 0
+# The exact CMake flags disable skcms and select the Little CMS path.
 receive sjpeg https://github.com/webmproject/sjpeg/tarball/94e0df6d0f8b44228de5be0ff35efb9f946a13c9 6def8a0fa117602ff851aa1912505b1db4247dee0e485e09d89b6f103e8575e4 third_party/sjpeg 1
 receive zlib https://github.com/madler/zlib/tarball/51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf 6a75cb7a6ea7fb9326798b1b993005bf94014f7da44fc910f2009b5cb3af7138 third_party/zlib 1
 receive libpng https://github.com/glennrp/libpng/tarball/872555f4ba910252783af1507f9e7fe1653be252 8ab32e82d344aebe66518c7a2920f2f8f13415199ac9fb17d399d18940498224 third_party/libpng 1
 receive libjpeg-turbo https://github.com/libjpeg-turbo/libjpeg-turbo/tarball/8ecba3647edb6dd940463fedf38ca33a8e2a73d1 80eb5aae96d566c56ff3a1c1196928efd56253948a30f9a8db5bf344968c6fee third_party/libjpeg-turbo 1
+receive lcms2 https://github.com/mm2/Little-CMS/releases/download/lcms2.19.1/lcms2-2.19.1.tar.gz bfc54f7bab59fbc921012014a8032e4cba4abd46db47d46b76416a8c0b2815c8 /lcms2 1
+( cd /lcms2
+  phase lcms2-autogen ./autogen.sh
+  phase lcms2-configure ./configure --enable-static --disable-shared
+  phase lcms2-install make -j"$(nproc)" install
+)
 phase configure cmake -B build \
     -G"Unix Makefiles" \
     -DCMAKE_BUILD_TYPE=Release \
