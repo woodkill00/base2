@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Build-only AMD64 validation; binary export is local to the runner and never uploaded.
+set -euo pipefail
+umask 077
+if [[ $# -lt 2 || $# -gt 3 || ( $# == 3 && $3 != --prepare-only ) ]]; then
+  echo "usage: $0 EVIDENCE_DIR LOCAL_BIN_DIR [--prepare-only]" >&2
+  exit 2
+fi
+scripts="$(cd -- "$(dirname -- "$0")" && pwd -P)"
+mkdir -p -- "$1"
+evidence="$(cd -- "$1" && pwd -P)"
+bin="$(realpath -m -- "$2")"
+if [[ "$bin" == "$evidence" || "$bin" == "$evidence/"* || "$evidence" == "$bin/"* ]]; then
+  echo "Keep local binary output separate from uploadable evidence." >&2
+  exit 2
+fi
+if [[ $# == 2 ]]; then
+  if [[ -e "$bin" ]]; then
+    [[ -d "$bin" && -z "$(find "$bin" -mindepth 1 -print -quit)" ]] || {
+      echo "Binary output must be a new or empty directory." >&2; exit 2;
+    }
+  else
+    mkdir -p -- "$bin"
+  fi
+fi
+d="$(mktemp -d)"
+trap 'rm -rf -- "$d"' EXIT
+cd -- "$d"
+mkdir attest context context/verified
+export GNUPGHOME="$d/gnupg"
+mkdir -m 700 -- "$GNUPGHOME"
+export GIT_TERMINAL_PROMPT=0
+fetch() { curl --proto '=https' --proto-redir '=https' --max-time 80 --retry 1 -fsSL "$1" -o "$2"; }
+signed() {
+  local url="$1" name="$2" key="$3" fp="$4" hash="$5"
+  echo "Downloading official release $name"
+  if ! fetch "$url" "attest/$name" || ! fetch "$url.asc" "attest/$name.asc"; then
+    if [[ "$name" != openssl-3.5.10.tar.gz ]]; then return 1; fi
+    # Publisher-controlled redirect to the same GitHub release, avoiding stale CDN entries.
+    url="https://www.openssl.org/source/$name"
+    fetch "$url" "attest/$name"
+    fetch "$url.asc" "attest/$name.asc"
+  fi
+  fetch "$key" "attest/$name.key.asc"
+  if [ "$hash" = release ]; then
+    fetch "$url.sha256" "attest/$name.sha256"
+    hash="$(cut -d' ' -f1 "attest/$name.sha256")"
+  fi
+  [[ "$hash" =~ ^[a-f0-9]{64}$ ]]
+  printf '%s  %s\n' "$hash" "attest/$name" | sha256sum --strict -c -
+  gpg --batch --dearmor --yes --output "attest/$name.key.gpg" "attest/$name.key.asc"
+  gpg --batch --no-default-keyring --keyring "$d/attest/$name.key.gpg" --status-fd 1 --verify "attest/$name.asc" "attest/$name" > "attest/$name.signature"
+  awk -v f="$fp" '$2=="VALIDSIG" && ($3==f || $12==f){v++} $2 ~ /^(BADSIG|EXPSIG|EXPKEYSIG|REVKEYSIG|ERRSIG|KEYREVOKED)$/ { b++ } END { exit !(v==1&&!b) }' "attest/$name.signature"
+}
+progress() { printf "BASE2_PROGRESS %s %s\n" "$1" "$2"; }
+launch_sha=5a8b545e932da0dca1e0a3ba17f648b89848b51b
+progress verify-ffmpeg-source started
+signed https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz ffmpeg-9.0.3.tar.xz https://ffmpeg.org/ffmpeg-devel.asc FCF986EA15E6E293A5644F10B4322F04D67658D8 ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da
+progress verify-ffmpeg-source completed
+progress verify-openssl-source started
+signed https://github.com/openssl/openssl/releases/download/openssl-3.5.10/openssl-3.5.10.tar.gz openssl-3.5.10.tar.gz https://openssl-library.org/source/pubkeys.asc B146647E45A7B33947AB226B2A2C87D161692D40 809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03
+progress verify-openssl-source completed
+progress prepare-recipe started
+cp attest/*.signature "$evidence/"
+mv attest/{ffmpeg-9.0.3.tar.xz,openssl-3.5.10.tar.gz} context/verified/
+(cd context/verified && sha256sum -- *) > "$evidence/signed-sources.sha256"
+git init -q recipe
+timeout 120s git -C recipe -c fetch.fsckObjects=true -c protocol.file.allow=never fetch -q --depth=1 \
+  https://github.com/wader/static-ffmpeg.git "$launch_sha"
+git -C recipe checkout -q --detach "$launch_sha"
+test "$(git -C recipe rev-parse HEAD)" = "$launch_sha"
+printf '%s\n' "$launch_sha" > "$evidence/upstream-commit.txt"
+python3 "$scripts/transform.py" > "$evidence/recipe-check.log"
+expected_license=7680014da05e351ef9f0ebb11d6c101a85f061db
+test "$(git -C recipe rev-parse HEAD:LICENSE)" = "$expected_license"
+cp recipe/LICENSE "$evidence/LICENSE.upstream-static-ffmpeg"
+cp Dockerfile.supported "$evidence/"
+cp Dockerfile.candidate context/Dockerfile
+cp recipe/checkelf recipe/checkdupsym "$scripts/check-cargo-lock.py" "$scripts/patch-xavs2.py" "$scripts/project_configure_failure.py" context/
+cp context/Dockerfile "$evidence/Dockerfile.candidate"
+(cd context && sha256sum Dockerfile checkelf checkdupsym check-cargo-lock.py patch-xavs2.py project_configure_failure.py) > "$evidence/build-context.sha256"
+python3 "$scripts/parity_validator.py" --check-recipe-only --recipe "$evidence/Dockerfile.candidate"
+progress prepare-recipe completed
+if [[ $# == 3 ]]; then
+  cat "$evidence/recipe-check.log"
+  exit 0
+fi
+
+# No server credentials, auth builds, registry operations, or remote caches.
+progress container-build started
+docker buildx version
+docker buildx build --platform linux/amd64 --target parity-export --progress plain \
+  --provenance=false --output "type=local,dest=$bin" \
+  "$d/context" 2>&1
+progress container-build completed
+progress record-local-binaries started
+test -x "$bin/ffmpeg" && test -x "$bin/ffprobe"
+cp "$bin/versions.json" "$evidence/"
+(cd "$bin" && sha256sum ffmpeg ffprobe versions.json) > "$evidence/output.sha256"
+"$bin/ffmpeg" -hide_banner -buildconf > "$evidence/buildconf.txt" 2>&1
+"$bin/ffmpeg" -hide_banner -protocols > "$evidence/protocols.txt" 2>&1
+progress record-local-binaries completed
