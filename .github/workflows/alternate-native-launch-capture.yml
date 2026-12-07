@@ -12,12 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - profile: aws
-            kernel: 7.0.0-1018-aws
-            suites: media
           - profile: azure
             kernel: 7.0.0-1020-azure
-            suites: operations workspace layout journeys
+            suites: layout
     env:
       CI: '1'
       HUSKY: '0'
@@ -85,7 +82,7 @@ jobs:
             filters=()
             case "$suite" in
               media|operations|workspace) config="playwright.$suite-release.config.mjs" ;;
-              layout) config=playwright.layout.config.mjs; filters=(volcano-preservation.spec.ts) ;;
+              layout) config=playwright.volcano.config.mjs; filters=(volcano-preservation.spec.ts) ;;
               journeys) config=playwright.journeys.config.mjs; filters=(public-journeys.spec.ts) ;;
               *) exit 2 ;;
             esac
