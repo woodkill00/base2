@@ -1,4 +1,4 @@
-name: Diagnose required visual checks
+name: Compare required visual gate context
 on:
   push:
     branches: [experiment/inspector-visual-after-coverage-20261208]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   visual-only:
     runs-on: ubuntu-24.04
-    timeout-minutes: 32
+    timeout-minutes: 45
     env:
       CI: '1'
       HUSKY: '0'
@@ -43,42 +43,77 @@ jobs:
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
           fc-cache -f
           test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
-      - name: Run only the four failed exact gate commands
+      - name: Reproduce required gate orchestration with its prior frontend checks
         run: |
+          set -euo pipefail
+          export BASE2_GATE_SHELL=bash
+          export BASE2_WORKSPACE_COVERAGE_RUN="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          export GITHUB_EVENT_NAME=pull_request
+          event="$(mktemp "$RUNNER_TEMP/base2-event.XXXXXX")"
+          printf '%s\n' '{"pull_request":{"title":"Validate the FFmpeg 9.1 inspector release candidate","number":105,"base":{}}}' > "$event"
+          export GITHUB_EVENT_PATH="$event"
+          export GITHUB_SHA="$EXPECTED_COMMIT"
+          export GITHUB_REF=refs/pull/105/merge
           python3 - <<'PY'
-          from collections import Counter
+          import hashlib, json, os, platform, re, subprocess
           from pathlib import Path
-          import hashlib, json, os, subprocess
-          ids = ('feature-110-volcano', 'feature-113-user-journeys', 'media-library-visual-release', 'workspace-visual-release')
-          table = {x['id']:x for x in json.loads(Path('scripts/config/complete-gate-v1.json').read_text())['checks']}
-          dest = Path(os.environ['RUNNER_TEMP']) / 'targeted-visual-evidence'
+          from scripts.python.run_complete_gate import dependency_ordered_checks, run_gate, validate_gate_evidence
+          from importlib.machinery import SourceFileLoader
+          helper = SourceFileLoader('visual_summary', '.github/tools/visual_evidence_summary.py').load_module()
+          root = Path.cwd()
+          src = os.environ['EXPECTED_COMMIT']
+          tree = os.environ['EXPECTED_TREE']
+          wanted = {'feature-110-volcano','feature-113-user-journeys','media-library-visual-release','workspace-visual-release'}
+          manifest = json.loads((root/'scripts/config/complete-gate-v1.json').read_bytes())
+          ordered = dependency_ordered_checks(manifest)
+          stop = next(i for i,x in enumerate(ordered) if x['id']=='workspace-visual-release')
+          selected = [x for x in ordered[:stop+1] if x['command'][0]=='npm']
+          keys = {x['id'] for x in selected}
+          assert wanted <= keys
+          reduced = {'schemaVersion':1,'checks':[{**x,'dependsOn':[k for k in x['dependsOn'] if k in keys]} for x in selected]}
+          dest = Path(os.environ['RUNNER_TEMP'])/'targeted-visual-evidence'
           dest.mkdir(mode=0o700)
+          private = root/'.artifacts'/'targeted-visual-harness'
+          guard = lambda: subprocess.run(['git','diff','--exit-code','HEAD','--'],check=True,capture_output=True)
+          run_gate(reduced,root,private,source_commit=src,source_guard=guard)
+          result = validate_gate_evidence(private/'result.json',root)
+          regex = re.compile(r'(invalid-reference-set|missing-reference-set|pixel-mismatch|sequence-reference-environment-mismatch|browserType\.launch|merge-base --is-ancestor|ERR_CONNECTION_REFUSED|TimeoutError|runtime identity unavailable|unsupported-font-name|font fingerprint budget|Test timeout|diff pixels|reference-review|snapshot comparison failure|expect\(received\).*toBe)')
           rows = []
-          for key in ids:
-              check = table[key]
-              try:
-                  proc = subprocess.run(check['command'], capture_output=True, timeout=check['timeoutSeconds'])
-                  raw = proc.stdout + b'\n' + proc.stderr
-                  code = proc.returncode
-              except subprocess.TimeoutExpired as exc:
-                  raw = (exc.stdout or b'') + b'\n' + (exc.stderr or b'')
-                  code = 124
-              markers = ['invalid-reference-set','missing-reference-set','pixel-mismatch','sequence-reference-environment-mismatch','browserType.launch','merge-base --is-ancestor','ERR_CONNECTION_REFUSED','TimeoutError','Error:']
-              counts = {m:raw.count(m.encode()) for m in markers}
-              tail = raw.decode('utf-8','replace').splitlines()
-              import re
-              line = re.compile(r'^\s*\d+\s+(?:failed|passed|skipped|did not run)(?:\s+\([^()]{1,40}\))?\s*$')
-              totals = [p.strip() for p in tail if line.fullmatch(p.strip())][-8:]
-              row = {'check':key,'code':code,'markers':counts,'totals':totals,'logSha256':hashlib.sha256(raw).hexdigest()}
-              print(json.dumps(row), flush=True)
+          for x in result['checks']:
+              row = {k:x[k] for k in ('id','status','exitCode','attempts')}
+              if x['id'] in wanted and x.get('artifact'):
+                  data=(private/x['artifact']).read_text(errors='replace')
+                  row['markers']={tag:len(re.findall(re.escape(tag),data)) for tag in set(regex.findall(data))}
+                  row['logSha256']=x['artifactSha256']
               rows.append(row)
-              (dest/'summary.json').write_text(json.dumps({'source':os.environ['EXPECTED_COMMIT'],'tree':os.environ['EXPECTED_TREE'],'checks':rows}, indent=2))
-          raise SystemExit(any(row['code'] for row in rows))
+          bindings=[]
+          groups={}
+          for path in [root/'.artifacts',root/'react-app'/'test-results']:
+              if not path.is_dir(): continue
+              for f in path.rglob('sequence-*.json'):
+                  if len(bindings)>650 or f.is_symlink() or f.stat().st_size>512*1024: continue
+                  try:
+                      rec=json.loads(f.read_bytes())
+                      if rec.get('kind')!='sequence-comparison' or rec.get('sourceCommit')!=src or rec.get('sourceTree')!=tree: continue
+                      name,reason,fields=helper.classify(root,rec)
+                      groups[reason]=groups.get(reason,0)+1
+                      if reason!='no-reference-error':
+                          bind=rec.get('binding',{})
+                          record={'scope':name,'reason':reason,'differingFields':fields}
+                          for k in ('environmentHash','dependencyHash'):
+                              v=bind.get(k)
+                              if isinstance(v,str) and re.fullmatch(r'[0-9a-f]{64}',v): record[k]=v
+                          bindings.append(record)
+                  except (OSError,ValueError,AttributeError,TypeError): continue
+          summary={'source':src,'tree':tree,'reducedHarnessDiagnostic':True,'checks':rows,'runnerKernel':platform.release(),'receiptCounts':groups,'refusals':bindings}
+          (dest/'summary.json').write_text(json.dumps(summary,indent=2))
+          print(json.dumps({k:v for k,v in summary.items() if k!='refusals'}))
+          raise SystemExit(any(r['status']!='passed' for r in rows if r['id'] in wanted))
           PY
       - if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: exact-required-visual-diagnosis
+          name: exact-required-visual-context
           path: ${{ runner.temp }}/targeted-visual-evidence
           retention-days: 7
           if-no-files-found: warn
