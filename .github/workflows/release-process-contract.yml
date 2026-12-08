@@ -278,7 +278,6 @@ jobs:
       - name: Project safe browser failure details for this gate attempt
         id: visual-failure-details
         if: always() && !cancelled() && steps.package.outcome == 'success' && steps.gate.outcome == 'failure'
-        continue-on-error: true
         run: PYTHONPATH="$GITHUB_WORKSPACE" python3 .github/tools/required_visual_failure_details.py
 
       - name: Retain read-only browser failure categories
