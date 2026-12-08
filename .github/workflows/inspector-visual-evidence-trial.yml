@@ -1,0 +1,84 @@
+name: Diagnose required visual checks
+on:
+  push:
+    branches: [experiment/inspector-visual-after-coverage-20261208]
+permissions:
+  contents: read
+jobs:
+  visual-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    env:
+      CI: '1'
+      HUSKY: '0'
+      STORYBOOK_DISABLE_TELEMETRY: '1'
+      BASE2_COVERAGE_BASE_SHA: 3254314284b6f820b337fcda72ad1822fce79028
+      EXPECTED_COMMIT: afcd8852561c7e3386162e2ab47d89d36a109dd1
+      EXPECTED_TREE: 1e5610f8fd1625bb77d4d71eab778c052ea38cb0
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: afcd8852561c7e3386162e2ab47d89d36a109dd1
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify source and prior approved capture ancestry
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$(git rev-parse 'HEAD^{tree}')" = "$EXPECTED_TREE"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git merge-base --is-ancestor b43ffd728505287a1ad9ac371cefa7063bde9f5b HEAD
+          test -z "$(git status --porcelain)"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Install exact release browser tools and fonts
+        run: |
+          test "$(node --version)" = v24.20.0
+          test "$(npm --version)" = 11.19.0
+          npm ci --legacy-peer-deps
+          npm ci --prefix react-app --legacy-peer-deps
+          npm ci --prefix e2e
+          npm --prefix react-app exec -- playwright install --with-deps chromium firefox webkit
+          npm --prefix e2e run install:browsers
+          sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+      - name: Run only the four failed exact gate commands
+        run: |
+          python3 - <<'PY'
+          from collections import Counter
+          from pathlib import Path
+          import hashlib, json, os, subprocess
+          ids = ('feature-110-volcano', 'feature-113-user-journeys', 'media-library-visual-release', 'workspace-visual-release')
+          table = {x['id']:x for x in json.loads(Path('scripts/config/complete-gate-v1.json').read_text())['checks']}
+          dest = Path(os.environ['RUNNER_TEMP']) / 'targeted-visual-evidence'
+          dest.mkdir(mode=0o700)
+          rows = []
+          for key in ids:
+              check = table[key]
+              try:
+                  proc = subprocess.run(check['command'], capture_output=True, timeout=check['timeoutSeconds'])
+                  raw = proc.stdout + b'\n' + proc.stderr
+                  code = proc.returncode
+              except subprocess.TimeoutExpired as exc:
+                  raw = (exc.stdout or b'') + b'\n' + (exc.stderr or b'')
+                  code = 124
+              markers = ['invalid-reference-set','missing-reference-set','pixel-mismatch','sequence-reference-environment-mismatch','browserType.launch','merge-base --is-ancestor','ERR_CONNECTION_REFUSED','TimeoutError','Error:']
+              counts = {m:raw.count(m.encode()) for m in markers}
+              tail = raw.decode('utf-8','replace').splitlines()
+              import re
+              line = re.compile(r'^\s*\d+\s+(?:failed|passed|skipped|did not run)(?:\s+\([^()]{1,40}\))?\s*$')
+              totals = [p.strip() for p in tail if line.fullmatch(p.strip())][-8:]
+              row = {'check':key,'code':code,'markers':counts,'totals':totals,'logSha256':hashlib.sha256(raw).hexdigest()}
+              print(json.dumps(row), flush=True)
+              rows.append(row)
+              (dest/'summary.json').write_text(json.dumps({'source':os.environ['EXPECTED_COMMIT'],'tree':os.environ['EXPECTED_TREE'],'checks':rows}, indent=2))
+          raise SystemExit(any(row['code'] for row in rows))
+          PY
+      - if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: exact-required-visual-diagnosis
+          path: ${{ runner.temp }}/targeted-visual-evidence
+          retention-days: 7
+          if-no-files-found: warn
