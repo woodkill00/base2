@@ -627,6 +627,34 @@ jobs:
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.shell_png.outputs.upload_ready == 'true'
         uses: ./.artifacts/shell-upload-action
 
+      - name: Capture all native Media profiles
+        id: media_native_capture
+        if: >-
+          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+          && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
+          && steps.fonts.outcome == 'success'
+        env:
+          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_WORK_TREE: ${{ github.workspace }}
+          GIT_NO_REPLACE_OBJECTS: '1'
+          GIT_COMMON_DIR: ${{ runner.temp }}/base2-visual-history.git
+          GIT_OBJECT_DIRECTORY: ${{ runner.temp }}/base2-visual-history.git/objects
+          GIT_ALTERNATE_OBJECT_DIRECTORIES: ''
+          GIT_INDEX_FILE: ${{ runner.temp }}/base2-visual-history.git/index
+          GIT_SHALLOW_FILE: ${{ runner.temp }}/base2-visual-history.git/visual-review-shallow
+        run: npm run test:media-release -- --reporter=line --output=../.artifacts/candidate-media-all
+
+      - name: Retain native Media sequence evidence
+        if: always() && !cancelled() && (steps.media_native_capture.outcome == 'success' || steps.media_native_capture.outcome == 'failure')
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: candidate-media-all
+          path: |
+            .artifacts/candidate-media-all/**/sequence-*.json
+            .artifacts/candidate-media-all/**/sequence-*-actual.png
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Require every browser acceptance suite
         id: browser_acceptance
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
