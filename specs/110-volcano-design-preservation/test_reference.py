@@ -1,6 +1,7 @@
 """Guard original reference images against unreviewed snapshot regeneration."""
 import hashlib
 import json
+import re
 import struct
 import subprocess
 from pathlib import Path
@@ -14,7 +15,6 @@ class ReferenceContract(unittest.TestCase):
     def test_python_security_repairs_cover_all_deployment_consumers(self):
         expected = {
             'api/requirements.txt': ['pyjwt[crypto]==2.15.1', 'pypdf==6.21.4', 'urllib3==2.8.0'],
-            'api/requirements-media-inspector.txt': ['pypdf==6.21.4'],
             'django/requirements.txt': ['django==6.1.1'],
             'digital_ocean/requirements.lock': ['pyjwt[crypto]==2.15.1', 'urllib3==2.8.0', 'oauthlib==4.0.0'],
         }
@@ -22,6 +22,19 @@ class ReferenceContract(unittest.TestCase):
             source = (ROOT / path).read_text()
             for pin in pins:
                 self.assertIn(pin, source, path)
+
+        # The application still uses the secure pypdf pin above. The isolated
+        # inspector deliberately replaced that parser with its native QPDF helper.
+        for path in (
+            'api/requirements-media-inspector.txt',
+            'api/requirements-media-inspector-alpine.txt',
+        ):
+            source = (ROOT / path).read_text()
+            self.assertIsNone(re.search(r'^\s*pypdf\b', source, re.IGNORECASE | re.MULTILINE), path)
+        implementation = (ROOT / 'api/services/media_inspector_pdf.py').read_text()
+        self.assertIn("HELPER = '/usr/bin/base2-qpdf-preview'", implementation)
+        for path in ('api/Dockerfile.media-inspector', 'api/Dockerfile.media-inspector-alpine'):
+            self.assertIn('/usr/bin/base2-qpdf-preview', (ROOT / path).read_text(), path)
 
     def test_hardened_css_compiler_and_compatibility_are_selected(self):
         package = json.loads((ROOT / 'react-app/package.json').read_text())
