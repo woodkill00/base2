@@ -660,6 +660,60 @@ test.each(
   }
 );
 
+test('confirmation entry repairs late clipping and stops on user input', async () => {
+  const user = userEvent.setup();
+  const frames = [];
+  const raf = vi
+    .spyOn(window, 'requestAnimationFrame')
+    .mockImplementation((tick) => frames.push(tick));
+  const caf = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+  try {
+    let panelTop = 72;
+    const panelBounds = () => ({
+      top: panelTop,
+      bottom: panelTop + 200,
+      height: 200,
+    });
+    const align = vi.fn((panel) => {
+      panel.getBoundingClientRect = panelBounds;
+      panelTop = 72;
+    });
+    setup(
+      { allowedActions: ['submit_review'] },
+      {},
+      {
+        wrapper: ({ children }) => (
+          <div className="volcano-layout">
+            <div
+              className="volcano-header-frame"
+              ref={(node) => {
+                if (node) node.getBoundingClientRect = () => ({ bottom: 64 });
+              }}
+            />
+            <ScrollTargetContext.Provider value={{ align, element: null }}>
+              {children}
+            </ScrollTargetContext.Provider>
+          </div>
+        ),
+      }
+    );
+    await user.click(screen.getByRole('button', { name: 'Submit for review', exact: true }));
+    expect(screen.getByRole('button', { name: 'Keep unchanged', exact: true })).toHaveFocus();
+    expect(align).toHaveBeenCalledTimes(1);
+    panelTop = 37;
+    act(() => frames.at(-1)(16));
+    expect(align).toHaveBeenCalledTimes(2);
+    panelTop = 37;
+    act(() => window.dispatchEvent(new WheelEvent('wheel')));
+    act(() => frames.at(-1)(32));
+    expect(align).toHaveBeenCalledTimes(2);
+    expect(caf).toHaveBeenCalled();
+  } finally {
+    raf.mockRestore();
+    caf.mockRestore();
+  }
+});
+
 test('confirmation inset frees label width only inside the narrow detail-card query', () => {
   const source = readFileSync('src/pages/ContentWorkspace.jsx', 'utf8');
   const css = postcss.parse(source.match(/<style>\{`([\s\S]*?)`\}/)[1]);

@@ -137,7 +137,7 @@ const FieldInput = ({ field, value, onChange, disabled }) => {
 
 // Programmatic return targets may be disabled or hidden after an interrupted edit.
 // Check the current same-record DOM, then verify that focus actually moved.
-function focusInsideRecord(node, root) {
+function focusInsideRecord(node, root, options) {
   if (
     !node?.isConnected ||
     !root?.contains(node) ||
@@ -155,8 +155,68 @@ function focusInsideRecord(node, root) {
     )
       return false;
   }
-  node.focus();
+  if (options) node.focus(options);
+  else node.focus();
   return node.ownerDocument.activeElement === node;
+}
+
+function focusConfirmationEntry(panel, root, target, getTarget) {
+  const cancel = panel?.querySelector('[data-confirmation-cancel]');
+  if (!focusInsideRecord(cancel, root, target ? { preventScroll: true } : undefined) || !target)
+    return undefined;
+
+  alignConfirmationEntry(target, panel);
+  const document = panel.ownerDocument;
+  const view = document.defaultView;
+  const inputEvents = ['wheel', 'pointerdown', 'touchstart', 'keydown'];
+  let frame = 0;
+  let samples = 0;
+  let active = true;
+  const stop = () => {
+    active = false;
+    view.cancelAnimationFrame(frame);
+    for (const event of inputEvents) view.removeEventListener(event, stop, true);
+  };
+  const check = () => {
+    if (
+      !active ||
+      !panel.isConnected ||
+      document.activeElement !== cancel ||
+      getTarget() !== target
+    ) {
+      stop();
+      return;
+    }
+    // Native focus or a pending scroll can land after the immediate alignment.
+    // Only repair actual clipping while this entry still owns the focus.
+    const panelBox = panel.getBoundingClientRect();
+    const port = target.element?.getBoundingClientRect();
+    const header = panel.closest('.volcano-layout')?.querySelector('.volcano-header-frame');
+    const visual = view.visualViewport;
+    const top = Math.max(
+      0,
+      visual?.offsetTop || 0,
+      port?.top || 0,
+      header?.getBoundingClientRect().bottom || 0
+    );
+    const bottom = Math.min(
+      view.innerHeight,
+      (visual?.offsetTop || 0) + (visual?.height || view.innerHeight),
+      port?.bottom ?? view.innerHeight
+    );
+    if (
+      panelBox.height > 0 &&
+      panelBox.height <= bottom - top &&
+      (panelBox.top < top || panelBox.bottom > bottom)
+    )
+      alignConfirmationEntry(target, panel);
+    if (++samples < 4) frame = view.requestAnimationFrame(check);
+    else stop();
+  };
+  for (const event of inputEvents)
+    view.addEventListener(event, stop, { capture: true, passive: true });
+  frame = view.requestAnimationFrame(check);
+  return stop;
 }
 
 export default function RecordInspector({
@@ -271,20 +331,24 @@ export default function RecordInspector({
       focusInsideRecord(recordHeading.current, recordRoot.current);
   });
   useEffect(() => {
-    const panel = actionPanel.current;
-    if (
-      pendingAction &&
-      focusInsideRecord(panel?.querySelector('[data-confirmation-cancel]'), recordRoot.current)
-    )
-      alignConfirmationEntry(entryScrollTarget.current, panel);
+    if (pendingAction)
+      return focusConfirmationEntry(
+        actionPanel.current,
+        recordRoot.current,
+        entryScrollTarget.current,
+        () => entryScrollTarget.current
+      );
+    return undefined;
   }, [pendingAction]);
   useEffect(() => {
-    const panel = restorePanel.current;
-    if (
-      pendingRestore &&
-      focusInsideRecord(panel?.querySelector('[data-confirmation-cancel]'), recordRoot.current)
-    )
-      alignConfirmationEntry(entryScrollTarget.current, panel);
+    if (pendingRestore)
+      return focusConfirmationEntry(
+        restorePanel.current,
+        recordRoot.current,
+        entryScrollTarget.current,
+        () => entryScrollTarget.current
+      );
+    return undefined;
   }, [pendingRestore]);
   const dismissAction = () => {
     if (busy || blocked) return;
