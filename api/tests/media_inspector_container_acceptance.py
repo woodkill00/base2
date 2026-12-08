@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import io
 import json
 import os
 import subprocess
@@ -17,7 +16,6 @@ from uuid import UUID
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from pypdf import PdfWriter
 
 from api.services import media_inspector_client as inspector_client
 from api.services.media_inspector_client import (
@@ -58,10 +56,7 @@ def _ffmpeg(*arguments: str) -> bytes:
 
 
 def _fixtures() -> list[tuple[str, bytes]]:
-    pdf_output = io.BytesIO()
-    pdf = PdfWriter()
-    pdf.add_blank_page(width=72, height=72)
-    pdf.write(pdf_output)
+    pdf_output = base64.b64decode('JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9Db3VudCAxIC9LaWRzIFszIDAgUl0gPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA3MiA3Ml0gL1Jlc291cmNlcyA8PCA+PiA+PgplbmRvYmoKeHJlZgowIDQKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDQgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjIwMQolJUVPRgo=')
     audio = _ffmpeg(
         '-f',
         'lavfi',
@@ -91,7 +86,7 @@ def _fixtures() -> list[tuple[str, bytes]]:
     large_png = PNG_1X1 + b'\0' * (8 * 1024 * 1024 - len(PNG_1X1))
     return [
         ('image/png', large_png),
-        ('application/pdf', pdf_output.getvalue()),
+        ('application/pdf', pdf_output),
         ('audio/ogg', audio),
         ('video/mp4', video),
     ]
@@ -154,7 +149,7 @@ def main() -> int:
     # production client module and runtime profiles retain their real clock.
     setattr(inspector_client, "datetime", AcceptanceDateTime)  # noqa: B010 - test-only clock
     health = _scanner_health(now=lambda: reference_now)
-    assert health['engine'] == 'clamav' and health['version'] == '1.5.4'
+    assert health['engine'] == 'clamav' and health['version'] == '1.5.5'
     assert health['definitionsVersion'].isdigit() and health['definitionsAt'].endswith('Z')
     health_process = subprocess.run(
         [
@@ -212,6 +207,8 @@ def main() -> int:
             raise AssertionError(startup_error)
         signing_probe.write_text(signing_key, encoding='ascii')
         signing_probe.chmod(0o600)
+        parent_status = dict(line.split(':', 1) for line in Path('/proc/self/status').read_text().splitlines())
+        assert int(parent_status['CapBnd'], 16), 'Isolation test parent has no capabilities to drop'
         child_source = """
 import json
 import os
@@ -230,6 +227,9 @@ def denied(path):
 status = open('/proc/self/status', encoding='ascii').read()
 print(json.dumps({
     'uid': os.getuid(),
+    'gid': os.getgid(),
+    'groups': os.getgroups(),
+    'removedCaps': all(f'{key}:\\t0000000000000000' in status for key in ('CapBnd', 'CapInh', 'CapAmb', 'CapPrm')),
     'noNewPrivs': 'NoNewPrivs:\\t1' in status,
     'effectiveCaps': 'CapEff:\\t0000000000000000' in status,
     'hasSigningKey': 'MEDIA_INSPECTOR_SIGNING_KEY' in os.environ,
@@ -250,6 +250,9 @@ print(json.dumps({
         isolation = json.loads(child.stdout)
         assert isolation == {
             'uid': 65534,
+            'gid': 65534,
+            'groups': [],
+            'removedCaps': True,
             'noNewPrivs': True,
             'effectiveCaps': True,
             'hasSigningKey': False,
@@ -296,7 +299,7 @@ print(json.dumps({
             except Exception as exc:
                 raise AssertionError(f'{media_type} E2E failed: {exc}') from exc
             assert result.observed_media_type == media_type
-            assert result.scanner_ref.startswith('clamav:1.5.4-')
+            assert result.scanner_ref.startswith('clamav:1.5.5-')
             assert result.result_sha256
             observed.append(media_type)
 
