@@ -1,0 +1,126 @@
+# Full Alpine media inspector candidate; all media binaries are built on the same runner.
+FROM --platform=linux/amd64 alpine@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b AS foundation-builder
+RUN apk add --no-cache openssl python3
+COPY media-inspector-alpine.lock.json /build/runtime.lock.json
+COPY tests/media_inspector_alpine_inputs.py /build/inputs.py
+RUN python3 /build/inputs.py fetch /build/runtime.lock.json
+RUN --network=none python3 /build/inputs.py compose /build/runtime.lock.json
+
+FROM --platform=linux/amd64 clamav/clamav@sha256:17d3a33d669ee151d754c8346631ba77e33e64f16319e089364b4c038af57d65 AS scanner
+FROM --platform=linux/amd64 clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422 AS definitions
+
+FROM scratch AS alpine-foundation
+COPY --from=foundation-builder /runtime-root/ /
+COPY --from=scanner /usr/bin/clamscan /usr/bin/clamscan
+COPY --from=scanner /usr/lib/libclamav.so.12.1.0 /usr/lib/libclamav.so.12
+COPY --from=scanner /usr/lib/libclammspack.so.0.8.0 /usr/lib/libclammspack.so.0
+COPY --from=scanner /usr/lib/libxml2.so.16 /usr/lib/libxml2.so.16
+COPY --from=scanner /etc/clamav/certs/clamav.crt /etc/clamav/certs/clamav.crt
+COPY --from=definitions /var/lib/clamav/main.cvd /var/lib/clamav/main.cvd
+COPY --from=definitions /var/lib/clamav/daily.cvd /var/lib/clamav/daily.cvd
+COPY --from=definitions /var/lib/clamav/bytecode.cvd /var/lib/clamav/bytecode.cvd
+
+FROM foundation-builder AS foundation-validation
+COPY --from=alpine-foundation / /candidate
+RUN --network=none python3 -c 'from pathlib import Path; import hashlib,json; root=Path("/candidate"); lock=json.loads(Path("/build/runtime.lock.json").read_text()); assert not (root/"var/lib/dpkg/status").exists(); assert not list(root.rglob("libexpat.so*")); assert not list(root.rglob("libc.so.6")); assert all(hashlib.sha256((root/p.lstrip("/")).read_bytes()).hexdigest()==h for p,h in lock["clamav"]["files"].items())'
+RUN --network=none cd /candidate/var/lib/clamav && printf '%s  %s\n' \
+      '0b2182d229f46981ec8f535382222f7c9dfdd656b250ad47988b910a8d302365' main.cvd \
+      'af225cec554b3927266ccf48848ce21e328d6df1681cc4eb27483d264b53798b' daily.cvd \
+      '6d4aa01f219e988060fc419f495d07f27e0cdf1a2cccc065971da922c76f7ffb' bytecode.cvd | sha256sum -c -
+FROM alpine-foundation AS alpine-foundation-final
+COPY --from=foundation-validation /build/runtime.lock.json /usr/local/share/base2/media-inspector-alpine.lock.json
+
+FROM foundation-builder AS native-build
+RUN apk add --no-cache build-base binutils ca-certificates cmake curl linux-headers pkgconf py3-pip xz \
+        musl-dev=1.2.6-r3 openssl-dev=3.5.10-r0 libffi-dev=3.8.2-r0 zlib-dev=1.4-r0 \
+        bzip2-dev=1.0.8-r6 xz-dev=5.8.5-r0 zstd-dev=1.6.0-r1 libjpeg-turbo-dev=3.1.3-r0
+COPY native/qpdf_preview.cc /build/qpdf_preview.cc
+COPY requirements-media-inspector-alpine.txt /build/wheels.txt
+COPY tests/media_inspector_build_inputs.py /build/build-inputs.py
+RUN python3 -c 'import json,runpy; from pathlib import Path; lock=json.loads(Path("/build/runtime.lock.json").read_text()); fetch=runpy.run_path("/build/build-inputs.py")["download_verified"]; fetch(lock["source"]["url"],lock["source"]["sha256"],Path("/build/cpython.tar.xz")); fetch(lock["qpdf"]["url"],lock["qpdf"]["sha256"],Path("/build/qpdf.tar.gz"))' \
+    && pip install --only-binary=:all: --no-deps --require-hashes --no-cache-dir \
+       --target /vendor --platform musllinux_1_2_x86_64 --python-version 3.15 \
+       --abi cp315 --abi abi3 -r /build/wheels.txt
+RUN --network=none mkdir /build/cpython /build/qpdf-src /qpdf-runtime \
+    && tar -xJf /build/cpython.tar.xz --strip-components=1 -C /build/cpython \
+    && tar -xzf /build/qpdf.tar.gz --strip-components=1 -C /build/qpdf-src
+RUN --network=none cd /build/cpython \
+    && printf '%s\n' '*disabled*' 'pyexpat _elementtree' > Modules/Setup.local \
+    && ./configure --prefix=/usr/local --enable-shared --without-ensurepip --with-openssl=/usr \
+       LDFLAGS='-Wl,-rpath,/usr/local/lib' \
+    && make -j2 \
+    && make DESTDIR=/python-root install \
+    && rm -rf /python-root/usr/local/lib/python3.15/test /python-root/usr/local/lib/python3.15/ensurepip \
+       /python-root/usr/local/include /python-root/usr/local/share/man \
+    && find /python-root -type f -name '*.pyc' -delete \
+    && PYTHONDONTWRITEBYTECODE=1 LD_LIBRARY_PATH=/python-root/usr/local/lib /python-root/usr/local/bin/python3.15 \
+       /build/build-inputs.py python-files --lock /build/runtime.lock.json --source /python-root \
+       --destination /build/python-provenance.json
+RUN --network=none cmake -S /build/qpdf-src -B /build/qpdf -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_DOC=OFF -DBUILD_STATIC_LIBS=OFF -DBUILD_SHARED_LIBS=ON \
+      -DUSE_IMPLICIT_CRYPTO=OFF -DREQUIRE_CRYPTO_OPENSSL=ON -DDEFAULT_CRYPTO=openssl \
+    && cmake --build /build/qpdf --target libqpdf -j2 \
+    && install -m 0755 /build/qpdf/libqpdf/libqpdf.so.30.4.3 /qpdf-runtime/libqpdf.so.30.4.3 \
+    && g++ -std=c++20 -O2 -Wall -Wextra -Werror -DPOINTERHOLDER_TRANSITION=4 \
+       -I /build/qpdf-src/include /build/qpdf_preview.cc -L /build/qpdf/libqpdf \
+       -Wl,-rpath,/usr/local/lib -l:libqpdf.so.30.4.3 -o /qpdf-runtime/base2-qpdf-preview
+
+FROM alpine-foundation-final AS native-runtime
+COPY --from=native-build /python-root/ /
+COPY --from=native-build /vendor/ /app/vendor/
+COPY --from=native-build /build/python-provenance.json /usr/local/share/base2/python-provenance.json
+COPY --from=native-build /qpdf-runtime/libqpdf.so.30.4.3 /usr/local/lib/libqpdf.so.30
+COPY --from=native-build /qpdf-runtime/base2-qpdf-preview /usr/bin/base2-qpdf-preview
+COPY --chown=65532:65532 __init__.py /app/api/__init__.py
+COPY --chown=65532:65532 services/media_inspector_pdf.py services/content_workspace_derivative.py /app/api/services/
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/vendor:/app LD_LIBRARY_PATH=/usr/local/lib
+ENV PATH=/usr/local/bin:/usr/bin:/bin
+RUN --network=none ["/usr/local/bin/python3.15", "-c", "from pathlib import Path; Path('/usr/bin/python').symlink_to('/usr/local/bin/python3.15')"]
+RUN --network=none --mount=type=bind,source=tests/media_inspector_alpine_native_trial.py,target=/tmp/native.py,readonly \
+    ["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all", "/usr/bin/python", "/tmp/native.py"]
+
+# Reusable early check for the exact native TLS runtime; no FFmpeg rebuild needed.
+FROM native-runtime AS media-inspector-native-ssl
+RUN --network=none --mount=type=bind,from=native-build,source=/build/cpython/Lib/test,target=/tmp/cpython-tests/test,readonly \
+    --mount=type=bind,source=tests/media_inspector_runtime_acceptance.py,target=/tmp/runtime_acceptance.py,readonly \
+    --mount=type=bind,source=tests/media_inspector_ssl_build_trial.py,target=/tmp/ssl_build_trial.py,readonly \
+    ["/usr/bin/python", "/tmp/ssl_build_trial.py"]
+
+FROM media-inspector-native-ssl AS media-inspector-production
+WORKDIR /app
+COPY --from=native-build /qpdf-runtime/libqpdf.so.30.4.3 /usr/local/lib/libqpdf.so.30.4.3
+COPY --chmod=0755 base2-generated-ffmpeg/ffmpeg /usr/bin/ffmpeg
+COPY --chmod=0755 base2-generated-ffmpeg/ffprobe /usr/bin/ffprobe
+COPY --chmod=0644 base2-generated-ffmpeg/versions.json /usr/local/share/base2/ffmpeg-versions.json
+COPY --chmod=0644 base2-generated-ffmpeg/ffmpeg-static-xml.json /usr/local/share/base2/ffmpeg-static-xml.json
+COPY --chmod=0644 base2-generated-ffmpeg/linked-origins.json /usr/local/share/base2/ffmpeg-linked-origins.json
+COPY --chmod=0644 base2-generated-ffmpeg/codec-parity.json /usr/local/share/base2/ffmpeg-codec-parity.json
+COPY --chown=65532:65532 services/media_inspector_client.py ./api/services/media_inspector_client.py
+COPY --chown=65532:65532 services/media_inspector_receipt.py ./api/services/media_inspector_receipt.py
+COPY --chown=65532:65532 services/media_inspector_runner.py ./api/services/media_inspector_runner.py
+COPY --chown=65532:65532 services/media_inspector_service.py ./api/services/media_inspector_service.py
+COPY --chown=65532:65532 services/media_library_parser.py ./api/services/media_library_parser.py
+COPY --chown=65532:65532 services/media_library_processor.py ./api/services/media_library_processor.py
+COPY --chown=65532:65532 scripts/media_inspector_spool_init.py ./api/scripts/media_inspector_spool_init.py
+RUN --network=none --mount=type=bind,from=native-build,source=/build/qpdf.tar.gz,target=/tmp/qpdf.tar.gz,readonly \
+    --mount=type=bind,source=tests/media_inspector_qpdf_inventory.py,target=/tmp/qpdf_inventory.py,readonly \
+    ["/usr/bin/python", "/tmp/qpdf_inventory.py", "/", "--source-archive", "/tmp/qpdf.tar.gz"]
+RUN --network=none --mount=type=bind,source=tests/media_inspector_alpine_inventory.py,target=/tmp/inventory.py,readonly \
+    ["/usr/bin/python", "/tmp/inventory.py", "write"]
+RUN --network=none --mount=type=bind,source=tests/media_inspector_runtime_acceptance.py,target=/tmp/runtime_acceptance.py,readonly \
+    ["/usr/bin/python", "/tmp/runtime_acceptance.py", "--audit-elevated-files"]
+USER 0:0
+ENTRYPOINT ["/usr/bin/python"]
+CMD ["-m", "api.services.media_inspector_service"]
+
+FROM media-inspector-production AS media-inspector-acceptance
+# Pre-create the directory so the file COPY mode cannot apply to a new parent.
+# The supervisor runs without DAC override or read-search capabilities.
+RUN --network=none ["/usr/bin/python", "-c", "from pathlib import Path; p=Path('/app/api/tests'); p.mkdir(mode=0o755); p.chmod(0o755)"]
+COPY --chown=65532:65532 --chmod=0644 tests/media_inspector_acceptance_entrypoint.py ./api/tests/media_inspector_acceptance_entrypoint.py
+COPY --chown=65532:65532 --chmod=0644 tests/media_inspector_container_acceptance.py ./api/tests/media_inspector_container_acceptance.py
+COPY --chown=65532:65532 --chmod=0644 tests/media_inspector_two_uid_producer.py ./api/tests/media_inspector_two_uid_producer.py
+
+RUN --network=none ["/usr/bin/python", "-c", "from pathlib import Path; from stat import S_IMODE; p=Path('/app/api/tests'); p.chmod(0o755); assert all(d.is_dir() and d.stat().st_mode & 0o001 for d in (p, *p.parents)); assert len(list(p.iterdir())) == 3; assert all(f.is_file() and S_IMODE(f.stat().st_mode) == 0o644 for f in p.iterdir())"]
+
+FROM media-inspector-production AS media-inspector-final

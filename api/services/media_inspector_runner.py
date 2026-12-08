@@ -7,6 +7,7 @@ import importlib.metadata
 import json
 import subprocess
 import sys
+from api.services.media_inspector_pdf import generate_inspector_pdf_preview, inspector_qpdf_version
 from api.services.media_library_parser import probe_media_no_network
 from api.services.media_library_processor import generate_media_preview
 
@@ -58,10 +59,13 @@ def decode(content: bytes, media_type: str) -> dict:
             measurements['pixels'] = probe.width * probe.height
         decoder_name, decoder_version = 'ffprobe', _ffprobe_version()
     elif media_type == 'application/pdf':
-        decoder_name, decoder_version = 'pypdf', importlib.metadata.version('pypdf')
+        decoder_name, decoder_version = 'qpdf', inspector_qpdf_version()
     else:
         decoder_name, decoder_version = 'pillow', importlib.metadata.version('Pillow')
-    preview = generate_media_preview(content=content, media_type=media_type)
+    preview = (
+        generate_inspector_pdf_preview(content=content) if media_type == 'application/pdf'
+        else generate_media_preview(content=content, media_type=media_type)
+    )
     if preview.width is not None and preview.height is not None:
         measurements['pixels'] = preview.width * preview.height
     return {

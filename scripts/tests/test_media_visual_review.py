@@ -45,6 +45,42 @@ def reviewed_sequences(directory):
     return sequence_images
 
 
+def verify_sequence_metadata_changes(source, paths):
+    """A legacy still approval does not prohibit separately approved metadata."""
+    prefix = SNAPSHOTS.relative_to(ROOT).as_posix() + "/"
+    allowed = re.compile(re.escape(prefix) + r"sequence-[a-z0-9-]+-linux(?:[.]review)?[.]json")
+    pairs = set()
+    for path in paths:
+        assert allowed.fullmatch(path), f"visual review predates a media UI or proof change: {path}"
+        pairs.add(path.removesuffix(".review.json") + ".json" if path.endswith(".review.json") else path)
+    for name in pairs:
+        sibling = name.removesuffix(".json") + ".review.json"
+        assert name in paths and sibling in paths, "sequence metadata must change as an exact pair"
+        historical = json.loads(subprocess.check_output(
+            ["git", "show", f"{source}:{name}"], cwd=ROOT, timeout=10,
+        ))
+        manifest = json.loads((ROOT / name).read_text())
+        # All original image hashes, pixel thresholds and geometry are fixed.
+        binding = dict(manifest["binding"])
+        digest = binding.pop("dependencyHash")
+        assert re.fullmatch(r"[0-9a-f]{64}", digest)
+        assert digest != historical["binding"]["dependencyHash"]
+        assert binding == {key: value for key, value in historical["binding"].items() if key != "dependencyHash"}
+        assert manifest["images"] == historical["images"]
+        assert set(manifest) == set(historical)
+        assert manifest["schemaVersion"] == historical["schemaVersion"]
+        proof = json.loads((ROOT / sibling).read_text())
+        encoded = json.dumps(manifest["binding"], sort_keys=True, separators=(",", ":")).encode()
+        assert hashlib.sha256(encoded).hexdigest() == proof["bindingSha256"]
+        commit, tree = proof["sourceCommit"], proof["sourceTree"]
+        assert re.fullmatch(r"[0-9a-f]{40}", commit)
+        assert re.fullmatch(r"[0-9a-f]{40}", tree)
+        assert subprocess.check_output(
+            ["git", "rev-parse", f"{commit}^{{tree}}"], cwd=ROOT, text=True, timeout=10,
+        ).strip() == tree
+        subprocess.run(["git", "merge-base", "--is-ancestor", commit, "HEAD"], cwd=ROOT, check=True, timeout=10)
+
+
 def test_media_visual_review_is_schema_valid_exact_and_source_bound():
     schema = json.loads((ROOT / "shared/schemas/media-visual-review-v1.schema.json").read_text())
     review = json.loads((FEATURE / "visual-review.json").read_text())
@@ -108,12 +144,13 @@ def test_media_visual_review_is_schema_valid_exact_and_source_bound():
         "react-app/playwright.media-release.config.mjs",
         "react-app/e2e/media/media-release.spec.ts-snapshots",
     ]
-    unchanged = subprocess.run(
-        ["git", "diff", "--quiet", review["sourceCommit"], "HEAD", "--", *reviewed_surfaces],
+    changed = subprocess.check_output(
+        ["git", "diff", "--name-only", "-z", review["sourceCommit"], "HEAD", "--", *reviewed_surfaces],
         cwd=ROOT,
-        check=False,
+        text=True,
+        timeout=20,
     )
-    assert unchanged.returncode == 0, "visual review predates a media UI or proof change"
+    verify_sequence_metadata_changes(review["sourceCommit"], set(filter(None, changed.split("\0"))))
     for diff_args in (["git", "diff", "--quiet"], ["git", "diff", "--cached", "--quiet"]):
         clean = subprocess.run(
             [*diff_args, "--", *reviewed_surfaces],
