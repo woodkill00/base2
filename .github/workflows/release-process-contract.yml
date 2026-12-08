@@ -35,7 +35,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify read-only visual diagnosis
-        run: python3 -m unittest discover -s .github/tools -p test_visual_evidence_summary.py
+        run: |
+          python3 -m unittest discover -s .github/tools -p test_visual_evidence_summary.py
+          PYTHONPATH="$GITHUB_WORKSPACE" python3 -m unittest discover -s .github/tools -p test_required_visual_failure_details.py
       - name: Verify real subprocess timeout retains safe Workspace progress
         run: python3 -m unittest discover -s .github/tools -p test_workspace_gate_progress.py -v
       - name: Verify the isolated Workspace probe and timeout path
@@ -271,6 +273,21 @@ jobs:
           name: required-complete-gate-first-attempt-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/complete-gate-evidence/first-attempt.json
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Project safe browser failure details for this gate attempt
+        id: visual-failure-details
+        if: always() && !cancelled() && steps.package.outcome == 'success' && steps.gate.outcome == 'failure'
+        continue-on-error: true
+        run: PYTHONPATH="$GITHUB_WORKSPACE" python3 .github/tools/required_visual_failure_details.py
+
+      - name: Retain read-only browser failure categories
+        if: always() && !cancelled() && steps.visual-failure-details.outcome == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: required-visual-failure-detail-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/complete-gate-evidence/visual-failure-detail.json
+          if-no-files-found: warn
           retention-days: 7
 
       - name: Capture safe Workspace progress for this gate attempt
