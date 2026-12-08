@@ -1,0 +1,31 @@
+# Targeted build-only test, not a shipping image.
+FROM --platform=linux/amd64 alpine@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b AS proof
+RUN apk add --no-cache build-base binutils ca-certificates curl xz meson samurai gperf pkgconf python3 \
+      freetype-dev freetype-static libpng-static brotli-static bzip2-static zlib-static xz-static \
+      libxml2-dev=2.13.9-r5 libxml2-static=2.13.9-r5
+WORKDIR /work
+RUN curl --fail --location --proto '=https' --proto-redir '=https' --max-time 60 --retry 2 \
+      https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1/fontconfig-2.17.1.tar.xz \
+      --output fontconfig.tar.xz \
+    && printf '%s  %s\n' 9f5cae93f4fffc1fbc05ae99cdfc708cd60dfd6612ffc0512827025c026fa541 fontconfig.tar.xz | sha256sum -c -
+COPY tests/media_inspector_fontconfig_trial.c /work/trial.c
+RUN --network=none tar -xJf fontconfig.tar.xz \
+    && meson setup out fontconfig-2.17.1 --prefix=/candidate --libdir=lib --wrap-mode=nodownload \
+      -Ddefault_library=static -Dprefer_static=true -Dxml-backend=libxml2 \
+      -Ddoc=disabled -Dtests=disabled -Dnls=disabled -Dfontations=disabled \
+    && ninja -j2 -C out install \
+    && test -f /candidate/lib/libfontconfig.a \
+    && nm -A -u /candidate/lib/libfontconfig.a > /tmp/fontconfig.symbols \
+    && grep -E ' U xml[A-Z][A-Za-z]+' /tmp/fontconfig.symbols \
+    && ! grep -E ' U XML_' /tmp/fontconfig.symbols \
+    && export PKG_CONFIG_PATH=/candidate/lib/pkgconfig \
+    && pkg-config --static --libs fontconfig > /tmp/fontconfig.link-flags \
+    && grep -E '(^| )-lxml2( |$)' /tmp/fontconfig.link-flags \
+    && ! grep -E '(^| )-lexpat( |$)' /tmp/fontconfig.link-flags \
+    && cc -Wall -Wextra -Werror -static -Wl,-Map,/tmp/fontconfig.map /work/trial.c \
+         $(pkg-config --cflags --static --libs fontconfig) -o /tmp/fontconfig-trial \
+    && grep -E 'libxml2\.a\(' /tmp/fontconfig.map > /tmp/xml-linked.txt \
+    && test -s /tmp/xml-linked.txt \
+    && ! grep -F 'libexpat.a' /tmp/fontconfig.map \
+    && /tmp/fontconfig-trial \
+    && sha256sum /candidate/lib/libfontconfig.a /tmp/fontconfig-trial /tmp/fontconfig.map
