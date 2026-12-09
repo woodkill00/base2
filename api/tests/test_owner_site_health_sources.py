@@ -219,8 +219,12 @@ def test_native_m2_schema_returns_redacted_current_and_stale_states():
     assert read_release_signal('health-release-a', connect=confused_connection).value is None
 
     params = parse_dsn(dsn)
-    reader = LocalDatabaseRole(int(params['port']), params['dbname'], 'health_workspace', '')
-    writer = LocalDatabaseRole(int(params['port']), params['dbname'], 'health_writer', '')
+    reader = LocalDatabaseRole(
+        int(params['port']), params['dbname'], 'health_workspace', os.environ.get('WORKSPACE_DB_PASSWORD', '')
+    )
+    writer = LocalDatabaseRole(
+        int(params['port']), params['dbname'], 'health_writer', os.environ.get('BASE2_LOCAL_HEALTH_WRITER_PASSWORD', '')
+    )
     operator = LocalHealthOperator(reader, writer, lambda site: site == 'health-release-a')
 
     # A separate connection cannot advance the M2 pointer while the source is locked.
@@ -240,7 +244,9 @@ def test_native_m2_schema_returns_redacted_current_and_stale_states():
     assert operator.observe(expected, clock=checked_now)
     assert not operator.observe(expected)
     assert operator.prune('health-release-a') == 0
-    health_reader = LocalDatabaseRole(int(params['port']), params['dbname'], 'health_api', '')
+    health_reader = LocalDatabaseRole(
+        int(params['port']), params['dbname'], 'health_api', os.environ.get('API_RUNTIME_DB_PASSWORD', '')
+    )
     receipt = read_latest(
         'health-release-a', expected_release=ready.identity, connect=health_reader.connect
     )

@@ -1,4 +1,4 @@
-"""Native, migrated-PostgreSQL acceptance for the lead inbox database contract."""
+"""Lead inbox model checks and native migrated-PostgreSQL acceptance."""
 
 import json
 import os
@@ -7,12 +7,12 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
-from django.db import connection, connections
+from django.db import IntegrityError, connection, connections, transaction
 from django.utils import timezone
 
-from sitecontent.models import FormSubmission
+from sitecontent.models import FormSubmission, LeadInboxNote, LeadInboxState
 
-pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
+pytestmark = pytest.mark.django_db(transaction=True)
 
 
 def _member(site, user, role):
@@ -86,6 +86,7 @@ def _patch(site, actor, lead, revision=1, status=None, assignment="keep", assign
     )
 
 
+@pytest.mark.integration
 def test_native_inbox_privacy_revocation_revision_and_parent_retention():
     if connection.vendor != "postgresql":
         pytest.skip("requires the migrated PostgreSQL test stack")
@@ -155,6 +156,7 @@ def test_native_inbox_privacy_revocation_revision_and_parent_retention():
     assert FormSubmission.objects.get(pk=foreign.pk).payload["message"] == "synthetic contact"
 
 
+@pytest.mark.integration
 def test_native_inbox_functions_not_granted_to_public_api_role():
     if connection.vendor != "postgresql":
         pytest.skip("requires the migrated PostgreSQL test stack")
@@ -172,3 +174,20 @@ def test_native_inbox_functions_not_granted_to_public_api_role():
             (workspace_role, "public.sitecontent_leadinboxnote", "SELECT"),
         )
         assert cur.fetchone() == (False,)
+
+
+def test_unit_lead_inbox_state_is_parent_scoped_and_cascades_with_submission():
+    lead, foreign = _submission("lead-model-a"), _submission("lead-model-b")
+    state = LeadInboxState.objects.create(submission=lead)
+    foreign_state = LeadInboxState.objects.create(submission=foreign)
+    note = LeadInboxNote.objects.create(state=state, author_id=uuid4(), body="synthetic note")
+
+    assert state.pk == lead.pk and state.status == LeadInboxState.Status.NEW
+    assert state.revision == 1 and state.assignee_id is None
+    with pytest.raises(IntegrityError), transaction.atomic():
+        LeadInboxState.objects.filter(pk=state.pk).update(revision=0)
+
+    lead.delete()
+    assert not LeadInboxState.objects.filter(pk=state.pk).exists()
+    assert not LeadInboxNote.objects.filter(pk=note.pk).exists()
+    assert LeadInboxState.objects.filter(pk=foreign_state.pk).exists()

@@ -146,3 +146,39 @@ test('directory supports eligible-member prefix filtering subject to the current
     ])
   );
 });
+
+test('a mismatched lead response never exposes its fields or enables editing', async () => {
+  const api = fakeApi();
+  api.detail.mockResolvedValueOnce({ ...detail, submissionId: 'different-lead' });
+  render(<LeadInbox {...scope} enabled api={api} />);
+  fireEvent.click(await screen.findByRole('button', { name: /^Contact/ }));
+  await screen.findByText('This lead is no longer available.');
+  expect(screen.queryByText('Private example text')).not.toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: 'New private note' })).not.toBeInTheDocument();
+  expect(api.patch).not.toHaveBeenCalled();
+});
+
+test('authority revocation during save clears the private view and pending changes', async () => {
+  const api = fakeApi();
+  api.patch.mockRejectedValueOnce({ response: { status: 404 } });
+  render(<LeadInbox {...scope} enabled api={api} />);
+  fireEvent.change(await open(), { target: { value: 'Private unsent input' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await screen.findByText('This lead is no longer available.');
+  expect(screen.queryByText('Private example text')).not.toBeInTheDocument();
+  expect(screen.queryByDisplayValue('Private unsent input')).not.toBeInTheDocument();
+  expect(api.patch).toHaveBeenCalledTimes(1);
+});
+
+test('an unavailable save keeps the private draft note and displays no success status', async () => {
+  const api = fakeApi();
+  api.patch.mockRejectedValueOnce({ response: { status: 503, data: { detail: 'internal safe marker' } } });
+  render(<LeadInbox {...scope} enabled api={api} />);
+  const note = await open();
+  fireEvent.change(note, { target: { value: 'Try again later' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save changes' })).toBeEnabled());
+  expect(note).toHaveValue('Try again later');
+  expect(screen.queryByText('Lead updated. Nothing was sent.')).not.toBeInTheDocument();
+  expect(screen.queryByText('internal safe marker')).not.toBeInTheDocument();
+});

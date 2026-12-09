@@ -697,6 +697,13 @@ def main() -> None:
             primary_failure=sys.exc_info()[0] is not None,
         )
 
+    if coverage_run is not None:
+        if __package__:
+            from .feature126_native_coverage import native_feature126_report
+        else:
+            from feature126_native_coverage import native_feature126_report
+        native_feature126_report(root, POSTGRES_IMAGE, coverage_run)
+
 
 if __name__ == "__main__":
     main()
