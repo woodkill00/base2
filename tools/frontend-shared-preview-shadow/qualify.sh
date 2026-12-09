@@ -27,7 +27,13 @@ original_index="$(git ls-files -s -z | sha256sum)"
 isolated_index="$(GIT_DIR="$tmp/history.git" GIT_WORK_TREE="$root" git ls-files -s -z | sha256sum)"
 [[ "$original_index" = "$isolated_index" ]]
 cpus=$(nproc)
-echo "Parallel browser benchmark v1, available CPUs=$cpus"
+scope="${BASE2_SHADOW_BROWSER_SCOPE:-compact}"
+case "$scope" in
+  compact) project_args=(--project=chromium-compact) ;;
+  full) project_args=() ;;
+  *) echo "Expected compact or full browser shadow scope." >&2; exit 2 ;;
+esac
+echo "Parallel browser benchmark v1, scope=$scope, available CPUs=$cpus"
 run_lane() {
   local stage=$1 lane=$2 config=$3
   shift 3
@@ -38,7 +44,7 @@ run_lane() {
       GIT_COMMON_DIR="$tmp/history.git" GIT_OBJECT_DIRECTORY="$tmp/history.git/objects" \
       GIT_ALTERNATE_OBJECT_DIRECTORIES= GIT_INDEX_FILE="$tmp/history.git/index" \
       GIT_SHALLOW_FILE="$tmp/history.git/visual-review-shallow" DEBUG=pw:webserver PLAYWRIGHT_JSON_OUTPUT_FILE="$tmp/$stage-$lane.json" \
-      npm exec playwright -- test --config="$config" --project=chromium-compact \
+      npm exec playwright -- test --config="$config" "${project_args[@]}" \
       --reporter=line,json --output="$tmp/$stage-$lane" "$@"
   ) > "$tmp/$stage-$lane.log" 2>&1
 }

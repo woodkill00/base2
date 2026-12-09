@@ -12,6 +12,7 @@ jobs:
     env:
       NODE_OPTIONS: --max_old_space_size=4096
       CI: '1'
+      BASE2_SHADOW_BROWSER_SCOPE: full
       HUSKY: '0'
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
@@ -26,11 +27,11 @@ jobs:
         run: |
           bash -n tools/frontend-shared-preview-shadow/qualify.sh
           node --test tools/frontend-shared-preview-shadow/preview-config.test.mjs
-      - name: Install locked frontend and Chromium
+      - name: Install all locked browser engines for the two matrices
         working-directory: react-app
         run: |
           npm ci --legacy-peer-deps
-          npm exec playwright -- install --with-deps chromium
+          npm exec playwright -- install --with-deps chromium firefox webkit
       - name: Install exact approved fonts
         run: |
           sudo apt-get install -y --no-install-recommends fonts-ubuntu=0.869+git20240321-0ubuntu1
