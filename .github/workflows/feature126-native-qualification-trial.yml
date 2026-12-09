@@ -1,0 +1,60 @@
+name: Feature 126 native stage qualification
+on:
+  push:
+    branches: [experiment/base2-92-native-coverage]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    env:
+      CI: '1'
+      BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Bind source and check loopback publishing support
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          git log -1 --format='source=%H tree=%T'
+          v="$(docker version --format '{{.Server.Version}}')"
+          printf 'docker engine=%s\n' "$v"
+          test "${v%%.*}" -ge 28
+      - name: Build original acceptance images and prepare exact dependencies
+        run: |
+          python -m venv .venv-api
+          python -m venv .venv-django
+          .venv-api/bin/python -m pip install -r requirements-dev-api.txt jsonschema==4.25.1
+          .venv-django/bin/python -m pip install -r requirements-dev-django.txt
+          .venv-api/bin/python -m pip check
+          .venv-django/bin/python -m pip check
+          docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-api:latest api
+          docker build --build-arg DOCKER_LIBRARY_REGISTRY=mirror.gcr.io/library --build-arg PYTHON_VERSION=3.12-slim-bookworm --tag base2-local-django:latest django
+          redis_image='mirror.gcr.io/library/redis@sha256:b5dee736fa6758052556cc97b5d5423177dcd8e26ce9746e6e3d58484a5a4143'
+          docker pull "$redis_image"
+          docker tag "$redis_image" redis:7.2-alpine
+      - name: Run original Workspace and new Feature 126 native fixtures
+        run: .venv-api/bin/python scripts/python/run_workspace_postgres_acceptance.py
+      - name: Verify exact receipt after both native stages
+        run: |
+          .venv-api/bin/python - <<'PY'
+          import os
+          from pathlib import Path
+          from scripts.python.feature126_native_coverage import _CASES
+          from scripts.python.workspace_native_coverage import read_report
+          run = os.environ["BASE2_WORKSPACE_COVERAGE_RUN"]
+          files = read_report(Path.cwd(), run)["files"]
+          fixtures = {fixture for group in _CASES.values() for fixture in group}
+          assert all(files[f]["executed_lines"] for f in fixtures)
+          print(f"coverage_run={run} measured_api_paths={len(files)} feature126_fixtures={len(fixtures)}")
+          PY
