@@ -19,15 +19,15 @@ def freetype_variant(source: bytes, *, component: bool) -> str:
           "  freetype=2.14.3-r0 freetype-dev=2.14.3-r0 patch" + bs)
     patch("  bzip2-dev bzip2-static" + bs,
           "  bzip2-dev bzip2-static" + bs
-          + "  libffi-dev=3.8.2-r0 pcre2-dev=10.49-r0 pcre2-static=10.49-r0" + bs
+          + "  libffi-dev=3.8.3-r0 pcre2-dev=10.49-r0 pcre2-static=10.49-r0" + bs
           + "  pixman-dev=0.46.4-r0 pixman-static=0.46.4-r0" + bs)
     patch('  tar $TAR_OPTS glib.tar.xz && cd glib-* &&' + bs,
           '  tar $TAR_OPTS glib.tar.xz && cd glib-* &&' + bs
-          + '  test "$(pkg-config --modversion libffi)" = 3.8.2 &&' + bs
+          + '  test "$(pkg-config --modversion libffi)" = 3.8.3 &&' + bs
           + '  test "$(pkg-config --modversion libpcre2-8)" = 10.49 &&' + bs
           + '  test -f /usr/lib/libffi.a && test -f /usr/lib/libpcre2-8.a &&' + bs
           + '  rm subprojects/libffi.wrap subprojects/pcre2.wrap &&' + bs
-          + '  echo BASE2_GLIB_SIGNED_STATIC libffi-3.8.2 pcre2-10.49 &&' + bs)
+          + '  echo BASE2_GLIB_SIGNED_STATIC libffi-3.8.3 pcre2-10.49 &&' + bs)
     patch('    -Dlibmount=disabled &&' + bs + '  ninja -j4 -vC build install',
           '    -Dlibmount=disabled &&' + bs
           + '  test "$(git -C subprojects/proxy-libintl rev-parse HEAD)" = '
