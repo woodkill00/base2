@@ -8,6 +8,10 @@ import sys
 from pathlib import Path
 from urllib.parse import urlencode
 
+PILOT_NAME = "Site Wizard disposable pilot"
+PILOT_PATH = ".github/workflows/site-wizard-pilot.yml"
+PILOT_BRANCH = "126-site-owner-lifecycle"
+
 WORKFLOWS = {
     ".github/workflows/ci-backend.yml": "CI (backend)",
     ".github/workflows/ci-contract.yml": "CI (contract)",
@@ -18,6 +22,7 @@ WORKFLOWS = {
     ".github/workflows/ci-smoke.yml": "CI (smoke)",
     ".github/workflows/option1-guard.yml": "Option1 Guard",
     ".github/workflows/security.yml": "security",
+    PILOT_PATH: PILOT_NAME,
     ".github/workflows/sync-config.yml": "Sync Environment Configuration",
 }
 OPT_IN_PR_WORKFLOWS = {
@@ -147,6 +152,17 @@ def single_run_report(repo, ident, attempt=None):
         workflow: run_report(repo, run, all_attempts=attempt is None, requested_attempt=attempt)}}
 
 
+def pilot_required(repo, pr):
+    head, base = pr["head"], pr.get("base") or {}
+    return bool(pr.get("draft") is True and head.get("ref") == PILOT_BRANCH
+                and (head.get("repo") or {}).get("full_name") == repo
+                and base.get("ref") == "main")
+
+
+def required_workflows(include_pilot):
+    return {path: name for path, name in WORKFLOWS.items() if include_pilot or path != PILOT_PATH}
+
+
 def pr_report(repo, number):
     pr = api(repo, f"pulls/{number}")
     sha = pr["head"]["sha"]
@@ -154,10 +170,15 @@ def pr_report(repo, number):
         raise ValueError("invalid PR head")
     records = api(repo, f"actions/runs?event=pull_request&head_sha={sha}&per_page=100",
                   "workflow_runs")
-    by_path = {path: [] for path in PR_WORKFLOWS}
+    include_pilot = pilot_required(repo, pr)
+    required = required_workflows(include_pilot)
+    scope = {path: name for path, name in PR_WORKFLOWS.items()
+             if include_pilot or path != PILOT_PATH}
+    by_path = {path: [] for path in scope}
     allow_fallback = False
     branch_association_unverified = False
-    if any(not r.get("pull_requests") and matches(r, pr) for r in records):
+    if any(r["path"].split("@", 1)[0] in scope and not r.get("pull_requests") and matches(r, pr)
+           for r in records):
         # GitHub can omit pull_requests (notably for fork runs). A branch can
         # have more than one PR at the same SHA. Never guess between them.
         head = pr["head"]
@@ -180,17 +201,17 @@ def pr_report(repo, number):
                 and (path not in OPT_IN_PR_WORKFLOWS or run.get("conclusion") != "skipped")):
             by_path[path].append(run)
     workflows = {}
-    for path, name in PR_WORKFLOWS.items():
+    for path, name in scope.items():
         runs = sorted(by_path[path], key=lambda r: r["id"], reverse=True)
         if not runs:
-            if path in WORKFLOWS:
+            if path in required:
                 workflows[name] = {"state": "not_observed"}
             continue
         workflows[name] = run_report(repo, runs[0], all_attempts=True)
         workflows[name]["older_run_ids"] = [r["id"] for r in runs[1:]]
     # Refetch so a push made while gathering evidence cannot appear as current.
-    current = api(repo, f"pulls/{number}")["head"]["sha"]
-    stale = current != sha
+    current = api(repo, f"pulls/{number}")
+    stale = current["head"]["sha"] != sha or pilot_required(repo, current) != include_pilot
     query_capped = len(records) >= 1000
     states = [w["state"] for w in workflows.values()]
     if stale or query_capped or branch_association_unverified or any(
@@ -206,7 +227,7 @@ def pr_report(repo, number):
         verdict = "incomplete"
     return {"repository": repo, "pr": number, "pr_head_sha": sha, "stale_head": stale,
             "query_capped": query_capped, "branch_association_unverified": branch_association_unverified,
-            "state": verdict, "workflows": workflows}
+            "state": verdict, "pilot_required": include_pilot, "workflows": workflows}
 
 
 def render(report):

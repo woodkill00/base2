@@ -32,7 +32,7 @@
       "shared/config/operations-probes-v1.json": "85b92aacfff06818581b7460aa1471843e969a5fd32da369a5f0e05b2bc5ff36",
       "shared/config/optional-search-v1.json": "06adbb1bfe9cf53e06ee915ea6be40161a12bc9241cf91e95b4f325f0bc0edd8",
       "shared/config/production-assurance-v1.json": "f30d479da1085e6035a56e408c789c9cc3bba9145d314c52c6422463ab12d3e9",
-      "shared/config/production-readiness-v1.json": "ea0b1aa75474c0e8075642c8c6e0e55c950849d54f4cc5c51429456698233d06",
+      "shared/config/production-readiness-v1.json": "d150ac416de181076226ce4716306d24f7eb9db547ec0802212395da1c883241",
       "shared/config/production-workflows-v1.json": "8ca4178b783c73f3be8019844fd4af8646619e5041f98811d39a6818d41a25b2",
       "shared/config/tenant-security.json": "ff35fd89e50fc66a0dd504bf631a297b52c8f9f888d030201ac3cff6896d117e"
     },
@@ -54,7 +54,7 @@
       "react-app/src/config/generated/index.json": "d367c89b0fbf276e2cf77de0c4578d42dd30f2092cf10a685d1957369edcf38c",
       "react-app/src/config/generated/journey-reference.json": "f7af82648f4e40757a7e57b79598101300d91cb8d38d96ad4e9e1994667f17eb",
       "react-app/src/config/generated/northstar-library.json": "286850ced5758a336b8c7a82e345f57baa9d4686b39d209311178b6eaa5351f5",
-      "react-app/src/lib/apiClient.js": "177b3e4a2d81b080593782dcc4d141ab3b95ee2190e11f5d00cd60c9b771038f",
+      "react-app/src/lib/apiClient.js": "2e79ef10797b9a9914ccb3b5c60a7f6eccd9dc1e90e39c77eb51ef2bb90f5075",
       "react-app/src/lib/apiErrors.js": "c612a087d95a4c3e573b46183396b22af55d63fcf0d80fb144960cc32c7045e9"
     },
     "moduleInventory": {
@@ -103,20 +103,26 @@
       "specs/001-django-fastapi-react/contracts/openapi.yaml": "f96ae1b450ed0e54406f0b40a301dab36c1b09d9eb9886fd2cb9d18db728deed"
     },
     "routeInventory": {
-      "api/main.py": "cda0bc4e11029cbb6e88edcd89bc1020efdfdc350ee2152c76f3f026df2d847c",
+      "api/main.py": "1856a73f9f6cb592f74f9ccab6fbcc5ccfe6a15a581e616e461d93d4cc562e1f",
       "api/routes/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "api/routes/auth.py": "2660fdd89848db5b902e50344515e16453392acbebec5e7d6b1c811f892c7efb",
       "api/routes/content_workspace.py": "a2a6ba1ea2fba7a348a841385eab8df2099c2d1269d7d0540363dc9eed126591",
       "api/routes/engagement.py": "f26e86d78daab93ef74a8d547b2b4ec1a3035ebf2f13e9a886a2accd772f016e",
       "api/routes/identity.py": "55207b0e831cc42bd28795f3ed65b00fd2a764a00bdc707b5d4a6802b6ec8f43",
+      "api/routes/lead_inbox.py": "f0d0af4a2c80f36e1270a563ac2089eebc0d11567918b79d28802cbd151b643d",
+      "api/routes/lifecycle_release.py": "b973fb3712df745c92227b40a3aca22355ff8a206349caf3eea6406d222eca1c",
       "api/routes/media_library.py": "732e73377e3068c8b52b2df3beee352e1eab17ac0b66ad54bbd6cdd51fad6065",
       "api/routes/metrics.py": "e9e270a535b8bc6a480913fac9e475b8aadfa805fbb3b0494c8983e6dce45183",
       "api/routes/oauth.py": "2fbe1617292b76caecdd5b0b6def27cbbd11fe0c847af70ebfc7a71952739d00",
       "api/routes/operations.py": "f5ddd88fe3996dcc8d53449f04613d3113052f23f3416a578c42cc867db5257e",
+      "api/routes/owner_site_health.py": "aee6ead3717dae1623c699262792c14f3cabcbdb6aae2499450fac395faeb49d",
+      "api/routes/page_composer.py": "b09fbc2338a3632c51a6596c5748f573c31cb121a407dd7abee3743c27d00c7a",
       "api/routes/privacy.py": "a071f4a04d158c0872793f0cd2f6b804e333e0a35ed880cc13ed529492e96c66",
       "api/routes/scheduling.py": "2bc71ee22ff666d22e7275e00394f6a885f94e04d20e97c44a4e93778ce859fa",
       "api/routes/settings.py": "fc077a38f456934cbc41de93531d3fabf5d7005f82400b87590d8212ab572f90",
       "api/routes/site_content.py": "719c357b1419d09b1c0b2913d7ed40603e1fe9aabe90e676ea222a4b0e1ae256",
+      "api/routes/site_lifecycle_seo.py": "defd1f335fdf1d8e6b090dd1b610f719ffc48b9ac569024b728a8982bdc12137",
+      "api/routes/site_wizard.py": "51cd32a8859ff935d83669c6f01ac5acc984a4419b77af2fc944bb01c259ab87",
       "api/routes/tenant.py": "72eb2c4206bd1477aa93262154ba97c5b56f574aa2446cea597274fd7303d2df",
       "api/routes/test_support.py": "2d719feced29efa077926a093859c5087db577015d2bb2825dd88f2c04b2c70f",
       "api/routes/users.py": "a9482b12a463feb8a46033455135d863efc6cdbf8c130b40c38524af21a6943d",
@@ -125,7 +131,7 @@
       "django/users/urls.py": "e1c30bf7c17d01975286d91dac4f45f686118503200be85a54c86e143bae8c40",
       "react-app/src/App.js": "c920d08362493c6e944e70c665dd8da1f391181f61aed9b87c4dded6bf6029a9",
       "react-app/src/routes/LocalizedExperience.jsx": "1f05c0f33763578f68670454b9290bd4a5562964bb8ea48a890aa5f76d9873f1",
-      "react-app/src/routes/PublicRoutes.jsx": "aef3516eded3255551019042493338affb88bade069619fc9ced67dbeb79bce5"
+      "react-app/src/routes/PublicRoutes.jsx": "030d8c2495baad4fd4e00bba1fd9e8061fc5c27065c5ee7b0bd7c88ededb67ee"
     }
   },
   "schemaVersion": 1

@@ -36,7 +36,7 @@
     },
     {
       "id": "content-packs",
-      "routes": ["/portfolio", "/portfolio/:slug", "/blog", "/blog/:slug", "/docs", "/docs/:slug"],
+      "routes": ["/portfolio", "/portfolio/:slug", "/gallery", "/gallery/:slug", "/blog", "/blog/:slug", "/docs", "/docs/:slug"],
       "roles": ["guest"],
       "states": ["enabled-populated", "disabled", "missing", "unavailable"],
       "tests": ["react-app/e2e/layout/route-families.spec.ts"],
@@ -132,6 +132,56 @@
       "backend": "pending",
       "remaining": ["stateful browser transfer fixture and real DB tests are separate layers"],
       "additionalTests": ["react-app/e2e/journeys/workspace-journeys.spec.ts"]
+    },
+    {
+      "id": "owner-seo",
+      "routes": ["/workspace/seo"],
+      "roles": ["owner", "denied"],
+      "states": ["disabled", "loading", "draft-saved", "revision-conflict", "unavailable"],
+      "tests": ["react-app/src/__tests__/site-lifecycle-seo-editor.test.tsx"],
+      "visual": "capture-only",
+      "backend": "pending",
+      "remaining": [
+        "route references only; native owner browser and approved visual evidence remain outside this inventory",
+        "public activation is separate from successful draft edits"
+      ]
+    },
+    {
+      "id": "owner-site-health",
+      "routes": ["/workspace/health"],
+      "roles": ["owner", "denied"],
+      "states": ["disabled", "healthy", "stale", "failed", "partial", "unavailable"],
+      "tests": ["react-app/src/__tests__/owner-site-health.test.jsx"],
+      "visual": "capture-only",
+      "backend": "pending",
+      "remaining": ["native owner browser and approved visual evidence are not recorded here"]
+    },
+    {
+      "id": "owner-page-composer",
+      "routes": ["/workspace/pages/:pageId/layout"],
+      "roles": ["editor", "owner", "denied"],
+      "states": ["disabled", "loading", "draft-saved", "revision-conflict", "denied"],
+      "tests": ["react-app/src/__tests__/page-composer.test.jsx"],
+      "visual": "capture-only",
+      "backend": "pending",
+      "remaining": [
+        "route references only; native owner browser and approved visual evidence remain outside this inventory",
+        "draft acceptance is distinct from approved public rendering"
+      ]
+    },
+    {
+      "id": "owner-leads",
+      "routes": ["/workspace/leads"],
+      "roles": ["owner", "denied"],
+      "states": ["disabled", "empty", "assigned", "private-note", "revision-conflict", "denied"],
+      "tests": ["react-app/e2e/lifecycle/lead-inbox-native.spec.ts"],
+      "additionalTests": ["react-app/src/__tests__/lead-inbox.test.jsx"],
+      "visual": "capture-only",
+      "backend": "pending",
+      "remaining": [
+        "native pilot is separately opt-in; the ledger records no run or owner-approved visual evidence",
+        "outbound contact delivery remains disabled"
+      ]
     },
     {
       "id": "media",

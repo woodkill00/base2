@@ -19,6 +19,25 @@ from django.core.validators import (
 from django.db import models, transaction
 from django.utils import timezone
 
+from common.composer_models import PageComposerRevision as PageComposerRevision
+from common.lifecycle_release_models import (
+    LifecycleReleaseApproval as LifecycleReleaseApproval,
+)
+from common.lifecycle_release_models import (
+    LifecycleReleaseEvidence as LifecycleReleaseEvidence,
+)
+from common.lifecycle_release_models import (
+    LifecycleReleasePointer as LifecycleReleasePointer,
+)
+from common.lifecycle_release_models import (
+    LifecycleReleaseRevocation as LifecycleReleaseRevocation,
+)
+from common.lifecycle_release_models import (
+    LifecycleReleaseTransition as LifecycleReleaseTransition,
+)
+from common.lifecycle_release_models import (
+    LifecycleSiteRelease as LifecycleSiteRelease,
+)
 from common.models import (
     CONTENT_TYPE_KEY_PATTERN,
     WORKSPACE_SNAPSHOT_CONTEXT,
@@ -49,6 +68,13 @@ from common.models import (
 from common.models import (
     WorkspacePolicy as CanonicalWorkspacePolicy,
 )
+from sitecontent.lead_inbox_models import (
+    LeadInboxNote as LeadInboxNote,
+)
+from sitecontent.lead_inbox_models import (
+    LeadInboxState as LeadInboxState,
+)
+from sitecontent.site_wizard_models import SiteWizardAttempt as SiteWizardAttempt
 
 from .policy_locks import begin_workspace_policy_effect
 
@@ -3192,3 +3218,54 @@ class ReviewNotificationDelivery(CanonicalReviewNotificationDelivery):
         source = self.intent if self.intent_id else self.digest_batch
         if source.site_id != self.site_id or source.recipient_id != self.recipient_id:
             raise ValidationError("review_delivery_scope_invalid")
+
+
+class OwnerSiteHealthObservation(models.Model):
+    """Only the latest redacted internal-link receipt for each opted-in site."""
+
+    site_id = models.CharField(primary_key=True, max_length=63, validators=[site_id_validator])
+    observed_at = models.DateTimeField()
+    status = models.CharField(
+        max_length=8,
+        choices=[(s, s.title()) for s in ("unknown", "healthy", "failed", "partial")],
+    )
+    failure_count = models.PositiveIntegerField()
+    affected_routes = models.JSONField(default=list)
+    release_generation = models.PositiveBigIntegerField(null=True)
+    release_manifest_digest = models.CharField(max_length=64, null=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(status__in=("unknown", "healthy", "failed", "partial"))
+                & models.Q(failure_count__lte=10_000),
+                name="owner_health_receipt_bounds",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(release_generation__isnull=True, release_manifest_digest__isnull=True)
+                    | (
+                        models.Q(release_generation__isnull=False, release_generation__gt=0)
+                        & models.Q(
+                            release_manifest_digest__isnull=False,
+                            release_manifest_digest__regex=r"^[0-9a-f]{64}$",
+                        )
+                    )
+                ),
+                name="owner_health_release_binding",
+            ),
+        ]
+
+
+class SiteSeoDraft(SiteOwnedModel):
+    """Owner-editable SEO draft, separate from immutable release artifacts."""
+
+    site_id = models.CharField(max_length=63, primary_key=True, validators=[site_id_validator])
+    enabled = models.BooleanField(default=False)
+    version = models.UUIDField(default=uuid.uuid4, editable=False)
+    # Trusted per-site inventory; API role cannot change these columns.
+    route_catalog = models.JSONField(default=list)
+    approved_share_image_paths = models.JSONField(default=list)
+    reserved_paths = models.JSONField(default=list)
+    metadata = models.JSONField(default=dict)
+    redirects = models.JSONField(default=dict)

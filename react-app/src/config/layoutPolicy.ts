@@ -13,6 +13,8 @@ export const routePatterns = [
   '/events',
   '/portfolio',
   '/portfolio/:slug',
+  '/gallery',
+  '/gallery/:slug',
   '/blog',
   '/blog/:slug',
   '/docs',
@@ -24,6 +26,10 @@ export const routePatterns = [
   '/reset-password',
   '/dashboard',
   '/workspace',
+  '/workspace/seo',
+  '/workspace/health',
+  '/workspace/pages/:pageId/layout',
+  '/workspace/leads',
   '/media',
   '/operations',
   '/account',
@@ -70,6 +76,7 @@ export function primaryNavigation(
     for (let i = items.length - 1; i >= 0; i--)
       if (['/login', '/signup'].includes(items[i].to)) items.splice(i, 1);
   }
+  if (enabled('gallery')) items.push({ label: 'Gallery', to: '/gallery' });
   items.push({ label: 'About', to: '/about' }, { label: 'Contact', to: '/contact' });
   return items;
 }

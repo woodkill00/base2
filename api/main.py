@@ -277,6 +277,25 @@ def _include_external_routes() -> None:
     ):
         module = importlib.import_module(f'api.routes.{module_name}')
         app.include_router(module.router, prefix='/api')
+    from fastapi import Depends
+    from api.security.site_owner_pilot import is_owner_pilot_site, require_current_owner_pilot
+
+    profile_id = SITE_MANIFEST.get('siteId')
+    if isinstance(profile_id, str) and is_owner_pilot_site(profile_id, profile_id=profile_id):
+        for owner_module in ('site_lifecycle_seo', 'page_composer'):
+            module = importlib.import_module(f'api.routes.{owner_module}')
+            app.include_router(module.router, prefix='/api',
+                               dependencies=[Depends(require_current_owner_pilot)])
+        from api.security.owner_site_health_admission import pilot_site_health_router
+        from api.security.site_release_admission import pilot_release_router
+
+        app.include_router(pilot_release_router(), prefix='/api')
+        app.include_router(pilot_site_health_router(profile_id=profile_id), prefix='/api',
+                           dependencies=[Depends(require_current_owner_pilot)])
+    if os.environ.get('BASE2_LEAD_INBOX_SITES', '').strip():
+        module = importlib.import_module('api.routes.lead_inbox')
+        if module.lead_inbox_enabled(SITE_MANIFEST.get('siteId', '')):
+            app.include_router(module.router, prefix='/api')
     if any(
         item.get('id') == 'media' and item.get('enabled') is True
         for item in SITE_MANIFEST.get('modules', [])

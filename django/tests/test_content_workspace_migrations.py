@@ -18,17 +18,18 @@ def test_workspace_migrations_reverse_and_forward_without_losing_legacy_records(
     # 0001 is the exact workspace-free schema on current Base2 main. The
     # populated row represents a previously generated site profile.
     executor = _executor()
-    executor.migrate([BASE])
-    base_apps = executor.loader.project_state([BASE]).apps
-    LegacyRecord = base_apps.get_model("sitecontent", "ContentRecord")
-    legacy = LegacyRecord.objects.create(
-        site_id="site-a",
-        content_type="page",
-        slug="migration-proof",
-        title="Migration proof",
-    )
-
+    original_leaves = executor.loader.graph.leaf_nodes()
     try:
+        executor.migrate([BASE])
+        base_apps = executor.loader.project_state([BASE]).apps
+        LegacyRecord = base_apps.get_model("sitecontent", "ContentRecord")
+        legacy = LegacyRecord.objects.create(
+            site_id="site-a",
+            content_type="page",
+            slug="migration-proof",
+            title="Migration proof",
+        )
+
         executor = _executor()
         executor.migrate([LATEST])
         latest_apps = executor.loader.project_state([LATEST]).apps
@@ -52,7 +53,8 @@ def test_workspace_migrations_reverse_and_forward_without_losing_legacy_records(
         ReversedRecord = reversed_apps.get_model("sitecontent", "ContentRecord")
         assert ReversedRecord.objects.filter(pk=legacy.pk, slug="migration-proof").exists()
     finally:
-        _executor().migrate([LATEST])
+        # Historical assertions use LATEST; the next test needs the current schema.
+        _executor().migrate(original_leaves)
 
 
 def test_latest_workspace_state_contains_expected_constraints_and_indexes():

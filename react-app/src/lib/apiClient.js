@@ -52,6 +52,12 @@ const _detectCookieNameBySuffix = (suffix) => {
 };
 
 const _getCsrfToken = () => {
+  // Opt-in preview deployments share one loopback hostname. Cookies ignore
+  // ports, so exact child builds must neither read nor fall back to peer cookies.
+  const configured = import.meta.env.VITE_SITE_CSRF_COOKIE;
+  if (configured) {
+    return /^[a-z0-9_-]{3,80}_csrf$/.test(configured) ? _getCookie(configured) : null;
+  }
   const name = _detectCookieNameBySuffix('_csrf');
   return name ? _getCookie(name) : null;
 };

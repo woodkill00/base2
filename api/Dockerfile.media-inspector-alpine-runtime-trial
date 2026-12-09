@@ -32,7 +32,7 @@ COPY --from=foundation-validation /build/runtime.lock.json /usr/local/share/base
 
 FROM foundation-builder AS native-build
 RUN apk add --no-cache build-base binutils ca-certificates cmake curl linux-headers pkgconf py3-pip xz \
-        musl-dev=1.2.6-r3 openssl-dev=3.5.10-r0 libffi-dev=3.8.2-r0 zlib-dev=1.4-r0 \
+        musl-dev=1.2.6-r3 openssl-dev=3.5.10-r0 libffi-dev=3.8.3-r0 zlib-dev=1.4-r0 \
         bzip2-dev=1.0.8-r6 xz-dev=5.8.5-r0 zstd-dev=1.6.0-r1 libjpeg-turbo-dev=3.1.3-r0
 COPY native/qpdf_preview.cc /build/qpdf_preview.cc
 COPY requirements-media-inspector-alpine.txt /build/wheels.txt

@@ -88,6 +88,7 @@
     "pr-ci-diagnostics.yml",
     "release-process-contract.yml",
     "security.yml",
+    "site-wizard-pilot.yml",
     "sync-config.yml"
   ],
   "routeSurfaces": [

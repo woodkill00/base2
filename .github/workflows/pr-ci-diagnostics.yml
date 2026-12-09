@@ -12,6 +12,7 @@ on:
       - CI (smoke)
       - Option1 Guard
       - security
+      - Site Wizard disposable pilot
       - Sync Environment Configuration
       - CI (opt-in complete gate)
       - CI (opt-in native visual review)

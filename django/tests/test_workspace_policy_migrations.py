@@ -110,3 +110,22 @@ def test_fresh_configured_site_does_not_receive_permissive_compatibility_policy(
     policy = Policy.objects.create(site_id=settings.SITE_ID)
     assert policy.require_review and policy.public_access == "members_only"
     assert policy.provenance == "default"
+
+
+
+def test_owner_pilot_receipt_is_not_legacy_workspace_evidence():
+    from importlib import import_module
+
+    from django.apps import apps
+    from django.utils import timezone
+
+    migration = import_module("sitecontent.migrations.0036_workspace_policy_review_state")
+    OwnerHealth = apps.get_model("sitecontent", "OwnerSiteHealthObservation")
+    OwnerHealth.objects.create(
+        site_id="pilot-receipt-only", observed_at=timezone.now(),
+        status="healthy", failure_count=0,
+    )
+    with connection.schema_editor() as editor:
+        migration.backfill_workspace_policies(apps, editor)
+    Policy = apps.get_model("sitecontent", "WorkspacePolicy")
+    assert not Policy.objects.filter(site_id="pilot-receipt-only").exists()

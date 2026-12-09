@@ -1,0 +1,52 @@
+.site-release-review {
+  display: grid;
+  gap: 1rem;
+  max-inline-size: 68rem;
+  margin-inline: auto;
+  padding: clamp(0.75rem, 3vw, 2rem);
+  overflow-wrap: anywhere;
+}
+
+.site-release-review__head,
+.site-release-review__actions {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.site-release-review__head {
+  justify-content: space-between;
+}
+
+.site-release-review__list {
+  display: grid;
+  gap: 0.5rem;
+  padding-inline-start: 1.25rem;
+}
+
+.site-release-review button,
+.site-release-review summary {
+  min-block-size: 2.75rem;
+}
+
+.site-release-review button {
+  max-inline-size: 100%;
+  white-space: normal;
+  border: 1px solid currentColor;
+  border-radius: 0.35rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: inherit;
+}
+
+.site-release-review button:focus-visible,
+.site-release-review input:focus-visible,
+.site-release-review summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.site-release-review button:disabled {
+  opacity: 0.6;
+}
