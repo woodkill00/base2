@@ -1,0 +1,45 @@
+name: Base2 PR 92 retained evidence read
+on:
+  push:
+    branches: [experiment/base2-92-retained-evidence]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  receipts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          run-id: 48214467381
+          github-token: ${{ github.token }}
+          pattern: complete-gate-*-794bb201f3de4b8eaadae7f00e3f7fd065572b90-48214467381-1
+          path: retained
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          run-id: 48214467381
+          github-token: ${{ github.token }}
+          name: complete-gate-794bb201f3de4b8eaadae7f00e3f7fd065572b90-48214467381-1
+          path: summary
+      - name: Print exact first-attempt safe result only
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          def read(p):
+              assert p.stat().st_size < 10_000_000
+              return json.loads(p.read_text())
+          p=Path('summary/gate-summary.json')
+          s=read(p)
+          assert s['sourceCommit']=='794bb201f3de4b8eaadae7f00e3f7fd065572b90', s.keys()
+          print('summary', json.dumps({k:v for k,v in s.items() if k!='checks'}))
+          checks=s['checks']
+          print('outcomes', {status: sum(row.get('status')==status for row in checks) for status in sorted({r['status'] for r in checks})})
+          for c in checks:
+              if c['status'] != 'passed' and c.get('required'):
+                  print('check', json.dumps(c))
+          for p in Path('retained').rglob('first-attempt.json'):
+              f=read(p)
+              print('retained first-attempt', json.dumps(f)[:32000])
+          PY
