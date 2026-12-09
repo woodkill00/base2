@@ -106,7 +106,7 @@ if [[ "$mode" == --font-stack-only ]]; then
   bash "$scripts/freetype_inputs.sh" context/verified/freetype
   cp "$scripts/freetype_patch_build.sh" context/
   python3 "$scripts/freetype_variant.py" context/Dockerfile context/Dockerfile.font-stack --component
-  printf '%s  %s\n' e862cba54a4e864e4708bbf05e8bc5bbebe856c598dedef1c620416638bdea6c context/Dockerfile.font-stack | sha256sum -c -
+  printf '%s  %s\n' 901850fa754a4fafbdaf3ba891d55c216e8d0cce5ff3db69a255915a953c8c2c context/Dockerfile.font-stack | sha256sum -c -
   cp context/Dockerfile.font-stack "$evidence/"
   progress prepare-recipe completed
   progress font-stack-compile started
