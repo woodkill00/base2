@@ -1,0 +1,40 @@
+name: Base2 shared browser build qualification
+on:
+  push:
+    branches: [experiment/base2-browser-shared-preview-20261209]
+permissions:
+  contents: read
+jobs:
+  browser-reuse:
+    if: github.repository == 'woodkill00/base2' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      NODE_OPTIONS: --max_old_space_size=4096
+      CI: '1'
+      HUSKY: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Check browser config invariants
+        run: |
+          bash -n tools/frontend-shared-preview-shadow/qualify.sh
+          node --test tools/frontend-shared-preview-shadow/preview-config.test.mjs
+      - name: Install locked frontend and Chromium
+        working-directory: react-app
+        run: |
+          npm ci --legacy-peer-deps
+          npm exec playwright -- install --with-deps chromium
+      - name: Install exact approved fonts
+        run: |
+          sudo apt-get install -y --no-install-recommends fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+      - name: Measure serial originals and parallel shared build
+        run: bash tools/frontend-shared-preview-shadow/qualify.sh
