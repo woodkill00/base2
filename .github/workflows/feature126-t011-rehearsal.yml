@@ -1,0 +1,73 @@
+name: Base2 T011 isolated backend rehearsal
+
+on:
+  push:
+    branches: [qualify/t011-backend-intake-77f02b5]
+    paths:
+      - '.github/workflows/feature126-t011-rehearsal.yml'
+      - '.github/tools/feature126-t011/**'
+
+permissions:
+  contents: read
+
+jobs:
+  t011-backend:
+    if: >-
+      github.repository == 'woodkill00/base2' &&
+      github.event.created == true &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+
+      - name: Bind the four source-only paths and exact product tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/qualify/t011-backend-intake-77f02b5
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^^)" = 5950da014f14f935c31727b590d5cd687897e554
+          app="$(git rev-parse HEAD^)"
+          test "$(git rev-parse "$app^{tree}")" = 77f02b5b1a571c56b8c3699a2ef9bdf6723fdc57
+          expected="$(printf 'A\t%s\n' \
+            .github/tools/feature126-t011/probe.py \
+            .github/tools/feature126-t011/run.py \
+            .github/tools/feature126-t011/seed.py \
+            .github/workflows/feature126-t011-rehearsal.yml)"
+          test "$(git diff --name-status "$app" HEAD)" = "$expected"
+          test "$(git rev-list --parents -n1 HEAD | wc -w)" = 2
+          test "$(git rev-list --parents -n1 "$app" | wc -w)" = 2
+          printf 'T011_EXACT_APP_SHA=%s\n' "$app" >> "$GITHUB_ENV"
+
+      - name: Run the private synthetic backend rehearsal once
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          PYTHONPATH="$GITHUB_WORKSPACE" python3 .github/tools/feature126-t011/run.py
+
+      - name: Record absent runner proof as a failure
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! test -s "$RUNNER_TEMP/t011-compose-verdict.json"; then
+            printf '%s\n' '{"schema":1,"scope":"private-t011-backend-rehearsal","status":"failed","stages":{"checkout":{"status":"failed","reason":"runner_proof_missing_or_source_preflight_failed"}}}' > "$RUNNER_TEMP/t011-compose-verdict.json"
+            exit 1
+          fi
+
+      - name: Preserve only the bounded synthetic verdict
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: t011-backend-safe-verdict
+          path: ${{ runner.temp }}/t011-compose-verdict.json
+          if-no-files-found: error
+          retention-days: 7
