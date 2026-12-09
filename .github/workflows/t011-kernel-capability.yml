@@ -1,0 +1,76 @@
+name: Base2 T011 kernel-only capability
+on:
+  push:
+    branches: [experiment/base2-t011-confinement-capability-20261209]
+permissions:
+  contents: read
+jobs:
+  kernel-only:
+    if: >-
+      github.repository == 'woodkill00/base2' && github.event_name == 'push' &&
+      github.run_attempt == '1' && github.event.created == true && github.event.deleted == false &&
+      github.event.before == '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate exact neutral source and initial ref event
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = woodkill00/base2
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/experiment/base2-t011-confinement-capability-20261209
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^1)" = 2f5b2264712157728b94b77cedf2329296f7c18d
+          test "$(git rev-parse 'HEAD^1^{tree}')" = cfaa50793468fc35a3c6112891c9410cb5cf6569
+          test "$(git show -s --format=%P HEAD)" = 2f5b2264712157728b94b77cedf2329296f7c18d
+          test -z "$(git status --porcelain --untracked-files=all)"
+          cmp -s <(git diff --name-status --no-renames HEAD^1 HEAD) <(printf 'A\t%s\n' \
+            .github/tools/t011-kernel-capability/kernel_probe.py \
+            .github/workflows/t011-kernel-capability.yml)
+          p=.github/tools/t011-kernel-capability/kernel_probe.py
+          test "$(git rev-parse HEAD:"$p")" = 2c6d053afe35efd88193ae69f32f0e1c07f2895b
+          test "$(git hash-object "$p")" = 2c6d053afe35efd88193ae69f32f0e1c07f2895b
+          /usr/bin/python3 -I -B - <<'PY'
+          import json, os
+          with open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8') as stream:
+              event=json.load(stream)
+          assert event['created'] is True and event['deleted'] is False
+          assert event['before']=='0'*40 and event['after']==os.environ['GITHUB_SHA']
+          assert event['ref']==os.environ['GITHUB_REF']
+          PY
+      - name: Read-only rootless namespace capability
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          receipt=$(mktemp "$RUNNER_TEMP/kernel-only.XXXXXXXX")
+          trap 'rm -f "$receipt"' EXIT
+          set +e
+          /usr/bin/env -i PATH=/usr/bin:/usr/sbin:/bin LANG=C RUNNER_TEMP="$RUNNER_TEMP" \
+            /usr/bin/python3 -I -B .github/tools/t011-kernel-capability/kernel_probe.py > "$receipt"
+          code=$?
+          set -e
+          test "$(wc -c < "$receipt")" -le 768
+          /usr/bin/python3 -I -B - "$receipt" "$code" <<'PY'
+          import json, sys
+          import pathlib
+          v=json.loads(pathlib.Path(sys.argv[1]).read_bytes())
+          assert set(v)=={'scope','resultCode','policyUnchanged','kernelCapable','browser','app','compose','t011Passed'}
+          allowed={'kernel_only_verified','stock_policy_changed','bounded_setup_failure',
+                   'unknown_output','bad_success_receipt','stock_unshare_denied','owned_child_timeout',
+                   'deny_namespace_identity','deny_kernel_interfaces','deny_setup_caps','deny_loopback_admin',
+                   'deny_nonroot','deny_cap_drop','deny_kernel_route','deny_local_echo','deny_kernel_scope'}
+          assert v['scope']=='kernel-only-v1' and v['resultCode'] in allowed
+          assert all(v[k] is False for k in ('browser','app','compose','t011Passed'))
+          assert type(v['kernelCapable']) is bool and type(v['policyUnchanged']) is bool
+          assert (v['resultCode']=='kernel_only_verified')==(v['kernelCapable'] and v['policyUnchanged'])
+          assert (int(sys.argv[2])==0)==v['kernelCapable']
+          print(json.dumps(v,sort_keys=True,separators=(',',':')))
+          raise SystemExit(0 if v['kernelCapable'] else 4)
+          PY
