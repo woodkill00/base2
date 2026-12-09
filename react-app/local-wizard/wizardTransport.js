@@ -8,7 +8,7 @@ export function wizardTransport(siteId, bearer, request = globalThis.fetch) {
   }
   const base = `/site-owner/v1/${siteId}/wizard/attempts`;
 
-  async function send(path, data) {
+  async function send(path, data, expectedAttempt) {
     const response = await request(path, {
       method: data === undefined ? 'GET' : 'POST',
       redirect: 'error',
@@ -21,11 +21,16 @@ export function wizardTransport(siteId, bearer, request = globalThis.fetch) {
       },
       ...(data === undefined ? {} : { body: JSON.stringify(data) }),
     });
-    if (!response.ok) throw new Error('wizard_request_denied');
+    if (!response.ok) {
+      if ([401, 403, 404].includes(response.status)) throw new Error('wizard_access_unavailable');
+      if (response.status === 409) throw new Error('wizard_request_changed');
+      throw new Error('wizard_request_denied');
+    }
     const item = await response.json();
     if (!attemptID.test(item?.attemptId ?? '') ||
+        (expectedAttempt !== undefined && item.attemptId !== expectedAttempt) ||
         !statuses.has(item?.status) ||
-        !Number.isSafeInteger(item?.revision) || item.revision < 1) {
+        !Number.isSafeInteger(item?.revision) || item.revision < 1 || item.revision > 2_147_483_647) {
       throw new Error('wizard_receipt_invalid');
     }
     return { attemptId: item.attemptId, status: item.status, revision: item.revision };
@@ -38,7 +43,7 @@ export function wizardTransport(siteId, bearer, request = globalThis.fetch) {
 
   return {
     requestAttempt: (value) => send(base, value),
-    readAttempt: (id) => send(href(id)),
-    cancelAttempt: (id, value) => send(`${href(id)}/cancel`, value),
+    readAttempt: (id) => send(href(id), undefined, id),
+    cancelAttempt: (id, value) => send(`${href(id)}/cancel`, value, id),
   };
 }

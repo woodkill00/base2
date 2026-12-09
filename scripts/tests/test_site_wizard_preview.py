@@ -146,6 +146,44 @@ class PreviewTopologyTests(unittest.TestCase):
             self.start(engine)
         self.assertFalse(any("up" in args or "down" in args for args, _ in engine.commands))
 
+    def test_port_collision_cleans_owned_attempt_before_a_deliberate_retry(self):
+        # Child export and trust binding have independent coverage. This
+        # fixture exercises only collision handling and scoped cleanup.
+        attempt_root = self.root / self.attempt
+        attempt_root.mkdir(mode=0o700)
+        (attempt_root / "site").mkdir(mode=0o700)
+
+        class FirstPortCollision(FakeEngine):
+            def run(self, args, *, timeout=10):
+                value = super().run(args, timeout=timeout)
+                if "up" in args and sum("up" in command for command, _ in self.commands) == 1:
+                    raise subject.EngineError(args, subprocess.CalledProcessError(
+                        1, args, stderr="address already in use",
+                    ))
+                return value
+
+        engine = FirstPortCollision(commit=self.commit, profile=self.profile, attempt=self.attempt)
+        launch = self.root / self.attempt / "preview"
+        with (patch.object(subject, "verified_child", return_value=(attempt_root, self.profile)),
+              patch.object(subject, "_stage_api_inputs"),
+              patch.object(subject, "_check_edge") as check):
+            with self.assertRaises(subject.EngineError) as first:
+                self.start(engine)
+            self.assertEqual(subject.safe_failure(first.exception)["detail"]["reason"], "port_collision")
+            check.assert_not_called()
+            self.assertFalse(launch.exists())
+            self.assertFalse(engine.running)
+            self.assertTrue((self.root / self.attempt / "site").is_dir())
+            self.assertEqual(sum("up" in command for command, _ in engine.commands), 1)
+            self.assertEqual(sum("down" in command for command, _ in engine.commands), 1)
+
+            result = self.start(engine)
+            self.assertEqual(result["status"], "started_unverified_pilot")
+            self.assertEqual(result["attempt_id"], self.attempt)
+            check.assert_called_once()
+            subject.stop(state=self.root, attempt=self.attempt, source_commit=self.commit, engine=engine)
+            self.assertFalse(launch.exists())
+
     def test_wide_or_double_binding_is_cleaned_up_before_readiness(self):
         self.generate()
         engine = FakeEngine(commit=self.commit, profile=self.profile, attempt=self.attempt,

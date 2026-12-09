@@ -174,13 +174,40 @@ listens only on IPv4 loopback, rejects requests from other browser origins and
 serves only the three named build assets with a restrictive content policy.
 The portal is not part of the main app or normal site build.
 
-The browser pilot submits a site request and checks or cancels it. The trusted
+The browser pilot submits a site request and checks or cancels it. It shows
+only the owner's attempt ID and generation status, with next steps. After a
+stale or conflicted cancellation it requires an explicit status refresh; if
+access is no longer available it removes the previous receipt. Starting a
+new attempt is explicit and retains the form details for editing. The trusted
 operator uses the explicitly opted-in foreground command; the UI does not
 start Docker or claim an artifact is a running preview. The native Chromium
 test uses a synthetic owner and the disposable PostgreSQL ledger, disables
 traces/screenshots, and can be run from the Playwright wizard portal config.
 Do not paste a production token into the local test service.
 
+
+A browser preview link is not enabled by this pilot. The ledger portal holds
+a bearer for same-origin requests only; the preview is a separate
+operator-local TLS process. The supported architecture has no trusted
+same-origin ingress connecting them. An independently reviewed local broker
+would need to authenticate the producer and bind the actual running project to
+one current attempt, actor, revision and lease; confirm membership at navigation;
+and allow only that exact preview while revoking it on loss of access. A
+browser URL or health flag is not such a receipt. Do not return the operator
+address, use a bearer in a link, or add an arbitrary-target proxy.
+
+The three standalone rendering journeys intercept requests in Chromium and
+do not start a ledger, Docker, or a provider. Run them only after the local
+Wizard bundle build:
+
+```sh
+cd react-app
+BASE2_WIZARD_PORTAL_UI_FIXTURE=1 node node_modules/playwright/cli.js test \
+  --config playwright.wizard-portal.config.mjs local-wizard-portal-ui.spec.ts
+```
+
+These checks cover keyboard status, narrow forced-colors reflow, stale
+cancellation and access loss; they are not the three timed native owner runs.
 
 ### Preparing the six images without a registry push
 
