@@ -41,3 +41,21 @@ class LeadInboxNote(models.Model):
     class Meta:
         app_label = "sitecontent"
         ordering = ("created_at", "id")
+
+
+class LeadInboxPrivacyTombstone(models.Model):
+    """Internal parent-only marker; no intake fields, timestamp or actor data."""
+
+    submission = models.OneToOneField(
+        "sitecontent.FormSubmission",
+        primary_key=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+        # PostgreSQL uses an explicit ON DELETE CASCADE for canonical SQL
+        # deletion too; Django's normal cascade applies on other backends.
+        db_constraint=False,
+    )
+
+    class Meta:
+        app_label = "sitecontent"
+        default_permissions = ()

@@ -34,3 +34,34 @@
   tests do). Do not pass production or user-data databases to the fixture.
 - T014's native browser/operator acceptance, deployment configuration, and integration with
   the other milestones are separate. Tests from this backend slice are not proof of those gates.
+
+
+## Canonical scrub and retention
+
+The Lead Inbox does not change canonical intake or delivery. On PostgreSQL, an
+observed parent payload transition from non-empty to the canonical empty-object
+scrub marker discards notes and assignment/status state and records a private
+parent-ID-only tombstone. The marker prevents list, detail, retry and new writes
+for the scrubbed item, including a writer already waiting for the canonical
+parent lock. It adds no content, user, timestamp, delivery or independent
+retention. Canonical deletion removes the marker by foreign-key cascade; the
+workspace/API database roles and the HTTP routes cannot read it.
+
+An initially empty payload remains genuine intake rather than being inferred
+to have been scrubbed. No historical repair guesses at rows already scrubbed
+to an empty object while their parent remained live: historical empty intake
+and those previously scrubbed rows cannot be distinguished from the current
+row alone. A same-value update of an already empty payload without a status,
+retention or explicit canonical privacy event is also not a distinguishable
+scrub; the ordinary expiry/deletion guards still apply. Any backfill would
+require separately verified canonical evidence and is not done by this
+migration. The additive migration is intentionally forward-only: removing its
+marker would re-admit retired rows. Do not reverse this privacy safeguard by
+dropping the marker or restoring old capability functions.
+
+The Compose parameter checks exercise declared default-off wiring and private
+API opt-out without touching the canonical intake endpoint. The earlier
+two-owner browser evidence used separate loopback TLS services and does not
+establish the complete combined Compose ingress, native scrub/race proof or
+any outbound workflow. No deployment or delivery is authorized by these
+tests.

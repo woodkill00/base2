@@ -4,13 +4,20 @@ import json
 import os
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from queue import Queue
+from time import monotonic, sleep
 from uuid import uuid4
 
 import pytest
 from django.db import IntegrityError, connection, connections, transaction
 from django.utils import timezone
 
-from sitecontent.models import FormSubmission, LeadInboxNote, LeadInboxState
+from sitecontent.models import (
+    FormSubmission,
+    LeadInboxNote,
+    LeadInboxPrivacyTombstone,
+    LeadInboxState,
+)
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -157,6 +164,89 @@ def test_native_inbox_privacy_revocation_revision_and_parent_retention():
 
 
 @pytest.mark.integration
+def test_native_scrub_cannot_reappear_or_accept_a_writer_waiting_on_the_parent():
+    if connection.vendor != "postgresql":
+        pytest.skip("requires the migrated PostgreSQL test stack")
+    site, other = "privacy-a", "privacy-b"
+    actor, other_actor = uuid4(), uuid4()
+    _member(site, actor, "owner")
+    _member(other, other_actor, "owner")
+    retired, foreign = _submission(site), _submission(other)
+    originally_empty = FormSubmission.objects.create(
+        site_id=site, form_key="contact", replay_key=str(uuid4()), request_digest="b" * 64,
+        status="queued", payload={}, retained_until=timezone.now() + timedelta(hours=1),
+    )
+    assert _patch(site, actor, retired.pk, note="synthetic state before scrub") == {"revision": 2}
+    assert _patch(site, actor, originally_empty.pk, note="genuine empty intake") == {"revision": 2}
+    assert _patch(other, other_actor, foreign.pk, note="separate site note") == {"revision": 2}
+
+    writer_pid: Queue[int] = Queue()
+
+    def late_patch():
+        try:
+            with connection.cursor() as cur:
+                cur.execute("SELECT pg_backend_pid()")
+                writer_pid.put(cur.fetchone()[0])
+            return _patch(site, actor, retired.pk, revision=2, note="synthetic late note")
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=1) as workers:
+        with transaction.atomic(), connection.cursor() as owner:
+            owner.execute("SELECT pg_backend_pid()")
+            owner_pid = owner.fetchone()[0]
+            # Change only the canonical payload; leave the original retention
+            # and queued status untouched to reproduce this specific path.
+            assert FormSubmission.objects.filter(pk=retired.pk).update(payload={}) == 1
+            pending = workers.submit(late_patch)
+            late_pid = writer_pid.get(timeout=5)
+            deadline = monotonic() + 5
+            while monotonic() < deadline:
+                owner.execute("SELECT pg_blocking_pids(%s)", (late_pid,))
+                if owner_pid in owner.fetchone()[0]:
+                    break
+                sleep(0.02)
+            else:
+                pytest.fail("synthetic writer did not reach the canonical row lock")
+        assert pending.result(timeout=5) == {"error": "not_found"}
+
+    retired.refresh_from_db()
+    assert retired.payload == {} and retired.status == "queued"
+    assert retired.retained_until > timezone.now()
+    assert _find(site, actor, retired.pk) is None
+    assert {row["submissionId"] for row in _find(site, actor)} == {str(originally_empty.pk)}
+    assert _find(site, actor, originally_empty.pk)["fields"] == {}
+    assert _find(other, other_actor, retired.pk) is None
+    assert _find(site, actor, foreign.pk) is None
+    assert _find(other, other_actor, foreign.pk)["notes"][0]["body"] == "separate site note"
+    assert _patch(site, actor, retired.pk, revision=1, note="synthetic retry") == {
+        "error": "not_found",
+    }
+    assert not LeadInboxState.objects.filter(pk=retired.pk).exists()
+    assert not LeadInboxNote.objects.filter(state_id=retired.pk).exists()
+
+    # Rewriting this retired parent from a maintenance flow cannot recreate the
+    # Lead Inbox record, regardless of why the new payload is nonempty.
+    FormSubmission.objects.filter(pk=retired.pk).update(payload={"test": "synthetic"})
+    assert _find(site, actor, retired.pk) is None
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT submission_id FROM sitecontent_leadinboxprivacytombstone "
+            "WHERE submission_id=%s",
+            (str(retired.pk),),
+        )
+        assert str(cur.fetchone()[0]) == str(retired.pk)
+        cur.execute("DELETE FROM sitecontent_formsubmission WHERE id=%s", (str(retired.pk),))
+        cur.execute(
+            "SELECT count(*) FROM sitecontent_leadinboxprivacytombstone WHERE submission_id=%s",
+            (str(retired.pk),),
+        )
+        assert cur.fetchone() == (0,)
+    assert FormSubmission.objects.filter(pk=originally_empty.pk).exists()
+    assert FormSubmission.objects.filter(pk=foreign.pk).exists()
+
+
+@pytest.mark.integration
 def test_native_inbox_functions_not_granted_to_public_api_role():
     if connection.vendor != "postgresql":
         pytest.skip("requires the migrated PostgreSQL test stack")
@@ -174,6 +264,13 @@ def test_native_inbox_functions_not_granted_to_public_api_role():
             (workspace_role, "public.sitecontent_leadinboxnote", "SELECT"),
         )
         assert cur.fetchone() == (False,)
+        for role in (workspace_role, public_role):
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                cur.execute(
+                    "SELECT has_table_privilege(%s,%s,%s)",
+                    (role, "public.sitecontent_leadinboxprivacytombstone", privilege),
+                )
+                assert cur.fetchone() == (False,)
 
 
 def test_unit_lead_inbox_state_is_parent_scoped_and_cascades_with_submission():
@@ -181,6 +278,7 @@ def test_unit_lead_inbox_state_is_parent_scoped_and_cascades_with_submission():
     state = LeadInboxState.objects.create(submission=lead)
     foreign_state = LeadInboxState.objects.create(submission=foreign)
     note = LeadInboxNote.objects.create(state=state, author_id=uuid4(), body="synthetic note")
+    marker = LeadInboxPrivacyTombstone.objects.create(submission=lead)
 
     assert state.pk == lead.pk and state.status == LeadInboxState.Status.NEW
     assert state.revision == 1 and state.assignee_id is None
@@ -190,4 +288,5 @@ def test_unit_lead_inbox_state_is_parent_scoped_and_cascades_with_submission():
     lead.delete()
     assert not LeadInboxState.objects.filter(pk=state.pk).exists()
     assert not LeadInboxNote.objects.filter(pk=note.pk).exists()
+    assert not LeadInboxPrivacyTombstone.objects.filter(pk=marker.pk).exists()
     assert LeadInboxState.objects.filter(pk=foreign_state.pk).exists()
