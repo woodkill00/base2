@@ -1,0 +1,79 @@
+name: Base2 isolated M3 A-on visual discriminator
+on:
+  push:
+    branches: [experiment/base2-m3-a-visual-discriminator-20261209]
+permissions:
+  contents: read
+jobs:
+  m3-a-only:
+    if: github.event.created == true && github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/experiment/base2-m3-a-visual-discriminator-20261209' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Confirm exact A-only fixture and application scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = woodkill00/base2
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = refs/heads/experiment/base2-m3-a-visual-discriminator-20261209
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^1)" = 0d970ccecc97e8783e28e5e7273431723f0f1285
+          test "$(git rev-parse HEAD^1^1)" = 5950da014f14f935c31727b590d5cd687897e554
+          test "$(git rev-parse 'HEAD^1^{tree}')" = 77f02b5b1a571c56b8c3699a2ef9bdf6723fdc57
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test -z "$(git diff --name-only --diff-filter=CDMRTUXB HEAD^ HEAD)"
+          cmp -s <(git diff --name-only HEAD^ HEAD) <(printf '%s\n' \
+            .github/workflows/m3-a-visual-discriminator.yml \
+            scripts/m3-browser-qualification/backend_recipe.py \
+            scripts/m3-browser-qualification/fixture-grants.sql \
+            scripts/m3-browser-qualification/lead-inbox-local-tls.mjs \
+            scripts/m3-browser-qualification/one-a-visual-entry.ts \
+            scripts/m3-browser-qualification/one-a-visual-journey.ts \
+            scripts/m3-browser-qualification/one_a_bindings.py \
+            scripts/m3-browser-qualification/one_a_topology.py \
+            scripts/m3-browser-qualification/one_a_visual_runner.py \
+            scripts/m3-browser-qualification/profile_adapter.py \
+            scripts/m3-browser-qualification/runtime.py \
+            scripts/m3-browser-qualification/seed.py \
+            scripts/m3-browser-qualification/visual-post-failure-discriminator.ts \
+            scripts/m3-browser-qualification/visual_scope.py)
+          test "$(git hash-object scripts/m3-browser-qualification/backend_recipe.py)" = 0790fd668bfa4926127f6e13d032f4474071266e
+          test "$(git hash-object scripts/m3-browser-qualification/fixture-grants.sql)" = 1117bdaad59c9059c0bea59a1f0b661f146d5771
+          test "$(git hash-object scripts/m3-browser-qualification/lead-inbox-local-tls.mjs)" = f976bf7c819ba006128785e9f688a52e24d0e346
+          test "$(git hash-object scripts/m3-browser-qualification/one-a-visual-entry.ts)" = 17266fd0a4ed71ef468e19a4ff9ead882a10a3b7
+          test "$(git hash-object scripts/m3-browser-qualification/one-a-visual-journey.ts)" = 586c0c5003f0f7e8c160ca1dc147c5ba84d5c7a1
+          test "$(git hash-object scripts/m3-browser-qualification/one_a_bindings.py)" = 71a4cb8036b5d3b7b516dff2b36da407c2a6dca6
+          test "$(git hash-object scripts/m3-browser-qualification/one_a_topology.py)" = 49e45b3b86c2b506e6d7641873da4f85a0a8e247
+          test "$(git hash-object scripts/m3-browser-qualification/one_a_visual_runner.py)" = 48abe701456d2b47e37b099bae1b4172b29b5add
+          test "$(git hash-object scripts/m3-browser-qualification/profile_adapter.py)" = c39f5069bacb3f006193e7dd235991556a1a6517
+          test "$(git hash-object scripts/m3-browser-qualification/runtime.py)" = 4c9d074d799939d866fd3e357d947dabb31e15a4
+          test "$(git hash-object scripts/m3-browser-qualification/seed.py)" = f71962b6720705228a60f33247cd5e46ea732418
+          test "$(git hash-object scripts/m3-browser-qualification/visual-post-failure-discriminator.ts)" = ac852d118f3f1dbdce7cdd35a85e432235fc07c0
+          test "$(git hash-object scripts/m3-browser-qualification/visual_scope.py)" = 510df1112cafff53a483081db95c3c563b7741a4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: No-build qualification source preflight
+        run: python3 -B -m scripts.m3-browser-qualification.one_a_visual_runner --preflight-sources
+      - name: Run only isolated A-on visual discriminator
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BASE2_M3_VISUAL_SOURCE_APPROVED=1
+          BASE2_M3_REVIEWED_VISUAL_TREE="$(git rev-parse 'HEAD^{tree}')"
+          export BASE2_M3_REVIEWED_VISUAL_TREE
+          python3 -B -m scripts.m3-browser-qualification.one_a_visual_runner > "$RUNNER_TEMP/m3-a-visual-safe-verdict.json"
+      - name: Upload fixed-schema receipt only
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: m3-a-visual-safe-verdict
+          path: ${{ runner.temp }}/m3-a-visual-safe-verdict.json
+          if-no-files-found: ignore
+          retention-days: 3
