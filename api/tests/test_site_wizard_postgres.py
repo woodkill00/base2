@@ -161,13 +161,27 @@ def test_local_bearer_request_dispatches_real_child_and_reports_receipt(tmp_path
         result = run_one(worker, site=site, attempt_id=attempt_id, source_commit=source_commit, state_root=state)
     assert result == {"attemptId": str(attempt_id), "status": "generated", "previewReady": False}
     with closing(psycopg2.connect(**local_dsn(os.environ["BASE2_WIZARD_WORKER_TEST_DSN"]))) as worker:
-        def allowed(*, source=source_commit, revision=3, profile=f"pilot-{attempt_id.hex}"):
+        def allowed(*, source=source_commit, revision=3, profile=f"pilot-{attempt_id.hex}",
+                    check_revocation_wait=False):
             with worker, worker.cursor() as cursor:
                 cursor.execute("SELECT public.base2_wizard_preview_allowed(%s,%s,%s,%s,%s)",
                                (site, source, str(attempt_id), revision, profile))
-                return cursor.fetchone()[0]
+                admitted = cursor.fetchone()[0]
+                if check_revocation_wait:
+                    # Hold the same member lock used while emitting the private
+                    # local receipt; a revoker cannot interleave before emit.
+                    with db_conn() as db, db.cursor() as revoker:
+                        revoker.execute("SET LOCAL lock_timeout = '150ms'")
+                        with pytest.raises(psycopg2.errors.LockNotAvailable):
+                            revoker.execute(
+                                "UPDATE api_identity_memberships SET status='suspended' "
+                                "WHERE organization_id=%s AND user_id=%s",
+                                (str(organization), str(actor)),
+                            )
+                        db.rollback()
+                return admitted
 
-        assert allowed() is True
+        assert allowed(check_revocation_wait=True) is True
         assert allowed(revision=2) is False
         assert allowed(source="b" * 40) is False
         assert allowed(profile="another-child") is False
@@ -180,6 +194,11 @@ def test_local_bearer_request_dispatches_real_child_and_reports_receipt(tmp_path
             cursor.execute("UPDATE api_identity_memberships SET status='active' "
                            "WHERE organization_id=%s AND user_id=%s", (str(organization), str(actor)))
             db.commit()
+    with workspace_db_conn(tenant_id=site) as conn, conn.cursor() as cursor:
+        with pytest.raises(psycopg2.errors.InsufficientPrivilege):
+            cursor.execute("SELECT public.base2_wizard_preview_allowed(%s,%s,%s,%s,%s)",
+                           (site, source_commit, str(attempt_id), 3, f"pilot-{attempt_id.hex}"))
+        conn.rollback()
     saved = client.get(f"{path}/{attempt_id}", headers=headers).json()
     assert saved["status"] == "generated" and saved["previewUrl"] is None
     profile = state / str(attempt_id) / "site" / "site_profiles" / f"pilot-{attempt_id.hex}.json"
@@ -212,3 +231,152 @@ def test_native_release_admission_reads_only_active_membership_in_bound_site():
         db.commit()
     with workspace_db_conn(tenant_id=site) as db, db.cursor() as cursor:
         assert not authorize_transactional_actor(cursor, site, actor, PUBLISH)
+
+
+@pytest.mark.skipif(not all(os.getenv(k) for k in (
+    "BASE2_WIZARD_WORKER_TEST_DSN", "BASE2_WIZARD_NATIVE_SOURCE_COMMIT", "JWT_SECRET",
+    "BASE2_WIZARD_BRIDGE_NATIVE_DEPS", "BASE2_WIZARD_BRIDGE_NATIVE_BASES",
+)), reason="Requires the exact-source disposable ledger and preloaded local Docker images")
+def test_native_operator_bridge_keeps_second_preview_after_revoking_first(tmp_path):
+    """Run the actual foreground CLI twice; revoke an owner while Chromium is open."""
+    import json
+    from pathlib import Path
+    import re
+    import selectors
+    import signal
+    import subprocess
+    import sys
+
+    from fastapi.testclient import TestClient
+
+    from api.auth.tokens import create_access_token
+    from api.db import db_conn
+    from api.site_owner_local_app import create_app
+    from scripts.python import site_wizard_native_acceptance as native
+    from scripts.python import site_wizard_preview as preview
+
+    commit = os.environ["BASE2_WIZARD_NATIVE_SOURCE_COMMIT"]
+    deps = Path(os.environ["BASE2_WIZARD_BRIDGE_NATIVE_DEPS"]).resolve()
+    bases = Path(os.environ["BASE2_WIZARD_BRIDGE_NATIVE_BASES"]).resolve()
+    engine = preview.LocalEngine()
+    state = tmp_path / "operator-state"
+    state.mkdir(mode=0o700)
+    tenant, org = f"pilot-{uuid4().hex}", uuid4()
+    process_env = {key: os.environ[key] for key in ("PATH", "HOME", "LANG") if key in os.environ}
+    process_env.update(BASE2_WIZARD_WORKER_DSN=os.environ["BASE2_WIZARD_WORKER_TEST_DSN"],
+                       BASE2_WIZARD_PILOT_SITE=tenant, BASE2_WIZARD_SOURCE_COMMIT=commit,
+                       BASE2_WIZARD_STATE_ROOT=str(state), PYTHONDONTWRITEBYTECODE="1")
+    app = create_app(pilot_site=tenant, source_commit=commit)
+    client = TestClient(app, base_url="http://127.0.0.1", client=("127.0.0.1", 39000))
+    endpoint = f"/site-owner/v1/{tenant}/wizard/attempts"
+    processes, owners, configs, active = {}, {}, [], []
+    with db_conn() as db, db.cursor() as cursor:
+        cursor.execute("INSERT INTO api_identity_organizations(id,tenant_id,name) VALUES (%s,%s,'Pilot')",
+                       (str(org), tenant))
+        db.commit()
+
+    def record(process, *, timeout):
+        with selectors.DefaultSelector() as selector:
+            selector.register(process.stdout, selectors.EVENT_READ)
+            if not selector.select(timeout=timeout):
+                raise native.AcceptanceError("native_dispatch_timeout")
+        # Do not emit any operator URLs or credentials into the CI receipt.
+        raw = process.stdout.readline(4097)
+        if not raw or len(raw) > 4096:
+            raise native.AcceptanceError("native_dispatch_invalid_receipt")
+        return json.loads(raw)
+
+    def revoke(attempt):
+        with db_conn() as db, db.cursor() as cursor:
+            cursor.execute(
+                "UPDATE api_identity_memberships SET status='suspended' WHERE organization_id=%s AND user_id=%s",
+                (str(org), str(owners[attempt])),
+            )
+            assert cursor.rowcount == 1
+            db.commit()
+        process = processes[attempt]
+        assert process.wait(timeout=50) == 2
+        assert record(process, timeout=1) == {"errorCode": "wizard_preview_not_admitted"}
+        assert not (state / attempt / "preview").exists()
+
+    try:
+        for name in ("A", "B"):
+            actor = uuid4()
+            email = f"{actor.hex}@example.test"
+            with db_conn() as db, db.cursor() as cursor:
+                cursor.execute("INSERT INTO api_auth_users(id,email,password_hash) VALUES (%s,%s,'not-a-password')",
+                               (str(actor), email))
+                cursor.execute(
+                    "INSERT INTO api_identity_memberships(organization_id,user_id,role) VALUES (%s,%s,'owner')",
+                    (str(org), str(actor)),
+                )
+                db.commit()
+            token = create_access_token(subject=str(actor), email=email, ttl_minutes=15)
+            headers = {"Authorization": f"Bearer {token}", "X-Tenant-Id": tenant}
+            response = client.post(endpoint, json={
+                "requestId": str(uuid4()), "name": f"Synthetic Studio {name}",
+                "description": "An isolated synthetic studio fixture.", "theme": "obsidian" if name == "A" else "volcanic",
+                "modules": ["gallery", "forms"],
+            }, headers=headers)
+            assert response.status_code == 201
+            document = response.json()
+            attempt = str(UUID(document["attemptId"]))
+            profile = f"pilot-{UUID(attempt).hex}"
+            assert document["status"] == "queued" and document["childId"] == f"base2-child-{profile}"
+            assert document["previewUrl"] is None
+            owners[attempt] = actor
+            process = subprocess.Popen([
+                sys.executable, "-m", "scripts.python.site_wizard_dispatch", attempt, "--preview",
+                "--node-modules", str(deps), "--pinned-base-images", str(bases),
+            ], cwd=native.ROOT, env=process_env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                start_new_session=True)
+            processes[attempt] = process
+            # Bound the held operator record even on an unexpectedly malformed endpoint.
+            ready = record(process, timeout=650)
+            if (ready.get("previewReady") is not True or ready.get("scope") != "local-operator-pilot"
+                    or ready.get("attemptId") != attempt or ready.get("status") != "generated"):
+                raise native.AcceptanceError("native_dispatch_ready_missing")
+            parsed = re.fullmatch(r"https://127\.0\.0\.1:([1-9][0-9]{0,4})/", ready.get("previewUrl", ""))
+            if not parsed or int(parsed.group(1)) > 65535:
+                raise native.AcceptanceError("native_dispatch_non_loopback_receipt")
+            assert client.get(f"{endpoint}/{attempt}", headers=headers).json()["previewUrl"] is None
+            certificate = state / attempt / "preview/edge.crt"
+            configs.append({
+                "attempt_id": attempt, "profile_id": profile, "project": preview.project_name(attempt),
+                "fixture": f"Synthetic Gallery {name}", "email": f"{profile}@example.test",
+                "url": ready["previewUrl"], "certificate": str(certificate), "spki": native._spki(certificate),
+                "password": (state / attempt / "preview/owner-password.txt").read_text().strip(),
+            })
+            native._synthetic_rows(engine, state, configs[-1])
+            active.append(attempt)
+        if configs[0]["url"] == configs[1]["url"]:
+            raise native.AcceptanceError("native_dispatch_preview_collision")
+        for child, peer in ((configs[0], configs[1]), (configs[1], configs[0])):
+            native._reject_peer(child, peer["password"])
+        native._browser(engine, state, configs, commit, deps, active, stop_first=revoke)
+        assert len(active) == 1 and processes[active[0]].poll() is None
+    finally:
+        pending = []
+        for attempt, process in processes.items():
+            if process.poll() is None:
+                process.send_signal(signal.SIGINT)
+                try:
+                    process.wait(timeout=50)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait(timeout=10)
+            if process.stdout is not None:
+                process.stdout.close()
+            if (state / attempt / "preview").exists():
+                try:
+                    preview.stop(state=state, attempt=attempt, source_commit=commit, engine=engine)
+                except (OSError, ValueError):
+                    pending.append(attempt)
+            if (state / attempt / "preview").exists():
+                continue
+            for role in ("api", "django", "web"):
+                tag = f"base2-wizard-{role}:{UUID(attempt).hex}"
+                if engine.run(["image", "ls", "--quiet", "--filter", f"reference={tag}"]):
+                    pending.append(attempt)
+        if pending:
+            raise native.AcceptanceError("native_dispatch_cleanup_pending")
