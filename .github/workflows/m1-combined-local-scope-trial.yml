@@ -1,0 +1,116 @@
+name: Base2 M1 local scope native projection
+
+on:
+  push:
+    branches: ['experiment/base2-m1-combined-local-scope-20261209']
+
+permissions:
+  contents: read
+
+jobs:
+  native-fence:
+    if: >-
+      github.event_name == 'push' &&
+      github.run_attempt == 1 &&
+      github.ref == 'refs/heads/experiment/base2-m1-combined-local-scope-20261209' &&
+      github.event.created &&
+      github.repository == 'woodkill00/base2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the isolated test-only overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=scripts/m1-combined-local-scope-qualification
+          anchor=0d970ccecc97e8783e28e5e7273431723f0f1285
+          head="$(git rev-parse HEAD)"
+          test "$head" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$head $anchor"
+          diff -u <(printf 'A\t%s\n' .github/workflows/m1-combined-local-scope-trial.yml "$dir/canonical_fence.sql" "$dir/engine.py" "$dir/query_source.py" "$dir/run.py" "$dir/scope_delta.sql" "$dir/wizard_0036_projection.sql") <(git diff-tree --no-commit-id --name-status -r "$anchor" HEAD)
+          printf '%s  %s\n' \
+            9f1c4d7f655e254cd8885512691be9b999cde7b55c178fc462c08bbc6a8d2dca "$dir/canonical_fence.sql" \
+            331eab28acf84ece479dc9ce78a93075f7cf62f6370b1a5f3d13d599945e8dc7 "$dir/engine.py" \
+            62c0a31ec862f3a56f7357e6b3e619194b69508e62d72e4a23c3d878fd871cd0 "$dir/query_source.py" \
+            514296808c6045949ab523ccd11a17b3a689e5b838b0b58e7a613c2d0e3a08a7 "$dir/run.py" \
+            158736a2427d9726dd884d6750d1b96caf28dbddbd6b5d47b44ef205526feda0 "$dir/scope_delta.sql" \
+            cc261141dae40e7d5c114894fe3c6af819e947d41db39e7cd10181603c966af9 "$dir/wizard_0036_projection.sql" \
+            | sha256sum --strict --check --status
+          umask 077
+          mkdir "$RUNNER_TEMP/base2-m1-combined-local-scope"
+          printf '%s\n' '{"phase":"overlay_exact","status":"not_run"}' > "$RUNNER_TEMP/base2-m1-combined-local-scope/receipt.json"
+      - name: Stage the single locked PostgreSQL image
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/base2-m1-combined-local-scope/receipt.json"
+          unset DOCKER_HOST DOCKER_CONTEXT
+          export DOCKER_CONFIG="$(mktemp -d)"
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
+          image=docker.io/library/postgres@sha256:a47ffc115cc828d446c940effea9911ff81d845434449b821e260fbeab6bbf11
+          if ! timeout --kill-after=4s 90s docker --host=unix:///var/run/docker.sock pull --platform linux/amd64 "$image" >/dev/null 2>&1; then
+            printf '%s\n' '{"phase":"locked_image_stage","status":"failed"}' > "$out"
+            exit 1
+          fi
+          printf '%s\n' '{"phase":"locked_image_stage","status":"passed","native":"not_run"}' > "$out"
+      - name: Run the private Unix-socket-only PostgreSQL tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset DOCKER_HOST DOCKER_CONTEXT
+          umask 077
+          work="$RUNNER_TEMP/base2-m1-combined-local-scope"
+          dir=scripts/m1-combined-local-scope-qualification
+          rc=0
+          python3 -I "$dir/run.py" "$GITHUB_WORKSPACE" --approved-disposable > "$work/raw" 2>/dev/null || rc=$?
+          python3 -I - "$work/raw" "$work/receipt.json" "$rc" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+          stages = ['source_exact','image_digest','image_platform','image_version_config','image_entrypoint_config',
+                    'container_create','container_isolation','container_start','socket_readiness','socket_identity',
+                    'server_version_auth','role_bootstrap','canonical_and_fence_ddl','ledger_projection_and_scope_delta',
+                    'private_acl_and_default_off','scope_absence_and_projection','native_one_way_retirement',
+                    'consistency_rollback_commit','worker_restart_old_listener','family_retire_and_cross_pilot','cleanup']
+          try:
+              raw = Path(sys.argv[1]).read_bytes()
+              if len(raw) > 1800:
+                  raise ValueError()
+              x = json.loads(raw)
+              if set(x) != {'suite','coverage','status','failed_stage','cleanup','passed','startup_reason','elapsed_ms'}:
+                  raise ValueError()
+              if (x['suite'] != 'combined_local_scope_pg17_projection'
+                  or x['coverage'] != 'schema_shaped_0036_no_rls_never_browser_authority'
+                  or x['status'] not in ('passed','failed')
+                  or x['failed_stage'] not in [None,*stages]
+                  or type(x['cleanup']) is not bool or type(x['passed']) is not list
+                  or x['startup_reason'] not in ('not_started','not_observed','socket_directory_failed',
+                      'binary_version_mismatch','initdb_failed','initdb_finished','bootstrap_entered','verified_socket')
+                  or type(x['elapsed_ms']) is not dict or set(x['elapsed_ms']) != set(x['passed'] + ['cleanup'] + ([x['failed_stage']] if x['failed_stage'] else []))
+                  or any(type(v) is not int or not 0 <= v <= 220000 for v in x['elapsed_ms'].values())
+                  or x['passed'] != stages[:len(x['passed'])]
+                  or (x['status'] == 'passed') != (sys.argv[3] == '0')
+                  or (x['status'] == 'failed' and (len(x['passed']) >= len(stages)
+                      or x['failed_stage'] != stages[len(x['passed'])] and x['failed_stage'] != 'cleanup'))
+                  or (x['status'] == 'passed' and (x['failed_stage'] is not None
+                      or not x['cleanup'] or x['startup_reason'] != 'verified_socket' or x['passed'] != stages[:-1]))):
+                  raise ValueError()
+          except (OSError,TypeError,ValueError):
+              x = {'phase':'native_receipt_boundary','status':'failed','cleanup':'unverified'}
+          clean = json.dumps(x, sort_keys=True, separators=(',',':')) + '\n'
+          Path(sys.argv[2]).write_text(clean)
+          print(clean,end='')
+          raise SystemExit(int(x['status']!='passed'))
+          PY
+      - name: Retain only the bounded PostgreSQL receipt
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: m1-combined-local-scope-safe-verdict
+          path: ${{ runner.temp }}/base2-m1-combined-local-scope/receipt.json
+          if-no-files-found: ignore
+          retention-days: 5
