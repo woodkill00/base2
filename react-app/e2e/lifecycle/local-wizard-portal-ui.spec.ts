@@ -6,6 +6,15 @@ const origin = 'http://127.0.0.1:58426';
 const site = 'synthetic-wizard-pilot';
 const token = 'a'.repeat(40);
 const attemptId = '8c0a5b14-1f75-49f0-966d-1901f742bf05';
+const forbiddenHostname = 'untrusted.example';
+const forbiddenOperatorEndpoint = 'https://127.0.0.1:49612/private-preview';
+const headers = {
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
+    "base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  'Cache-Control': 'no-store',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+};
 const routePath = `/site-owner/v1/${site}/wizard/attempts`;
 const assetRoot = resolve(__dirname, '../../build/wizard');
 const types = new Map([
@@ -19,6 +28,11 @@ test.skip(!enabled, 'requires the standalone local Wizard bundle; no real ledger
 async function fixture(page: Page, scenario: 'generated' | 'stale' | 'denied') {
   const requested: string[] = [];
   const escaped: string[] = [];
+  let loggedForbiddenValue = false;
+  page.on('console', message => {
+    const text = message.text();
+    if (text.includes(forbiddenHostname) || text.includes(forbiddenOperatorEndpoint)) loggedForbiddenValue = true;
+  });
   await page.route('**/*', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -27,7 +41,7 @@ async function fixture(page: Page, scenario: 'generated' | 'stale' | 'denied') {
       return route.abort('blockedbyclient');
     }
     const asset = types.get(url.pathname);
-    if (asset) return route.fulfill({ body: await readFile(resolve(assetRoot, asset[0])), contentType: asset[1] });
+    if (asset) return route.fulfill({ body: await readFile(resolve(assetRoot, asset[0])), contentType: asset[1], headers });
     if (url.pathname === '/wizard-config.json') return route.fulfill({ json: { siteId: site } });
     if (request.headers().authorization !== `Bearer ${token}` || request.headers()['x-tenant-id'] !== site) {
       return route.fulfill({ status: 404, json: { detail: 'not_found' } });
@@ -44,12 +58,13 @@ async function fixture(page: Page, scenario: 'generated' | 'stale' | 'denied') {
       if (scenario === 'denied') return route.fulfill({ status: 404, json: { detail: 'not_found' } });
       if (scenario === 'stale') return route.fulfill({ json: { ...receipt('generating', 2), previewReady: true } });
       return route.fulfill({
-        json: { ...receipt('generated', 3), previewReady: true, previewUrl: 'https://untrusted.example/elsewhere' },
+        json: { ...receipt('generated', 3), previewReady: true, previewUrl: `https://${forbiddenHostname}/elsewhere`,
+          operatorEndpoint: forbiddenOperatorEndpoint },
       });
     }
     return route.fulfill({ status: 404, json: { detail: 'not_found' } });
   });
-  return { requested, escaped };
+  return { requested, escaped, leakedInConsole: () => loggedForbiddenValue };
 }
 
 async function openAndRequest(page: Page) {
@@ -67,7 +82,7 @@ async function openAndRequest(page: Page) {
 
 test('desktop keyboard handoff never exposes a supplied endpoint or claims browser health', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  const { escaped } = await fixture(page, 'generated');
+  const { escaped, leakedInConsole } = await fixture(page, 'generated');
   await openAndRequest(page);
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Check status' })).toBeFocused();
@@ -76,7 +91,13 @@ test('desktop keyboard handoff never exposes a supplied endpoint or claims brows
   await expect(page.getByText(attemptId, { exact: true })).toBeVisible();
   await expect(page.getByText(/cannot open it or check its health/)).toBeVisible();
   await expect(page.getByRole('link')).toHaveCount(0);
-  await expect(page.getByText(/untrusted.example/)).toHaveCount(0);
+  const exposed = await page.evaluate(({ hostname, endpoint }) => {
+    const surfaces = [document.documentElement.outerHTML, document.cookie,
+      JSON.stringify(localStorage), JSON.stringify(sessionStorage)];
+    return surfaces.some(value => value.includes(hostname) || value.includes(endpoint));
+  }, { hostname: forbiddenHostname, endpoint: forbiddenOperatorEndpoint });
+  expect(exposed).toBe(false);
+  expect(leakedInConsole()).toBe(false);
   expect(escaped).toEqual([]);
 });
 
@@ -91,8 +112,10 @@ test('phone and narrow forced-colors view reflow and recover stale cancellation'
   await expect(page.getByText(/synthetic-sensitive-server-text/)).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Check status' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Check status' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Generating site files.');
+  await expect(page.getByRole('status')).toBeFocused();
   await expect(page.getByRole('button', { name: 'Cancel request' })).toHaveCount(0);
   expect(requested.filter(value => value.endsWith('/cancel'))).toHaveLength(1);
   expect(escaped).toEqual([]);

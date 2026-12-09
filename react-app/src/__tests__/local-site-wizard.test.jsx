@@ -86,6 +86,7 @@ describe('LocalSiteWizard', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel request' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Check status before trying to cancel it again.');
     expect(screen.getByRole('button', { name: 'Cancel request' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Check status' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'Check status' }));
     await screen.findByText('Generating site files.');
     expect(readAttempt).toHaveBeenCalledWith(attemptId);

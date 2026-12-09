@@ -35,6 +35,7 @@ export default function LocalSiteWizard({ enabled = false, requestAttempt, readA
   const focusReceipt = useRef(false);
   const statusRegion = useRef(null);
   const deniedNotice = useRef(null);
+  const checkControl = useRef(null);
 
   useEffect(() => {
     if (!receipt && focusDetails.current) {
@@ -50,6 +51,10 @@ export default function LocalSiteWizard({ enabled = false, requestAttempt, readA
     if (denied) deniedNotice.current?.focus();
   }, [denied]);
 
+  useEffect(() => {
+    if (refreshRequired && !busy) checkControl.current?.focus();
+  }, [refreshRequired, busy]);
+
   if (!enabled) return null;
 
   async function perform(work, kind) {
@@ -62,7 +67,7 @@ export default function LocalSiteWizard({ enabled = false, requestAttempt, readA
       if (receipt && (next.attemptId !== receipt.attemptId || next.revision < receipt.revision)) {
         throw new Error('wizard_request_changed');
       }
-      focusReceipt.current = kind === 'submit' || kind === 'cancel';
+      focusReceipt.current = true;
       setReceipt(next);
       setRefreshRequired(false);
     } catch (failure) {
@@ -143,7 +148,8 @@ export default function LocalSiteWizard({ enabled = false, requestAttempt, readA
           <h2 id="wizard-attempt">Your site request</h2>
           <p>Attempt ID: <code>{receipt.attemptId}</code></p>
           <p>{operatorActions[receipt.status]}</p>
-          <button disabled={busy} onClick={() => void perform(() => readAttempt(receipt.attemptId), 'check')}
+          <button ref={checkControl} disabled={busy}
+            onClick={() => void perform(() => readAttempt(receipt.attemptId), 'check')}
             type="button">Check status</button>
           {terminal.has(receipt.status) && !refreshRequired && (
             <button disabled={busy} onClick={startNew} type="button">Start a new attempt</button>
