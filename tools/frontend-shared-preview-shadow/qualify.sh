@@ -22,6 +22,10 @@ git clone --bare --local --no-tags "$root" "$tmp/history.git"
 [[ ! -e "$tmp/history.git/shallow" && ! -e "$tmp/history.git/objects/info/alternates" ]]
 git --git-dir="$tmp/history.git" update-ref --no-deref HEAD "$GITHUB_SHA"
 git --git-dir="$tmp/history.git" config core.bare false
+cp "$(git rev-parse --git-path index)" "$tmp/history.git/index"
+original_index="$(git ls-files -s -z | sha256sum)"
+isolated_index="$(GIT_DIR="$tmp/history.git" GIT_WORK_TREE="$root" git ls-files -s -z | sha256sum)"
+[[ "$original_index" = "$isolated_index" ]]
 cpus=$(nproc)
 echo "Parallel browser benchmark v1, available CPUs=$cpus"
 run_lane() {
@@ -31,7 +35,9 @@ run_lane() {
   (
     cd "$root/react-app"
     GIT_DIR="$tmp/history.git" GIT_WORK_TREE="$root" GIT_NO_REPLACE_OBJECTS=1 \
-      DEBUG=pw:webserver PLAYWRIGHT_JSON_OUTPUT_FILE="$tmp/$stage-$lane.json" \
+      GIT_COMMON_DIR="$tmp/history.git" GIT_OBJECT_DIRECTORY="$tmp/history.git/objects" \
+      GIT_ALTERNATE_OBJECT_DIRECTORIES= GIT_INDEX_FILE="$tmp/history.git/index" \
+      GIT_SHALLOW_FILE="$tmp/history.git/visual-review-shallow" DEBUG=pw:webserver PLAYWRIGHT_JSON_OUTPUT_FILE="$tmp/$stage-$lane.json" \
       npm exec playwright -- test --config="$config" --project=chromium-compact \
       --reporter=line,json --output="$tmp/$stage-$lane" "$@"
   ) > "$tmp/$stage-$lane.log" 2>&1
@@ -40,7 +46,8 @@ show() {
   local stage=$1 lane=$2
   echo "--- $stage $lane ---"
   # Tail first-failure logs only, never dump an environment or raw full report.
-  tail -40 "$tmp/$stage-$lane.log"
+  grep -E "Error:|needs an independently approved reference|required pixels|Starting WebServer process" "$tmp/$stage-$lane.log" | cut -c1-380 | head -20 || :
+  tail -20 "$tmp/$stage-$lane.log"
 }
 begin="$(date +%s)"
 if ! run_lane serial workspace playwright.workspace-release.config.mjs; then
@@ -157,6 +164,9 @@ for lane in ("workspace", "media"):
 PY
 for lane in workspace media; do
   test "$(grep -c 'Starting WebServer process.*vite preview.*outDir' "$tmp/shared-$lane.log")" -eq 1
-  ! grep -q 'Starting WebServer process.*npm run build' "$tmp/shared-$lane.log"
+  if grep -q 'Starting WebServer process.*npm run build' "$tmp/shared-$lane.log"; then
+    echo "Unexpected repeated build in shared browser lane: $lane" >&2
+    exit 1
+  fi
 done
 echo "Browser comparison: serial 2 builds + official cases=$((serial_media-begin))s, parallel 1 build + package verification + official cases=$((end-parallel_start))s; shared build=$((build_done-parallel_start))s, package and extraction audit=$((bundle_done-build_done))s"
