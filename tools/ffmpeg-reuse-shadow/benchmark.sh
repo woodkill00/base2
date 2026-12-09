@@ -41,9 +41,18 @@ import json, sys
 rows = [s.split() for s in sys.stdin if s.strip()]
 assert len(rows) == 2 and {n for n, v in rows} == {"main", "community"}
 print(json.dumps(dict(rows), sort_keys=True))' > "$out/apk-indexes.json"
-  DOCKER_ID="$(docker version --format '{{.Server.Version}}:{{.Server.Arch}}:{{.Client.Version}}')" \
-  BUILDX_ID="$(docker buildx version)" \
-  BUILDER_ID="$(docker buildx inspect --format '{{.Name}}:{{.Driver}}')" \
+  local docker_id buildx_id builder_id
+  docker_id="$(docker version --format '{{.Server.Version}}:{{.Server.Arch}}:{{.Client.Version}}')"
+  buildx_id="$(docker buildx version)"
+  builder_id="$(docker buildx inspect | awk '
+    $1=="Name:" && !name { name=$2 }
+    $1=="Driver:" && !driver { driver=$2 }
+    $1=="BuildKit" && $2=="version:" { kit=$3; ++nodes }
+    END {
+      if (!name || driver != "docker" || nodes != 1 || !kit) exit 1
+      print name ":" driver ":" kit
+    }')"
+  DOCKER_ID="$docker_id" BUILDX_ID="$buildx_id" BUILDER_ID="$builder_id" \
   SCRIPT_TREE="$(git rev-parse HEAD:scripts/ffmpeg-parity)" \
   ARCH="$(uname -m)" BOOT="$(cat /proc/sys/kernel/random/boot_id)" \
   python3 -c '
