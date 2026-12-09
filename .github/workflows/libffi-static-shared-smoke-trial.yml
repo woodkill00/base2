@@ -1,0 +1,73 @@
+name: Base2 libffi exact static and shared smoke
+on:
+  push:
+    branches: [experiment/base2-libffi-static-shared-smoke]
+permissions:
+  contents: read
+jobs:
+  verify-libffi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: e4fed8718ed13a5a42f579d7ed32bcfc78910966
+          persist-credentials: false
+      - name: Check exact intended runtime, Docker and recipe evidence
+        run: |
+          test "$(git rev-parse HEAD)" = 'e4fed8718ed13a5a42f579d7ed32bcfc78910966'
+          test "$(git rev-parse HEAD^{tree})" = 'ed61a59054624e35531b93906039f267f3d2e1ef'
+          bash -n scripts/ffmpeg-parity/build.sh
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path('api/media-inspector-alpine.lock.json')
+          lock=json.loads(p.read_text())
+          rows=[x for v in lock.values() if isinstance(v,list) for x in v if isinstance(x,dict) and x.get('name')=='libffi']
+          assert len(rows)==1
+          assert rows[0]['version']=='3.8.3-r0' and rows[0]['sha256']=='b20cb6ad84888133688e3b90e3bf10dcb11d2264e74465bcda9b728f2ffacbe4'
+          for f in ('api/Dockerfile.media-inspector-alpine','api/Dockerfile.media-inspector-alpine-runtime-trial','scripts/ffmpeg-parity/freetype_variant.py'):
+              text=Path(f).read_text()
+              assert 'libffi-dev=3.8.3-r0' in text and 'libffi-dev=3.8.2-r0' not in text
+          print("runtime APK SHA, native build pins and static FFmpeg pin agree")
+          PY
+      - name: Compile only the direct libffi C smoke and test both linkages
+        run: |
+          set -euo pipefail
+          d="$(mktemp -d)"
+          trap 'rm -rf -- "$d"' EXIT
+          cat > "$d/Dockerfile" <<'BASE2_DOCKERFILE'
+          FROM --platform=linux/amd64 alpine@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b
+          RUN apk add --no-cache build-base binutils pkgconf libffi-dev=3.8.3-r0 libffi=3.8.3-r0
+          COPY smoke.c /tmp/smoke.c
+          RUN --network=none test "$(pkg-config --modversion libffi)" = "3.8.3" && test -s /usr/lib/libffi.a && readelf -d /usr/lib/libffi.so.8 | grep -F SONAME
+          RUN --network=none cc /tmp/smoke.c -lffi -o /tmp/shared-smoke && readelf -d /tmp/shared-smoke | grep -F 'libffi.so.8' && /tmp/shared-smoke
+          RUN --network=none cc -static /tmp/smoke.c -lffi -o /tmp/static-smoke && test -z "$(readelf -d /tmp/static-smoke | grep NEEDED || true)" && /tmp/static-smoke
+          BASE2_DOCKERFILE
+          cat > "$d/smoke.c" <<'BASE2_SMOKE'
+          #include <ffi.h>
+          #include <stdio.h>
+          static int add(int a, int b) { return a+b; }
+          static void dispatch(ffi_cif *cif, void *result, void **args, void *userdata) {
+            (void)cif; (void)userdata;
+            *(ffi_arg*)result=(ffi_arg)add(*(int*)args[0],*(int*)args[1]);
+          }
+          int main(void) {
+            ffi_cif c;
+            ffi_type *types[]={&ffi_type_sint,&ffi_type_sint};
+            int a=19,b=23;
+            void *values[]={&a,&b}, *entry=0;
+            ffi_arg result=0;
+            if(ffi_prep_cif(&c,FFI_DEFAULT_ABI,2,&ffi_type_sint,types)!=FFI_OK) return 1;
+            ffi_call(&c,FFI_FN(add),&result,values);
+            if(result!=42) return 2;
+            ffi_closure *closure=ffi_closure_alloc(sizeof(ffi_closure),&entry);
+            if(!closure||!entry||ffi_prep_closure_loc(closure,&c,dispatch,0,entry)!=FFI_OK) return 3;
+            int x=((int(*)(int,int))entry)(a,b);
+            ffi_closure_free(closure);
+            if(x!=42) return 4;
+            puts("x86_64 libffi call and closure smoke passed");
+            return 0;
+          }
+          BASE2_SMOKE
+          docker buildx build --platform linux/amd64 --no-cache --progress plain --file "$d/Dockerfile" "$d"
