@@ -1,0 +1,295 @@
+"""Source-only disposable PG17 role projection, no app/browser/issuance."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import select
+import signal
+import subprocess
+import time
+import types
+from uuid import UUID
+
+APP='0d970ccecc97e8783e28e5e7273431723f0f1285'
+SOURCE={
+ 'django/sitecontent/migrations/0032_api_runtime_least_privilege.py':'551fe5e9496d160560689d3b8df029c487df3fea',
+ 'django/sitecontent/migrations/0036_feature126_site_wizard.py':'2ae183911837816a75cf30ef75ed5d2a23f0dbe5',
+}
+PINS={
+ 'engine.py':'331eab28acf84ece479dc9ce78a93075f7cf62f6370b1a5f3d13d599945e8dc7',
+ 'projection.sql':'65829a798f3615425767ce8fce91503a9fb9a7891c519cf6d841b2f27e800dc5',
+}
+SCHEMA='m1_read_projection'
+READER='m1_read_projection_reader'
+DEF='m1_read_projection_owner'
+API='m1_read_projection_api'
+WORKSPACE='m1_read_projection_workspace'
+
+def require(x):
+    if not x:
+        raise ValueError()
+
+def exact(directory):
+    out={}
+    for p,h in PINS.items():
+        target=directory/p
+        require(target.is_file() and not target.is_symlink())
+        b=target.read_bytes()
+        require(hashlib.sha256(b).hexdigest()==h)
+        out[p]=b
+    return out
+
+def source(e,repo):
+    require(e.git(repo,'rev-parse',APP+'^{tree}').strip().decode()==e.TREE)
+    for path,h in SOURCE.items():
+        require(e.git(repo,'ls-tree',APP,'--',path).rstrip(b'\n')==f'100644 blob {h}\t{path}'.encode())
+        b=e.git(repo,'cat-file','blob',h)
+        require(hashlib.sha1(f'blob {len(b)}\0'.encode()+b).hexdigest()==h)
+        if '0032_' in path:
+            require(b"USING (current_user={api_literal} AND ({scope}))" in b
+                and b'api_identity_memberships' in b and b'api_identity_organizations' in b)
+        else:
+            require(b"site_wizard_read ON {TABLE} FOR SELECT TO {role} USING ({SCOPE})" in b
+                and b'app.site_wizard_actor' in b and b'app.tenant_id' in b)
+
+def observe(handle):
+    h=str(UUID(handle))
+    return f"SELECT {SCHEMA}.observe('{h}'::uuid)::text;"
+
+def uid(i):
+    return str(UUID(int=i))
+
+def write_op(verb, value):
+    require(verb=='status' and value in ('active','suspended'))
+    return (f"UPDATE public.api_identity_memberships SET status='{value}' "
+      f"WHERE organization_id='{uid(0xa1)}'::uuid AND user_id='{uid(0xa2)}'::uuid;")
+
+class Live:
+    def __init__(self,n,role,label):
+        self.n=n
+        self.p=subprocess.Popen(n.argv(label=label,role=role), stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,stderr=subprocess.PIPE,bufsize=0)
+        n.clients.append(self.p)
+    def send(self,s):
+        self.n.send(self.p,s)
+    def line(self,timeout=3):
+        end=time.monotonic()+timeout
+        out=bytearray()
+        while len(out)<128:
+            left=end-time.monotonic()
+            require(left>0 and select.select([self.p.stdout],[],[],left)[0])
+            c=os.read(self.p.stdout.fileno(),1)
+            require(c)
+            if c==b'\n':
+                return bytes(out)
+            out+=c
+        raise ValueError()
+    def select(self,s):
+        self.send(s)
+        return self.line()
+    def finish(self,choice='ROLLBACK;'):
+        require(choice in ('ROLLBACK;','COMMIT;'))
+        rc,_=self.n.finish(self.p,choice)
+        self.p.stdout.close()
+        require(rc==0)
+
+class Scenario:
+    def __init__(self,n,e):
+        self.n,self.e=n,e
+        self.h=0xf0
+        self.epoch=0xe1
+        self.open_readers=0
+        self.xid_budget=24
+    def read_conn(self,label='m1_read_probe'):
+        require(self.open_readers<2 and self.xid_budget>0)
+        self.xid_budget-=1
+        self.open_readers+=1
+        r=Live(self.n,READER,label)
+        identity=r.select("BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY; "
+          "SET LOCAL statement_timeout='1800ms'; SET LOCAL lock_timeout='1600ms'; "
+          "SET LOCAL idle_in_transaction_session_timeout='2800ms'; "
+          "SELECT pg_backend_pid(),pg_current_xact_id(),current_setting('transaction_read_only'),"
+          "current_setting('transaction_isolation');")
+        m=re.fullmatch(rb'([1-9]\d{0,8})\|([1-9]\d{0,19})\|on\|read committed', identity)
+        require(m is not None)
+        return r,int(m[1]),int(m[2])
+    def close_reader(self,r):
+        r.finish();self.open_readers-=1
+    def seal(self,pid,xid,scope=0xa,*,expired=False,previous_epoch=False):
+        require(0<pid<2**31 and 0<xid<2**64 and scope in (0xa,0xb,0xc))
+        self.h+=1
+        token=uid(self.h);base=scope*16
+        tag={0xa:'scope-a',0xb:'scope-b',0xc:'unrelated'}[scope]
+        profile={0xa:'synthetic-a',0xb:'synthetic-b',0xc:'unrelated-c'}[scope]
+        sha={0xa:'a',0xb:'b',0xc:'c'}[scope]*40
+        born="statement_timestamp()-interval '4 seconds'" if expired else "statement_timestamp()"
+        end="statement_timestamp()-interval '2 seconds'" if expired else "statement_timestamp()+interval '2 seconds'"
+        epoch=self.epoch-1 if previous_epoch else self.epoch
+        self.n.query(f"""INSERT INTO {SCHEMA}.slot
+          SELECT '{uid(epoch)}'::uuid,'{READER}'::regrole::oid,
+            (SELECT oid FROM pg_database WHERE datname=current_database()),
+            {pid},{xid}::text::xid8,sha256(uuid_send('{token}'::uuid)),
+            '{uid(base+1)}'::uuid,'{tag}','{uid(base+2)}'::uuid,
+            '{uid(base+3)}'::uuid,'{uid(base+4)}'::uuid,'{sha}','{profile}',{born},{end};
+        """)
+        return token
+    def compare(self,r,handle,want):
+        require(r.select(observe(handle))==want)
+    def run_once(self,want,scope=0xa,*,expired=False,previous_epoch=False):
+        r,pid,xid=self.read_conn()
+        h=self.seal(pid,xid,scope,expired=expired,previous_epoch=previous_epoch)
+        self.compare(r,h,want)
+        self.close_reader(r)
+        return h,xid
+    def acl(self,role,sql):
+        out=self.n.query(sql,role=role,ok=False)
+        require(out.returncode!=0 and re.search(rb'\b42501\b',out.stderr))
+    def wait_snapshot(self):
+        for _ in range(20):
+            if self.n.query("""SELECT count(*) FROM pg_stat_activity
+              WHERE application_name='m1_read_barrier' AND wait_event_type='Lock'
+                AND wait_event='advisory';""",role=self.e.BOOT)==b'1':
+                return
+            time.sleep(.025)
+        raise ValueError()
+    def exercise(self,step):
+        require(self.n.query(f"""SELECT (
+          count(*)=2 AND bool_and(NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolinherit))
+            AND bool_and(NOT EXISTS(SELECT 1 FROM pg_auth_members g WHERE g.member=r.oid))
+            AND bool_and((r.rolname='{READER}')=r.rolcanlogin)
+          )::int FROM pg_roles r WHERE rolname IN ('{READER}','{DEF}');
+        """,role=READER)==b'1')
+        for t in ('public.api_identity_organizations','public.api_identity_memberships',
+                  'public.sitecontent_sitewizardattempt',f'{SCHEMA}.slot'):
+            self.acl(READER,'SELECT count(*) FROM '+t)
+        self.acl(READER,f'SELECT count(*) FROM {SCHEMA}.current_slot()')
+        self.acl(WORKSPACE,observe(uid(8)))
+        self.acl(API,observe(uid(8)))
+        require(self.n.query("SET app.tenant_id='scope-a'; SELECT count(user_id) FROM public.api_identity_memberships;",role=API)==b'1')
+        require(self.n.query(f"SET app.tenant_id='scope-b'; SET app.site_wizard_actor='{uid(0xb2)}'; "
+          "SELECT count(id) FROM public.sitecontent_sitewizardattempt;",role=WORKSPACE)==b'1')
+        self.acl(WORKSPACE,"SELECT count(user_id) FROM public.api_identity_memberships;")
+        self.acl(API,"SELECT count(id) FROM public.sitecontent_sitewizardattempt;")
+        step('primary_read_only_xid_default_off')
+        old,old_xid=self.run_once(b'denied')
+        self.n.query(f'UPDATE {SCHEMA}.control SET enabled=true;')
+        a,ap,ax=self.read_conn();b,bp,bx=self.read_conn()
+        require(ax!=bx and ax!=old_xid and ap!=bp)
+        ha,hb=self.seal(ap,ax),self.seal(bp,bx,0xb)
+        step('opaque_scope_fake_guc_and_replay')
+        self.compare(a,ha,b'matched');self.compare(b,hb,b'matched')
+        self.compare(a,hb,b'denied');self.compare(b,ha,b'denied')
+        a.send(f"SET LOCAL app.tenant_id='scope-b'; SET LOCAL app.site_wizard_actor='{uid(0xb2)}';")
+        self.compare(a,ha,b'matched');self.compare(a,hb,b'denied')
+        self.compare(a,old,b'denied')
+        self.close_reader(a);self.close_reader(b)
+        a,pid,xid=self.read_conn()
+        require(xid!=ax)
+        # same role, fresh native XID, old permit denied before any new lease
+        self.compare(a,ha,b'denied')
+        wrong=ha if pid==ap else self.seal(pid,ax)
+        self.compare(a,wrong,b'denied')
+        self.close_reader(a)
+        a,pid,xid=self.read_conn()
+        wrong=self.seal(pid+1,xid)
+        self.compare(a,wrong,b'denied')
+        self.close_reader(a)
+        self.run_once(b'denied',scope=0xc)
+        self.run_once(b'denied',expired=True)
+        self.epoch+=1
+        self.n.query(f"UPDATE {SCHEMA}.control SET epoch='{uid(self.epoch)}';")
+        self.run_once(b'denied',previous_epoch=True)
+        self.run_once(b'matched')
+        step('rollback_and_after_commit')
+        writer=Live(self.n,self.e.OWNER,'m1_read_mutator')
+        require(writer.select("BEGIN; "+write_op('status','suspended')+"SELECT 'changed';")==b'changed')
+        self.run_once(b'matched');self.run_once(b'matched',0xb)
+        writer.finish()
+        self.run_once(b'matched')
+        writer=Live(self.n,self.e.OWNER,'m1_read_mutator')
+        require(writer.select("BEGIN; "+write_op('status','suspended')+"SELECT 'changed';")==b'changed')
+        writer.finish('COMMIT;')
+        self.run_once(b'denied');self.run_once(b'matched',0xb)
+        self.n.query(write_op('status','active'))
+        step('single_native_statement_snapshot')
+        blocker=Live(self.n,self.e.OWNER,'m1_read_mutator')
+        require(blocker.select("BEGIN; SELECT pg_advisory_xact_lock(53980);")==b'')
+        a,ap,ax=self.read_conn('m1_read_barrier')
+        h=self.seal(ap,ax)
+        a.send(f"""WITH before AS MATERIALIZED (
+          SELECT {SCHEMA}.observe('{h}'::uuid)::text AS first
+        ), barrier AS MATERIALIZED (
+          SELECT before.first,pg_advisory_xact_lock(53980) AS pause FROM before WHERE before.first='matched'
+        ) SELECT first,{SCHEMA}.observe('{h}'::uuid)::text FROM barrier;""")
+        self.wait_snapshot()
+        blocker.send(write_op('status','suspended'))
+        blocker.finish('COMMIT;')
+        require(a.line()==b'matched|matched')
+        self.close_reader(a)
+        self.run_once(b'denied');self.run_once(b'matched',0xb)
+        step('cleanup')
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument('repo',type=Path)
+    p.add_argument('--approved-disposable',action='store_true')
+    args=p.parse_args()
+    n=None
+    stage='source_exact'
+    marked=time.monotonic()
+    result={'status':'failed','suite':'sealed_local_reader_pg17_projection',
+      'coverage':'synthetic_rls_reader_only_no_browser_no_issuance','failed_stage':None,
+      'cleanup':False,'passed':[],'elapsed_ms':{},'startup_reason':'not_started'}
+    def step(next_stage):
+        nonlocal stage,marked
+        now=time.monotonic()
+        result['elapsed_ms'][stage]=int((now-marked)*1000)
+        result['passed'].append(stage)
+        stage,marked=next_stage,now
+    def timeout(_sig,_frame):
+        raise TimeoutError()
+    signal.signal(signal.SIGTERM,timeout)
+    signal.signal(signal.SIGALRM,timeout)
+    signal.alarm(100)
+    try:
+        require(args.approved_disposable)
+        blobs=exact(Path(__file__).resolve().parent)
+        e=types.ModuleType('pinned_reader_test_engine')
+        exec(compile(blobs['engine.py'],'engine.py','exec'),e.__dict__)
+        source(e,args.repo)
+        step('image_digest')
+        n=e.Native()
+        n.start(step)
+        result['startup_reason']='verified_socket'
+        step('synthetic_force_rls_projection')
+        n.query(blobs['projection.sql'],role=e.BOOT)
+        step('capability_acl_and_legacy_scope')
+        Scenario(n,e).exercise(step)
+        result['status']='passed'
+    except (OSError,ValueError,TypeError,IndexError,KeyError,subprocess.SubprocessError):
+        result['failed_stage']=stage
+        result['elapsed_ms'][stage]=int((time.monotonic()-marked)*1000)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGTERM,signal.SIG_IGN)
+        if n and result['startup_reason']=='not_started':
+            result['startup_reason']=n.startup_reason()
+        start=time.monotonic()
+        if n:
+            try:
+                n.close()
+                for client in n.clients:
+                    if client.stdout is not None and not client.stdout.closed:
+                        client.stdout.close()
+                result['cleanup']=n.attempted
+            except (OSError,ValueError,subprocess.SubprocessError):
+                result['status']='failed'
+                result['failed_stage']=result['failed_stage'] or 'cleanup'
+        result['elapsed_ms']['cleanup']=int((time.monotonic()-start)*1000)
+        print(json.dumps(result,sort_keys=True,separators=(',',':')))
+    return int(result['status']!='passed' or not result['cleanup'])
+
+if __name__=='__main__':
+    raise SystemExit(main())
