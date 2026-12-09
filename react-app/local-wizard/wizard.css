@@ -8,3 +8,5 @@ input, textarea, select { box-sizing: border-box; width: 100%; margin-block: .25
 textarea { min-height: 6rem; }
 button { padding: .25rem .75rem; margin: .25rem .5rem .25rem 0; }
 :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+main code { overflow-wrap: anywhere; }

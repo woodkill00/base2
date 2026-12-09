@@ -30,4 +30,30 @@ describe('local wizard transport', () => {
     req.mockResolvedValue({ ok: true, json: async () => ({ attemptId: attempt, status: 'not-approved', revision: 1 }) });
     await expect(t.readAttempt(attempt)).rejects.toThrow('wizard_receipt_invalid');
   });
+  it('never substitutes another attempt or passes through preview assertions', async () => {
+    const req = vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      attemptId: '4e89517c-d8cf-42f0-80e5-71f9fee58660', status: 'generated', revision: 3,
+      previewReady: true, previewUrl: 'https://untrusted.example/preview',
+    }) });
+    const transport = wizardTransport('local-pilot', bearer, req);
+    await expect(transport.readAttempt(attempt)).rejects.toThrow('wizard_receipt_invalid');
+    await expect(transport.cancelAttempt(attempt, { expectedRevision: 1 })).rejects.toThrow('wizard_receipt_invalid');
+    req.mockResolvedValue({ ok: true, json: async () => ({
+      attemptId: attempt, status: 'generated', revision: 3,
+      previewReady: true, previewUrl: 'https://untrusted.example/preview',
+    }) });
+    await expect(transport.readAttempt(attempt)).resolves.toEqual({
+      attemptId: attempt, status: 'generated', revision: 3,
+    });
+  });
+
+  it('uses only fixed status classifications and never displays denied response bodies', async () => {
+    const body = vi.fn();
+    const req = vi.fn().mockResolvedValue({ ok: false, status: 404, json: body });
+    const transport = wizardTransport('local-pilot', bearer, req);
+    await expect(transport.readAttempt(attempt)).rejects.toThrow('wizard_access_unavailable');
+    req.mockResolvedValue({ ok: false, status: 409, json: body });
+    await expect(transport.cancelAttempt(attempt, { expectedRevision: 1 })).rejects.toThrow('wizard_request_changed');
+    expect(body).not.toHaveBeenCalled();
+  });
 });

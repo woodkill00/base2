@@ -72,6 +72,9 @@ from sitecontent.lead_inbox_models import (
     LeadInboxNote as LeadInboxNote,
 )
 from sitecontent.lead_inbox_models import (
+    LeadInboxPrivacyTombstone as LeadInboxPrivacyTombstone,
+)
+from sitecontent.lead_inbox_models import (
     LeadInboxState as LeadInboxState,
 )
 from sitecontent.site_wizard_models import SiteWizardAttempt as SiteWizardAttempt

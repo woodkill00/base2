@@ -122,6 +122,68 @@ class SeoProjection:
         return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
+def validate_public_seo_routes(
+    *,
+    pages: tuple[ReleasePage, ...],
+    redirects: tuple[ReviewedRedirect, ...],
+    reserved_paths: tuple[str, ...] = (),
+) -> tuple[dict[str, ReleasePage], dict[str, str], dict[str, PublicRedirect]]:
+    """Compile the same bounded route graph during capture and active rendering."""
+    if (
+        not isinstance(pages, tuple)
+        or len(pages) > _MAX_PAGES
+        or not isinstance(redirects, tuple)
+        or len(redirects) > _MAX_REDIRECTS
+    ):
+        raise SeoPolicyError("invalid_projection_input")
+    reserved = reserved_seo_paths(reserved_paths)
+    route_inventory: dict[str, ReleasePage] = {}
+    public_routes: set[str] = set()
+    for page in pages:
+        if (
+            not isinstance(page, ReleasePage)
+            or type(page.public) is not bool
+            or type(page.indexable) is not bool
+            or not isinstance(page.metadata, SeoOverride)
+        ):
+            raise SeoPolicyError("invalid_page")
+        path = normalize_local_path(page.path)
+        if path in route_inventory:
+            raise SeoPolicyError("canonical_path_collision")
+        route_inventory[path] = page
+        if page.public and not _is_reserved(path, reserved):
+            public_routes.add(path)
+
+    canonical_paths: dict[str, str] = {}
+    for path in sorted(public_routes):
+        override = route_inventory[path].metadata.canonical_path
+        canonical_path = path if override is None else normalize_local_path(override)
+        if canonical_path not in public_routes:
+            raise SeoPolicyError("invalid_canonical_target")
+        canonical_paths[path] = canonical_path
+    for target in canonical_paths.values():
+        if canonical_paths[target] != target:
+            raise SeoPolicyError("canonical_chain_or_cycle")
+
+    redirect_projection: dict[str, PublicRedirect] = {}
+    for redirect in redirects:
+        if not isinstance(redirect, ReviewedRedirect) or type(redirect.status_code) is not int:
+            raise SeoPolicyError("invalid_redirect")
+        if redirect.status_code not in {301, 308}:
+            raise SeoPolicyError("invalid_redirect_status")
+        source = normalize_local_path(redirect.source_path)
+        target = normalize_local_path(redirect.target_path)
+        if source in route_inventory or source in redirect_projection or _is_reserved(source, reserved):
+            raise SeoPolicyError("redirect_source_collision")
+        # Requiring a present canonical public page makes redirects terminal:
+        # a source cannot also be a page, so a loop or chain is impossible.
+        if target not in public_routes or canonical_paths[target] != target:
+            raise SeoPolicyError("redirect_target_not_canonical_public")
+        redirect_projection[source] = PublicRedirect(target, redirect.status_code)
+
+    return route_inventory, canonical_paths, redirect_projection
+
+
 def project_active_seo(
     *,
     site_id: str,
@@ -164,34 +226,16 @@ def project_active_seo(
         raise SeoPolicyError("invalid_title_template")
     default_description = _text(defaults.description, maximum=320, code="invalid_description")
     reserved = reserved_seo_paths(reserved_paths)
-    route_inventory: dict[str, ReleasePage] = {}
-    public_routes: set[str] = set()
-    for page in pages:
-        if (
-            not isinstance(page, ReleasePage)
-            or type(page.public) is not bool
-            or type(page.indexable) is not bool
-            or not isinstance(page.metadata, SeoOverride)
-        ):
-            raise SeoPolicyError("invalid_page")
-        path = normalize_local_path(page.path)
-        if path in route_inventory:
-            raise SeoPolicyError("canonical_path_collision")
-        route_inventory[path] = page
-        if page.public and not _is_reserved(path, reserved):
-            public_routes.add(path)
+    route_inventory, canonical_paths, redirects_by_source = validate_public_seo_routes(
+        pages=pages, redirects=redirects, reserved_paths=reserved_paths
+    )
     media_paths = {normalize_local_path(path) for path in approved_media_paths}
 
-    canonical_paths: dict[str, str] = {}
     projected_pages: dict[str, PublicMetadata] = {}
     sitemap: set[str] = set()
-    for path in sorted(public_routes):
+    for path, canonical_path in canonical_paths.items():
         page = route_inventory[path]
         override = page.metadata
-        canonical_path = path if override.canonical_path is None else normalize_local_path(override.canonical_path)
-        if canonical_path not in public_routes:
-            raise SeoPolicyError("invalid_canonical_target")
-        canonical_paths[path] = canonical_path
         indexable = defaults.indexing_enabled and page.indexable and route_inventory[canonical_path].indexable
         canonical_url = prefix + canonical_path
         if indexable and canonical_path == path:
@@ -215,31 +259,11 @@ def project_active_seo(
         projected_pages[path] = PublicMetadata(
             title, description, canonical_url, "index,follow" if indexable else "noindex,nofollow", share_image_url
         )
-    for target in canonical_paths.values():
-        if canonical_paths[target] != target:
-            raise SeoPolicyError("canonical_chain_or_cycle")
-
-    redirect_projection: dict[str, PublicRedirect] = {}
-    for redirect in redirects:
-        if not isinstance(redirect, ReviewedRedirect) or type(redirect.status_code) is not int:
-            raise SeoPolicyError("invalid_redirect")
-        if redirect.status_code not in {301, 308}:
-            raise SeoPolicyError("invalid_redirect_status")
-        source = normalize_local_path(redirect.source_path)
-        target = normalize_local_path(redirect.target_path)
-        if source in route_inventory or source in redirect_projection or _is_reserved(source, reserved):
-            raise SeoPolicyError("redirect_source_collision")
-        # Requiring a present canonical public page makes redirects terminal:
-        # a source cannot also be a page, so a loop or chain is impossible.
-        if target not in public_routes or canonical_paths[target] != target:
-            raise SeoPolicyError("redirect_target_not_canonical_public")
-        redirect_projection[source] = PublicRedirect(target, redirect.status_code)
-
     return SeoProjection(
         site_id,
         active_revision,
         MappingProxyType(projected_pages),
-        MappingProxyType(redirect_projection),
+        MappingProxyType(redirects_by_source),
         tuple(sorted(sitemap)),
     )
 

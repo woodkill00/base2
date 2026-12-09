@@ -137,3 +137,31 @@ def test_assignee_choices_are_bounded_and_have_no_email(lead_api):
     out = client.get('/api/leads/v1/assignees?prefix=Ow', headers=headers)
     assert out.status_code == 200 and calls[-1]['prefix'] == 'Ow'
     assert set(out.json()['items'][0]) == {'id', 'displayName'}
+
+
+def test_compose_wires_inbox_opt_out_by_default_and_backend_denies_every_private_route(lead_api, monkeypatch):
+    from pathlib import Path
+
+    import yaml
+
+    root = Path(__file__).resolve().parents[3]
+    compose = yaml.safe_load((root / 'local.docker.yml').read_text())
+    assert 'BASE2_LEAD_INBOX_UI=${BASE2_LEAD_INBOX_UI:-false}' in compose['services']['react-app']['build']['args']
+    assert 'BASE2_LEAD_INBOX_SITES=${BASE2_LEAD_INBOX_SITES:-}' in compose['services']['api']['environment']
+
+    client, headers, submission, calls = lead_api
+    monkeypatch.delenv('BASE2_LEAD_INBOX_SITES')
+    for method, path, params in (
+        ('GET', '/api/leads/v1', {}),
+        ('GET', '/api/leads/v1/assignees', {}),
+        ('GET', f'/api/leads/v1/{submission}', {}),
+        ('PATCH', f'/api/leads/v1/{submission}', {'json': {'expectedRevision': 1, 'note': 'synthetic'}}),
+    ):
+        denied = client.request(method, path, headers=headers, **params)
+        assert denied.status_code == 404 and denied.json() == {'detail': 'lead_not_found'}
+        assert denied.headers['cache-control'] == 'no-store'
+    assert not calls
+
+    monkeypatch.setenv('BASE2_LEAD_INBOX_SITES', 'test-site')
+    assert client.get('/api/leads/v1', headers=headers).status_code == 200
+    assert len(calls) == 1

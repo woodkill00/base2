@@ -81,6 +81,13 @@ def pg():
             schema.create_schema(cursor, sql.Identifier(role).as_string(conn))
             cursor.execute(
                 """CREATE TABLE sitecontent_tenantlifecyclestate (site_id text PRIMARY KEY, state text);
+                   CREATE TABLE sitecontent_contentrecord (
+                       id uuid PRIMARY KEY, site_id text NOT NULL, state text NOT NULL,
+                       version integer NOT NULL, title text NOT NULL, excerpt text NOT NULL,
+                       body text NOT NULL, deleted_at timestamptz, publish_at timestamptz);
+                   ALTER TABLE sitecontent_contentrecord ENABLE ROW LEVEL SECURITY;
+                   CREATE POLICY synthetic_materializer_tenant ON sitecontent_contentrecord FOR SELECT
+                     USING (site_id=current_setting('app.tenant_id', true));
                    CREATE TABLE pilot_draft (site_id text, body text);
                    CREATE TABLE pilot_submission (site_id text, payload text);
                    INSERT INTO sitecontent_tenantlifecyclestate VALUES('pilot-a','active'), ('pilot-b','active');
@@ -92,6 +99,10 @@ def pg():
                 sql.SQL(
                     'GRANT SELECT, UPDATE (state) ON sitecontent_tenantlifecyclestate TO {}'
                 ).format(sql.Identifier(role))
+            )
+
+            cursor.execute(
+                sql.SQL('GRANT SELECT ON sitecontent_contentrecord TO {}').format(sql.Identifier(role))
             )
 
         @contextmanager

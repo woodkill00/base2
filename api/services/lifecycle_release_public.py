@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from hashlib import sha256
 from html import escape
+import re
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -29,6 +30,8 @@ from api.services.lifecycle_release import (
 _TTL = 'no-store, max-age=0'
 _MIME = 'text/html; charset=utf-8'
 _ALLOWED_ASSETS = frozenset({'image/avif', 'image/jpeg', 'image/png', 'image/webp'})
+_MAX_PUBLIC_ASSET = 8 * 1024 * 1024
+_ASSET_PATH = re.compile(r'/release-media/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})/([a-f0-9]{64})\Z')
 
 
 class _Closed(BaseModel):
@@ -70,6 +73,23 @@ class ExactPublicAsset:
     object_version: int
     content_digest: str
     media_type: str
+    content_length: int | None = None
+
+
+@dataclass(frozen=True)
+class ExactPublicAssetBytes:
+    """Bytes returned only by a trusted, current-public, bounded asset reader."""
+
+    site_id: str
+    release_id: UUID
+    generation: int
+    identity: ExactPublicAsset
+    content_length: int
+    body: bytes
+
+
+AssetResolver = Callable[[ActiveSiteRelease, UUID, int, str], ExactPublicAsset | None]
+AssetReader = Callable[[ActiveSiteRelease, UUID, int, str], ExactPublicAssetBytes | None]
 
 
 @dataclass(frozen=True)
@@ -111,35 +131,102 @@ def _error(status, *, head=False):
     return _response(status, body=bodies[status], head=head)
 
 
-def _bound_asset(
-    snapshot: ActiveSiteRelease,
-    manifest: dict,
-    asset_id: UUID,
-    resolve_asset: Callable[[ActiveSiteRelease, UUID, int, str], ExactPublicAsset | None] | None,
-) -> str | None:
+def _asset_source(manifest: dict, asset_id: UUID) -> tuple[int, str] | None:
     asset = str(asset_id)
-    digest_value = manifest['media'].get(asset)
+    stored = manifest['media'].get(asset)
     version = manifest['sourceRevisions']['media'].get(asset)
-    if not digest_value or type(version) is not int or version <= 0:
+    if stored is None or type(version) is not int or version <= 0:
+        return None
+    return version, digest(stored)
+
+
+def _asset_path(snapshot: ActiveSiteRelease, asset_id: UUID, version: int, exact_digest: str) -> str:
+    stamp = snapshot.cache_key('asset', f'{asset_id}:{version}:{exact_digest}')
+    return f'/release-media/{asset_id}/{sha256(stamp.encode()).hexdigest()}'
+
+
+def _verify_asset(identity: object, asset_id: UUID, version: int, exact_digest: str) -> ExactPublicAsset:
+    if (
+        not isinstance(identity, ExactPublicAsset)
+        or identity.asset_id != asset_id
+        or type(identity.object_version) is not int
+        or identity.object_version != version
+        or identity.content_digest != exact_digest
+        or identity.media_type not in _ALLOWED_ASSETS
+    ):
+        raise _ProjectionInvalid('public_asset_not_bound')
+    return identity
+
+
+def _bound_asset(
+    snapshot: ActiveSiteRelease, manifest: dict, asset_id: UUID, resolve_asset: AssetResolver | None,
+) -> str | None:
+    source = _asset_source(manifest, asset_id)
+    if source is None:
         raise _ProjectionInvalid('public_asset_not_bound')
     if resolve_asset is None:
         return None
-    inspected = resolve_asset(snapshot, asset_id, version, digest_value)
+    inspected = resolve_asset(snapshot, asset_id, *source)
     if inspected is None:
         return None
+    _verify_asset(inspected, asset_id, *source)
+    return _asset_path(snapshot, asset_id, *source)
+
+
+def _bound_manifest(snapshot: ActiveSiteRelease, site: AdmittedPublicSite) -> dict:
+    manifest = snapshot.manifest.payload()
+    if 'sourceRevisions' not in manifest or manifest['sourceRevisions']['site'] != digest(
+        site.site_revision
+    ):
+        raise _ProjectionInvalid('profile_revision_mismatch')
+    return manifest
+
+
+def _project_asset(
+    snapshot, site, path, head, resolve_asset: AssetResolver | None, read_asset: AssetReader | None,
+):
+    match = _ASSET_PATH.fullmatch(path)
+    if match is None or resolve_asset is None or read_asset is None:
+        return _error(404, head=head)
+    manifest = _bound_manifest(snapshot, site)
+    asset_id = UUID(match[1])
+    source = _asset_source(manifest, asset_id)
+    if source is None or path != _asset_path(snapshot, asset_id, *source):
+        return _error(404, head=head)
+    expected = resolve_asset(snapshot, asset_id, *source)
+    if expected is None:
+        return _error(404, head=head)
+    expected = _verify_asset(expected, asset_id, *source)
+    if type(expected.content_length) is not int or not 0 < expected.content_length <= _MAX_PUBLIC_ASSET:
+        raise _ProjectionInvalid('public_asset_not_bound')
+    materialized = read_asset(snapshot, asset_id, *source)
+    if materialized is None:
+        return _error(404, head=head)
     if (
-        not isinstance(inspected, ExactPublicAsset)
-        or inspected.asset_id != asset_id
-        or type(inspected.object_version) is not int
-        or inspected.object_version != version
-        or inspected.content_digest != digest_value
-        or inspected.media_type not in _ALLOWED_ASSETS
+        not isinstance(materialized, ExactPublicAssetBytes)
+        or materialized.site_id != snapshot.site_id
+        or materialized.release_id != snapshot.release_id
+        or type(materialized.generation) is not int
+        or materialized.generation != snapshot.generation
+        or type(materialized.content_length) is not int
     ):
         raise _ProjectionInvalid('public_asset_not_bound')
-    # The unmounted media delivery adapter must look up the same active snapshot
-    # and match this scope hash before serving bytes. Do not alias older versions.
-    stamp = snapshot.cache_key('asset', f'{asset}:{version}:{digest_value}')
-    return f'/release-media/{asset}/{sha256(stamp.encode()).hexdigest()}'
+    identity = _verify_asset(materialized.identity, asset_id, *source)
+    body = materialized.body
+    if (
+        type(body) is not bytes
+        or materialized.content_length != len(body)
+        or identity != expected
+        or expected.content_length != len(body)
+        or sha256(body).hexdigest() != identity.content_digest
+    ):
+        raise _ProjectionInvalid('public_asset_not_bound')
+    representation = (
+        f'{snapshot.cache_key("public-asset-bytes", path)}\0'
+        f'{identity.media_type}\0{expected.content_length}\0{identity.content_digest}'
+    )
+    tag = sha256(representation.encode()).hexdigest()
+    return _response(200, body=body, mime=identity.media_type, etag=f'"{tag}"', head=head)
 
 
 def _paragraph(value: str) -> str:
@@ -196,11 +283,7 @@ def _project(snapshot, site, path, head, resolve_asset):
         project_active_seo,
     )
 
-    manifest = snapshot.manifest.payload()
-    if 'sourceRevisions' not in manifest or manifest['sourceRevisions']['site'] != digest(
-        site.site_revision
-    ):
-        raise _ProjectionInvalid('profile_revision_mismatch')
+    manifest = _bound_manifest(snapshot, site)
     raw_pages = manifest['pages']
     pages = {key: PublicPage.model_validate(raw) for key, raw in raw_pages.items()}
     composers = {
@@ -256,6 +339,11 @@ def _project(snapshot, site, path, head, resolve_asset):
         ),
         approved_media_paths=tuple(path for path in resolved.values() if path is not None),
     )
+
+    # An older stored snapshot with reserved-route drift must not surface those
+    # paths via navigation or disagree with the sitemap about eligibility.
+    if seo.pages.keys() != pages.keys():
+        raise _ProjectionInvalid('public_seo_route_inventory_mismatch')
 
     def active_response(status, *, body=b'', mime=_MIME, location=None):
         # No browser/CDN reuse on the public URI. The exact revision ETag is
@@ -326,8 +414,8 @@ def read_public_release(
     path: str,
     read_state: Callable[[str], ReleaseServingState],
     method: str = 'GET',
-    resolve_asset: Callable[[ActiveSiteRelease, UUID, int, str], ExactPublicAsset | None]
-    | None = None,
+    resolve_asset: AssetResolver | None = None,
+    read_asset: AssetReader | None = None,
 ) -> PublicReleaseResponse:
     """Serve one admitted site snapshot, with explicit no-fallback failures.
 
@@ -365,6 +453,11 @@ def read_public_release(
         return PublicReleaseResponse(
             'handled', 405, result.body, (*result.headers, ('Allow', 'GET, HEAD'))
         )
+    if isinstance(path, str) and path.startswith('/release-media/'):
+        try:
+            return _project_asset(snapshot, site, path, head, resolve_asset, read_asset)
+        except (ValidationError, ValueError, OSError, DatabaseError, KeyError, TypeError):
+            return _error(503, head=head)
     try:
         if path not in ('/sitemap.xml', '/robots.txt'):
             public_path(path)
@@ -372,5 +465,5 @@ def read_public_release(
         return _error(404, head=head)
     try:
         return _project(snapshot, site, path, head, resolve_asset)
-    except (ValidationError, ValueError, DatabaseError, ImportError, KeyError, TypeError):
+    except (ValidationError, ValueError, OSError, DatabaseError, ImportError, KeyError, TypeError):
         return _error(503, head=head)

@@ -236,3 +236,24 @@ def test_same_evidence_is_idempotent_and_new_observations_keep_bound_identity(db
         assert cur.execute.call_args.args[1][1:6] == (SITE, str(RELEASE), ARTIFACT, True, NOW)
     assert auth.call_args.args[-1] == repo.EVIDENCE
     conn.commit.assert_called_once()
+
+
+@pytest.mark.parametrize("changed", ["site_id", "release_id", "manifest_digest", "artifact_digest"])
+def test_wrong_verified_evidence_binding_never_writes_evidence(db, changed):
+    from dataclasses import replace
+
+    subject, conn, cur, _auth = db
+    cur.fetchone.side_effect = [(3, CURRENT), DRAFT]
+    proof = VerifiedReleaseReport(
+        SITE, RELEASE, MANIFEST.digest, ARTIFACT, NOW,
+        tuple((name, "passed") for name in sorted(RELEASE_CHECKS)),
+    )
+    wrong = {"site_id": "other-site", "release_id": CURRENT, "manifest_digest": "b" * 64,
+             "artifact_digest": "c" * 64}
+    with pytest.raises(ReleaseError, match="site_release_evidence_invalid"):
+        subject.accept_evidence(
+            site_id=SITE, verifier=ACTOR, release_id=RELEASE, manifest_digest=MANIFEST.digest,
+            artifact_digest=ARTIFACT, resolve=lambda *_: replace(proof, **{changed: wrong[changed]}),
+        )
+    assert cur.execute.call_count == 2
+    conn.commit.assert_not_called()

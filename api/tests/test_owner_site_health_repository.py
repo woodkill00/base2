@@ -38,7 +38,7 @@ def test_adapter_enforces_tenant_and_does_not_invent_delivery_outcome():
     clock = datetime.now(UTC)
     adapter = build_read_adapter(
         opted_in=lambda site: True,
-        release_source=lambda site: ReleaseSignal(site, Observation(clock, 'healthy')),
+        release_source=lambda site: ReleaseSignal(site, Observation(clock, 'healthy'), IDENTITY),
         delivery_source=lambda site: DeliverySignal(site, True, None),
         link_source=lambda site: None,
     )

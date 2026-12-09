@@ -163,3 +163,59 @@ def test_repository_stage_revalidates_formerly_approved_image(monkeypatch):
     with pytest.raises(repo.ComposerMediaUnavailable):
         repo.PostgresPageComposerRepository().stage(site_id='composer-fixture', page_id=uuid4(), revision=1)
     assert cursor.execute.call_args.args[1] == ('composer-fixture', str(image_id))
+
+
+def test_main_draft_entry_denies_owner_revoked_while_body_arrives(monkeypatch):
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from api.routes import page_composer as route
+
+    app = FastAPI()
+    app.include_router(route.router)
+    page_id, actor = uuid4(), uuid4()
+    site = 'composer-fixture'
+    body_seen = False
+    checks = []
+
+    monkeypatch.setattr(route, 'enabled', lambda: True)
+    monkeypatch.setattr(
+        route, 'require_authenticated_principal', lambda request: SimpleNamespace(user_id=actor)
+    )
+    monkeypatch.setattr(route, 'require_tenant', lambda request: site)
+    monkeypatch.setattr(route, 'SITE_MANIFEST', {'siteId': site})
+
+    def authorize(**kwargs):
+        assert kwargs == {
+            'user_id': actor, 'tenant_id': site, 'permission': 'content-workspace.write',
+        }
+        checks.append(body_seen)
+        if body_seen:
+            raise PermissionError('revoked')
+
+    def unexpected_repository():
+        pytest.fail('revoked request must not touch the composer repository')
+
+    async def revoke_after_body(scope, receive, send):
+        async def observe_receive():
+            nonlocal body_seen
+            message = await receive()
+            if message['type'] == 'http.request' and message.get('body'):
+                body_seen = True
+            return message
+
+        await app(scope, observe_receive, send)
+
+    monkeypatch.setattr(route, 'require_permission', authorize)
+    monkeypatch.setattr(route, 'get_repository', unexpected_repository)
+    with TestClient(revoke_after_body) as client:
+        response = client.put(
+            f'/content/v1/composer/pages/{page_id}',
+            json={'expectedRevision': 1, 'layout': layout(block(title='Private unsaved draft'))},
+        )
+    assert checks == [False, True]
+    assert response.status_code == 404
+    assert response.headers['cache-control'] == 'private, no-store'
+    assert 'Private unsaved draft' not in response.text

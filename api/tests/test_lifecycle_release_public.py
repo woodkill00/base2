@@ -43,13 +43,13 @@ def projection_lanes():
     return pytest.importorskip('api.services.page_composer')
 
 
-def proposed(*, home_title='Home', media=False, staged=None):
+def proposed(*, home_title='Home', media=False, staged=None, image=IMAGE):
     scope = CaptureSelection(
         SITE,
         PROFILE,
         SEO,
         (HOME, ABOUT),
-        (IMAGE,) if media else (),
+        (image,) if media else (),
         (staged.reference,) if staged else (),
     )
     source = PublishedSiteSource(
@@ -62,11 +62,11 @@ def proposed(*, home_title='Home', media=False, staged=None):
         ),
         (NavigationLink('About', '/about'),),
         (
-            SeoPage('/', 'Our home', 'Summary', '/', True, IMAGE.asset_id if media else None),
+            SeoPage('/', 'Our home', 'Summary', '/', True, image.asset_id if media else None),
             SeoPage('/about', 'About us', '', '/about', True),
         ),
         (PublicRedirect('/old', '/about', 308),),
-        (PublicMediaRevision(SITE, IMAGE, 'ready', 'public', False),) if media else (),
+        (PublicMediaRevision(SITE, image, 'ready', 'public', False),) if media else (),
         (staged,) if staged else (),
     )
     return build_captured_manifest(site_id=SITE, selection=scope, source=source)
@@ -191,7 +191,7 @@ def test_exact_profile_digest_required_and_no_private_page_fields(projection_lan
 def test_public_composer_and_exact_asset_are_closed_and_scoped(projection_lanes):
     staged = projection_lanes.StagedComposerRevision.model_validate(
         {
-            'pageId': str(UUID(int=8)),
+            'pageId': str(HOME.record_id),
             'revision': 4,
             'layout': {
                 'schemaVersion': 1,
@@ -250,3 +250,62 @@ def test_public_composer_and_exact_asset_are_closed_and_scoped(projection_lanes)
         resolve_asset=lambda *args: ExactPublicAsset(IMAGE.asset_id, 1, IMAGE.sha256, 'image/png'),
     )
     assert stale.status == 503 and b'Team photo' not in stale.body
+
+
+def test_composer_requires_exact_canonical_page_at_selected_path(projection_lanes):
+    # A valid layout from another page cannot be captured for this public path,
+    # even when both the selected composer reference and staged version agree.
+    staged = projection_lanes.StagedComposerRevision(
+        pageId=ABOUT.record_id, revision=2, layout={'schemaVersion': 1, 'blocks': []}
+    )
+    swapped = PublicComposerRevision(SITE, ComposerReference('/', ABOUT.record_id, 2), staged)
+    with pytest.raises(ValueError, match='source_stale'):
+        proposed(staged=swapped)
+    with pytest.raises(ValueError, match='source_unavailable'):
+        proposed(staged=replace(swapped, site_id='other-site'))
+
+
+def test_composer_uses_release_bound_layout_and_photo_after_rollback(projection_lanes):
+    updated_image = replace(IMAGE, object_version=3, sha256='d' * 64)
+
+    def reviewed(revision, title, image):
+        staged = projection_lanes.StagedComposerRevision(
+            pageId=HOME.record_id,
+            revision=revision,
+            layout={'schemaVersion': 1, 'blocks': [{
+                'id': str(UUID(int=20)),
+                'kind': 'hero',
+                'title': title,
+                'assetId': str(image.asset_id),
+                'imageAlt': f'Reviewed photo {revision}',
+            }]},
+        )
+        return proposed(
+            media=True, image=image,
+            staged=PublicComposerRevision(SITE, ComposerReference('/', HOME.record_id, revision), staged),
+        )
+
+    older = reviewed(1, 'Approved A', IMAGE)
+    newer = reviewed(2, 'Approved B', updated_image)
+    calls = []
+
+    def inspector(active, asset, version, digest):
+        calls.append((active.release_id, active.generation, asset, version, digest))
+        return ExactPublicAsset(asset, version, digest, 'image/png')
+
+    states = [
+        (serving(older, 1, FIRST_RELEASE), IMAGE, b'Approved A', b'Approved B', b'Reviewed photo 1'),
+        (serving(newer, 2, UUID(int=2)), updated_image, b'Approved B', b'Approved A', b'Reviewed photo 2'),
+        (serving(older, 3, FIRST_RELEASE), IMAGE, b'Approved A', b'Approved B', b'Reviewed photo 1'),
+    ]
+    for state, image, allowed, hidden, alt in states:
+        response = read_public_release(
+            site=ADMISSION, path='/', read_state=lambda _: state, resolve_asset=inspector
+        )
+        assert response.status == 200 and allowed in response.body and hidden not in response.body
+        assert b'alt="' + alt + b'"' in response.body
+        assert calls[-1] == (
+            state.snapshot.release_id, state.snapshot.generation, image.asset_id,
+            image.object_version, image.sha256,
+        )
+    assert len(calls) == 3

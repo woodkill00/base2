@@ -8,6 +8,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import uuid
@@ -99,13 +100,31 @@ def _write_receipt(attempt_root: Path, receipt: dict[str, Any]) -> None:
     os.replace(temporary, attempt_root / "receipt.json")
 
 
-def _existing_receipt(attempt_root: Path, reservation: dict[str, Any], child_id: str) -> dict[str, Any]:
+def _private_pilot_json(path: Path) -> Any:
+    # The opt-in pilot is Linux-only. Read bounded regular files from the
+    # already validated owner directory without following aliases or FIFOs.
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1
+                or info.st_uid != os.getuid() or info.st_size > MAX_JOB_BYTES):
+            raise WizardError("invalid_receipt")
+        value = stream.read(MAX_JOB_BYTES + 1)
+    if len(value) > MAX_JOB_BYTES:
+        raise WizardError("invalid_receipt")
+    return json.loads(value, object_pairs_hook=_object)
+
+
+def _existing_receipt(attempt_root: Path, reservation: dict[str, Any], child_id: str, *,
+                      strict_pilot: bool = False) -> dict[str, Any]:
     _private_directory(attempt_root)
     try:
-        data = json.loads((attempt_root / "reservation.json").read_bytes())
-        if data != reservation:
+        def read(name: str) -> Any:
+            path = attempt_root / name
+            return _private_pilot_json(path) if strict_pilot else json.loads(path.read_bytes())
+
+        if read("reservation.json") != reservation:
             raise WizardError("attempt_conflict")
-        value = json.loads((attempt_root / "receipt.json").read_bytes())
+        value = read("receipt.json")
     except (OSError, json.JSONDecodeError) as exc:
         raise WizardError("attempt_in_progress_or_interrupted") from exc
     if (not isinstance(value, dict) or set(value) != {
@@ -127,6 +146,22 @@ def _existing_receipt(attempt_root: Path, reservation: dict[str, Any], child_id:
           )):
         raise WizardError("invalid_receipt")
     return value
+
+
+def verified_generation(payload: Any, *, source_commit: str, state_root: Path) -> dict[str, Any]:
+    """Read an already produced receipt without retrying or regenerating anything."""
+    job = _validated_job(payload)
+    if not isinstance(source_commit, str) or not COMMIT.fullmatch(source_commit):
+        raise WizardError("invalid_source_commit")
+    _private_directory(state_root)
+    reservation = {
+        "schema_version": 1,
+        "attempt_id": job["attempt_id"],
+        "source_commit": source_commit,
+        "request_digest": hashlib.sha256(_json_bytes(job)).hexdigest(),
+    }
+    return _existing_receipt(state_root / job["attempt_id"], reservation,
+                             f"base2-child-{job['profile_id']}", strict_pilot=True)
 
 
 def execute_generation(payload: Any, *, source_commit: str, state_root: Path) -> dict[str, Any]:

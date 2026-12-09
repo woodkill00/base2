@@ -102,10 +102,7 @@ def validate_bases(engine: preview.LocalEngine, bases: dict, commit: str) -> Non
 def _image_context(child: Path, workspace: Path, role: str, base: str) -> Path:
     context = workspace / role
     context.mkdir(mode=0o700)
-    if role == "web":
-        source = child / "react-app" / "build"
-    else:
-        source = child / role / "site_profiles"
+    source = child / "react-app" / "build" if role == "web" else child / role / "site_profiles"
     target = APP_ROLES[role]
     generated = context / "generated"
     shutil.copytree(source, generated)
@@ -187,8 +184,9 @@ def _synthetic_rows(engine: preview.LocalEngine, state: Path, cfg: dict) -> None
     record_id = uuid.uuid4()
     profile, title = cfg["profile_id"], cfg["fixture"]
     # Both identifiers come exclusively from the synthetic case function.
-    if profile not in {"pilot-a-" + cfg["attempt_id"].replace("-", "")[:12],
-                        "pilot-b-" + cfg["attempt_id"].replace("-", "")[:12]}:
+    attempt_hex = uuid.UUID(cfg["attempt_id"]).hex
+    if profile not in {"pilot-a-" + attempt_hex[:12], "pilot-b-" + attempt_hex[:12],
+                        "pilot-" + attempt_hex}:
         raise AcceptanceError("unsafe_fixture_scope")
     if title not in {"Synthetic Gallery A", "Synthetic Gallery B"}:
         raise AcceptanceError("unsafe_fixture_identity")
@@ -249,7 +247,7 @@ def _phase(process: subprocess.Popen, expected: str) -> None:
 
 
 def _browser(engine: preview.LocalEngine, state: Path, cases: list, commit: str,
-             deps: Path, active: list) -> None:
+             deps: Path, active: list, *, stop_first=None) -> None:
     # Copy outside the browser helper source into a dedicated private Node scope.
     ephemeral = state / "browser"
     ephemeral.mkdir(mode=0o700)
@@ -270,7 +268,10 @@ def _browser(engine: preview.LocalEngine, state: Path, cases: list, commit: str,
             for cfg in cases:
                 _verify_contact(engine, state, cfg)
             first = cases[0]["attempt_id"]
-            preview.stop(state=state, attempt=first, source_commit=commit, engine=engine)
+            if stop_first is None:
+                preview.stop(state=state, attempt=first, source_commit=commit, engine=engine)
+            else:
+                stop_first(first)
             active.remove(first)
             p.stdin.write(b"first_stopped\n")
             _phase(p, "selective_stop_verified")

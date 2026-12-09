@@ -60,6 +60,7 @@ class DeliverySignal:
 class LinkSignal:
     site: str
     value: Observation | None
+    identity: ReleaseIdentity | None = None
 
 
 def read_latest(
@@ -108,23 +109,48 @@ def build_read_adapter(
         delivery = delivery_source(tenant)
         if (release and release.site != tenant) or (delivery and delivery.site != tenant):
             raise ValueError('site_health_source_mismatch')
+        identity = release.identity if release else None
         if link_source is not None:
             links = link_source(tenant)
         else:
-            # Default production-facing adapter never reads unstamped rows.
-            identity = release.identity if release else None
             links = LinkSignal(
-                tenant, bound_links(tenant, expected_release=identity) if identity else None
+                tenant,
+                bound_links(tenant, expected_release=identity) if identity else None,
+                identity,
             )
         if links and links.site != tenant:
             raise ValueError('site_health_source_mismatch')
+
+        release_value = release.value if release else None
+        link_value = links.value if links and identity and links.identity == identity else None
+        if identity is not None:
+            # Release and catalog use different least-privilege connections. A
+            # publish, rollback, or disable can happen during the catalog read.
+            # Confirm after reading the receipt; do not retry into a new version
+            # or report the prior generation as current. This is not a DB lock.
+            try:
+                confirmed = release_source(tenant)
+            except Exception:
+                confirmed = None
+            if (
+                not isinstance(confirmed, ReleaseSignal)
+                or confirmed.site != tenant
+                or confirmed.identity != identity
+            ):
+                release_value = link_value = None
+            else:
+                release_value = confirmed.value
+        elif release_value and release_value.result not in ('failed', 'disabled'):
+            # A conservative failure/disabled state can exist without an
+            # active pointer. Positive health evidence cannot.
+            release_value = None
         return Evidence(
             tenant,
             True,
-            releases=release.value if release else None,
+            releases=release_value,
             deliveries_enabled=delivery.enabled if delivery else None,
             deliveries=delivery.value if delivery and delivery.enabled else None,
-            links=links.value if links else None,
+            links=link_value,
         )
 
     return read

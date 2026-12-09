@@ -8,10 +8,15 @@ const { sites } = JSON.parse(value.value);
 if (
   sites.length !== 2 ||
   sites.some(
-    ({ url, spki, profile_id: profile }) =>
+    ({ url, spki, profile_id: profile, attempt_id: attempt }) =>
+      !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(attempt) ||
       !/^https:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/$/.test(url) ||
       !/^[A-Za-z0-9+/]{43}=$/.test(spki) ||
-      !/^pilot-[ab]-[a-f0-9]{12}$/.test(profile)
+      ![
+        `pilot-a-${attempt.replaceAll('-', '').slice(0, 12)}`,
+        `pilot-b-${attempt.replaceAll('-', '').slice(0, 12)}`,
+        `pilot-${attempt.replaceAll('-', '')}`,
+      ].includes(profile)
   ) ||
   sites[0].url === sites[1].url ||
   sites[0].spki === sites[1].spki ||
