@@ -84,8 +84,34 @@ attempt's retained private output under the existing local retention rules.
 
 Native PostgreSQL acceptance exercised a real authenticated request, a dedicated
 worker claim, source export of a real child, generated profile and receipt.
-The request UI and preview launcher are still separate; no browser integration
-or native Compose receipts are claimed here.
+The default dispatch mode still generates only. On a disposable local host,
+after applying migration 0046 with the same dedicated worker role configured,
+explicitly opt one new queued attempt into the foreground bridge:
+
+```sh
+./scripts/site-wizard-dispatch.sh <attempt UUID> --preview \
+  --node-modules /path/to/lock-matched/react-app/node_modules \
+  --pinned-base-images /path/to/preloaded-images.json
+```
+
+The clean checkout must match the configured commit. The operator bridge
+re-reads the private receipt against the admitted job, builds only the
+attempt's child layers without network or pulls, and starts the existing
+guarded loopback launcher. It rechecks the exact generated revision, child,
+expiry and active membership before staging, before starting, and before
+printing the local URL. After that, it checks authority every five seconds
+and closes the attempt's preview on denial or database errors. The edge has
+its own bounded lease if the process is killed abruptly. The locally printed
+URL is not a release claim or public API field. The request ledger never stores
+the URL, credentials or local receipt. Ctrl+C closes the foreground pilot.
+If cleanup cannot finish, use the existing attempt-scoped recovery command
+for the Compose resources and inspect/remove only derivative tags labelled
+for that exact attempt; do not use a broad Docker prune.
+
+The portal still does not start Docker or provide the preview URL. The
+integrated operator bridge is distinct from the synthetic native harness
+below; require a real local Docker and PostgreSQL verification of the bridge
+before claiming M1 acceptance.
 
 
 ## Native synthetic acceptance runner
@@ -149,7 +175,7 @@ serves only the three named build assets with a restrictive content policy.
 The portal is not part of the main app or normal site build.
 
 The browser pilot submits a site request and checks or cancels it. The trusted
-operator still runs the separate worker and preview commands; the UI does not
+operator uses the explicitly opted-in foreground command; the UI does not
 start Docker or claim an artifact is a running preview. The native Chromium
 test uses a synthetic owner and the disposable PostgreSQL ledger, disables
 traces/screenshots, and can be run from the Playwright wizard portal config.

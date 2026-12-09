@@ -160,6 +160,26 @@ def test_local_bearer_request_dispatches_real_child_and_reports_receipt(tmp_path
     with closing(psycopg2.connect(**local_dsn(os.environ["BASE2_WIZARD_WORKER_TEST_DSN"]))) as worker:
         result = run_one(worker, site=site, attempt_id=attempt_id, source_commit=source_commit, state_root=state)
     assert result == {"attemptId": str(attempt_id), "status": "generated", "previewReady": False}
+    with closing(psycopg2.connect(**local_dsn(os.environ["BASE2_WIZARD_WORKER_TEST_DSN"]))) as worker:
+        def allowed(*, source=source_commit, revision=3, profile=f"pilot-{attempt_id.hex}"):
+            with worker, worker.cursor() as cursor:
+                cursor.execute("SELECT public.base2_wizard_preview_allowed(%s,%s,%s,%s,%s)",
+                               (site, source, str(attempt_id), revision, profile))
+                return cursor.fetchone()[0]
+
+        assert allowed() is True
+        assert allowed(revision=2) is False
+        assert allowed(source="b" * 40) is False
+        assert allowed(profile="another-child") is False
+        with db_conn() as db, db.cursor() as cursor:
+            cursor.execute("UPDATE api_identity_memberships SET status='suspended' "
+                           "WHERE organization_id=%s AND user_id=%s", (str(organization), str(actor)))
+            db.commit()
+        assert allowed() is False
+        with db_conn() as db, db.cursor() as cursor:
+            cursor.execute("UPDATE api_identity_memberships SET status='active' "
+                           "WHERE organization_id=%s AND user_id=%s", (str(organization), str(actor)))
+            db.commit()
     saved = client.get(f"{path}/{attempt_id}", headers=headers).json()
     assert saved["status"] == "generated" and saved["previewUrl"] is None
     profile = state / str(attempt_id) / "site" / "site_profiles" / f"pilot-{attempt_id.hex}.json"
