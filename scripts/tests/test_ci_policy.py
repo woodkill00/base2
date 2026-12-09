@@ -24,6 +24,64 @@ class CiPolicyTests(unittest.TestCase):
     def scan(self, body):
         return self.policy.scan_workflow("fixture.yml", body, ["gate"], "ci-policy: diagnostic-cleanup")
 
+    def test_media_sbom_uses_hash_locked_tool_and_preserves_both_artifacts(self):
+        root = MODULE_PATH.parents[2]
+        workflow = (root / '.github/workflows/security.yml').read_text()
+        prepare = workflow.split('name: Prepare hash-verified media Syft', 1)[1].split('      - name:', 1)[0]
+        self.assertIn('https://github.com/anchore/syft/releases/download/v1.55.0/syft_1.55.0_linux_amd64.tar.gz', prepare)
+        self.assertIn('bb65249542db5fedeeb4d3f9b018b75e7264dbfbbb10486f044581a92f90490d', prepare)
+        self.assertIn('sha256sum -c -', prepare)
+        self.assertIn("value = json.load(sys.stdin); assert value['application'] == 'syft'", prepare)
+        self.assertIn("value['platform'] == 'linux/amd64'", prepare)
+        self.assertLess(prepare.index('sha256sum -c -'), prepare.index('tar --no-same-owner'))
+        self.assertIn('== \'1.55.0\'', prepare)
+        self.assertNotIn('install.sh', prepare)
+        for step_name, output in (
+            ('Preserve default media inspector image SBOM', 'media-inspector-sbom.raw.cdx.json'),
+            ('Generate media inspector image SBOM', 'media-inspector-sbom.cdx.json'),
+        ):
+            step = workflow.split('name: ' + step_name, 1)[1].split('      - name:', 1)[0]
+            self.assertIn('"$RUNNER_TEMP/base2-media-syft/syft" scan "docker:$BASE2_INSPECTOR_IMAGE_ID"', step)
+            self.assertIn('> ' + output, step)
+            self.assertNotIn('uses:', step)
+            self.assertIn("SYFT_CHECK_FOR_APP_UPDATE: 'false'", step)
+        self.assertEqual(2, workflow.count('"$RUNNER_TEMP/base2-media-syft/syft" scan'))
+        final_upload = workflow.split('name: Upload SBOM artifact', 1)[1].split('  npm-audit:', 1)[0]
+        for name in ('media-inspector-sbom.raw.cdx.json', 'media-inspector-sbom.cdx.json',
+                     'media-inspector-syft-version.json', 'media-inspector-syft-checksums.txt'):
+            self.assertIn(name, final_upload)
+
+    def test_media_grype_is_hash_locked_and_keeps_failure_and_both_reports(self):
+        root = MODULE_PATH.parents[2]
+        workflow = (root / '.github/workflows/security.yml').read_text()
+        prepare = workflow.split('name: Prepare hash-verified media Grype', 1)[1].split('      - name:', 1)[0]
+        self.assertIn('https://github.com/anchore/grype/releases/download/v0.121.0/grype_0.121.0_linux_amd64.tar.gz', prepare)
+        self.assertIn('64e07133d3486115de647a66581461dccf5c732748a0a3119077395565f15519', prepare)
+        self.assertLess(prepare.index('sha256sum -c -'), prepare.index('tar --no-same-owner'))
+        self.assertIn("value['application'] == 'grype'", prepare)
+        self.assertIn("value['version'] == '0.121.0'", prepare)
+        self.assertIn("value['platform'] == 'linux/amd64'", prepare)
+        scan = workflow.split('name: Scan media inspector image', 1)[1].split('      - name:', 1)[0]
+        self.assertIn('id: inspector-grype', scan)
+        self.assertIn('"$RUNNER_TEMP/base2-media-grype/grype" sbom:media-inspector-sbom.cdx.json', scan)
+        self.assertIn('--fail-on high', scan)
+        self.assertIn('--output sarif=media-inspector-grype.sarif.json', scan)
+        self.assertIn('--output json=media-inspector-grype.json', scan)
+        self.assertLess(scan.index('sarif=media-inspector-grype.sarif.json'), scan.index('/grype" sbom:'))
+        self.assertIn('>> "$GITHUB_OUTPUT"', scan)
+        self.assertIn("GRYPE_CHECK_FOR_APP_UPDATE: 'false'", scan)
+        for forbidden in ('GRYPE_DB_', '--only-fixed', '--only-notfixed', '--exclude', '--ignore',
+                          '--vex', 'continue-on-error', 'set +e', '||', 'exit 0'):
+            self.assertNotIn(forbidden, prepare + scan)
+        attribution = workflow.split('name: Preserve exact inspector package attribution', 1)[1].split('      - name:', 1)[0]
+        for field in ('always()', '--image "$BASE2_INSPECTOR_IMAGE_ID"', '--source "$GITHUB_SHA"',
+                      '--json media-inspector-grype.json', '--sbom media-inspector-sbom.cdx.json'):
+            self.assertIn(field, attribution)
+        final_upload = workflow.split('name: Upload SBOM artifact', 1)[1].split('  npm-audit:', 1)[0]
+        for name in ('media-inspector-grype.attribution.json', 'media-inspector-grype.json', 'media-inspector-grype-version.json',
+                     'media-inspector-grype-checksums.txt'):
+            self.assertIn(name, final_upload)
+
     def test_accepts_pinned_blocking_required_job(self):
         body = "on:\n  pull_request:\njobs:\n  gate:\n    steps:\n      - uses: actions/checkout@" + "a" * 40 + "\n"
         self.assertEqual([], self.scan(body))
@@ -87,7 +145,7 @@ class CiPolicyTests(unittest.TestCase):
         bootstrap = workflow.index("/bin/sh postgres/bootstrap-workspace-role.sh")
         api_migrate = workflow.index("python -m api.scripts.migrate", bootstrap)
         django_migrate = workflow.index("python manage.py migrate --noinput", api_migrate)
-        integration = workflow.index("- name: API integration (core)", django_migrate)
+        integration = workflow.index("- name: Run API integration tests", django_migrate)
         self.assertLess(bootstrap, api_migrate)
         self.assertLess(api_migrate, django_migrate)
         self.assertLess(django_migrate, integration)
@@ -123,19 +181,26 @@ class CiPolicyTests(unittest.TestCase):
             "FROM --platform=linux/amd64 clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422 AS clamav-definitions",
             dockerfile,
         )
-        self.assertIn("cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS inspector-builder", dockerfile)
-        self.assertIn("cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46 AS definition-verifier", dockerfile)
-        self.assertIn("cgr.dev/chainguard/python@sha256:97da0f50ad930867a77d63d1e72c54f961e8c39db001b6cd1748e408463c3609 AS media-inspector-production", dockerfile)
+        # Official 3.15.2 source rebuilt natively, not a relabeled Wolfi Python APK.
+        self.assertIn("python@sha256:c6ecb2f3c3dc85a75350f36560e1f49d35d6a9f7ce11fd775bd6834a69a9a0e1", dockerfile)
+        self.assertIn("ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a AS python-native-builder", dockerfile)
+        self.assertNotIn("cgr.dev/chainguard/python", dockerfile)
         self.assertIn("mwader/static-ffmpeg@sha256:54e55b0c", dockerfile)
-        self.assertIn("clamav-1.5.4.linux.x86_64.deb", dockerfile)
+        self.assertIn("clamav-1.5.5.linux.x86_64.deb", dockerfile)
         self.assertIn(
-            "28d6efc5b4423e7830c3559339552eb53870a9eac51ac4efb37d60530d329886",
+            "fff17fb1f8917d1ea1308c9736dabe376077458aba000a5dadcce7193a8c538c",
             dockerfile,
         )
         self.assertNotIn("clamav-1.5-scanner=", dockerfile)
-        self.assertIn("/tmp/clamav/control /var/lib/dpkg/status", dockerfile)
+        self.assertNotIn("/var/lib/dpkg/status", dockerfile)
+        self.assertIn("scanner-bom", dockerfile)
+        self.assertIn("media_inspector_noble_inputs.py prepare /build/media-inspector-runtime.lock.json /locked-inputs", dockerfile)
+        self.assertIn("media_inspector_noble_inputs.py verify-builder /build/media-inspector-runtime.lock.json", dockerfile)
+        self.assertIn("media_inspector_noble_inputs.py compose /build/media-inspector-runtime.lock.json /locked-inputs /runtime-root", dockerfile)
+        production = dockerfile.split("FROM scratch AS media-inspector-production", 1)[1]
+        self.assertIn("COPY --from=python-native-builder /runtime-root/ /", production)
         self.assertNotIn("apk add", dockerfile)
-        self.assertNotIn("apt-get", dockerfile)
+        self.assertNotIn("apt-get", production)
         self.assertIn("--only-binary=:all: --no-deps --require-hashes", dockerfile)
         self.assertIn("--target /tmp/vendor", dockerfile)
         self.assertIn("PYTHONPATH=/app/vendor:/app", dockerfile)
@@ -145,8 +210,12 @@ class CiPolicyTests(unittest.TestCase):
         self.assertTrue(package_lines)
         pins = [line for line in package_lines if "==" in line]
         hashes = [line for line in package_lines if "--hash=sha256:" in line]
-        self.assertEqual(5, len(pins))
-        self.assertEqual(5, len(hashes))
+        self.assertEqual(
+            {"cffi", "cryptography", "pillow", "pycparser"},
+            {line.split("==", 1)[0] for line in pins},
+        )
+        self.assertEqual(4, len(pins))
+        self.assertEqual(len(pins), len(hashes))
         self.assertTrue(all(len(line.rsplit(":", 1)[1]) == 64 for line in hashes))
         self.assertIn("docker build --platform linux/amd64", workflow)
         self.assertIn("--target media-inspector-production", workflow)
@@ -305,9 +374,17 @@ class CiPolicyTests(unittest.TestCase):
         self.assertNotIn("public.ecr.aws/docker/library", compose)
         self.assertNotIn("image: postgres:", compose)
         self.assertNotIn("image: redis:", compose)
-        self.assertEqual(10, compose.count("mirror.gcr.io/library"))
+        self.assertEqual(13, compose.count("mirror.gcr.io/library"))
         self.assertEqual(2, compose.count("mirror.gcr.io/library/postgres@sha256:"))
         self.assertEqual(1, compose.count("mirror.gcr.io/library/redis@sha256:"))
+        services = __import__("yaml").safe_load(compose)["services"]
+        for service in services.values():
+            if "image" in service:
+                self.assertRegex(service["image"], r"^mirror\.gcr\.io/library/(postgres|redis)@sha256:[0-9a-f]{64}$")
+            else:
+                self.assertEqual(service["build"]["args"]["DOCKER_LIBRARY_REGISTRY"], "mirror.gcr.io/library")
+        for name in ("workspace-fixture", "celery-content-worker", "celery-beat"):
+            self.assertEqual(services[name]["build"], services["api"]["build"])
 
     def test_isolated_e2e_port_names_are_exactly_documented(self):
         repo_root = MODULE_PATH.parents[2]
@@ -342,7 +419,11 @@ class CiPolicyTests(unittest.TestCase):
         self.assertNotIn("e2e-isolated.lock-ready", runner + concurrency_proof)
         self.assertNotIn("compose=(docker compose", runner)
         self.assertLess(body.index("--verify-fd"), body.index("compose=(docker compose"))
-        self.assertIn('trap cleanup EXIT INT TERM', body)
+        self.assertIn('trap cleanup EXIT', body)
+        self.assertIn("trap 'exit 130' INT", body)
+        self.assertIn("trap 'exit 143' TERM", body)
+        self.assertIn('local rc=$?', body)
+        self.assertIn('exit "$rc"', body)
         self.assertGreaterEqual(body.count('down -v --remove-orphans'), 1)
         self.assertIn(
             'http://127.0.0.1:$E2E_TEST_SUPPORT_PORT/synthetic-health', body
@@ -361,7 +442,11 @@ class CiPolicyTests(unittest.TestCase):
         repo_root = MODULE_PATH.parents[2]
         workflow = (repo_root / ".github/workflows/ci-e2e.yml").read_text(encoding="utf-8")
         compose = (repo_root / "e2e/docker-compose.e2e.yml").read_text(encoding="utf-8")
-        self.assertIn("http://localhost:5002/synthetic-health", workflow)
+        self.assertIn("run: bash scripts/bash/e2e-isolated.sh", workflow)
+        body = (repo_root / "scripts/bash/e2e-isolated-body.sh").read_text(encoding="utf-8")
+        self.assertIn('http://127.0.0.1:$E2E_TEST_SUPPORT_PORT/synthetic-health', body)
+        self.assertIn('if [[ "$ready" != true ]]', body)
+        self.assertIn('isolated E2E stack did not become ready', body)
         self.assertIn("conn.request(''GET'', ''/synthetic-health'')", compose)
         self.assertIn("test-support:\n", compose)
 
@@ -374,7 +459,15 @@ class CiPolicyTests(unittest.TestCase):
         combined = workflow + acceptance
         self.assertNotIn("public.ecr.aws/docker/library", combined)
         self.assertNotIn('"postgres:16-alpine"', acceptance)
-        self.assertEqual(2, workflow.count("mirror.gcr.io/library/"))
+        self.assertEqual(3, workflow.count("mirror.gcr.io/library/"))
+        jobs = __import__("yaml").safe_load(workflow)["jobs"]
+        identity_image = jobs["identity-postgres-acceptance"]["services"]["postgres"]["image"]
+        self.assertEqual(
+            jobs["backend-integration"]["services"]["postgres"]["image"],
+            identity_image,
+        )
+        self.assertRegex(identity_image, r"^mirror\.gcr\.io/library/postgres@sha256:[0-9a-f]{64}$")
+        self.assertIn(identity_image.split("@sha256:", 1)[1], acceptance)
         self.assertEqual(1, acceptance.count("mirror.gcr.io/library/postgres@sha256:"))
 
     def test_workflows_pin_node24_checkout_and_artifact_actions(self):

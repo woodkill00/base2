@@ -64,6 +64,15 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertEqual(report["workflows"]["CI (frontend)"]["state"], "not_observed")
         self.assertEqual(report["state"], "incomplete")
 
+    def test_opt_in_pr_workflows_are_reported_only_when_run(self):
+        opt_path, opt_name = next(iter(d.OPT_IN_PR_WORKFLOWS.items()))
+        skipped = run(path=opt_path, conclusion="skipped", pull_requests=[{"number": 4}])
+        with patch.object(d, "api", side_effect=[PR, [skipped], PR]):
+            self.assertNotIn(opt_name, d.pr_report(REPO, 4)["workflows"])
+        failed = run(path=opt_path, conclusion="failure", pull_requests=[{"number": 4}])
+        with patch.object(d, "api", side_effect=[PR, [failed], [], [], [], PR]):
+            self.assertEqual(d.pr_report(REPO, 4)["workflows"][opt_name]["state"], "failure")
+
     def test_metadata_is_not_echoed_into_public_report(self):
         bad = run(name="sensitive-value", head_branch="other-sensitive", conclusion="raw-secret")
         with patch.object(d, "api", side_effect=[[{"id": 20, "name": "secret job label", "status": "completed",
@@ -167,8 +176,8 @@ class DiagnosticsTest(unittest.TestCase):
                 discovered[workflow.relative_to(root).as_posix()] = name
         observer = (root / ".github/workflows/pr-ci-diagnostics.yml").read_text()
         watched = re.findall(r"^      - ([^\n]+)\n(?=      - |    types:)", observer, flags=re.M)
-        self.assertEqual(discovered, d.WORKFLOWS)
-        self.assertEqual(watched, list(d.WORKFLOWS.values()))
+        self.assertEqual(discovered, d.PR_WORKFLOWS)
+        self.assertEqual(watched, list(d.PR_WORKFLOWS.values()) + list(d.MANUAL_WORKFLOWS.values()))
 
     def test_requested_run_only_reads_requested_attempt(self):
         manual = run(path=".github/workflows/ci-load.yml", event="workflow_dispatch",
@@ -191,10 +200,9 @@ class DiagnosticsTest(unittest.TestCase):
             (run(path=".github/workflows/pr-ci-diagnostics.yml"), 1),
             (run(), 3), (run(id=11), 1),
         ]:
-            with self.subTest(record=record, attempt=attempt):
-                with patch.object(d, "api", return_value=record):
-                    with self.assertRaises(ValueError):
-                        d.single_run_report(REPO, 10, attempt)
+            with (self.subTest(record=record, attempt=attempt),
+                  patch.object(d, "api", return_value=record), self.assertRaises(ValueError)):
+                d.single_run_report(REPO, 10, attempt)
 
     def test_no_runner_and_no_artifact_is_explicitly_not_test_evidence(self):
         with patch.object(d, "api", side_effect=[run(conclusion="startup_failure", run_attempt=1), [], []]):

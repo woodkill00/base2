@@ -111,7 +111,17 @@ def test_workflow_keeps_required_job_and_base_policy():
     assert "github.event.before" in classifier["env"]["BASE_COMMIT"]
     assert "pull_request.head.sha" in classifier["env"]["HEAD_COMMIT"]
     assert "mode=full" in classifier["run"]
+    diagnostics = {
+        "Write job evidence receipt": "python3 scripts/python/ci_evidence.py --receipt",
+        "Retain job evidence receipt": "actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f",
+    }
     for step in steps[steps.index(classifier) + 1:]:
+        if step.get("name") in diagnostics:
+            assert step.get("if") == "${{ always() && !cancelled() }}"
+            assert diagnostics[step["name"]] in (step.get("run") or step.get("uses", ""))
+            if step.get("run"):
+                assert step["working-directory"] == "${{ github.workspace }}"
+            continue
         assert "steps.scope.outputs.mode == 'full'" in step.get("if", ""), step["name"]
     assert "needs.frontend.outputs.scope == 'full'" in workflow["jobs"]["chromatic"]["if"]
 
@@ -129,3 +139,10 @@ def test_cli_outputs_explicit_non_execution(policy, repo, tmp_path):
     assert json.loads(result.stdout)["browserTests"] == "not-run-by-policy"
     assert output.read_text() == "mode=narrative\n"
     assert "not-run-by-policy" in summary.read_text()
+
+
+def test_shared_native_capture_toolchains_use_same_exact_node():
+    for name in ('ci-frontend.yml', 'ci-visual-review.yml'):
+        source = (ROOT / '.github/workflows' / name).read_text()
+        assert "node-version: '24.20.0'" in source
+        assert "node-version: '20'" not in source

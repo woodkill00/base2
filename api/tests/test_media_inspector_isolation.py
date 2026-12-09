@@ -535,10 +535,12 @@ def test_runner_decodes_image_pdf_and_stream_metadata(monkeypatch):
         height=2,
     )
     monkeypatch.setattr(runner, 'generate_media_preview', lambda **_kwargs: preview)
+    monkeypatch.setattr(runner, 'generate_inspector_pdf_preview', lambda **_kwargs: preview)
+    monkeypatch.setattr(runner, 'inspector_qpdf_version', lambda: '12.4.3')
     monkeypatch.setattr(runner.importlib.metadata, 'version', lambda name: f'{name}-version')
     image = runner.decode(b'image', 'image/png')
     assert image['decoderName'] == 'pillow' and image['measurements'] == {'pixels': 6}
-    assert runner.decode(b'pdf', 'application/pdf')['decoderName'] == 'pypdf'
+    assert runner.decode(b'pdf', 'application/pdf')['decoderName'] == 'qpdf'
 
     probe = SimpleNamespace(duration_seconds=3.5, stream_count=2, width=4, height=5)
     monkeypatch.setattr(runner, 'probe_media_no_network', lambda *_args: probe)
@@ -1088,17 +1090,20 @@ def test_main_worker_has_no_decoder_import_and_manifests_isolate_service():
 
 def test_inspector_image_ships_fixed_scanner_and_ffprobe():
     dockerfile = (Path(__file__).resolve().parents[1] / 'Dockerfile.media-inspector').read_text()
-    assert 'clamav-1.5.4.linux.x86_64.deb' in dockerfile
-    assert '28d6efc5b4423e7830c3559339552eb53870a9eac51ac4efb37d60530d329886' in dockerfile
+    assert 'clamav-1.5.5.linux.x86_64.deb' in dockerfile
+    assert 'fff17fb1f8917d1ea1308c9736dabe376077458aba000a5dadcce7193a8c538c' in dockerfile
     assert 'mwader/static-ffmpeg@sha256:54e55b0c' in dockerfile
-    assert 'USER root' in dockerfile
+    assert '\nUSER 0:0\n' in dockerfile
     assert 'ENTRYPOINT ["/usr/bin/python"]' in dockerfile
     assert 'CMD ["-m", "api.services.media_inspector_service"]' in dockerfile
-    assert 'python@sha256:cad9a2c871761c413caa6fdd6441c783451e740a48aaeba60ae62a8b53525ef6 AS privilege-runtime' in dockerfile
+    assert 'privilege-runtime' not in dockerfile
+    assert 'ln -s /usr/local/bin/python3.15 /runtime-root/usr/bin/python' in dockerfile
     assert 'FROM --platform=linux/amd64 clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422 AS clamav-definitions' in dockerfile
-    assert 'cgr.dev/chainguard/python@sha256:b698debbe7472a0c97780e027fecda56d1a49c488c1b184817a59399578bbb46' in dockerfile
-    assert 'cgr.dev/chainguard/python@sha256:97da0f50ad930867a77d63d1e72c54f961e8c39db001b6cd1748e408463c3609' in dockerfile
-    assert 'apk add' not in dockerfile and 'apt-get' not in dockerfile
+    assert 'python@sha256:c6ecb2f3c3dc85a75350f36560e1f49d35d6a9f7ce11fd775bd6834a69a9a0e1' in dockerfile
+    assert 'ubuntu@sha256:9a04f13b3f80ef056361e30868593b1cfd2279fe19e4081cb93a90bf56819d6a' in dockerfile
+    production = dockerfile.split('FROM scratch AS media-inspector-production', 1)[1]
+    assert 'apk add' not in dockerfile and 'apt-get' not in production
+    assert 'media_inspector_noble_inputs.py compose' in dockerfile
     assert 'COPY --from=inspector-builder /tmp/clamav/usr/local/bin/clamscan /usr/bin/clamscan' in dockerfile
     assert '/usr/local/etc/certs/clamav.crt' in dockerfile
     assert '/var/lib/clamav/main.cvd' in dockerfile

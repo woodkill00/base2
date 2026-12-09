@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-landscape-touch",
+    "test": "workspace records and schema are accessible, responsive, and visually stable",
+    "route": "/workspace",
+    "state": "workspace-records",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "5bab8acbc4105fee71931d98c3ab621e1e44da834a38635f9e21335499d1e7e1",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "1dbd3d757cb899b9102ce7bac9feed15af37205b036ca7eb26086077f74a284b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 0,
+        "end": 274,
+        "next": 205.5
+      },
+      {
+        "offset": 206,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 206,
+        "end": 480,
+        "next": 411.5
+      },
+      {
+        "offset": 412,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 412,
+        "end": 686,
+        "next": 617.5
+      },
+      {
+        "offset": 618,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 618,
+        "end": 892,
+        "next": 823.5
+      },
+      {
+        "offset": 824,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 824,
+        "end": 1098,
+        "next": 1029.5
+      },
+      {
+        "offset": 1030,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 1030,
+        "end": 1304,
+        "next": 1235.5
+      },
+      {
+        "offset": 1236,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 1236,
+        "end": 1510,
+        "next": 1441.5
+      },
+      {
+        "offset": 1442,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 1442,
+        "end": 1716,
+        "next": 1647.5
+      },
+      {
+        "offset": 1648,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 1648,
+        "end": 1922,
+        "next": 1853.5
+      },
+      {
+        "offset": 1854,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 1854,
+        "end": 2128,
+        "next": 2059.5
+      },
+      {
+        "offset": 2060,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 2060,
+        "end": 2334,
+        "next": 2265.5
+      },
+      {
+        "offset": 2266,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 2266,
+        "end": 2540,
+        "next": 2355
+      },
+      {
+        "offset": 2355,
+        "max": 2355,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 2629,
+        "start": 2355,
+        "end": 2629,
+        "next": 2355
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "bbff1876b030bebe3f4083fe2e8ba61802e59f98",
+    "sourceTree": "f0824bb4d1f6324add446710014fbdbc99e1046c",
+    "recordSha256": "9137b94da274493caffee8f7f872a633915b78ee46a0408881889a5021f71e6f"
+  },
+  "images": [
+    {
+      "name": "sequence-workspace-records-overview.png",
+      "sha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f"
+    },
+    {
+      "name": "sequence-workspace-records-000.png",
+      "sha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f"
+    },
+    {
+      "name": "sequence-workspace-records-001.png",
+      "sha256": "9a4f794ae885beccc459b89b43d80966f5c93d4516db7c431ae3f403c9ab6047"
+    },
+    {
+      "name": "sequence-workspace-records-002.png",
+      "sha256": "5a7b742f164e7e845d13dcd01a9d28d81d6c97665ea24b3f6608cc804bc272cf"
+    },
+    {
+      "name": "sequence-workspace-records-003.png",
+      "sha256": "fda4b7e13f76ed30b9d4966da8ed7d2743a70715dc19dc6c8e06da019da1bc19"
+    },
+    {
+      "name": "sequence-workspace-records-004.png",
+      "sha256": "78b937f4334b7f335eed7555b4b4ed9bc9a40aadf820ad661d4ff9fbd2c88c62"
+    },
+    {
+      "name": "sequence-workspace-records-005.png",
+      "sha256": "c25306d4a90de2517102e5b723f4c93d0d945be724b539a2057775f857360b19"
+    },
+    {
+      "name": "sequence-workspace-records-006.png",
+      "sha256": "f32881669e2eb764f8c53406b226f2f27aceada02c96141d45f991f749e6b872"
+    },
+    {
+      "name": "sequence-workspace-records-007.png",
+      "sha256": "9e29838f1adc13d5791729d5b8a73dd997c7534ae720f63529776d3824ecc3cc"
+    },
+    {
+      "name": "sequence-workspace-records-008.png",
+      "sha256": "afa973aef75acee3bd8251cef3aff90aafef2c6893a0851ca85ae202cbfe62de"
+    },
+    {
+      "name": "sequence-workspace-records-009.png",
+      "sha256": "817187d5a234def2448a4ce5a84d226351fc7d691d1c153c6318fb0e2aca3f54"
+    },
+    {
+      "name": "sequence-workspace-records-010.png",
+      "sha256": "1552ff2b7af7dd515748b3aefb872ec980b33095fcae2f5f95bd39677afade69"
+    },
+    {
+      "name": "sequence-workspace-records-011.png",
+      "sha256": "446ad93d55e05b6ff812f23fcaaf7f3592542164c2f724268eee7a5ef4ef8e9d"
+    },
+    {
+      "name": "sequence-workspace-records-012.png",
+      "sha256": "33d220edee73d644cfb1fde02ee8ccb25edca843d4d576ba6d242ccd11212967"
+    }
+  ]
+}

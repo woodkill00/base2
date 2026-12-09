@@ -1,0 +1,64 @@
+{
+  "sourceCommit": "b907bd51793d7841efb062f2d528fa33789f4f51",
+  "sourceTree": "c284abc6098aa12a4ce7bf8ed8b88a58c794f7a3",
+  "diagnosticRun": 47330077595,
+  "diagnosticAttempt": 1,
+  "qualifiedArchives": [
+    {
+      "id": 15839173347,
+      "kernel": "7.0.0-1018-aws"
+    },
+    {
+      "id": 15838308484,
+      "kernel": "7.0.0-1020-azure"
+    }
+  ],
+  "snapshots": [
+    {
+      "path": "react-app/e2e/visual/obsidian-localization.spec.ts-snapshots/obsidian-share-status-ar-arabic-rtl-touch-linux.png",
+      "previousSha256": "d9da333e99aef699b5c5c2cee3d6ec5d51c73d9cd7b789be189387e85f904701",
+      "approvedSha256": "6d0cde83337c6190bcea6163afc71167c8aed69cda3c00d83be24cf1d36c598a",
+      "independentSha256": "6d0cde83337c6190bcea6163afc71167c8aed69cda3c00d83be24cf1d36c598a",
+      "maxDiffPixels": 0,
+      "threshold": 0.2,
+      "decision": "Retain unchanged Arabic copied-link text and full rounded status border."
+    },
+    {
+      "path": "react-app/e2e/visual/obsidian-restoration.spec.ts-snapshots/base2-right-utility-menu-desktop-linux.png",
+      "previousSha256": "21dde204a2cad7660f74f06962c9ca023a31cc0c2e1e93a0963b7b5b0f944d19",
+      "approvedSha256": "be19ab69e577d5113cf99ad1489ac12a8cafec20ff1dee34e2f38b2dde1ebe74",
+      "independentSha256": "be19ab69e577d5113cf99ad1489ac12a8cafec20ff1dee34e2f38b2dde1ebe74",
+      "maxDiffPixels": 20,
+      "threshold": 0.2,
+      "decision": "Restore the approved visible keyboard/tap Tab position controls without changing the menu action ordering."
+    },
+    {
+      "path": "react-app/e2e/visual/obsidian-restoration.spec.ts-snapshots/base2-right-utility-menu-mobile-linux.png",
+      "previousSha256": "830fe209b255fd5b121bb6c2da9e5bc50bc917728d3c5dc7d6ffef8ce08c18c0",
+      "approvedSha256": "8966d07bc49ad890e70cfbfa4fc22df770a998d5140a79859ad4e24e57e51d5c",
+      "independentSha256": "b856c3cd0d11803a53e16ac3b76c86af0116ab83de34c05c017710c885c21de1",
+      "maxDiffPixels": 20,
+      "threshold": 0.2,
+      "decision": "Restore the approved visible keyboard/tap Tab position controls without changing the menu action ordering."
+    },
+    {
+      "path": "react-app/e2e/visual/obsidian-restoration.spec.ts-snapshots/base2-right-utility-menu-tablet-linux.png",
+      "previousSha256": "849883ddd3d51591efafe7119e1e5bf01016a11a6ee987aa2c2e6e74cb54da32",
+      "approvedSha256": "f44484fb44ce01215809145517e21991e255f4444862a5979b85192b66251504",
+      "independentSha256": "f44484fb44ce01215809145517e21991e255f4444862a5979b85192b66251504",
+      "maxDiffPixels": 20,
+      "threshold": 0.2,
+      "decision": "Restore the approved visible keyboard/tap Tab position controls without changing the menu action ordering."
+    }
+  ],
+  "previousDependencySha256": "507425ea4e6bda32754e70c406790f9b73044891705fb42fdedd3dc12b32b61b",
+  "currentDependencySha256": "87251d2c18ab38d1642d2863eff0b0f73b397b8b86de319d8d6642b5d46b26f6",
+  "unchangedSequenceImages": true,
+  "reboundSequenceSets": 154,
+  "soleChangedFingerprintInput": {
+    "path": "react-app/e2e/layout/auth-journeys.spec.ts",
+    "previousSha256": "6d6d20e1208994ec04313b73ff594818cf1d551b2381f53dc27e9eda3d24a53a",
+    "currentSha256": "79b9a0e3bd64077551b8e6f655e06b0defdb2011e1843dd14795f2f3fbd91a3a",
+    "reason": "Seed and assert a same-origin public browser history entry to prove that logging out replaces the private entry. This test does not run in the renderer."
+  }
+}

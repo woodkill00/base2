@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "target": {
+    "repo": "woodkill00/base2",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "tree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "base": "cccccccccccccccccccccccccccccccccccccccc"
+  },
+  "check": {
+    "workflow": "frontend",
+    "job": "workspace",
+    "check": "mobile-webkit"
+  },
+  "policy": {
+    "provider": "github-actions",
+    "buildKey": "frontend-build",
+    "inputSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "minimumReuseSeconds": 900,
+    "retryEnabled": true,
+    "actionScope": "single_check"
+  },
+  "view": {
+    "target": {
+      "repo": "woodkill00/base2",
+      "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "base": "cccccccccccccccccccccccccccccccccccccccc"
+    },
+    "check": {
+      "workflow": "frontend",
+      "job": "workspace",
+      "check": "mobile-webkit"
+    },
+    "provider": "github-actions",
+    "complete": true,
+    "claimLedgerComplete": true,
+    "observedAt": "2026-12-07T00:04:00Z",
+    "planAt": "2026-12-07T00:05:00Z",
+    "latestRun": "consumer:1",
+    "latestAttempt": 1,
+    "latestAllocation": "allocation:1",
+    "state": "terminal",
+    "outcome": "runner_evicted",
+    "action": {
+      "intentScope": "single_check",
+      "affectedChecks": [
+        {
+          "workflow": "frontend",
+          "job": "workspace",
+          "check": "mobile-webkit"
+        }
+      ],
+      "verifiedAt": "2026-12-07T00:04:00Z",
+      "receiptSha256": "ef9622a1dbcd33dd653f58127d28caee6c31a62cf3f5baae5e889c2f32ccafe9"
+    },
+    "firstFailedReceiptSha256": "f011b0f8f22f47261b9f11f4d5043a5dc38bddfec80e610191a73a84d5f2367e",
+    "receiptSha256": "f011b0f8f22f47261b9f11f4d5043a5dc38bddfec80e610191a73a84d5f2367e"
+  },
+  "firstFailure": {
+    "target": {
+      "repo": "woodkill00/base2",
+      "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "tree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "base": "cccccccccccccccccccccccccccccccccccccccc"
+    },
+    "check": {
+      "workflow": "frontend",
+      "job": "workspace",
+      "check": "mobile-webkit"
+    },
+    "provider": "github-actions",
+    "run": "consumer:1",
+    "attempt": 1,
+    "allocation": "allocation:1",
+    "code": "runner_evicted",
+    "evidenceKind": "provider_runner_event",
+    "testStarted": false,
+    "observedAt": "2026-12-07T00:03:00Z",
+    "buildManifestSha256": "36fac77b93bbf05d86c5efac0b192f57ca3e33ff33891806729bc2e9d0d2eb60",
+    "receiptSha256": "f011b0f8f22f47261b9f11f4d5043a5dc38bddfec80e610191a73a84d5f2367e"
+  },
+  "build": {
+    "manifest": {
+      "target": {
+        "repo": "woodkill00/base2",
+        "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "tree": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "base": "cccccccccccccccccccccccccccccccccccccccc"
+      },
+      "provider": "github-actions",
+      "buildKey": "frontend-build",
+      "run": "producer:2",
+      "attempt": 2,
+      "allocation": "build-slot",
+      "inputSha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "artifactId": "artifact:1",
+      "artifactSha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "sizeBytes": 1156,
+      "createdAt": "2026-12-07T00:01:00Z",
+      "expiresAt": "2026-12-07T02:00:00Z"
+    },
+    "receipt": {
+      "provider": "github-actions",
+      "artifactId": "artifact:1",
+      "artifactSha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "sizeBytes": 1156,
+      "verifiedAt": "2026-12-07T00:04:00Z",
+      "availability": "verified",
+      "run": "producer:2",
+      "attempt": 2,
+      "allocation": "build-slot",
+      "producerConclusion": "success",
+      "producerReceiptSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "manifestSha256": "36fac77b93bbf05d86c5efac0b192f57ca3e33ff33891806729bc2e9d0d2eb60",
+      "receiptSha256": "fc8c659f0ab026039fd9c67df50b6fb710b77bbc10cec0139dfb67e4b781194e"
+    },
+    "manifestSha256": "36fac77b93bbf05d86c5efac0b192f57ca3e33ff33891806729bc2e9d0d2eb60"
+  },
+  "claim": null
+}

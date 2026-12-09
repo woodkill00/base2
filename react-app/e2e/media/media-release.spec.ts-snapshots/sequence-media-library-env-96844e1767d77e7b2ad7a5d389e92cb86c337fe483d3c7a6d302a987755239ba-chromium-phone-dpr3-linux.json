@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-phone-dpr3",
+    "test": "media library is accessible responsive and visually reviewed",
+    "route": "/media",
+    "state": "media-library",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "96844e1767d77e7b2ad7a5d389e92cb86c337fe483d3c7a6d302a987755239ba",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "1dbd3d757cb899b9102ce7bac9feed15af37205b036ca7eb26086077f74a284b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 2704,
+        "height": 740,
+        "inset": 56.288555323326364,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 3387.7114446766736,
+        "start": 0,
+        "end": 683.7114446766736,
+        "next": 512.7835835075052
+      },
+      {
+        "offset": 513,
+        "max": 2704,
+        "height": 740,
+        "inset": 56.288555323326364,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 3387.7114446766736,
+        "start": 513,
+        "end": 1196.7114446766736,
+        "next": 1025.7835835075052
+      },
+      {
+        "offset": 1026,
+        "max": 2704,
+        "height": 740,
+        "inset": 56.288555323326364,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 3387.7114446766736,
+        "start": 1026,
+        "end": 1709.7114446766736,
+        "next": 1538.7835835075052
+      },
+      {
+        "offset": 1539,
+        "max": 2704,
+        "height": 740,
+        "inset": 56.288555323326364,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 3387.7114446766736,
+        "start": 1539,
+        "end": 2222.7114446766736,
+        "next": 2051.783583507505
+      },
+      {
+        "offset": 2052,
+        "max": 2704,
+        "height": 740,
+        "inset": 56.288555323326364,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 3387.7114446766736,
+        "start": 2052,
+        "end": 2735.7114446766736,
+        "next": 2564.783583507505
+      },
+      {
+        "offset": 2565,
+        "max": 2704,
+        "height": 740,
+        "inset": 56.288555323326364,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 3387.7114446766736,
+        "start": 2565,
+        "end": 3248.7114446766736,
+        "next": 2704
+      },
+      {
+        "offset": 2704,
+        "max": 2704,
+        "height": 740,
+        "inset": 56.288555323326364,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 3387.7114446766736,
+        "start": 2704,
+        "end": 3387.7114446766736,
+        "next": 2704
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "bbff1876b030bebe3f4083fe2e8ba61802e59f98",
+    "sourceTree": "f0824bb4d1f6324add446710014fbdbc99e1046c",
+    "recordSha256": "9fa5abf34e2c86fbfa079f2f6244cdbd42d9cbaeaf6d1afa291da980123b1131"
+  },
+  "images": [
+    {
+      "name": "sequence-media-library-overview.png",
+      "sha256": "f80cb28a0442df09cb0aab23d6275c962ea446647be888895b3b122b0fe38257"
+    },
+    {
+      "name": "sequence-media-library-000.png",
+      "sha256": "f80cb28a0442df09cb0aab23d6275c962ea446647be888895b3b122b0fe38257"
+    },
+    {
+      "name": "sequence-media-library-001.png",
+      "sha256": "ffffa6226d40f64fb14d2699fb8355bc8059c3aa45f7a0297b83be95c4dec802"
+    },
+    {
+      "name": "sequence-media-library-002.png",
+      "sha256": "0b77ed7b52fc81b6e35ecba3bed36e41f2ca4b720a1b8d28539047a6338820bb"
+    },
+    {
+      "name": "sequence-media-library-003.png",
+      "sha256": "baa9d9918324c4c3960091d9d83d706c31839cbb4202650b29de88ad8c4fe1a5"
+    },
+    {
+      "name": "sequence-media-library-004.png",
+      "sha256": "c7f59a622769449252dbbbd30ad7c457c335e577a549c0fe7c505ebd263da9e8"
+    },
+    {
+      "name": "sequence-media-library-005.png",
+      "sha256": "d6a652d7686d1eb4dea682ab83ae1c7c71898bd2d72e7146970b5d77d9435f95"
+    },
+    {
+      "name": "sequence-media-library-006.png",
+      "sha256": "a21eb48c423c3edd287d2b5fb4021649d4d96adc07c1dc1832c7ef030c9d0dfa"
+    }
+  ]
+}

@@ -65,14 +65,6 @@
   gap: 0.5rem;
   align-items: center;
 }
-@media (max-width: 720px) {
-  .volcano-layout .home-right-utility-menu {
-    top: max(
-      clamp(58px, calc(4vh + 40px), 74px),
-      calc(var(--volcano-header-height, 3.5rem) + 0.5rem)
-    );
-  }
-}
 .volcano-layout .home-left-command-menu[aria-hidden='true'] {
   display: none;
 }
@@ -96,5 +88,104 @@
   }
   .volcano-account-actions {
     gap: 0.25rem;
+  }
+}
+
+/* Movement controls occupy reserved space, never the content's scrollable area. */
+.volcano-layout {
+  --volcano-movement-gutter: calc(clamp(14px, calc(2vw + 6px), 34px) + clamp(48px, calc(3.8vw + 18px), 68px) + 12px);
+}
+/* The fixed scroll buttons can cross footer text at any scroll position.
+   Keep the full-width frame; protect the contents, including the wide grid.
+   The home buttons add a 1rem inset to the dock's own physical edge offset. */
+.volcano-layout[data-movement-layout='sides'] .volcano-footer-frame .base2-footer-shell {
+  padding-inline: calc(var(--volcano-movement-gutter) + 1rem);
+}
+@container (max-width: 72rem) {
+  .volcano-layout[data-movement-layout='sides'] .volcano-footer-frame .base2-footer-shell {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .volcano-layout[data-movement-layout='sides'] .volcano-footer-frame .base2-footer-identity {
+    grid-column: 1 / -1;
+  }
+}
+/* At narrow desktop widths, keep incident actions outside the floating
+   movement control's footprint without narrowing the surrounding card grid. */
+.volcano-layout[data-movement-layout='sides'] .operations-edge-actions {
+  margin-inline-end: max(0px, calc(var(--volcano-movement-gutter) - max(2.5rem, (100vw - 75rem) / 2) - 1.25rem));
+}
+/* The first and last Media cards have full-width click targets. Give that
+   grid clearance on both physical sides without moving the page header. */
+.volcano-layout[data-movement-layout='sides'] .media-grid {
+  padding-inline: max(0px, calc(var(--volcano-movement-gutter) - max(2.5rem, (100vw - 75rem) / 2)));
+}
+.volcano-layout[data-movement-layout='bottom'] {
+  height: var(--volcano-viewport-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+}
+.volcano-layout[data-movement-layout='bottom'] .volcano-layout-frame {
+  height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.volcano-layout[data-movement-layout='bottom'] .volcano-content-scrollport {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block-start: var(--volcano-header-height, 4rem);
+}
+.volcano-movement-dock { position: relative; z-index: 40; pointer-events: none; }
+.volcano-layout[data-movement-layout='bottom'] .volcano-movement-dock {
+  padding: .5rem max(.75rem, env(safe-area-inset-right)) max(.5rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  background: var(--base2-surface, #080808);
+  border-block-start: 1px solid currentColor;
+}
+.volcano-layout[data-movement-layout='bottom'] .home-bottom-movement-controls {
+  position: static;
+  min-height: var(--movement-button-size);
+  width: 100%;
+}
+.volcano-layout[data-movement-layout='off'] .volcano-movement-dock { display: none; }
+.volcano-content-scrollport :focus-visible:not(:where(dialog, dialog *, [role="dialog"], [role="dialog"] *, [role="alertdialog"], [role="alertdialog"] *)) { scroll-margin-block: var(--volcano-header-height, 4rem) 1rem; }
+@media (forced-colors: active) {
+  .volcano-layout[data-movement-layout='bottom'] .volcano-movement-dock {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+}
+
+/* CSS zoom scales fixed panels too: use the shell's physical viewport in layout pixels. */
+.volcano-layout .home-obsidian-nav-layer .home-left-command-menu {
+  --left-menu-safe-height: max(0px, calc(var(--volcano-viewport-height, 100dvh) - var(--left-menu-top) - var(--left-menu-bottom-gap)));
+  height: var(--left-menu-safe-height);
+  max-height: var(--left-menu-safe-height);
+  overflow-y: auto;
+}
+
+/* Compact scroll controls retain their own dock; the red menu tabs stay on the edges. */
+.volcano-layout[data-movement-layout='bottom'] .home-bottom-movement-controls {
+  column-gap: 0;
+}
+.volcano-layout[data-movement-layout='bottom'] .home-movement-button {
+  left: auto;
+  right: auto;
+}
+.volcano-layout[data-movement-layout='bottom'] .volcano-movement-dock {
+  padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+.volcano-layout[data-movement-layout='bottom'] .home-obsidian-nav-layer {
+  --base2-edge-bottom: max(6rem, env(safe-area-inset-bottom));
+}
+
+/* Give the side tabs clearance at every possible vertical position. */
+@media (max-width: 64rem) {
+  .volcano-layout .volcano-page-main,
+  .volcano-layout .volcano-footer-frame .base2-footer-shell {
+    width: min(calc(100% - max(5rem, 96px)), 75rem);
+    margin-inline: auto;
   }
 }

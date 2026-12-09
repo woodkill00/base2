@@ -7,8 +7,6 @@ import warnings
 from dataclasses import dataclass
 
 from PIL import Image, UnidentifiedImageError
-from pypdf import PdfReader, PdfWriter
-from pypdf.errors import PdfReadError
 
 
 MAX_DERIVATIVE_BYTES = 10 * 1024 * 1024
@@ -77,6 +75,9 @@ def _image_derivative(content: bytes, media_type: str) -> SafeDerivative:
 
 
 def _pdf_derivative(content: bytes) -> SafeDerivative:
+    from pypdf import PdfReader, PdfWriter
+    from pypdf.errors import PdfReadError
+
     if ACTIVE_PDF_TOKEN.search(content):
         raise DerivativeError('content_media_active_document')
     try:

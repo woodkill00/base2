@@ -1,0 +1,188 @@
+name: Frontend build reuse shadow
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/frontend-build-reuse-shadow.yml'
+      - 'scripts/python/frontend_build_reuse.py'
+      - 'scripts/tests/test_frontend_build_reuse.py'
+      - 'scripts/python/release_process_evidence.py'
+      - 'react-app/vite.config.mjs'
+      - '.github/tools/reuse_frontend_producer.sh'
+      - '.github/tools/test_reuse_frontend_producer.py'
+permissions:
+  contents: read
+env:
+  NODE_OPTIONS: --max_old_space_size=4096
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      bundle_sha: ${{ steps.freeze-build-attempt.outputs.bundle_sha }}
+      receipt_sha: ${{ steps.freeze-build-attempt.outputs.receipt_sha }}
+      producer_attempt: ${{ steps.freeze-build-attempt.outputs.attempt }}
+      artifact_id: ${{ steps.publish-build.outputs.artifact-id }}
+      artifact_digest: ${{ steps.publish-build.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: react-app/package-lock.json
+      - name: Validate archive boundaries and build receipt contract
+        run: |
+          python3 -m unittest scripts.tests.test_frontend_build_reuse
+          python3 -m unittest discover -s .github/tools -p test_reuse_frontend_producer.py -v
+      - name: Build the exact frontend once and retain bounded outcomes
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from scripts.python.frontend_build_reuse import build_identity, COMMANDS
+          from scripts.python.release_process_evidence import observation, run_stage
+          import shlex
+          binding, _ = build_identity()
+          root = Path.cwd()
+          target = Path(os.environ["RUNNER_TEMP"])
+          evidence = target / "frontend-build-stages.json"
+          os.chdir(root / "react-app")
+          install = run_stage(binding, "install", "frontend-locked-deps", shlex.split(COMMANDS[0]), 360)
+          build = (run_stage(binding, "build", "frontend-vite-build", shlex.split(COMMANDS[1]), 360,
+                             dependency="install") if install["state"] == "passed" else
+                   observation(binding, "build", "blocked", dependency="install"))
+          os.chdir(root)
+          package = (run_stage(binding, "package", "vite-build-directory", [
+                        "python3", "-m", "scripts.python.frontend_build_reuse", "package",
+                        str(root / "react-app/build"), str(target / "frontend-build")
+                     ], 120, dependency="build") if build["state"] == "passed" else
+                     observation(binding, "package", "blocked", dependency="build"))
+          stages = [install, build, package]
+          evidence.write_text(json.dumps(stages, indent=2) + "\n", encoding="utf-8")
+          for stage in stages:
+              print(stage["stage"], stage["state"], stage["reason"], stage["exitCode"],
+                    stage["startedAt"], stage["finishedAt"], flush=True)
+          if any(row["state"] != "passed" for row in stages):
+              raise SystemExit(1)
+          PY
+      - name: Preserve producer stage receipts
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: frontend-build-stages-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/frontend-build-stages.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Freeze the successful build's attempt
+        id: freeze-build-attempt
+        run: |
+          tar_digest="$(sha256sum "$RUNNER_TEMP/frontend-build/frontend.tar.gz")"
+          receipt_digest="$(sha256sum "$RUNNER_TEMP/frontend-build/build.json")"
+          printf 'attempt=%s\nbundle_sha=%s\nreceipt_sha=%s\n' \
+            "$GITHUB_RUN_ATTEMPT" "${tar_digest%% *}" "${receipt_digest%% *}" >> "$GITHUB_OUTPUT"
+      - name: Publish same-run build to read-only consumers
+        id: publish-build
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: frontend-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/frontend-build/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+  consume:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      BASE2_PRODUCER_BUNDLE_SHA: ${{ needs.build.outputs.bundle_sha }}
+      BASE2_PRODUCER_RECEIPT_SHA: ${{ needs.build.outputs.receipt_sha }}
+      BASE2_PRODUCER_ATTEMPT: ${{ needs.build.outputs.producer_attempt }}
+      BASE2_PRODUCER_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+      BASE2_PRODUCER_ARTIFACT_DIGEST: ${{ needs.build.outputs.artifact_digest }}
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [entrypoints, inventory]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '20'
+      - name: Verify the original successful build identity
+        run: bash .github/tools/reuse_frontend_producer.sh --validate
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact_id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/frontend-build
+      - name: Check the same build without installing app dependencies
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          bash .github/tools/reuse_frontend_producer.sh "$RUNNER_TEMP/frontend-build" "$CHECK"
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+  shadow-verdict:
+    needs: [build, consume]
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Report exact run outcome without treating a skip as a pass
+        env:
+          BUILD_RESULT: ${{ needs.build.result }}
+          CONSUMER_RESULT: ${{ needs.consume.result }}
+        run: |
+          echo "build=${BUILD_RESULT} independent-consumers=${CONSUMER_RESULT}" >> "$GITHUB_STEP_SUMMARY"
+          test "$BUILD_RESULT" = success && test "$CONSUMER_RESULT" = success
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: ${{ always() && !cancelled() }}
+        with:
+          persist-credentials: false
+      - name: Write job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        shell: bash
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+        run: python3 scripts/python/ci_evidence.py --receipt --output "$RUNNER_TEMP/base2-job-evidence.json"
+
+      - name: Retain job evidence receipt
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ci-evidence-job-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-job-evidence.json
+          if-no-files-found: error
+          retention-days: 7

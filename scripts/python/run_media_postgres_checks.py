@@ -404,40 +404,64 @@ def main() -> None:
             )
             assert due_media_scans(limit=10) == [], "media_retry_backoff_was_not_enforced"
 
-            # A crashed running attempt becomes claimable only after its exact
-            # lease expires. The old token remains unusable after recovery.
+            # Release the first attempt's backoff, then acquire and start a
+            # real second attempt before simulating a worker crash.
             with worker, worker.cursor() as cursor:
                 cursor.execute("SELECT set_config('app.tenant_id', 'site-a', true)")
                 cursor.execute(
-                    """UPDATE sitecontent_mediajob
-                       SET status='running',available_at=NOW()-INTERVAL '1 minute',
-                           lease_expires_at=NOW()-INTERVAL '1 second'
-                       WHERE site_id=%s AND id=%s""",
+                    """UPDATE sitecontent_mediajob SET available_at=NOW()-INTERVAL '1 second'
+                       WHERE site_id=%s AND id=%s AND status='retryable' AND attempt=1""",
                     (site_id, job_id),
                 )
                 assert cursor.rowcount == 1
-            recovered = due_media_scans(limit=10)
-            assert len(recovered) == 1 and recovered[0][3] == 2, recovered
-            recovered_token = datetime.fromisoformat(recovered[0][4])
-            assert recovered_token != lease_token
-            assert not begin_media_scan_attempt(
-                site_id=site_id,
-                asset_id=UUID(asset_id),
-                job_id=UUID(job_id),
-                attempt=attempt,
-                lease_token=lease_token,
-            )
+            retried = due_media_scans(limit=10)
+            assert [row[:4] for row in retried] == [(site_id, asset_id, job_id, 2)]
+            retry_token = datetime.fromisoformat(retried[0][4])
+            assert retry_token != lease_token
             assert begin_media_scan_attempt(
                 site_id=site_id,
                 asset_id=UUID(asset_id),
                 job_id=UUID(job_id),
                 attempt=2,
+                lease_token=retry_token,
+            )
+            assert due_media_scans(limit=10) == [], "media_running_lease_was_reissued_early"
+
+            # Expire only the running second attempt. Its token must not be
+            # accepted by the replacement third attempt.
+            with worker, worker.cursor() as cursor:
+                cursor.execute("SELECT set_config('app.tenant_id', 'site-a', true)")
+                cursor.execute(
+                    """UPDATE sitecontent_mediajob
+                       SET lease_expires_at=NOW()-INTERVAL '1 second'
+                       WHERE site_id=%s AND id=%s AND status='running'
+                         AND attempt=1 AND lease_expires_at=%s""",
+                    (site_id, job_id, retry_token),
+                )
+                assert cursor.rowcount == 1
+            recovered = due_media_scans(limit=10)
+            assert [row[:4] for row in recovered] == [(site_id, asset_id, job_id, 3)]
+            recovered_token = datetime.fromisoformat(recovered[0][4])
+            assert recovered_token not in (lease_token, retry_token)
+            for old_attempt, stale_token in ((1, lease_token), (2, retry_token)):
+                assert not begin_media_scan_attempt(
+                    site_id=site_id,
+                    asset_id=UUID(asset_id),
+                    job_id=UUID(job_id),
+                    attempt=old_attempt,
+                    lease_token=stale_token,
+                )
+            assert begin_media_scan_attempt(
+                site_id=site_id,
+                asset_id=UUID(asset_id),
+                job_id=UUID(job_id),
+                attempt=3,
                 lease_token=recovered_token,
             )
             finish_media_scan_attempt(
                 site_id=site_id,
                 job_id=UUID(job_id),
-                attempt=2,
+                attempt=3,
                 lease_token=recovered_token,
                 result="scanned_infected",
             )
@@ -447,7 +471,7 @@ def main() -> None:
                        FROM sitecontent_mediajob WHERE id=%s""",
                     (job_id,),
                 )
-                assert cursor.fetchone() == ("failed", 2, "media_inspection_rejected", None)
+                assert cursor.fetchone() == ("failed", 3, "media_inspection_rejected", None)
 
                 cursor.execute(
                     """INSERT INTO sitecontent_mediaasset
@@ -533,8 +557,9 @@ def main() -> None:
 
             delayed_asset = UUID(int=613)
             delayed_version = 3
+            delayed_owner = f"user:{UUID(int=642)}"
             delayed_digest = hashlib.sha256(
-                f"site-a\0{delayed_asset}\0owner\0soft_deleted\0{delayed_version}".encode()
+                f"site-a\0{delayed_asset}\0{delayed_owner}\0soft_deleted\0{delayed_version}".encode()
             ).hexdigest()
             with owner, owner.cursor() as cursor:
                 cursor.execute(
@@ -544,9 +569,9 @@ def main() -> None:
                         current_object_version,authorization_epoch,lock_version,deleted_at,
                         created_at,updated_at)
                        VALUES (%s,'site-a','purged.bin','purged.bin','application/octet-stream',
-                               1,%s,'purged','owner','','2099-01-01','{}','private',1,1,8,
+                               1,%s,'purged',%s,'','2099-01-01','{}','private',1,1,8,
                                NOW(),NOW(),NOW())""",
-                    (str(delayed_asset), "9" * 64),
+                    (str(delayed_asset), "9" * 64, delayed_owner),
                 )
                 cursor.execute(
                     """INSERT INTO sitecontent_mediaoutboxevent
@@ -566,7 +591,7 @@ def main() -> None:
             assert media_repository.transition_asset(
                 site_id="site-a",
                 asset_id=delayed_asset,
-                actor_ref="owner",
+                actor_ref=delayed_owner,
                 target="soft_deleted",
                 expected_version=delayed_version,
                 idempotency_key="delayed-delete",
@@ -580,7 +605,7 @@ def main() -> None:
                 media_repository.transition_asset(
                     site_id="site-a",
                     asset_id=delayed_asset,
-                    actor_ref="owner",
+                    actor_ref=delayed_owner,
                     target="archived",
                     expected_version=delayed_version,
                     idempotency_key="delayed-delete",
@@ -593,7 +618,7 @@ def main() -> None:
                 media_repository.transition_asset(
                     site_id="site-a",
                     asset_id=delayed_asset,
-                    actor_ref="owner",
+                    actor_ref=delayed_owner,
                     target="archived",
                     expected_version=8,
                     idempotency_key="new-after-purge",

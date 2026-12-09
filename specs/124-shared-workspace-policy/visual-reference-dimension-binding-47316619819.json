@@ -1,0 +1,24 @@
+{
+  "sourceCommit": "1c528df6b189752781fc1f753e57e211433075d4",
+  "operationRun": 47316619819,
+  "attempt": 1,
+  "operationsArtifact": 15831966526,
+  "operationsArtifactSha256": "dcd3239657257b924170a5a6a47b0177b03c1dfe27fc665936b3421d1553874e",
+  "previouslyReviewedCaptureSource": [
+    "bf4f3b94d13cf06a883335f4192e579336d87b6c"
+  ],
+  "previousRenderFingerprint": "a5f558cbd735ebd015b1d400f9f9e261d28547055db070cdb6f9d68771364d7b",
+  "currentRenderFingerprint": "507425ea4e6bda32754e70c406790f9b73044891705fb42fdedd3dc12b32b61b",
+  "fingerprintInputs": 807,
+  "soleChangedRenderFingerprintInput": {
+    "path": "scripts/tests/test_operations_visual_evidence.py",
+    "previousSha256": "cb5a9c902b2a4444824488cd6e23be4775c5532fbbb7c6df3bcd58aec892597f",
+    "currentSha256": "c88b57ccffb16e8347cd6502328f2ec825798a7d444165504ce4b55cbece6688",
+    "purpose": "The static Operations evidence test recognizes only the exact independently reviewed compact, landscape, and large-text captures. The global decoded pixel limit is unchanged. The test is not executed in the browser."
+  },
+  "reboundSequenceSets": 154,
+  "screenshotUpdates": 0,
+  "comparisonPolicyChanges": 0,
+  "operationArtifactSourceCommit": "3fc148f4c98aa0c80178727481f5252a73c2dbcb",
+  "operationArtifactSourceTree": "4fe0c36302d8e8da428dcbe3d02b83cbc0a2224e"
+}
