@@ -371,5 +371,17 @@
       "Retain job evidence receipt"
     ],
     "uploads": {}
+  },
+  ".github/workflows/site-wizard-pilot.yml": {
+    "expectPr": false,
+    "name": "Site Wizard disposable pilot",
+    "steps": [
+      "Check out exact pilot head",
+      "Verify the checkout-local Python entrypoints",
+      "Prepare locked browser dependencies",
+      "Verify two isolated Docker previews",
+      "Retain job evidence receipt"
+    ],
+    "uploads": {}
   }
 }

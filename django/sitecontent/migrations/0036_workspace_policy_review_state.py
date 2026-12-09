@@ -8,6 +8,64 @@ from django.db import migrations, models
 import re
 
 
+# Model state on this migration's original branch. A sibling draft migration
+# may already be reflected in apps, but its rows are not legacy Workspace
+# evidence and its unmanaged tables may not exist on this database vendor.
+BACKFILL_SCOPE_MODELS = (
+    "assetbinding",
+    "breakglassgrant",
+    "contentrecord",
+    "contentrelationship",
+    "contenttypedefinition",
+    "destructiveapprovaluse",
+    "durablejob",
+    "durableschedule",
+    "exportjob",
+    "formsubmission",
+    "importjob",
+    "importrowoutcome",
+    "mediaabusecase",
+    "mediaasset",
+    "mediaauditevent",
+    "mediacollection",
+    "mediacollectionmembership",
+    "mediadeliverygrant",
+    "mediaencryptionenvelope",
+    "mediaexportpackage",
+    "mediainspectionresult",
+    "mediajob",
+    "mediametadatarevision",
+    "mediaobjectversion",
+    "mediaoutboxevent",
+    "mediapurgeplan",
+    "mediareference",
+    "mediaretentionhold",
+    "mediauploadpart",
+    "mediauploadsession",
+    "operationsalertdelivery",
+    "operationshealthsample",
+    "operationsincident",
+    "operationsincidentevent",
+    "operationsobjective",
+    "operationsservice",
+    "operationssyntheticrun",
+    "redirectrule",
+    "reviewapproval",
+    "reviewdigestbatch",
+    "reviewnotificationdelivery",
+    "reviewnotificationintent",
+    "reviewsubject",
+    "savedview",
+    "searchdocument",
+    "tenantdomainclaim",
+    "tenantlifecycleevent",
+    "tenantlifecyclestate",
+    "tenantnotification",
+    "tenantquota",
+    "tenantquotareservation",
+    "workspaceauditevent",
+)
+
 def backfill_workspace_policies(apps, schema_editor):
     """Enumerate existing deployment/content/identity scopes; never invent approvals."""
     Policy = apps.get_model("sitecontent", "WorkspacePolicy")
@@ -15,9 +73,8 @@ def backfill_workspace_policies(apps, schema_editor):
     sites = set()
     # Configuration alone is not evidence of an existing tenant: fresh installs
     # must retain conservative defaults. Only durable prior rows justify compatibility.
-    for model in apps.get_app_config("sitecontent").get_models():
-        if model is Policy or not any(field.name == "site_id" for field in model._meta.fields):
-            continue
+    for name in BACKFILL_SCOPE_MODELS:
+        model = apps.get_model("sitecontent", name)
         sites.update(model.objects.using(database).order_by().values_list("site_id", flat=True).distinct())
     organizations = {}
     if schema_editor.connection.vendor == "postgresql":

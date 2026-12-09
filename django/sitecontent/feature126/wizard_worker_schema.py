@@ -1,8 +1,8 @@
 """Optional pilot host capabilities. No existing API/worker role inherits them."""
 from __future__ import annotations
 
-from importlib import import_module
 import os
+from importlib import import_module
 
 TABLE = "public.sitecontent_sitewizardattempt"
 CLAIM = "public.base2_wizard_claim(text,text,uuid)"
@@ -42,7 +42,9 @@ BEGIN
     'runner_input',job.runner_input, 'revision',job.revision+1);
 END $$;
 
-CREATE FUNCTION public.base2_wizard_finish(p_site text, p_attempt uuid, p_revision integer, p_status text)
+CREATE FUNCTION public.base2_wizard_finish(
+    p_site text, p_attempt uuid, p_revision integer, p_status text
+)
 RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE
@@ -105,7 +107,10 @@ def install(apps, editor):
         cursor.execute("SELECT CURRENT_USER")
         owner_name = cursor.fetchone()[0]
     owner = editor.connection.ops.quote_name(owner_name)
-    editor.execute(f"CREATE POLICY {POLICY} ON {TABLE} FOR ALL TO {owner} USING (true) WITH CHECK (true)")
+    editor.execute(
+        f"CREATE POLICY {POLICY} ON {TABLE} FOR ALL TO {owner} "
+        "USING (true) WITH CHECK (true)"
+    )
     editor.execute(SQL, params=None)
     for sig in FUNCTIONS:
         editor.execute(f"REVOKE ALL ON FUNCTION {sig} FROM PUBLIC")

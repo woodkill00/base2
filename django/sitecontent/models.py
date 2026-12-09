@@ -19,6 +19,25 @@ from django.core.validators import (
 from django.db import models, transaction
 from django.utils import timezone
 
+from common.composer_models import PageComposerRevision as PageComposerRevision
+from common.lifecycle_release_models import (
+    LifecycleReleaseApproval as LifecycleReleaseApproval,
+)
+from common.lifecycle_release_models import (
+    LifecycleReleaseEvidence as LifecycleReleaseEvidence,
+)
+from common.lifecycle_release_models import (
+    LifecycleReleasePointer as LifecycleReleasePointer,
+)
+from common.lifecycle_release_models import (
+    LifecycleReleaseRevocation as LifecycleReleaseRevocation,
+)
+from common.lifecycle_release_models import (
+    LifecycleReleaseTransition as LifecycleReleaseTransition,
+)
+from common.lifecycle_release_models import (
+    LifecycleSiteRelease as LifecycleSiteRelease,
+)
 from common.models import (
     CONTENT_TYPE_KEY_PATTERN,
     WORKSPACE_SNAPSHOT_CONTEXT,
@@ -49,24 +68,15 @@ from common.models import (
 from common.models import (
     WorkspacePolicy as CanonicalWorkspacePolicy,
 )
-
-from .policy_locks import begin_workspace_policy_effect
-
-from common.composer_models import PageComposerRevision as PageComposerRevision
-from common.lifecycle_release_models import (
-    LifecycleReleaseApproval as LifecycleReleaseApproval,
-    LifecycleReleaseEvidence as LifecycleReleaseEvidence,
-    LifecycleReleasePointer as LifecycleReleasePointer,
-    LifecycleReleaseRevocation as LifecycleReleaseRevocation,
-    LifecycleReleaseTransition as LifecycleReleaseTransition,
-    LifecycleSiteRelease as LifecycleSiteRelease,
-)
-
 from sitecontent.lead_inbox_models import (
     LeadInboxNote as LeadInboxNote,
+)
+from sitecontent.lead_inbox_models import (
     LeadInboxState as LeadInboxState,
 )
 from sitecontent.site_wizard_models import SiteWizardAttempt as SiteWizardAttempt
+
+from .policy_locks import begin_workspace_policy_effect
 
 SITE_ID_PATTERN = r"^[a-z][a-z0-9-]{2,62}$"
 SHA256_PATTERN = r"^[a-f0-9]{64}$"

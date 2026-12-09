@@ -1,5 +1,6 @@
 """Canonical Django state for page composer drafts (never public releases)."""
 import uuid
+
 from django.db import models
 
 
@@ -15,6 +16,10 @@ class PageComposerRevision(models.Model):
     class Meta:
         app_label = 'sitecontent'
         constraints = [
-            models.UniqueConstraint(fields=['site_id', 'page', 'revision'], name='composer_page_revision_uq'),
-            models.CheckConstraint(condition=models.Q(revision__gte=1), name='composer_revision_positive'),
+            models.UniqueConstraint(
+                fields=['site_id', 'page', 'revision'], name='composer_page_revision_uq'
+            ),
+            models.CheckConstraint(
+                condition=models.Q(revision__gte=1), name='composer_revision_positive'
+            ),
         ]
