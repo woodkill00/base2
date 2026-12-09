@@ -1,0 +1,156 @@
+name: Base2 M1 sealed reader pinned fixture qualification
+
+on:
+  push:
+    branches: ['experiment/base2-m1-sealed-reader-pinned-loader-20261209']
+
+permissions:
+  contents: read
+
+jobs:
+  native-fence:
+    if: >-
+      github.event_name == 'push' &&
+      github.run_attempt == 1 &&
+      github.ref == 'refs/heads/experiment/base2-m1-sealed-reader-pinned-loader-20261209' &&
+      github.event.created &&
+      github.repository == 'woodkill00/base2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the isolated test-only overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=scripts/m1-sealed-reader-pinned-loader-qualification
+          anchor=0d970ccecc97e8783e28e5e7273431723f0f1285
+          head="$(git rev-parse HEAD)"
+          test "$head" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$head $anchor"
+          diff -u <(printf 'A\t%s\n' .github/workflows/m1-sealed-reader-pinned-loader-trial.yml "$dir/engine.py" "$dir/mutator_scope.sql" "$dir/projection.sql" "$dir/run.py") <(git diff-tree --no-commit-id --name-status -r "$anchor" HEAD)
+          printf '%s  %s\n' \
+            331eab28acf84ece479dc9ce78a93075f7cf62f6370b1a5f3d13d599945e8dc7 "$dir/engine.py" \
+            c524c61c74169d218f9a1bbfafe95d12dcc125451aa6a6b6c32a8a0311d8c85c "$dir/mutator_scope.sql" \
+            65829a798f3615425767ce8fce91503a9fb9a7891c519cf6d841b2f27e800dc5 "$dir/projection.sql" \
+            666852af2d2cd645d59385c1a5588f531b2aafe5ae96701ba9c1f252a5b9cff6 "$dir/run.py" \
+            | sha256sum --strict --check --status
+          umask 077
+          mkdir "$RUNNER_TEMP/base2-m1-sealed-reader-pinned-loader"
+          printf '%s\n' '{"phase":"overlay_exact","status":"not_run"}' > "$RUNNER_TEMP/base2-m1-sealed-reader-pinned-loader/receipt.json"
+      - name: Check all fixture callback inputs without staging an image
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=scripts/m1-sealed-reader-pinned-loader-qualification
+          out="$RUNNER_TEMP/base2-m1-sealed-reader-pinned-loader/receipt.json"
+          rc=0
+          raw="$(python3 -I "$dir/run.py" "$GITHUB_WORKSPACE" --preflight-only 2>/dev/null)" || rc=$?
+          python3 -I - "$out" "$rc" "$raw" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+          x = {'stage':'fixture_inputs','preflight':'failed','fault':'unverified'}
+          try:
+              if len(sys.argv[3]) > 220:
+                  raise ValueError()
+              got=json.loads(sys.argv[3])
+              if got=={'stage':'fixture_inputs','preflight':'passed'} and sys.argv[2]=='0':
+                  x=got
+              elif (sys.argv[2]=='1' and set(got)=={'stage','preflight','fault'}
+                  and got['stage']=='fixture_inputs' and got['preflight']=='failed'
+                  and got['fault'] in ('loader_manifest_mismatch','loader_bad_path','loader_digest_mismatch',
+                                      'loader_io_unavailable','loader_invalid_engine')):
+                  x=got
+          except (ValueError,TypeError,KeyError):
+              pass
+          safe=json.dumps(x,sort_keys=True,separators=(',',':'))+'\n'
+          Path(sys.argv[1]).write_text(safe)
+          print(safe,end='')
+          raise SystemExit(int(x['preflight']!='passed'))
+          PY
+      - name: Stage the single locked PostgreSQL image
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/base2-m1-sealed-reader-pinned-loader/receipt.json"
+          unset DOCKER_HOST DOCKER_CONTEXT
+          export DOCKER_CONFIG="$(mktemp -d)"
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
+          image=docker.io/library/postgres@sha256:a47ffc115cc828d446c940effea9911ff81d845434449b821e260fbeab6bbf11
+          if ! timeout --kill-after=4s 90s docker --host=unix:///var/run/docker.sock pull --platform linux/amd64 "$image" >/dev/null 2>&1; then
+            printf '%s\n' '{"phase":"locked_image_stage","status":"failed"}' > "$out"
+            exit 1
+          fi
+          printf '%s\n' '{"phase":"locked_image_stage","status":"passed","native":"not_run"}' > "$out"
+      - name: Run the private Unix-socket-only PostgreSQL tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset DOCKER_HOST DOCKER_CONTEXT
+          umask 077
+          work="$RUNNER_TEMP/base2-m1-sealed-reader-pinned-loader"
+          dir=scripts/m1-sealed-reader-pinned-loader-qualification
+          rc=0
+          python3 -I "$dir/run.py" "$GITHUB_WORKSPACE" --approved-disposable > "$work/raw" 2>/dev/null || rc=$?
+          python3 -I - "$work/raw" "$work/receipt.json" "$rc" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+          stages = ['source_exact','fixture_inputs','image_digest','image_platform','image_version_config','image_entrypoint_config',
+                    'container_create','container_isolation','container_start','socket_readiness','socket_identity',
+                    'server_version_auth','role_bootstrap','synthetic_force_rls_projection','mutator_catalog_shape',
+                    'baseline_a','baseline_b','legacy_scope_42501_reproduced','synthetic_projection_acl_delta',
+                    'mutator_a_only_no_cross_scope','sealed_observer_acl_unchanged','rollback_writer_ready','rollback_writer_one_affected',
+                    'uncommitted_before_rollback_a','uncommitted_before_rollback_b','rollback_confirmed',
+                    'after_rollback_a','after_rollback_b','commit_writer_ready','commit_writer_one_affected',
+                    'uncommitted_before_commit_a','uncommitted_before_commit_b','commit_confirmed',
+                    'after_commit_a','after_commit_b','snapshot_restore_one_affected','snapshot_barrier_ready',
+                    'snapshot_writer_one_affected','snapshot_commit_confirmed','snapshot_same_statement_marker',
+                    'fresh_after_snapshot_a','fresh_after_snapshot_b','cleanup']
+          try:
+              raw = Path(sys.argv[1]).read_bytes()
+              if len(raw) > 3600:
+                  raise ValueError()
+              x = json.loads(raw)
+              if set(x) != {'suite','coverage','status','failed_stage','cleanup','passed','startup_reason','elapsed_ms','fault'}:
+                  raise ValueError()
+              if (x['suite'] != 'sealed_reader_mutator_scoped_fixture'
+                  or x['coverage'] != 'fixture_only_a_org_mutator_dependency_native_snapshot'
+                  or x['status'] not in ('passed','failed')
+                  or x['fault'] not in (None,'permission_denied','read_only','transaction_conflict',
+                     'lock_unavailable','statement_timeout','no_marker','bad_marker','row_count_mismatch',
+                     'other_database_error','unverified','unexpected_legacy_write','unexpected_other_scope_write',
+                     'loader_manifest_mismatch','loader_bad_path','loader_digest_mismatch','loader_io_unavailable')
+                  or (x['fault'] is None)!=(x['status']=='passed')
+                  or x['failed_stage'] not in [None,*stages]
+                  or type(x['cleanup']) is not bool or type(x['passed']) is not list
+                  or x['startup_reason'] not in ('not_started','not_observed','socket_directory_failed',
+                      'binary_version_mismatch','initdb_failed','initdb_finished','bootstrap_entered','verified_socket')
+                  or type(x['elapsed_ms']) is not dict or set(x['elapsed_ms']) != set(x['passed'] + ['cleanup'] + ([x['failed_stage']] if x['failed_stage'] else []))
+                  or any(type(v) is not int or not 0 <= v <= 220000 for v in x['elapsed_ms'].values())
+                  or x['passed'] != stages[:len(x['passed'])]
+                  or (x['status'] == 'passed') != (sys.argv[3] == '0')
+                  or (x['status'] == 'failed' and (len(x['passed']) >= len(stages)
+                      or x['failed_stage'] != stages[len(x['passed'])] and x['failed_stage'] != 'cleanup'))
+                  or (x['status'] == 'passed' and (x['failed_stage'] is not None
+                      or not x['cleanup'] or x['startup_reason'] != 'verified_socket' or x['passed'] != stages[:-1]))):
+                  raise ValueError()
+          except (OSError,TypeError,ValueError):
+              x = {'phase':'native_receipt_boundary','status':'failed','cleanup':'unverified'}
+          clean = json.dumps(x, sort_keys=True, separators=(',',':')) + '\n'
+          Path(sys.argv[2]).write_text(clean)
+          print(clean,end='')
+          raise SystemExit(int(x['status']!='passed'))
+          PY
+      - name: Retain only the bounded PostgreSQL receipt
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: m1-sealed-reader-pinned-loader-safe-verdict
+          path: ${{ runner.temp }}/base2-m1-sealed-reader-pinned-loader/receipt.json
+          if-no-files-found: ignore
+          retention-days: 5
