@@ -16,7 +16,12 @@ from starlette.types import Receive, Scope, Send
 from api.repositories.lifecycle_release import SiteReleaseRepository
 from api.security.tenant_context import canonical_tenant_id
 from api.services.lifecycle_release import ReleaseServingState, digest
-from api.services.lifecycle_release_public import AdmittedPublicSite, read_public_release
+from api.services.lifecycle_release_public import (
+    AdmittedPublicSite,
+    AssetReader,
+    AssetResolver,
+    read_public_release,
+)
 from api.services.site_seo_profile_inventory import compose_profile_inventory
 from api.site_manifest import load_runtime_manifest
 
@@ -128,6 +133,8 @@ def build_local_release_app(
     config: LocalReleaseConfig | None = None,
     environment: str = 'development',
     read_state: Callable[[str], ReleaseServingState] | None = None,
+    resolve_asset: AssetResolver | None = None,
+    read_asset: AssetReader | None = None,
 ):
     """Return a separate local ASGI entry point, never a shared application mount.
 
@@ -135,6 +142,8 @@ def build_local_release_app(
     The canonical synthetic Host on the wired listener is checked separately.
     """
     site = _admit(config, environment=environment) if config is not None else None
+    if (resolve_asset is None) != (read_asset is None):
+        raise ValueError('pilot_asset_adapter_pair_required')
     port = config.port if config is not None else None
     reader = (read_state or _live_reader()) if site is not None else None
     authority = f'{site.canonical_host}:{port}'.encode('ascii') if site is not None else None
@@ -184,7 +193,8 @@ def build_local_release_app(
         ):
             return _deny(400, head=head, tag='request')
         outcome = read_public_release(
-            site=site, path=path, read_state=reader, method=request.method
+            site=site, path=path, read_state=reader, method=request.method,
+            resolve_asset=resolve_asset, read_asset=read_asset,
         )
         if outcome.disposition == 'legacy':
             # Explicitly distinguish operator opt-out without forwarding to the

@@ -12,7 +12,7 @@ from api.security.tenant_context import tenant_cache_key
 
 _DIGEST = re.compile(r'[a-f0-9]{64}\Z')
 _SEGMENT = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9_.~-]{0,62}\Z')
-_RESERVED = frozenset({'api', 'admin', 'account', 'health', 'internal', 'ops', 'preview'})
+_RESERVED = frozenset({'api', 'admin', 'account', 'health', 'internal', 'ops', 'preview', 'release-media'})
 _MAX_BYTES = 512 * 1024
 _MAX_ITEMS = 200
 

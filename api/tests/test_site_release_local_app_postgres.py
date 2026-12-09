@@ -11,6 +11,8 @@ from uuid import uuid4
 import pytest
 
 from api.repositories.lifecycle_release import EVIDENCE, SiteReleaseRepository
+from api.repositories.lifecycle_release_materialize import PublishedTextCatalog
+from api.services.lifecycle_release import ReleaseError
 from api.services.lifecycle_release_capture import (
     RELEASE_CHECKS,
     VerifiedReleaseReport,
@@ -43,6 +45,12 @@ def test_native_loopback_admission_activate_and_rollback(pg):
         cur.execute(
             'INSERT INTO sitecontent_lcreleasepointer (site_id,enabled) VALUES(%s,true)', (SITE,)
         )
+        draft, submission = uuid4(), 'Existing synthetic lead'
+        cur.execute(
+            "INSERT INTO sitecontent_contentrecord VALUES (%s,%s,'draft',7,'Working draft','','Draft retained',NULL,NULL)",
+            (str(draft), SITE),
+        )
+        cur.execute('INSERT INTO pilot_submission (site_id,payload) VALUES(%s,%s)', (SITE, submission))
     repository = SiteReleaseRepository(
         authorize=lambda _, site, actor, perm: (
             site == SITE and (actor == verifier if perm == EVIDENCE else actor == operator)
@@ -70,23 +78,46 @@ def test_native_loopback_admission_activate_and_rollback(pg):
 
     def capture(title, generation):
         selection, source = payload(title, site=SITE)
-        selection = replace(selection, site_revision=profile_digest)
-        source = replace(source, site_revision=profile_digest)
+        revision = generation + 1
+        pages = tuple(replace(ref, revision=revision) for ref in selection.pages)
+        selection = replace(selection, site_revision=profile_digest, pages=pages)
+        source = replace(source, site_revision=profile_digest, pages=tuple(
+            replace(row, reference=ref) for row, ref in zip(source.pages, pages, strict=True)
+        ))
+        with owner() as conn, conn.cursor() as cur:
+            for record in source.pages:
+                cur.execute(
+                    """INSERT INTO sitecontent_contentrecord
+                       VALUES (%s,%s,'published',%s,%s,%s,%s,NULL,NULL)
+                       ON CONFLICT(id) DO UPDATE SET title=excluded.title, version=excluded.version""",
+                    (str(record.reference.record_id), SITE, revision, record.title,
+                     record.excerpt, record.body_text),
+                )
+        catalog = PublishedTextCatalog(
+            SITE, profile_digest, selection.seo_revision,
+            tuple((ref.path, ref.record_id) for ref in pages),
+            source.navigation, source.seo, source.redirects,
+        )
+        stale = replace(selection, pages=(replace(pages[0], revision=revision + 1), pages[1]))
+        with pytest.raises(ReleaseError, match='source_stale'):
+            repository.capture_release(
+                site_id=SITE, actor=operator, expected_generation=generation, selection=stale, source=catalog,
+            )
         release_id = repository.capture_release(
-            site_id=SITE,
-            actor=operator,
-            expected_generation=generation,
-            selection=selection,
-            source=lambda *_: source,
+            site_id=SITE, actor=operator, expected_generation=generation, selection=selection, source=catalog,
         )
         manifest = build_captured_manifest(site_id=SITE, selection=selection, source=source)
         candidate = {'release_id': release_id, 'manifest_digest': manifest.digest}
+        with pytest.raises(ReleaseError, match='evidence_required'):
+            repository.approve(site_id=SITE, actor=operator, expected_generation=generation,
+                               mode='publish', **candidate)
+        with pytest.raises(ReleaseError, match='evidence_invalid'):
+            repository.accept_evidence(
+                site_id=SITE, verifier=verifier, artifact_digest='c' * 64,
+                resolve=lambda *args: replace(verified(*args), artifact_digest='d' * 64), **candidate,
+            )
         repository.accept_evidence(
-            site_id=SITE,
-            verifier=verifier,
-            artifact_digest=uuid4().hex * 2,
-            resolve=verified,
-            **candidate,
+            site_id=SITE, verifier=verifier, artifact_digest=uuid4().hex * 2, resolve=verified, **candidate,
         )
         return candidate
 
@@ -127,10 +158,13 @@ def test_native_loopback_admission_activate_and_rollback(pg):
                 assert server_thread.is_alive() and monotonic() < deadline
                 sleep(0.01)
 
-            def get(path='/', *, host=authority):
+            def get(path='/', *, host=authority, match=None, method='GET'):
                 conn = HTTPConnection('127.0.0.1', port, timeout=5)
                 try:
-                    conn.request('GET', path, headers={'Host': host})
+                    headers = {'Host': host}
+                    if match is not None:
+                        headers['If-None-Match'] = match
+                    conn.request(method, path, headers=headers)
                     result = conn.getresponse()
                     return result.status, result.read(), dict(result.getheaders())
                 finally:
@@ -146,18 +180,26 @@ def test_native_loopback_admission_activate_and_rollback(pg):
             assert first_headers['x-robots-tag'] == 'noindex, nofollow'
             b = capture('Replacement release', 1)
             activate(b, 1)
-            _, b_bytes, b_headers = get()
-            assert b'Replacement release' in b_bytes and b_bytes != first_bytes
+            b_status, b_bytes, b_headers = get(match=first_headers['etag'])
+            assert b_status == 200 and b'Replacement release' in b_bytes and b_bytes != first_bytes
             activate(a, 2, 'rollback')
-            _, restored_bytes, restored_headers = get()
-            assert restored_bytes == first_bytes
+            restored_status, restored_bytes, restored_headers = get(match=first_headers['etag'])
+            assert restored_status == 200 and restored_bytes == first_bytes
             assert (
                 len({headers['etag'] for headers in (first_headers, b_headers, restored_headers)})
                 == 3
             )
             assert get('/not-in-release')[0] == 404
+            assert get('/contact', method='POST')[0] == 405
             assert set(observed) == {SITE}
             with owner() as conn, conn.cursor() as cur:
+                cur.execute(
+                    'SELECT state, version, body FROM sitecontent_contentrecord WHERE id=%s',
+                    (str(draft),),
+                )
+                assert cur.fetchone() == ('draft', 7, 'Draft retained')
+                cur.execute('SELECT payload FROM pilot_submission WHERE site_id=%s', (SITE,))
+                assert cur.fetchall() == [(submission,)]
                 cur.execute(
                     'UPDATE sitecontent_tenantlifecyclestate SET state=%s WHERE site_id=%s',
                     ('suspended', SITE),
