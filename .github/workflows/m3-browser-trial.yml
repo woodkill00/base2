@@ -1,0 +1,51 @@
+name: Base2 isolated M3 neutral focus browser qualification
+on:
+  push:
+    branches: [experiment/base2-m3-browser-neutral-20261209]
+permissions:
+  contents: read
+jobs:
+  m3-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Confirm pinned application and exact overlay scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = woodkill00/base2
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = refs/heads/experiment/base2-m3-browser-neutral-20261209
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 0d970ccecc97e8783e28e5e7273431723f0f1285
+          test "$(git rev-parse HEAD^^)" = 5950da014f14f935c31727b590d5cd687897e554
+          test "$(git rev-parse 'HEAD^^{tree}')" = 77f02b5b1a571c56b8c3699a2ef9bdf6723fdc57
+          test -z "$(git status --porcelain --untracked-files=all)"
+          cmp -s <(git diff --name-only HEAD^ HEAD) <(printf '%s\n' \
+            .github/workflows/m3-browser-trial.yml \
+            scripts/m3-browser-qualification/backend_recipe.py \
+            scripts/m3-browser-qualification/fixture-grants.sql \
+            scripts/m3-browser-qualification/lead-inbox-local-tls.mjs \
+            scripts/m3-browser-qualification/lead-inbox-native.spec.ts \
+            scripts/m3-browser-qualification/profile_adapter.py \
+            scripts/m3-browser-qualification/run.py \
+            scripts/m3-browser-qualification/runtime.py \
+            scripts/m3-browser-qualification/seed.py)
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Run isolated browser qualification
+        run: python3 -m scripts.m3-browser-qualification.run
+      - name: Upload fixed-schema receipt only
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: m3-browser-safe-verdict
+          path: ${{ runner.temp }}/m3-browser-safe-verdict.json
+          if-no-files-found: ignore
+          retention-days: 3
