@@ -2,7 +2,7 @@
 
 This is explicitly invoked and advisory. It cannot issue a required-check
 verdict, skip a release check, or change the existing 134-check manifest.
-No official workflow calls it. The original comparison harness still runs
+No automatic or required workflow calls it. The original comparison harness still runs
 its serial baseline by default; the fast lane doesn't repeat that baseline.
 
 From a clean exact-source checkout with the approved Linux AMD64 browser
@@ -38,3 +38,25 @@ paired measurement on one hosted runner, not a release or CI-wide estimate.
 This integration entry point adds only advisory guards and is not a
 protected workflow or automatic fallback. It does not include FFmpeg
 reuse or produce new FFmpeg benchmark runs.
+
+## Future manual dispatch
+
+The existing registered **Frontend build reuse shadow** workflow also contains an
+explicit manual-only job on this candidate. Its current automatic PR shadow
+jobs remain unchanged and cannot run on manual dispatch. The manual job runs
+cheap checked-in source and Django checks before installing browsers; it does
+not run either check twice. A skipped or failed phase cannot count as success.
+
+GitHub only receives manual events when the workflow with its dispatch trigger
+is present on the default branch, so this isolated candidate is not currently
+dispatchable. After an authorized rollout, select a ref that contains the
+wiring and has current main integrated:
+
+```sh
+gh workflow run frontend-build-reuse-shadow.yml --ref BRANCH \
+  -f head_sha=EXACT_SELECTED_COMMIT -f base_sha=EXACT_CURRENT_MAIN
+```
+
+This will remain advisory with a standard attempt-named job receipt. No
+release scope, scan, or site is modified. Nothing triggers a full CI run or
+FFmpeg compilation from this manual path.
