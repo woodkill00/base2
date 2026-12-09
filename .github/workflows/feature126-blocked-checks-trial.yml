@@ -1,0 +1,188 @@
+name: Base2 blocked checks and exact Operations proof
+on:
+  push:
+    branches: [experiment/base2-92-blocked-checks-preflight]
+permissions:
+  contents: read
+jobs:
+  blocked-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: f6776d3e5cbb9e0f6505aa28a58e91433ed31369
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Run all fourteen formerly blocked checks independently
+        run: |
+          test "$(git rev-parse HEAD)" = 'f6776d3e5cbb9e0f6505aa28a58e91433ed31369'
+          test "$(git rev-parse HEAD^{tree})" = 'a8059c306d80f03056ef5ff256ff31a843e0f895'
+          python -m venv .venv-api
+          .venv-api/bin/python -m pip -q install -r requirements-dev-api.txt jsonschema==4.25.1
+          export PATH="$PWD/.venv-api/bin:$PATH"
+          python3 - <<'PY'
+          import json, subprocess, sys
+          from pathlib import Path
+          wanted = (
+            'surface-drift-hostile-tests', 'feature-093-closeout-contract',
+            'operations-fault-contract', 'production-release-contract',
+            'local-release-acceptance', 'typed-feature-flag-contract',
+            'data-readiness-contract', 'edge-readiness-contract',
+            'production-workflow-contract', 'tenant-lifecycle-contract',
+            'universal-product-contract', 'extension-platform-contract',
+            'production-assurance-contract', 'gate-runtime-recovery-contract',
+          )
+          rows = {c['id']: c for c in json.loads(Path('scripts/config/complete-gate-v1.json').read_text())['checks']}
+          failed = []
+          for key in wanted:
+            record = rows[key]
+            argv = [sys.executable if word == '{python-api}' else word for word in record['command']]
+            print(f"::group::exact check {key}", flush=True)
+            try:
+              rc = subprocess.run(argv, check=False, timeout=record['timeoutSeconds']).returncode
+            except subprocess.TimeoutExpired:
+              rc = 124
+            print(f"::endgroup::\ncheck={key} exit={rc}", flush=True)
+            if rc:
+              failed.append(key)
+          print(json.dumps({'checked': len(wanted), 'failed': failed}), flush=True)
+          sys.exit(bool(failed))
+          PY
+  ffmpeg-first-layer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Run exact first package layer only, without compilers
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$(mktemp -d)"
+          trap 'rm -rf -- "$d"' EXIT
+          cat > "$d/Dockerfile" <<'BASE2_FIRST_LAYER'
+          # bump: alpine /ALPINE_VERSION=alpine:([\d.]+)/ docker:alpine|^3
+          # bump: alpine link "Release notes" https://alpinelinux.org/posts/Alpine-$LATEST-released.html
+          FROM --platform=linux/amd64 alpine:3.24.4@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b AS builder
+          
+          # Alpine Package Keeper options
+          ARG APK_OPTS=""
+          
+          RUN apk add --no-cache $APK_OPTS \
+            coreutils \
+            pkgconfig \
+            wget \
+            rust cargo cargo-c \
+            perl \
+            ca-certificates \
+            bash \
+            tar \
+            build-base \
+            autoconf automake \
+            libtool \
+            diffutils \
+            cmake meson ninja \
+            git \
+            yasm nasm \
+            texinfo \
+            jq \
+            zlib-dev zlib-static \
+            bzip2-dev bzip2-static \
+            libffi-dev=3.8.2-r0 pcre2-dev=10.49-r0 pcre2-static=10.49-r0 \
+            pixman-dev=0.46.4-r0 pixman-static=0.46.4-r0 \
+            gperf libxml2-dev=2.13.9-r5 libxml2-static=2.13.9-r5 \
+            freetype=2.14.3-r0 freetype-dev=2.14.3-r0 patch \
+            graphite2-static \
+            tiff tiff-dev \
+            libjpeg-turbo libjpeg-turbo-dev \
+            libpng-dev libpng-static \
+            giflib giflib-dev \
+            fribidi-dev fribidi-static \
+            brotli-dev brotli-static \
+            soxr-dev soxr-static \
+            tcl \
+            numactl-dev \
+            cunit cunit-dev \
+            fftw-dev=3.3.11-r0 fftw-static=3.3.11-r0 \
+            libsamplerate-dev libsamplerate-static \
+            vo-amrwbenc-dev vo-amrwbenc-static \
+            snappy snappy-dev snappy-static \
+            xxd \
+            xz-dev xz-static \
+            python3 py3-packaging \
+            linux-headers \
+            curl \
+            libdrm-dev
+          BASE2_FIRST_LAYER
+          docker buildx build --platform linux/amd64 --no-cache --target builder --progress plain --file "$d/Dockerfile" "$d"
+  operations-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [aws, azure]
+    steps:
+      - name: Bind the approved runner class before work
+        id: scope
+        env:
+          EXPECTED: ${{ matrix.runtime }}
+        run: |
+          case "$(uname -r)" in *-aws) picked=aws ;; *-azure) picked=azure ;; *) picked=unknown ;; esac
+          printf 'expected=%s actual=%s\n' "$EXPECTED" "$picked"
+          [ "$EXPECTED" != "$picked" ] || echo 'active=1' >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: steps.scope.outputs.active == '1'
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.scope.outputs.active == '1'
+        with:
+          node-version: '24.20.0'
+      - name: Prepare unchanged browser package and approved fonts
+        if: steps.scope.outputs.active == '1'
+        run: |
+          npm ci --prefix react-app --legacy-peer-deps --no-audit
+          npm --prefix react-app exec -- playwright install --with-deps chromium firefox webkit
+          sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+      - name: Execute original Operations matrix without updating references
+        id: operations
+        if: steps.scope.outputs.active == '1'
+        working-directory: react-app
+        run: npm run test:operations-release -- --output=../.artifacts/base2-operations-proof
+      - name: Record exact capture source and actual file hashes
+        if: always() && steps.scope.outputs.active == '1' && (steps.operations.outcome == 'success' || steps.operations.outcome == 'failure')
+        env:
+          EXPECTED: ${{ matrix.runtime }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, re, subprocess
+          from pathlib import Path
+          root=Path('.artifacts/base2-operations-proof')
+          files=sorted(p for p in root.rglob('current-operations-center-*.png') if re.fullmatch(r'current-operations-center-[a-z0-9-]+\.png', p.name))
+          source=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          tree=subprocess.check_output(['git','rev-parse','HEAD^{tree}'],text=True).strip()
+          assert source==os.environ['GITHUB_SHA'] and files
+          result={'source':source,'tree':tree,'runtime':os.environ['EXPECTED'],'run':os.environ['GITHUB_RUN_ID'],'attempt':os.environ['GITHUB_RUN_ATTEMPT'],
+                  'stills':[{'file':f.relative_to(root).as_posix(),'sha256':hashlib.file_digest(f.open('rb'),'sha256').hexdigest()} for f in files]}
+          (root/'actual-stills.json').write_text(json.dumps(result)+'\n')
+          print(f"operations actual stills={len(files)}")
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always() && steps.scope.outputs.active == '1' && (steps.operations.outcome == 'success' || steps.operations.outcome == 'failure')
+        with:
+          name: base2-operations-proof-${{ matrix.runtime }}
+          path: |
+            .artifacts/base2-operations-proof/**/current-operations-center-*.png
+            .artifacts/base2-operations-proof/**/sequence-*-actual.png
+            .artifacts/base2-operations-proof/**/sequence-*.json
+            .artifacts/base2-operations-proof/actual-stills.json
+            specs/106-production-readiness-program/operations-visual-runner.json
+          if-no-files-found: error
+          retention-days: 7
