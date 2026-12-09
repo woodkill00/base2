@@ -1,0 +1,29 @@
+name: Base2 private-runner FFmpeg reuse benchmark
+on:
+  push:
+    branches: [experiment/base2-ffmpeg-local-reuse-20261209]
+permissions:
+  contents: read
+jobs:
+  local-reuse:
+    if: github.repository == 'woodkill00/base2' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 135
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Validate shadow cache contract
+        run: |
+          bash -n tools/ffmpeg-reuse-shadow/benchmark.sh
+          python3 -m unittest discover -s tools/ffmpeg-reuse-shadow -p 'test_*.py'
+      - name: Prepare existing independent decoder and font
+        run: |
+          if [ ! -x /usr/bin/ffmpeg ] || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
+            sudo apt-get update -qq
+            sudo apt-get -q -y --no-install-recommends install ffmpeg fonts-dejavu-core
+          fi
+      - name: Measure authentic local cold, hit, and invalidation
+        run: bash tools/ffmpeg-reuse-shadow/benchmark.sh
