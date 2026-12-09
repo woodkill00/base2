@@ -18,6 +18,8 @@ test('new routes require an explicit experience review', ({}, testInfo) => {
     '/events',
     '/portfolio',
     '/portfolio/:slug',
+    '/gallery',
+    '/gallery/:slug',
     '/blog',
     '/blog/:slug',
     '/docs',
@@ -29,6 +31,10 @@ test('new routes require an explicit experience review', ({}, testInfo) => {
     '/reset-password',
     '/dashboard',
     '/workspace',
+    '/workspace/seo',
+    '/workspace/health',
+    '/workspace/pages/:pageId/layout',
+    '/workspace/leads',
     '/media',
     '/operations',
     '/account',
@@ -39,6 +45,24 @@ test('new routes require an explicit experience review', ({}, testInfo) => {
     '*',
   ];
   expect([...source.matchAll(/path="([^"]+)"/g)].map((match) => match[1])).toEqual(expected);
+});
+
+test('unopted Obsidian sites keep gallery and owner routes unavailable', async ({ page }) => {
+  await page.route('**/api/**', (request) =>
+    request.fulfill({ status: 401, json: { detail: 'Not authenticated' } })
+  );
+  for (const route of [
+    '/gallery',
+    '/gallery/synthetic-gallery-item',
+    '/workspace/seo',
+    '/workspace/health',
+    '/workspace/pages/12345678-1234-1234-1234-123456789abc/layout',
+    '/workspace/leads',
+  ]) {
+    await page.goto(route);
+    await expect(page).toHaveURL(route);
+    await expect(page.getByRole('heading', { name: 'Page not found', exact: true })).toBeVisible();
+  }
 });
 
 const routes = [
