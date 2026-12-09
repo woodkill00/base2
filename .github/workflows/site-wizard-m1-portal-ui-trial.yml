@@ -1,0 +1,128 @@
+name: Site Wizard M1 portal rendering trial
+
+on:
+  push:
+    branches: [experiment/base2-m1-portal-ui-20261209]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m1-portal-ui-isolated-20261209
+  cancel-in-progress: false
+
+jobs:
+  m1-portal-ui:
+    if: >-
+      github.repository == 'woodkill00/base2' &&
+      github.ref == 'refs/heads/experiment/base2-m1-portal-ui-20261209' &&
+      github.event.created && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      EXACT_APP_HEAD: 790e39f515c7cb972248babc0ac3558a95b5dba6
+      EXACT_APP_TREE: e78b23549ed12922ad00efdcdc416b42181f00b9
+    steps:
+      - name: Check out exact trigger and application parent
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Prove only the qualification workflow differs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 "$GITHUB_SHA")" = "$GITHUB_SHA $EXACT_APP_HEAD"
+          test "$(git diff --name-only "$EXACT_APP_HEAD" "$GITHUB_SHA")" = \
+            '.github/workflows/site-wizard-m1-portal-ui-trial.yml'
+          git checkout --detach "$EXACT_APP_HEAD"
+          test "$(git rev-parse HEAD^{tree})" = "$EXACT_APP_TREE"
+          test -z "$(git status --porcelain --untracked-files=no)"
+
+      - name: Set up the existing locked Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+          cache: npm
+          cache-dependency-path: react-app/package-lock.json
+
+      - name: Prepare locked Chromium test dependencies
+        working-directory: react-app
+        run: |
+          npm ci --legacy-peer-deps --no-audit --no-fund
+          node node_modules/playwright/cli.js install --with-deps chromium
+
+      - name: Build only the standalone Wizard portal
+        working-directory: react-app
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXACT_APP_HEAD"
+          test "$(git rev-parse HEAD^{tree})" = "$EXACT_APP_TREE"
+          test -z "$(git status --porcelain --untracked-files=no)"
+          node node_modules/vite/bin/vite.js build --config vite.wizard.config.mjs
+
+      - name: Run exactly three rendered synthetic owner journeys
+        working-directory: react-app
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          private_dir="$(mktemp -d "$RUNNER_TEMP/wizard-ui-private.XXXXXX")"
+          trap 'rm -rf -- "$private_dir"' EXIT
+          export BASE2_WIZARD_PORTAL_UI_FIXTURE=1
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$private_dir/playwright.json"
+          status=0
+          node node_modules/playwright/cli.js test --config playwright.wizard-portal.config.mjs \
+            local-wizard-portal-ui.spec.ts --reporter=json \
+            >"$private_dir/stdout" 2>"$private_dir/stderr" || status=$?
+          REPORT_EXIT="$status" node --input-type=module - \
+            "$RUNNER_TEMP/safe-m1-portal-ui-verdict.json" <<'JS'
+          import { readFileSync, statSync, writeFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+
+          const expected = new Map([
+            ['desktop keyboard handoff never exposes a supplied endpoint or claims browser health', 'desktop-keyboard-private-handoff'],
+            ['phone and narrow forced-colors view reflow and recover stale cancellation', 'narrow-forced-colors-recovery'],
+            ['owner access loss clears visible receipt and no session data survives logout', 'revoked-owner-clean-session'],
+          ]);
+          const receipt = { scope: 'standalone-wizard-portal-rendering', source_commit: process.env.EXACT_APP_HEAD,
+            source_tree: process.env.EXACT_APP_TREE, status: 'failed', rendered_journeys: 0 };
+          try {
+            const file = process.env.PLAYWRIGHT_JSON_OUTPUT_FILE;
+            if (statSync(file).size > 2000000) throw Error();
+            const data = JSON.parse(readFileSync(file, 'utf8'));
+            const flatten = suite => [...(suite.specs ?? []), ...(suite.suites ?? []).flatMap(flatten)];
+            const specs = data.suites.flatMap(flatten);
+            if (specs.length !== expected.size || new Set(specs.map(test => test.title)).size !== expected.size
+                || specs.some(test => !expected.has(test.title) || test.tests.length !== 1)) throw Error();
+            receipt.journeys = specs.map(spec => {
+              const [test] = spec.tests;
+              const passed = spec.ok && test.expectedStatus === 'passed' && test.status === 'expected'
+                && test.results.length === 1 && test.results[0].status === 'passed' && test.results[0].retry === 0;
+              return { id: expected.get(spec.title), status: passed ? 'passed' : 'not_proven' };
+            });
+            receipt.rendered_journeys = receipt.journeys.filter(item => item.status === 'passed').length;
+            receipt.bundle_sha256 = Object.fromEntries(['index.html', 'wizard.css', 'wizard.js'].map(file => [
+              file, createHash('sha256').update(readFileSync('build/wizard/' + file)).digest('hex'),
+            ]));
+            if (process.env.REPORT_EXIT === '0' && receipt.rendered_journeys === 3 && data.errors.length === 0)
+              receipt.status = 'passed';
+          } catch {
+            receipt.error_code = 'portal_render_receipt_invalid';
+          }
+          const safe = JSON.stringify(receipt);
+          writeFileSync(process.argv[2], safe + '\n', { mode: 0o600 });
+          console.log(safe);
+          if (receipt.status !== 'passed') process.exitCode = 1;
+          JS
+
+      - name: Retain only the bounded safe portal verdict
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: safe-m1-portal-ui-verdict
+          path: ${{ runner.temp }}/safe-m1-portal-ui-verdict.json
+          if-no-files-found: ignore
+          retention-days: 7
