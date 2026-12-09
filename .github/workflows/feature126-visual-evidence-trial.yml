@@ -2,7 +2,7 @@ name: Base2 Feature 126 visual qualification
 
 'on':
   push:
-    branches: [experiment/base2-92-dual-scope-visuals]
+    branches: [experiment/base2-92-dual-scope-visuals-azure]
 
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        slot: [aws, azure]
+        slot: [azure]
     outputs:
       scope: ${{ steps.scope.outputs.mode }}
     env:
