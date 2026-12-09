@@ -1,0 +1,113 @@
+name: Base2 M1 pinned PostgreSQL 17 fence qualification
+
+on:
+  push:
+    branches: ['experiment/base2-m1-canonical-pg17-fence-20261209']
+
+permissions:
+  contents: read
+
+jobs:
+  native-fence:
+    if: >-
+      github.event_name == 'push' &&
+      github.run_attempt == 1 &&
+      github.ref == 'refs/heads/experiment/base2-m1-canonical-pg17-fence-20261209' &&
+      github.event.created &&
+      github.repository == 'woodkill00/base2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the isolated test-only overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=scripts/m1-canonical-pg-fence-qualification
+          anchor=0d970ccecc97e8783e28e5e7273431723f0f1285
+          head="$(git rev-parse HEAD)"
+          test "$head" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n 1 HEAD)" = "$head $anchor"
+          diff -u <(printf 'A\t%s\n' .github/workflows/m1-canonical-pg17-fence-trial.yml "$dir/candidate.sql" "$dir/fixture.sql" "$dir/run.py") <(git diff-tree --no-commit-id --name-status -r "$anchor" HEAD)
+          printf '%s  %s\n' \
+            9f1c4d7f655e254cd8885512691be9b999cde7b55c178fc462c08bbc6a8d2dca "$dir/candidate.sql" \
+            2bf28bb27244d32c54dc9d30e37e5c72effe1ed8d8ecb7043e5457fff1d3ee8f "$dir/fixture.sql" \
+            331eab28acf84ece479dc9ce78a93075f7cf62f6370b1a5f3d13d599945e8dc7 "$dir/run.py" \
+            | sha256sum --strict --check --status
+          umask 077
+          mkdir "$RUNNER_TEMP/base2-m1-pg-fence"
+          printf '%s\n' '{"phase":"overlay_exact","status":"not_run"}' > "$RUNNER_TEMP/base2-m1-pg-fence/receipt.json"
+      - name: Stage the single locked PostgreSQL image
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/base2-m1-pg-fence/receipt.json"
+          unset DOCKER_HOST DOCKER_CONTEXT
+          export DOCKER_CONFIG="$(mktemp -d)"
+          echo "DOCKER_CONFIG=$DOCKER_CONFIG" >> "$GITHUB_ENV"
+          image=docker.io/library/postgres@sha256:a47ffc115cc828d446c940effea9911ff81d845434449b821e260fbeab6bbf11
+          if ! timeout --kill-after=4s 90s docker --host=unix:///var/run/docker.sock pull --platform linux/amd64 "$image" >/dev/null 2>&1; then
+            printf '%s\n' '{"phase":"locked_image_stage","status":"failed"}' > "$out"
+            exit 1
+          fi
+          printf '%s\n' '{"phase":"locked_image_stage","status":"passed","native":"not_run"}' > "$out"
+      - name: Run the private Unix-socket-only PostgreSQL tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset DOCKER_HOST DOCKER_CONTEXT
+          umask 077
+          work="$RUNNER_TEMP/base2-m1-pg-fence"
+          dir=scripts/m1-canonical-pg-fence-qualification
+          rc=0
+          python3 -I "$dir/run.py" "$GITHUB_WORKSPACE" "$dir/candidate.sql" "$dir/fixture.sql" --approved-disposable > "$work/raw" 2>/dev/null || rc=$?
+          python3 -I - "$work/raw" "$work/receipt.json" "$rc" <<'PY'
+          import json
+          from pathlib import Path
+          import sys
+          stages = ['source_exact','image_digest','image_platform','image_version_config','image_entrypoint_config',
+                    'container_create','container_isolation','container_start','socket_readiness','socket_identity',
+                    'server_version_auth','role_bootstrap','canonical_001','canonical_004','canonical_005',
+                    'fence_install','single_session','old_snapshot_activation',
+                    'transaction_visibility','same_account_contention','cleanup']
+          try:
+              raw = Path(sys.argv[1]).read_bytes()
+              if len(raw) > 1800:
+                  raise ValueError()
+              x = json.loads(raw)
+              if set(x) != {'suite','coverage','status','failed_stage','cleanup','passed','startup_reason','elapsed_ms'}:
+                  raise ValueError()
+              if (x['suite'] != 'canonical_fence_pg17'
+                  or x['coverage'] != 'exact_001_004_005_owner_direct_no_full_rls'
+                  or x['status'] not in ('passed','failed')
+                  or x['failed_stage'] not in [None,*stages]
+                  or type(x['cleanup']) is not bool or type(x['passed']) is not list
+                  or x['startup_reason'] not in ('not_started','not_observed','socket_directory_failed',
+                      'binary_version_mismatch','initdb_failed','initdb_finished','bootstrap_entered','verified_socket')
+                  or type(x['elapsed_ms']) is not dict or set(x['elapsed_ms']) != set(x['passed'] + ['cleanup'] + ([x['failed_stage']] if x['failed_stage'] else []))
+                  or any(type(v) is not int or not 0 <= v <= 220000 for v in x['elapsed_ms'].values())
+                  or x['passed'] != stages[:len(x['passed'])]
+                  or (x['status'] == 'passed') != (sys.argv[3] == '0')
+                  or (x['status'] == 'failed' and (len(x['passed']) >= len(stages)
+                      or x['failed_stage'] != stages[len(x['passed'])] and x['failed_stage'] != 'cleanup'))
+                  or (x['status'] == 'passed' and (x['failed_stage'] is not None
+                      or not x['cleanup'] or x['startup_reason'] != 'verified_socket' or x['passed'] != stages[:-1]))):
+                  raise ValueError()
+          except (OSError,TypeError,ValueError):
+              x = {'phase':'native_receipt_boundary','status':'failed','cleanup':'unverified'}
+          clean = json.dumps(x, sort_keys=True, separators=(',',':')) + '\n'
+          Path(sys.argv[2]).write_text(clean)
+          print(clean,end='')
+          raise SystemExit(int(x['status']!='passed'))
+          PY
+      - name: Retain only the bounded PostgreSQL receipt
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: m1-canonical-pg17-fence-safe-verdict
+          path: ${{ runner.temp }}/base2-m1-pg-fence/receipt.json
+          if-no-files-found: ignore
+          retention-days: 5
