@@ -1,0 +1,67 @@
+name: Base2 isolated M1 canonical sign-in with bound form correction
+on:
+  push:
+    branches: [experiment/base2-m1-canonical-bound-form-20261209]
+permissions:
+  contents: read
+jobs:
+  m1-canonical-signin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      BASE2_M1_DISPOSABLE_CANONICAL_AUTH: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+      - name: Verify exact M1 opt-in diagnostic sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = woodkill00/base2
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/experiment/base2-m1-canonical-bound-form-20261209
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^1)" = 0d970ccecc97e8783e28e5e7273431723f0f1285
+          test "$(git rev-parse HEAD^1^{tree})" = 77f02b5b1a571c56b8c3699a2ef9bdf6723fdc57
+          test "$(git rev-parse HEAD^1^1)" = 5950da014f14f935c31727b590d5cd687897e554
+          test "$(git config --type bool --default false --get remote.origin.promisor)" = false
+          test "$(git config --type bool --default false --get core.sparseCheckout)" = false
+          partial_clone=$(git config --default '' --get extensions.partialClone)
+          test -z "$partial_clone"
+          test -z "$(git status --porcelain --untracked-files=all)"
+          cmp -s <(git diff --name-status HEAD^1 HEAD) <(printf 'A\t%s\n' \
+            .github/workflows/m1-canonical-signin-trial.yml \
+            scripts/m1-canonical-signin-qualification/bootstrap.py \
+            scripts/m1-canonical-signin-qualification/browser.cjs \
+            scripts/m1-canonical-signin-qualification/canonical_fixture_helper.py \
+            scripts/m1-canonical-signin-qualification/canonical_fixture_portal.py \
+            scripts/m1-canonical-signin-qualification/relay_container.py \
+            scripts/m1-canonical-signin-qualification/relay_host.py \
+            scripts/m1-canonical-signin-qualification/run.py \
+            scripts/m1-canonical-signin-qualification/security/wizard_preview_admission.py \
+            scripts/m1-canonical-signin-qualification/security/wizard_preview_local_broker.py \
+            scripts/m1-canonical-signin-qualification/seed.py \
+            scripts/m1-canonical-signin-qualification/source_selector.py \
+            scripts/m1-canonical-signin-qualification/verdict.cjs)
+          test "$(sha256sum scripts/m1-canonical-signin-qualification/run.py | cut -d ' ' -f 1)" = f60dc86c0f339b504395f942f2f07cf7204fe1c2ef9fc95c1521da9ba66697a0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Run only canonical local TLS sign-in
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/m1-canonical-signin-qualification/run.py --source "$GITHUB_WORKSPACE" \
+            --fixtures "$GITHUB_WORKSPACE/scripts/m1-canonical-signin-qualification" \
+            --stage-known-locked-assets | tee "$RUNNER_TEMP/m1-canonical-signin-verdict.json"
+      - name: Upload bounded canonical auth result only
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: m1-canonical-signin-safe-verdict
+          path: ${{ runner.temp }}/m1-canonical-signin-verdict.json
+          if-no-files-found: ignore
+          retention-days: 3
