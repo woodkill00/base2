@@ -1,0 +1,59 @@
+name: Base2 M3 isolated Compose backend qualification
+
+on:
+  push:
+    branches: [experiment/base2-m3-compose-native-20261209]
+
+permissions:
+  contents: read
+
+jobs:
+  m3-compose:
+    if: >-
+      github.repository == 'woodkill00/base2' &&
+      github.event.created == true &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 3
+          persist-credentials: false
+
+      - name: Bind exact source and verify the three-file fixture overlay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/experiment/base2-m3-compose-native-20261209
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^^)" = 5950da014f14f935c31727b590d5cd687897e554
+          app="$(git rev-parse HEAD^)"
+          test "$(git rev-parse "$app^{tree}")" = 77f02b5b1a571c56b8c3699a2ef9bdf6723fdc57
+          expected="$(printf '%s\n' \
+            .github/workflows/m3-compose-backend-trial.yml \
+            scripts/m3-compose-qualification/probe.py \
+            scripts/m3-compose-qualification/run.py)"
+          test "$(git diff --name-only "$app" HEAD)" = "$expected"
+          test "$(git rev-list --parents -n1 HEAD | wc -w)" = 2
+          test "$(git rev-list --parents -n1 "$app" | wc -w)" = 2
+          printf 'M3_EXACT_APP_SHA=%s\n' "$app" >> "$GITHUB_ENV"
+
+      - name: Run actual private Compose backend qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          PYTHONPATH="$GITHUB_WORKSPACE" python3 scripts/m3-compose-qualification/run.py
+
+      - name: Preserve only bounded first-attempt stage verdict
+        if: ${{ always() && !cancelled() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: m3-same-compose-safe-verdict
+          path: ${{ runner.temp }}/m3-compose-verdict.json
+          if-no-files-found: ignore
+          retention-days: 7
