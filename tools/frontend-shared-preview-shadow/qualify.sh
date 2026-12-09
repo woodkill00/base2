@@ -143,7 +143,13 @@ wait "$work_pid" || work_exit=$?
 wait "$media_pid" || media_exit=$?
 end="$(date +%s)"
 if [[ "$work_exit" -ne 0 || "$media_exit" -ne 0 ]]; then
-  show shared workspace; show shared media; exit 1
+  if [[ "$mode" == --shared-only && -n "${BASE2_ADVISORY_PROJECTION:-}" ]]; then
+    python3 tools/base2-ci-fast-lane/advisory_receipt.py failure "$BASE2_ADVISORY_PROJECTION" \
+      "$tmp/shared-workspace.json" "$tmp/shared-media.json"
+  elif [[ "$mode" == --benchmark ]]; then
+    show shared workspace; show shared media
+  fi
+  exit 1
 fi
 python3 - "$tmp" "$mode" <<'PY'
 import json, sys, tarfile
@@ -189,5 +195,11 @@ done
 if [[ "$mode" == --benchmark ]]; then
   echo "Browser comparison: serial 2 builds + official cases=$((serial_media-begin))s, parallel 1 build + package verification + official cases=$((end-parallel_start))s; shared build=$((build_done-parallel_start))s, package and extraction audit=$((bundle_done-build_done))s"
 else
-  python3 tools/base2-ci-fast-lane/matrix_receipt.py report "$tmp/shared-workspace.json" "$tmp/shared-media.json" "$tmp/profile.json"
+  if [[ -n "${BASE2_ADVISORY_PROJECTION:-}" ]]; then
+    python3 tools/base2-ci-fast-lane/matrix_receipt.py report "$tmp/shared-workspace.json" \
+      "$tmp/shared-media.json" "$tmp/profile.json" > "$tmp/validated.json"
+    mv -- "$tmp/validated.json" "$BASE2_ADVISORY_PROJECTION"
+  else
+    python3 tools/base2-ci-fast-lane/matrix_receipt.py report "$tmp/shared-workspace.json" "$tmp/shared-media.json" "$tmp/profile.json"
+  fi
 fi

@@ -60,3 +60,15 @@ gh workflow run frontend-build-reuse-shadow.yml --ref BRANCH \
 This will remain advisory with a standard attempt-named job receipt. No
 release scope, scan, or site is modified. Nothing triggers a full CI run or
 FFmpeg compilation from this manual path.
+
+The manual job keeps `base2-fast-lane-advisory-<run>-<attempt>` for seven
+days if the finalizer can run. It records Git-verified head, tree and base
+(null if it cannot verify them), GitHub run/attempt, and seven bounded phase
+outcomes. The validated package digest and matrix counts appear only on
+success. Browser failures retain at most one known case ID and profile
+(Workspace before Media, then report order), or a fixed failure reason.
+Case IDs follow the one-based title ordering in `matrix_receipt.py`.
+No raw browser report or error text is attached. A failed checkout or
+hard cancellation can prevent finalization; absence is not a pass.
+This receipt is for diagnosis, not an input that authorizes #96 retries:
+it provides no authenticated pre-check runner event or exact action closure.

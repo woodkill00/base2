@@ -218,6 +218,7 @@ jobs:
           persist-credentials: false
 
       - name: Verify selected head and current main before setup
+        id: verify-source
         run: |
           set -euo pipefail
           [[ "$EXPECTED_HEAD" =~ ^[0-9a-f]{40}$ && "$EXPECTED_BASE" =~ ^[0-9a-f]{40}$ ]]
@@ -228,11 +229,13 @@ jobs:
           python3 tools/base2-ci-fast-lane/matrix_receipt.py preflight
 
       - name: Set up pinned Python for cheap checks
+        id: setup-python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
 
       - name: Install Django test dependencies only
+        id: setup-django
         run: |
           python3 -m pip install -r requirements-dev-django.txt
           python3 -m pip check
@@ -242,11 +245,13 @@ jobs:
         run: python3 tools/base2-cheap-preflight/preflight.py --head "$EXPECTED_HEAD" --base "$EXPECTED_BASE"
 
       - name: Set up pinned Node for shared preview
+        id: setup-node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.20.0'
 
       - name: Install the locked frontend, browsers and approved Ubuntu font
+        id: setup-browser
         run: |
           set -euo pipefail
           npm ci --prefix react-app --legacy-peer-deps
@@ -258,7 +263,46 @@ jobs:
         id: verified-browser
         env:
           BASE2_SHADOW_BROWSER_SCOPE: full
-        run: bash tools/frontend-shared-preview-shadow/qualify.sh --shared-only
+        run: |
+          set -euo pipefail
+          umask 077
+          export BASE2_ADVISORY_PROJECTION="$RUNNER_TEMP/base2-fast-lane-projection-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json"
+          test ! -e "$BASE2_ADVISORY_PROJECTION"
+          rc=0
+          timeout --signal=TERM --kill-after=15s 18m \
+            bash tools/frontend-shared-preview-shadow/qualify.sh --shared-only || rc=$?
+          case "$rc" in
+            124) printf '%s\n' '{"reason":"timeout"}' > "$BASE2_ADVISORY_PROJECTION" ;;
+            130|137|143) printf '%s\n' '{"reason":"interrupted"}' > "$BASE2_ADVISORY_PROJECTION" ;;
+          esac
+          exit "$rc"
+
+      - name: Write bounded fast-lane advisory receipt
+        if: ${{ always() }}
+        env:
+          CI_JOB_STATUS: ${{ job.status }}
+          PHASE_SOURCE: ${{ steps['verify-source'].outcome }}
+          PHASE_PYTHON: ${{ steps['setup-python'].outcome }}
+          PHASE_DJANGO: ${{ steps['setup-django'].outcome }}
+          PHASE_PREFLIGHT: ${{ steps['cheap-preflight'].outcome }}
+          PHASE_NODE: ${{ steps['setup-node'].outcome }}
+          PHASE_BROWSER_SETUP: ${{ steps['setup-browser'].outcome }}
+          PHASE_BROWSER: ${{ steps['verified-browser'].outcome }}
+        run: |
+          test -f tools/base2-ci-fast-lane/advisory_receipt.py || exit 0
+          umask 077
+          python3 tools/base2-ci-fast-lane/advisory_receipt.py final \
+            "$RUNNER_TEMP/base2-fast-lane-advisory.json" \
+            "$RUNNER_TEMP/base2-fast-lane-projection-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json"
+
+      - name: Retain bounded fast-lane advisory receipt
+        if: ${{ always() }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-fast-lane-advisory-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/base2-fast-lane-advisory.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Report exact run outcome without treating a skip as a pass
         if: ${{ always() && !cancelled() }}
