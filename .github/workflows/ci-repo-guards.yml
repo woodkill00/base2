@@ -30,3 +30,15 @@ jobs:
           pwsh -Command '$t=Measure-Command { node scripts/guard-shell-parity.js }; if ($t.TotalSeconds -gt 30) { throw "Guard exceeded 30s" }'
           chmod +x scripts/bash/repo_guard.sh
           bash scripts/bash/repo_guard.sh
+
+      - name: Pi preview client offline security contracts
+        run: python3 -m unittest scripts.tests.test_pi_preview -v
+
+      - name: Pi preview PowerShell wrapper (synthetic configuration only)
+        shell: pwsh
+        run: |
+          & ./scripts/powershell/pi-preview.ps1 doctor --env-file .env.example
+          if ($LASTEXITCODE -ne 0) { throw 'Disabled preview doctor failed' }
+          & ./scripts/powershell/pi-preview.ps1 request-preview --env-file .env.example
+          if ($LASTEXITCODE -ne 2) { throw 'Disabled preview request did not refuse' }
+          exit 0
