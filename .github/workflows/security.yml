@@ -236,13 +236,19 @@ jobs:
           GRYPE_CHECK_FOR_APP_UPDATE: 'false'
         run: |
           echo "sarif=media-inspector-grype.sarif.json" >> "$GITHUB_OUTPUT"
-          status=0
-          "$RUNNER_TEMP/base2-media-grype/grype" sbom:media-inspector-sbom.cdx.json \
+          if "$RUNNER_TEMP/base2-media-grype/grype" sbom:media-inspector-sbom.cdx.json \
             --fail-on high \
             --output sarif=media-inspector-grype.sarif.json \
-            --output json=media-inspector-grype.json || status=$?
+            --output json=media-inspector-grype.json; then
+            status=0
+          else
+            status=$?
+          fi
           echo "raw_exit=$status" >> "$GITHUB_OUTPUT"
-          [ "$status" = 0 ] || [ "$status" = 2 ]
+          case "$status" in
+            0|2) ;;
+            *) exit "$status" ;;
+          esac
 
       - name: Normalize SBOM result
         if: always()
