@@ -21,9 +21,24 @@ tests/explicit configuration; files must be regular, bounded and not symlinked.
 
 Missing configuration/false reports disabled. Enabled `doctor` validates local
 syntax only: it does not verify SSH, Pi health, enrollment or Vaultwarden access.
-`plan`, `status`, `request-preview` and `request-teardown` currently return blocked
-(exit 2), not successful remote actions. The Feature123 private client/server
-integration is not installed or implemented by this configuration feature.
+Only an explicit `status` invocation can open a connection. On the enrolled Linux
+workstation select the trusted, owner-private SSH configuration with
+`BASE2_STATUS_SSH_CONFIG` (absolute path) and provide the approved 64-character
+lowercase hex revision via `BASE2_STATUS_POLICY_REVISION`. Supply both through
+private local configuration outside Git. Use the normal wrapper:
+
+```bash
+bash scripts/bash/pi-preview.sh status --env-file "$PRIVATE_PREVIEW_INPUT"
+```
+
+The single-host configuration must bind the selected alias to a dedicated identity
+and known-hosts file. The client accepts a restricted subset of OpenSSH options
+and explicitly pins the host key, disables agent use, forwarding, PTY and connection
+sharing, and invokes only the fixed status protocol. The server determines caller
+identity. Success (exit 0) verifies coordinator access for this fresh request;
+website state remains unknown. Refusal, malformed data, timeout or unavailable
+enrollment exits 2 with a sanitized local code. No remote stderr is displayed.
+Plan, preview, teardown and all other remote operations remain blocked.
 
 The enabled flag is not authorization. Pi-side policies must verify caller/project
 and grants independently. No automatic setup/build/editor hooks are added. No

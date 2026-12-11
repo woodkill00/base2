@@ -1,4 +1,4 @@
-"""Opt-in preview configuration. No network or credential access in this phase."""
+"""Opt-in preview configuration. Only explicit status may contact the enrolled coordinator."""
 from __future__ import annotations
 
 import argparse
@@ -103,6 +103,19 @@ def inspect(action: str, path: Path) -> tuple[dict, int]:
             return result, 0 if action == 'doctor' else 2
         if action == 'doctor':
             result.update(status='configuration_valid', code='LOCAL_CONFIG_ONLY')
+            return result, 0
+        if action == 'status':
+            if __package__:
+                from . import pi_preview_status as transport
+            else:
+                import pi_preview_status as transport
+            try:
+                transport.check(config, os.getenv('BASE2_STATUS_SSH_CONFIG'),
+                                os.getenv('BASE2_STATUS_POLICY_REVISION'))
+            except transport.StatusError as exc:
+                raise ConfigurationError(str(exc)) from None
+            result.update(status='ok', code='COORDINATOR_STATUS_OK',
+                          connectivity_verified=True, preview_state='unknown')
             return result, 0
         result.update(status='blocked', code='PRIVATE_CLIENT_INTEGRATION_REQUIRED')
         return result, 2

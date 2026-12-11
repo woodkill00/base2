@@ -18,8 +18,8 @@ Use a native WSL checkout for local website builds. Do not assume any paths,
 credentials, SSH identities, Pi reachability or previous-chat memory exist here.
 
 The existing root .env.example contains PI_PREVIEW_ENABLED, PROJECT, SSH_ALIAS
-and PROFILE settings. The dedicated script currently validates configuration only;
-remote operations deliberately return blocked. Do not claim a successful doctor
+and PROFILE settings. Doctor validates configuration locally. Only explicit status supports the private
+read-only enrollment documented in docs/pi-preview-client.md; all mutations remain blocked. Do not claim a successful doctor
 means enrollment, connectivity, authorization or live deployment is working.
 
 Run the focused offline tests and repository-supported assurance plan. Review the

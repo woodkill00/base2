@@ -3,7 +3,7 @@
 Optional Pi preview client: see `docs/pi-preview-client.md` and
 `specs/121-pi-preview-client/`. Run the dedicated `scripts/bash/pi-preview.sh doctor`
 only for a local configuration check. No setting grants deployment authority;
-remote commands are blocked pending private Feature123 integration. Never print
+only explicit status may use the restricted Feature123 enrollment. Other remote commands are blocked. Never print
 the application `.env`, import its secrets into a chat, or bypass this boundary.
 
 Follow `.specify/memory/constitution.md` and the active feature's spec, plan and tasks.

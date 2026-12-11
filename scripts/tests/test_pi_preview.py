@@ -47,6 +47,7 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(client.parse_config('# comment\r\n' + VALID.replace('\n', '\r\n')
                          + '\r\nTOKEN=hidden'), client.parse_config(VALID))
 
+    @mock.patch.dict(os.environ, {'BASE2_STATUS_SSH_CONFIG': '', 'BASE2_STATUS_POLICY_REVISION': ''})
     def test_doctor_and_blocked_actions(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / '.env'

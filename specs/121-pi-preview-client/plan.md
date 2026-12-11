@@ -32,3 +32,5 @@ Added descriptor-relative no-follow traversal and a directory-swap reproduction.
 Focused tests were not initially in hosted CI: added explicit repo-guard steps,
 including real PowerShell checks on the existing Ubuntu runner. Added a repo-only
 handoff that distinguishes GitHub access from workstation/private enrollment.
+
+Read-only status supersedes the initial transport deferral for that verb alone. Use the existing wrappers and a separate fixed-command SSH transport. Bind the reply to all six request fields and their canonical digest, with strict JSON types and a ten-second output deadline. Keep identity, pins, policy selection and live evidence outside Git.

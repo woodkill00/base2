@@ -8,6 +8,6 @@ behavior, design and deployment defaults remain unchanged.
 
 Acceptance: strict enablement, clear machine-readable status, no shell expansion,
 no secret output, no automatic startup hooks, safe input handling and discoverable
-paired shell entrypoints. Full live acceptance depends on OpenClaw Feature123's
+paired shell entrypoints. An explicitly enrolled status request verifies coordinator access only and reports unknown preview state. Full live preview acceptance depends on OpenClaw Feature123's
 approved installed transport and image-promotion integration; local tests cannot
 substitute for it.
