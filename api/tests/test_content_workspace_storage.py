@@ -46,7 +46,9 @@ def test_private_store_rejects_traversal_symlinks_tamper_and_cross_context_reads
 
     stored = store.put(namespace='exports', site_id='site-a', object_id='job-104', content=b'x')
     path = tmp_path / 'workspace' / stored.object_key
-    path.write_bytes(path.read_bytes()[:-1] + b'!')
+    original = path.read_bytes()
+    # Flip a bit so the ciphertext actually changes for every random nonce.
+    path.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
     with pytest.raises(ArtifactIntegrityError, match='content_integrity_failed'):
         store.get(stored.object_key, expected_sha256=stored.sha256)
     with pytest.raises(ArtifactIntegrityError, match='content_artifact_key_invalid'):

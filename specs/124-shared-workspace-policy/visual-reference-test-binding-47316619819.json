@@ -1,0 +1,22 @@
+{
+  "sourceCommit": "3fc148f4c98aa0c80178727481f5252a73c2dbcb",
+  "operationRun": 47316619819,
+  "attempt": 1,
+  "operationsArtifact": 15831966526,
+  "operationsArtifactSha256": "dcd3239657257b924170a5a6a47b0177b03c1dfe27fc665936b3421d1553874e",
+  "previouslyReviewedCaptureSource": [
+    "bf4f3b94d13cf06a883335f4192e579336d87b6c"
+  ],
+  "previousRenderFingerprint": "7c7252104c64ac8904c81db00beb8243aceeca9da150859beb551f12bb53ed6c",
+  "currentRenderFingerprint": "a5f558cbd735ebd015b1d400f9f9e261d28547055db070cdb6f9d68771364d7b",
+  "fingerprintInputs": 807,
+  "soleChangedRenderFingerprintInput": {
+    "path": "scripts/tests/test_screenshot_archive.py",
+    "previousSha256": "f018ec8432047c4ac9f214817b9d81d441563d13e4b5b8dcb75a4d10cfe71809",
+    "currentSha256": "d024a9e4ebb11d985eba923260a9182c846688869eaf7865658e587d0ee5b4a2",
+    "purpose": "Static acceptance test now asserts that the existing reader resolves each path against the Git project root. This test does not run in the browser or change visual behavior."
+  },
+  "reboundSequenceSets": 154,
+  "screenshotUpdates": 0,
+  "comparisonPolicyChanges": 0
+}

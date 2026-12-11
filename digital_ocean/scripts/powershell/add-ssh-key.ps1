@@ -10,6 +10,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$tempDirectory = [System.IO.Path]::GetTempPath()
 
 function Write-Step([string]$msg) {
   Write-Host "==> $msg" -ForegroundColor Cyan
@@ -21,8 +22,8 @@ function Write-Info([string]$msg) {
 
 function Get-DoKeysByName([string]$name) {
   $args = @('-m', 'digital_ocean.scripts.python.DO_ssh_keys', '--find', '--name', $name, '--json')
-  $tmpStdout = Join-Path $env:TEMP "do-ssh-find-out-$PID.txt"
-  $tmpStderr = Join-Path $env:TEMP "do-ssh-find-err-$PID.txt"
+  $tmpStdout = Join-Path $tempDirectory "do-ssh-find-out-$PID.txt"
+  $tmpStderr = Join-Path $tempDirectory "do-ssh-find-err-$PID.txt"
   $argLine = $args -join ' '
   $proc = Start-Process -FilePath $PythonExe -ArgumentList $argLine -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tmpStdout -RedirectStandardError $tmpStderr
   $stdoutLines = @()
@@ -59,8 +60,8 @@ function Remove-DoKey([string]$keyId, [string]$fingerprint) {
   } else {
     return
   }
-  $tmpStdout = Join-Path $env:TEMP "do-ssh-del-out-$PID.txt"
-  $tmpStderr = Join-Path $env:TEMP "do-ssh-del-err-$PID.txt"
+  $tmpStdout = Join-Path $tempDirectory "do-ssh-del-out-$PID.txt"
+  $tmpStderr = Join-Path $tempDirectory "do-ssh-del-err-$PID.txt"
   $argLine = $args -join ' '
   $proc = Start-Process -FilePath $PythonExe -ArgumentList $argLine -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tmpStdout -RedirectStandardError $tmpStderr
   $output = @()
@@ -197,8 +198,8 @@ if (-not $privateExists -or -not $publicExists) {
   } else {
     Write-Step 'Generating SSH key pair'
   }
-  $tmpStdout = Join-Path $env:TEMP "ssh-keygen-out-$PID.txt"
-  $tmpStderr = Join-Path $env:TEMP "ssh-keygen-err-$PID.txt"
+  $tmpStdout = Join-Path $tempDirectory "ssh-keygen-out-$PID.txt"
+  $tmpStderr = Join-Path $tempDirectory "ssh-keygen-err-$PID.txt"
   $argLine = "-t ed25519 -f `"$privateKeyPath`" -N `"`" -C `"$KeyName`""
   $proc = Start-Process -FilePath $sshKeygen.Path -ArgumentList $argLine -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tmpStdout -RedirectStandardError $tmpStderr
   $sshOutput = @()
@@ -299,8 +300,8 @@ try {
     '--json'
   )
 
-  $tmpDoStdout = Join-Path $env:TEMP "do-ssh-keys-out-$PID.txt"
-  $tmpDoStderr = Join-Path $env:TEMP "do-ssh-keys-err-$PID.txt"
+  $tmpDoStdout = Join-Path $tempDirectory "do-ssh-keys-out-$PID.txt"
+  $tmpDoStderr = Join-Path $tempDirectory "do-ssh-keys-err-$PID.txt"
   $doArgLine = $addArgs -join ' '
   $doProc = Start-Process -FilePath $PythonExe -ArgumentList $doArgLine -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tmpDoStdout -RedirectStandardError $tmpDoStderr
   if (Test-Path $tmpDoStdout) { $doOutput += Get-Content -Path $tmpDoStdout -ErrorAction SilentlyContinue }

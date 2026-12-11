@@ -17,6 +17,39 @@ from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
+# Fixed categories only; never publish a subprocess's error text or paths.
+SAFE_FIRST_FAILURE_REASONS = frozenset({
+    "process-launch-failed", "timeout", "process-signal", "nonzero-exit",
+})
+SAFE_FAILURE_CAUSES = frozenset({
+    "planning-baseline-ancestry-failed",
+    "media-review-ancestry-failed", "visual-review-ancestry-failed",
+    "browser-launch-failed",
+})
+
+
+def observed_failure_cause(check_id: str, output: str) -> str | None:
+    # Test summaries are at the tail. Classify reviewed markers, never fragments.
+    tail = output[-65_536:]
+    if check_id == "production-readiness-contract" and re.search(
+        r"(?m)^FAIL: test_repository_baseline_is_an_ancestor \(scripts\.tests\."
+        r"test_production_readiness_contract\.ProductionReadinessContractTests\.test_repository_baseline_is_an_ancestor\)$", tail,
+    ):
+        return "planning-baseline-ancestry-failed"
+    if check_id == "media-library-contract" and re.search(
+        r"(?m)^FAILED scripts/tests/test_media_visual_review\.py::"
+        r"test_media_visual_review_is_schema_valid_exact_and_source_bound\s*$", tail,
+    ) and "merge-base" in tail and "CalledProcessError" in tail:
+        return "media-review-ancestry-failed"
+    if check_id in {"feature-110-volcano", "feature-113-user-journeys", "workspace-visual-release",
+                    "media-library-visual-release"}:
+        if re.search(r"(?m)^\s*Error: Command failed: git merge-base --is-ancestor [a-f0-9]{40} HEAD", tail):
+            return "visual-review-ancestry-failed"
+        if re.search(r"(?m)^\s*Error: browserType\.launch:", tail):
+            return "browser-launch-failed"
+    return None
+
+
 SECRET_KEY = re.compile(r"(?:TOKEN|PASSWORD|SECRET|PRIVATE|CREDENTIAL|API_KEY)", re.I)
 INLINE_SECRET = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._~+/=-]+")
 TERMINAL_TEST_SUMMARY = re.compile(
@@ -313,6 +346,11 @@ def validate_manifest(manifest: dict) -> None:
         visit(check_id)
 
 
+def manifest_definition_sha256(manifest: dict) -> str:
+    encoded = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def dependency_ordered_checks(manifest: dict) -> list[dict]:
     """Return a stable topological order independent of declaration order."""
     pending = list(manifest["checks"])
@@ -330,6 +368,15 @@ def dependency_ordered_checks(manifest: dict) -> list[dict]:
 
 
 def resolve_tool(tool: str, repo_root: Path) -> str:
+    if tool in {"{operations-shell}", "{e2e-runner}"}:
+        # Only supported entrypoints select a shell; never accept a command/path.
+        shell = os.environ.get("BASE2_GATE_SHELL", "pwsh" if os.name == "nt" else "bash")
+        if shell not in {"bash", "pwsh"}:
+            raise ValueError("unsupported complete-gate operations shell")
+        if tool == "{operations-shell}":
+            return shell
+        relative = "scripts/bash/e2e-isolated.sh" if shell == "bash" else "scripts/powershell/e2e-isolated.ps1"
+        return str(repo_root / relative)
     if tool in TOOL_TOKENS:
         candidates = TOOL_TOKENS[tool]
         selected = candidates[1] if os.name == "nt" else candidates[0]
@@ -409,6 +456,7 @@ def _run_gate(
         base = {
             "id": check_id,
             "required": item["required"],
+            "startedAt": now(),
             "exitCode": None,
             "artifact": None,
             "diagnostic": None,
@@ -440,6 +488,9 @@ def _run_gate(
                     outputs = []
                     attempts = 0
                     timed_out = False
+                    launch_error = False
+                    first_failure_reason = None
+                    cause = None
                     retry_on = set(item.get("retryOn", []))
                     max_attempts = item.get("maxAttempts", 3)
                     while attempts < max_attempts:
@@ -455,8 +506,20 @@ def _run_gate(
                                 timeout=item["timeoutSeconds"],
                                 check=False,
                             )
+                        except OSError:
+                            # A command that passed the tool preflight can still fail
+                            # at exec (permissions, stale path, or invalid executable).
+                            # Record an attempt without stdout, exit code or unsafe
+                            # exception text; unrelated checks still run.
+                            launch_error = True
+                            if attempts == 1:
+                                first_failure_reason = "process-launch-failed"
+                            outputs.append(f"=== attempt {attempts} process launch failed ===")
+                            break
                         except subprocess.TimeoutExpired as exc:
                             timed_out = True
+                            if attempts == 1:
+                                first_failure_reason = "timeout"
                             captured = exc.stdout or ""
                             if isinstance(captured, bytes):
                                 captured = captured.decode(errors="replace")
@@ -473,6 +536,11 @@ def _run_gate(
                         if source_guard is not None:
                             source_guard()
                         captured_output = completed.stdout or ""
+                        if attempts == 1 and completed.returncode != 0:
+                            first_failure_reason = (
+                                "process-signal" if completed.returncode < 0 else "nonzero-exit"
+                            )
+                            cause = observed_failure_cause(check_id, captured_output)
                         incomplete = (
                             completed.returncode != 0
                             and "incomplete-test-output" in retry_on
@@ -501,8 +569,8 @@ def _run_gate(
                     artifact_sha256, artifact_size = private_write(
                         evidence_fd, artifact.name, artifact_bytes
                     )
-                    exit_code = None if timed_out else completed.returncode
-                    status = "passed" if not timed_out and exit_code == 0 else "failed"
+                    exit_code = None if timed_out or launch_error else completed.returncode
+                    status = "passed" if exit_code == 0 else "failed"
                     result = {
                         **base,
                         "status": status,
@@ -512,13 +580,20 @@ def _run_gate(
                         "artifactSize": artifact_size,
                         "attempts": attempts,
                     }
+                    if first_failure_reason is not None:
+                        result["firstFailureReason"] = first_failure_reason
+                    if cause is not None:
+                        result["failureCause"] = cause
                     if status == "passed" and attempts > 1:
                         result["diagnostic"] = (
                             f"recovered after {attempts - 1} bounded infrastructure "
                             f"retr{'y' if attempts == 2 else 'ies'}"
                         )
                     if status == "failed":
-                        if timed_out:
+                        if launch_error:
+                            result["launchFailed"] = True
+                            result["diagnostic"] = "process launch failed before an exit code was available"
+                        elif timed_out:
                             result["diagnostic"] = (
                                 f"timed out after {item['timeoutSeconds']} seconds"
                                 + (
@@ -536,6 +611,7 @@ def _run_gate(
                             result["diagnostic"] = f"command exited {exit_code}{suffix}"
                 except Exception:
                     raise
+        result["finishedAt"] = now()
         states[check_id] = result["status"]
         results.append(result)
 
@@ -553,6 +629,7 @@ def _run_gate(
         "schemaVersion": 1,
         "runId": f"complete-gate-{uuid.uuid4().hex}",
         "sourceCommit": source_commit,
+        "manifestDefinitionSha256": manifest_definition_sha256(manifest),
         "startedAt": started,
         "finishedAt": now(),
         "overallStatus": overall,

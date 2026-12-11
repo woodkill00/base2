@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "webkit-mobile",
+    "test": "workspace records and schema are accessible, responsive, and visually stable",
+    "route": "/workspace",
+    "state": "workspace-records",
+    "target": "content-scrollport",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "1dbd3d757cb899b9102ce7bac9feed15af37205b036ca7eb26086077f74a284b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 2135,
+        "height": 740,
+        "inset": 0,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 2875,
+        "start": 0,
+        "end": 740,
+        "next": 555
+      },
+      {
+        "offset": 555,
+        "max": 2135,
+        "height": 740,
+        "inset": 0,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 2875,
+        "start": 555,
+        "end": 1295,
+        "next": 1110
+      },
+      {
+        "offset": 1110,
+        "max": 2135,
+        "height": 740,
+        "inset": 0,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 2875,
+        "start": 1110,
+        "end": 1850,
+        "next": 1665
+      },
+      {
+        "offset": 1665,
+        "max": 2135,
+        "height": 740,
+        "inset": 0,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 2875,
+        "start": 1665,
+        "end": 2405,
+        "next": 2135
+      },
+      {
+        "offset": 2135,
+        "max": 2135,
+        "height": 740,
+        "inset": 0,
+        "scale": 1.0001478040540541,
+        "viewport": [
+          390,
+          844,
+          3
+        ],
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "extent": 2875,
+        "start": 2135,
+        "end": 2875,
+        "next": 2135
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "bbff1876b030bebe3f4083fe2e8ba61802e59f98",
+    "sourceTree": "f0824bb4d1f6324add446710014fbdbc99e1046c",
+    "recordSha256": "9d6dac15b52a1802cf4ea0f1daa32864a1d86903e1d1cf8a5daf70f9e0cd5a92"
+  },
+  "images": [
+    {
+      "name": "sequence-workspace-records-overview.png",
+      "sha256": "b6c527b57e427a16c14aab6e02acf3a0b0ef6ff3a45870666089fcc6e4170a1b"
+    },
+    {
+      "name": "sequence-workspace-records-000.png",
+      "sha256": "b6c527b57e427a16c14aab6e02acf3a0b0ef6ff3a45870666089fcc6e4170a1b"
+    },
+    {
+      "name": "sequence-workspace-records-001.png",
+      "sha256": "2f1d77603b2e279f8ca48c83277eb389c7a091c5766851e4e80fc0c888326957"
+    },
+    {
+      "name": "sequence-workspace-records-002.png",
+      "sha256": "c4eef2a0d5d5f2470e000c848129e7d123b1a06d9698b0344ecf4a2026f0e45d"
+    },
+    {
+      "name": "sequence-workspace-records-003.png",
+      "sha256": "c41959e8da73bd45f6e274686e3faa0bb63d020fa2a7b83feb780829a5236622"
+    },
+    {
+      "name": "sequence-workspace-records-004.png",
+      "sha256": "64860ec9eda30814c6480d29b9eed01ed831d29a41bd30ede548d9d811ef7925"
+    }
+  ]
+}

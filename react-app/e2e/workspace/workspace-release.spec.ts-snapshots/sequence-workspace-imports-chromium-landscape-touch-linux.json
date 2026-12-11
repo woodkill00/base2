@@ -1,0 +1,292 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-landscape-touch",
+    "test": "workspace imports and exports are accessible, responsive, and visually stable",
+    "route": "/workspace",
+    "state": "workspace-imports",
+    "target": "content-scrollport",
+    "routeStateHash": "5d82c3f9311b61b83661b0ddddabfcf15f53e512d4c382f13d04840068972153",
+    "environmentHash": "92986bc021ec2c0476833e7285b402f9369793397a51bd1cb8a06529ae4737de",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "1dbd3d757cb899b9102ce7bac9feed15af37205b036ca7eb26086077f74a284b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 1662,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 1936,
+        "start": 0,
+        "end": 274,
+        "next": 205.5
+      },
+      {
+        "offset": 206,
+        "max": 1662,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 1936,
+        "start": 206,
+        "end": 480,
+        "next": 411.5
+      },
+      {
+        "offset": 412,
+        "max": 1662,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 1936,
+        "start": 412,
+        "end": 686,
+        "next": 617.5
+      },
+      {
+        "offset": 618,
+        "max": 1662,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 1936,
+        "start": 618,
+        "end": 892,
+        "next": 823.5
+      },
+      {
+        "offset": 824,
+        "max": 1662,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 1936,
+        "start": 824,
+        "end": 1098,
+        "next": 1029.5
+      },
+      {
+        "offset": 1030,
+        "max": 1662,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 1936,
+        "start": 1030,
+        "end": 1304,
+        "next": 1235.5
+      },
+      {
+        "offset": 1236,
+        "max": 1662,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 1936,
+        "start": 1236,
+        "end": 1510,
+        "next": 1441.5
+      },
+      {
+        "offset": 1442,
+        "max": 1662,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 1936,
+        "start": 1442,
+        "end": 1716,
+        "next": 1647.5
+      },
+      {
+        "offset": 1648,
+        "max": 1662,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 1936,
+        "start": 1648,
+        "end": 1922,
+        "next": 1662
+      },
+      {
+        "offset": 1662,
+        "max": 1662,
+        "height": 274,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          844,
+          390,
+          2
+        ],
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "extent": 1936,
+        "start": 1662,
+        "end": 1936,
+        "next": 1662
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "bbff1876b030bebe3f4083fe2e8ba61802e59f98",
+    "sourceTree": "f0824bb4d1f6324add446710014fbdbc99e1046c",
+    "recordSha256": "7414e2d1cf2727904843f1cc4c4ab375e738357a5da13514f11fb210d52c7f20"
+  },
+  "images": [
+    {
+      "name": "sequence-workspace-imports-overview.png",
+      "sha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f"
+    },
+    {
+      "name": "sequence-workspace-imports-000.png",
+      "sha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f"
+    },
+    {
+      "name": "sequence-workspace-imports-001.png",
+      "sha256": "7ac23a54b50068d7540b1d92a40826929ac2f4dbb9e75a2cedfa54a0bb1927a3"
+    },
+    {
+      "name": "sequence-workspace-imports-002.png",
+      "sha256": "eff2b822a80bd9433cbc6e067103be4f1727ad2d1c3609186046b67e406e0a40"
+    },
+    {
+      "name": "sequence-workspace-imports-003.png",
+      "sha256": "387f4c48b615089b20c4d5586dff762db1551500ed5635631294bb62386c4094"
+    },
+    {
+      "name": "sequence-workspace-imports-004.png",
+      "sha256": "c75f6ac71b466d8255b08bfc768a3f8cec1b6c852ce45216d3c8baa1d2408412"
+    },
+    {
+      "name": "sequence-workspace-imports-005.png",
+      "sha256": "7f9e2c9dbfe98c4a2e221f3a0e8fcf96ff85734f6aae75e4c7e060543b01f2e6"
+    },
+    {
+      "name": "sequence-workspace-imports-006.png",
+      "sha256": "07bdae9b451a4c5f5ae5fdc82e14e216aef4661e10ac47f7cc72fe7a6cbf8c1a"
+    },
+    {
+      "name": "sequence-workspace-imports-007.png",
+      "sha256": "dd2695b1d3da63545eadbd4a0d0491dcc72adf8110825f5c18ea36c2b925b21b"
+    },
+    {
+      "name": "sequence-workspace-imports-008.png",
+      "sha256": "a6455ce481ecd6a8f45eacafadf36f54f546888414eee88f1fe2384d01581201"
+    },
+    {
+      "name": "sequence-workspace-imports-009.png",
+      "sha256": "f500a6ff92770788a304269d0a435713f0413948f376d5a61f3a5026c7e61724"
+    }
+  ]
+}

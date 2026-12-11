@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "sourceCommit": "30387860b95cf333686458adb45fd4cca3be2451",
+  "sourceTree": "f90b05bd1d2be81a911b708a0828d85dad20194b",
+  "runId": "47440630154",
+  "runAttempt": 1,
+  "reviewedOn": "2026-12-04",
+  "scope": "Only hosted runtime contexts observed on the exact patched dependency graph; no approved PNG replacement, applicability change, or visual threshold change.",
+  "toolchain": "Playwright 1.58.2 PNG comparator, original threshold, zero counted pixel differences allowed; repo lock integrity verified.",
+  "receipts": 3,
+  "distinctManifests": 3,
+  "frameAppearances": 12,
+  "exactBytes": 11,
+  "zeroCountedDifferences": 1,
+  "artifacts": [
+    {
+      "lane": "journeys",
+      "id": "15898990966",
+      "sha": "b3f07a6c13c2decefb327f1e5708adb5b41f35a3f358e2e873bb6f2e82477099",
+      "receipts": 3,
+      "stats": {
+        "expected": 3,
+        "unexpected": 3,
+        "skipped": 0,
+        "flaky": 0
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "lane": "journeys",
+      "artifactId": "15898990966",
+      "receipt": "public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-chromium/sequence-journey-contact-received.json",
+      "reference": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-chromium-linux.json",
+      "priorReferenceSha256": "b0967b4a84c67e265b058b4f8a67c2119f8cac9033558bae1fc73004a3c533c9",
+      "environment": "6ecbf819bc2cd8cf3dcdf8f0d689b3dea5a766d183b96297d6e56836450577e5",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "5be5c412898d08ed5e987905df021fe7dd843b604a0381acecf2925d4731a035",
+          "approved": "5be5c412898d08ed5e987905df021fe7dd843b604a0381acecf2925d4731a035",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "5be5c412898d08ed5e987905df021fe7dd843b604a0381acecf2925d4731a035",
+          "approved": "5be5c412898d08ed5e987905df021fe7dd843b604a0381acecf2925d4731a035",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "870779b24b980a7d0ca1f26dadb95b5a1dd865e3473bb89faf4bfb80d6a2fa53",
+          "approved": "870779b24b980a7d0ca1f26dadb95b5a1dd865e3473bb89faf4bfb80d6a2fa53",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "approved": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "journeys",
+      "artifactId": "15898990966",
+      "receipt": "public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-firefox/sequence-journey-contact-received.json",
+      "reference": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-firefox-linux.json",
+      "priorReferenceSha256": "01dbd2b2527986ff70d651c7617fa645bb82a4dae4d8415c24f4911fa91d84e7",
+      "environment": "889b683f96e1bed91b5b3c30dbe50b911cd855a6bcd0559a8371c8b4f33775ad",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "c8c9be3381b4b23caaae1d13e34659e86ecc48d9c6e38989b75802646753a812",
+          "approved": "c8c9be3381b4b23caaae1d13e34659e86ecc48d9c6e38989b75802646753a812",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "c8c9be3381b4b23caaae1d13e34659e86ecc48d9c6e38989b75802646753a812",
+          "approved": "c8c9be3381b4b23caaae1d13e34659e86ecc48d9c6e38989b75802646753a812",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "487529310d57772f075b621d1079d349274759b129c2e36e81105cf4642ec3f8",
+          "approved": "487529310d57772f075b621d1079d349274759b129c2e36e81105cf4642ec3f8",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "002",
+          "observed": "4cc8682d359114cb1f6ae425254772cb70190d9c0eb8e1dc3c079f8a377e0a51",
+          "approved": "4cc8682d359114cb1f6ae425254772cb70190d9c0eb8e1dc3c079f8a377e0a51",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    },
+    {
+      "lane": "journeys",
+      "artifactId": "15898990966",
+      "receipt": "public-journeys-public-jou-844ca-nd-retry-sends-exactly-once-webkit/sequence-journey-contact-received.json",
+      "reference": "e2e/journeys/public-journeys.spec.ts-snapshots/sequence-journey-contact-received-webkit-linux.json",
+      "priorReferenceSha256": "0ff70815c01be40346e6a84f1a738eaf667cf19f0dac14dd6dd659111d44bbe9",
+      "environment": "c3ea390edb73e7cec6d074d820681f7f8c68b67262f8d0d248ce88d023b635ad",
+      "frames": [
+        {
+          "label": "overview",
+          "observed": "f274dd5cf8a985807df1a69cd42b49bf59616dd7beabbaf0ffda887171b4a6d1",
+          "approved": "f274dd5cf8a985807df1a69cd42b49bf59616dd7beabbaf0ffda887171b4a6d1",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "000",
+          "observed": "f274dd5cf8a985807df1a69cd42b49bf59616dd7beabbaf0ffda887171b4a6d1",
+          "approved": "f274dd5cf8a985807df1a69cd42b49bf59616dd7beabbaf0ffda887171b4a6d1",
+          "pixelComparison": "exact-bytes"
+        },
+        {
+          "label": "001",
+          "observed": "021a363f9fd4316124a30167df3b2d8c9d2b06bf47efba0ea3bf6d34a7cdf161",
+          "approved": "c24e03d173eee594511dc6f26448100dc288c2cddb971028958b61d1386ec23c",
+          "pixelComparison": "strict-zero-with-pinned-playwright"
+        },
+        {
+          "label": "002",
+          "observed": "94e27250746cf6cc152d76b6fc2d26bf7cebccec0f951d7590d127341d8c226a",
+          "approved": "94e27250746cf6cc152d76b6fc2d26bf7cebccec0f951d7590d127341d8c226a",
+          "pixelComparison": "exact-bytes"
+        }
+      ]
+    }
+  ]
+}

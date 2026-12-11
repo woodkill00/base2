@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-400-zoom",
+    "test": "media detail preserves safe preview usage and consequence context",
+    "route": "/media",
+    "state": "media-detail-restored",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "1dbd3d757cb899b9102ce7bac9feed15af37205b036ca7eb26086077f74a284b",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 329,
+        "height": 689,
+        "inset": 0,
+        "scale": 1.0002713458755428,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          691.1875
+        ],
+        "extent": 1018,
+        "start": 0,
+        "end": 690.9999999999999,
+        "next": 329
+      },
+      {
+        "offset": 329,
+        "max": 329,
+        "height": 689,
+        "inset": 0,
+        "scale": 1.0002713458755428,
+        "viewport": [
+          320,
+          720,
+          1
+        ],
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          691.1875
+        ],
+        "extent": 1018,
+        "start": 329,
+        "end": 1018,
+        "next": 329
+      }
+    ]
+  },
+  "review": {
+    "sourceCommit": "bbff1876b030bebe3f4083fe2e8ba61802e59f98",
+    "sourceTree": "f0824bb4d1f6324add446710014fbdbc99e1046c",
+    "recordSha256": "10afec34400601be141603f9e48cfde9afcdadb238a1644e7922126cd97fe90b"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-restored-overview.png",
+      "sha256": "0d9845f09d4d46319e283474870bc3d9868d8cd2c8d4fd3a77787bf07cd89116"
+    },
+    {
+      "name": "sequence-media-detail-restored-000.png",
+      "sha256": "0d9845f09d4d46319e283474870bc3d9868d8cd2c8d4fd3a77787bf07cd89116"
+    },
+    {
+      "name": "sequence-media-detail-restored-001.png",
+      "sha256": "6d4a05cb744ebb03b35fae45b3fe7c63718a9cdf0833b8f3ec679a387a52e62c"
+    }
+  ]
+}

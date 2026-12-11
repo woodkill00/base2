@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import GlassButton from '../glass/GlassButton';
 import { contentWorkspaceAPI, normalizeWorkspaceJob } from '../../services/contentWorkspace';
 
@@ -81,6 +81,7 @@ const useBoundedJobPolling = ({ active, read, onResult, onFailure }) => {
 };
 
 export function ImportWorkspace({ typeKey, schemaVersion, onError }) {
+  const fileStatusId = useId();
   const [file, setFile] = useState(null);
   const [format, setFormat] = useState('json');
   const [duplicatePolicy, setDuplicatePolicy] = useState('review');
@@ -204,17 +205,25 @@ export function ImportWorkspace({ typeKey, schemaVersion, onError }) {
   return (
     <div className="mt-5 space-y-4">
       <form onSubmit={start} className="grid gap-4 rounded-2xl border border-white/10 p-5">
-        <label className="space-y-1 text-sm font-medium">
+        <label className="min-w-0 space-y-1 text-sm font-medium">
           <span>Import file</span>
           <input
             type="file"
             required
+            aria-describedby={fileStatusId}
             accept={format === 'json' ? '.json,application/json' : '.csv,text/csv'}
             onChange={(event) => setFile(event.target.files?.[0] || null)}
-            className="block min-h-11 w-full rounded-xl border border-white/20 p-2"
+            className="block min-h-11 min-w-0 max-w-full rounded-xl border border-white/20 p-2"
           />
         </label>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <p
+          id={fileStatusId}
+          role="status"
+          className="min-w-0 whitespace-normal break-words text-sm [overflow-wrap:anywhere]"
+        >
+          {file ? `Selected file: ${file.name}` : 'No file selected'}
+        </p>
+        <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
           <label className="space-y-1 text-sm font-medium">
             <span>Format</span>
             <select
@@ -243,7 +252,7 @@ export function ImportWorkspace({ typeKey, schemaVersion, onError }) {
             <select
               value={atomicPolicy}
               onChange={(event) => setAtomicPolicy(event.target.value)}
-              className="min-h-11 w-full rounded-xl bg-slate-950 px-3"
+              className="workspace-import-policy min-h-11 w-full rounded-xl bg-slate-950 px-3"
             >
               <option value="all_or_nothing">All or nothing</option>
               <option value="valid_rows">Valid rows only</option>
@@ -410,7 +419,10 @@ export function ExportWorkspace({ typeKey, schema, onError }) {
 
   return (
     <div className="mt-5 space-y-4">
-      <form onSubmit={start} className="grid gap-4 rounded-2xl border border-white/10 p-5">
+      <form
+        onSubmit={start}
+        className="workspace-export-form grid gap-4 rounded-2xl border border-white/10 p-5"
+      >
         <label className="space-y-1 text-sm font-medium">
           <span>Format</span>
           <select
@@ -422,7 +434,7 @@ export function ExportWorkspace({ typeKey, schema, onError }) {
             <option value="csv">CSV</option>
           </select>
         </label>
-        <fieldset>
+        <fieldset className="workspace-export-fieldset">
           <legend className="text-sm font-medium">
             Fields (none selects the safe default projection)
           </legend>
@@ -430,7 +442,7 @@ export function ExportWorkspace({ typeKey, schema, onError }) {
             {(schema?.fields || []).map((field) => (
               <label
                 key={field.fieldKey}
-                className="flex min-h-11 items-center gap-2 rounded-xl border border-white/10 px-3"
+                className="workspace-export-field flex min-h-11 items-center gap-2 rounded-xl border border-white/10 px-3"
               >
                 <input
                   type="checkbox"
@@ -442,7 +454,12 @@ export function ExportWorkspace({ typeKey, schema, onError }) {
             ))}
           </div>
         </fieldset>
-        <GlassButton type="submit" variant="primary" disabled={busy || !schema?.version}>
+        <GlassButton
+          type="submit"
+          className="workspace-export-action"
+          variant="primary"
+          disabled={busy || !schema?.version}
+        >
           {busy ? 'Preparing…' : 'Create export'}
         </GlassButton>
       </form>

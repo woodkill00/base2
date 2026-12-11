@@ -17,7 +17,7 @@
       "captures": [
         {
           "name": "operations-center-chromium-400-zoom-chromium-400-zoom-linux.png",
-          "sha256": "6e1b815ffe2b93971339240c6a6a2cf774841fbe83bdd46a80184898fc3e6942"
+          "sha256": "fc88143bafae89abce232ae2d39e47836e694c8a01095c5386a80ba0ea3408e9"
         }
       ]
     },
@@ -36,15 +36,15 @@
       "captures": [
         {
           "name": "operations-center-partial-chromium-compact-linux.png",
-          "sha256": "5be4b1662b63e3e46653609ff711a2636b7021fa5b83ce1ffe98361ee1b38531"
+          "sha256": "043de7c12b74c6fec62e90045e226fbccb1f97d854a0f4feb08ada3a85dfcc5b"
         },
         {
           "name": "operations-center-read-only-chromium-compact-linux.png",
-          "sha256": "1ffe6605af04070faa7224ded72b4290b518623ceae06b87a21435e700a9110b"
+          "sha256": "7f16574630d5257eb0739e2aef002e14b407ea06446bf87295404c7207d97386"
         },
         {
           "name": "operations-center-reauth-chromium-compact-linux.png",
-          "sha256": "ad3bfe59ca79de001291d61d9120e267fe09d51e514048fb86443e1122603261"
+          "sha256": "5ba8789465ad47a2de1ed1a1e4a0c342d0f9c9c501f8f15931f2f432a913a11f"
         }
       ]
     },
@@ -56,7 +56,7 @@
       "captures": [
         {
           "name": "operations-center-chromium-compact-chromium-compact-linux.png",
-          "sha256": "1907582b2709f28198d91e111eab82580202b17803192406b961524bb95b05c7"
+          "sha256": "870a792881eceb7494586abe03867ab6210e5023af3da612fa6cacc9519109cf"
         }
       ]
     },
@@ -68,11 +68,11 @@
       "captures": [
         {
           "name": "operations-center-empty-chromium-compact-linux.png",
-          "sha256": "05afd268630b390fd49e461a6bf13dc897bb9f44ee46795f2208f0aa6583949c"
+          "sha256": "6e2a896d5ee2929e7d7ce7210a7e0af7f876b1c19aa1e2d40dd25d82f8593968"
         },
         {
           "name": "operations-center-error-chromium-compact-linux.png",
-          "sha256": "81ff6f71c8f4c243e22120580070ef0b00fe29baf0c0a73610e855ddc407c6ac"
+          "sha256": "574bbe5d6e5e89d219cbb036671d203bf866e948f5de181b2dbf8d80ddc93a4b"
         }
       ]
     },
@@ -143,7 +143,7 @@
       "captures": [
         {
           "name": "operations-center-chromium-german-chromium-german-linux.png",
-          "sha256": "8baca809c8fc24f5ec50a0009530baedaa5fe7f31104283287dbcb078f8501f0"
+          "sha256": "0d8e6b599ba2ba59e9a0dd0bb6a3388a2b82a15a90c415d1ed6222fa14751bad"
         }
       ]
     },
@@ -169,7 +169,7 @@
       "captures": [
         {
           "name": "operations-center-chromium-high-contrast-chromium-high-contrast-linux.png",
-          "sha256": "e7bf415494ea5411276be0a4b532f27c3567c7d69ac11173112b7d640817eafe"
+          "sha256": "f5b5100c0a4e661f286220bdaf572662046be7b061d99fc3e76b20a13121834c"
         }
       ]
     },
@@ -195,7 +195,7 @@
       "captures": [
         {
           "name": "operations-center-chromium-landscape-touch-chromium-landscape-touch-linux.png",
-          "sha256": "50bbd336227643bb90112b527340bbd0a188465bb76abb15f38c32ed10296389"
+          "sha256": "f7fb0992113aa7479c5e4b47ce9becc14ac4a88ea581e96ae731cadd356cee3f"
         }
       ]
     },
@@ -221,7 +221,7 @@
       "captures": [
         {
           "name": "operations-center-chromium-large-text-chromium-large-text-linux.png",
-          "sha256": "eeded87bd5855d0714b39ceee2deb7aa5a417b03c0dc7f06f3a0246424335212"
+          "sha256": "6e4f7ebfc2272bc029307061223836fe4de1243de363c7d09fb129fc670dbf3b"
         }
       ]
     },
@@ -247,7 +247,7 @@
       "captures": [
         {
           "name": "operations-center-chromium-light-chromium-light-linux.png",
-          "sha256": "ef61d67b2780a6255dfe40cdb745a457205d180e7eb8d951ef950b6fd741f81d"
+          "sha256": "9505086118631302e3c6475b72631de37a2f4e8bf378c7c85c20c8b7d5f0f3a3"
         }
       ]
     },
@@ -273,7 +273,7 @@
       "captures": [
         {
           "name": "operations-center-chromium-reduced-motion-chromium-reduced-motion-linux.png",
-          "sha256": "953059595ab6f82214a71ba3fff4f61753362d43faf8003d390d234eab50ea1f"
+          "sha256": "ccbddd7fc19a62df4af12475cfc9141b24d7a75dfa6cb19cdd98c67b67a99c7e"
         }
       ]
     },
@@ -299,7 +299,7 @@
       "captures": [
         {
           "name": "operations-center-chromium-rtl-chromium-rtl-linux.png",
-          "sha256": "6d956dbc372443c8117b7af2091181e8fc17110c7bcaad0d8109bdccca1f24d1"
+          "sha256": "2a6acd96fb05d72617aa4b46c49bcdb32344735b6806cfb3c79d9f450417abe3"
         }
       ]
     },
@@ -325,7 +325,7 @@
       "captures": [
         {
           "name": "operations-center-chromium-tablet-chromium-tablet-linux.png",
-          "sha256": "5a789f501af5626cf1edf97b3f9a2885a080bca4594220df934ae964c28b383e"
+          "sha256": "a7b0e06f8ade83a82bcfc6e72acbc4fa258a8858c6f1d074540c37af3d9c0628"
         }
       ]
     },
@@ -459,5 +459,5 @@
       ]
     }
   ],
-  "digest": "1ca1ba6b0fc99063405de38cf12ace128ba7c6d8e245c3eca3673e706355d516"
+  "digest": "572bc37c7218f95678750722149272cdd6f44a1c46f824e78172a328b05f1328"
 }

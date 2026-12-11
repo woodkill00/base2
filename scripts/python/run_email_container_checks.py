@@ -190,6 +190,10 @@ def main():
                 "no-new-privileges",
                 "--user",
                 f"{os.getuid()}:{os.getgid()}",
+                # Numeric host UID preserves 0600 fixture ownership but has
+                # no appuser home entry. Use the image's packaged user site.
+                "--env",
+                "PYTHONUSERBASE=/home/appuser/.local",
                 "--tmpfs",
                 "/tmp:size=32m",
                 "--mount",
