@@ -23,7 +23,7 @@ from project_preview_contract import canonical, digest, Refused
 from scripts.python.pi_preview_shared import check_owner_startup, supervised_evidence
 
 
-class Supervised(ConnectedFixture, unittest.TestCase):
+class SupervisedFixture(ConnectedFixture):
     def setUp(self):
         self.prepare_databases()
         root = tempfile.TemporaryDirectory()
@@ -84,7 +84,7 @@ class Supervised(ConnectedFixture, unittest.TestCase):
         approved = digest([self.endpoint,scope])
         return Policy(self.endpoint,scope,lambda:self.now,lambda binding:binding == approved)
 
-    def supervisor(self,role):
+    def supervisor(self,role,recovery_sid=None):
         source = role == 'source'
         policy = self.policy()
         fd = os.open(role+'.lock',os.O_CREAT|os.O_RDWR,0o600,dir_fd=self.root)
@@ -100,7 +100,7 @@ class Supervised(ConnectedFixture, unittest.TestCase):
                     return False
             else:
                 check_owner_startup(db,self.owner.case.store,
-                    lambda *values:None if values == self.anchor else False)
+                    lambda *values:None if values == self.anchor else False, recovery_sid=recovery_sid)
 
         def startup(db,role):
             if source:
@@ -153,6 +153,8 @@ class Supervised(ConnectedFixture, unittest.TestCase):
         return self.frames(2,lambda c:c.commit('consume',self.service,
                            self.receipt['registration_head'],self.sample['evidence_digest']))
 
+
+class Supervised(SupervisedFixture, unittest.TestCase):
     def test_complete(self):
         self.start()
         with self.assertRaisesRegex(Refused,'REMOTE_FENCE_CHANGED'):

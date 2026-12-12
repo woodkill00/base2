@@ -411,7 +411,7 @@ def test_remote_bootstrap_failure_retains_only_bounded_redacted_diagnostics(tmp_
     flower = private_file(tmp_path / "flower", "flower:$apr1$def$hash")
 
     def runner(argv, **kwargs):
-        if argv[0] == "ssh" and argv[-1] == "true":
+        if argv[0] == "ssh" and (argv[-1] == "true" or argv[-1].startswith("test ! -e /etc/preview-evidence/managed")):
             return SimpleNamespace(returncode=0, stdout="", stderr="")
         if argv[0] == "scp":
             return SimpleNamespace(returncode=0, stdout="", stderr="")

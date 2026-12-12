@@ -168,6 +168,13 @@ class FullPreviewSshBootstrap:
             if attempt + 1 == self.attempts:
                 raise FullPreviewRemoteError("bounded SSH wait exhausted", stage="ssh-readiness", reason="nonzero-exit", exit_code=ready.returncode)
             self.sleep(5)
+        unmanaged = "test ! -e /etc/preview-evidence/managed && test ! -L /etc/preview-evidence/managed"
+        try:
+            ownership = self._run(["ssh", *options, target, unmanaged], timeout=15)
+        except subprocess.TimeoutExpired as exc:
+            raise FullPreviewRemoteError("preview ownership check timed out", stage="ssh-readiness", reason="timeout") from exc
+        if ownership.returncode != 0:
+            raise FullPreviewRemoteError("direct preview mutation denied", stage="ssh-readiness", reason="nonzero-exit")
         copies = (
             (config.source_archive, "/tmp/base2-full-preview-source.tar"),
             (self.operator_auth, "/run/base2-operator.htpasswd"),
@@ -196,6 +203,8 @@ class FullPreviewSshBootstrap:
                 raise FullPreviewRemoteError("private preview transfer failed", stage=stage, reason="nonzero-exit", exit_code=result.returncode)
         command = (
             "set -euo pipefail; "
+            "exec 9>>/run/base2-preview-mutation.lock; flock -n 9 || exit 75; "
+            f"{{ {unmanaged}; }} || exit 75; "
             f"printf '%s  %s\\n' '{config.archive_sha256}' /tmp/base2-full-preview-source.tar | sha256sum -c - >/dev/null; "
             "rm -rf -- /opt/base2-full-preview; install -d -m 0755 /opt/base2-full-preview; "
             "tar -xf /tmp/base2-full-preview-source.tar -C /opt/base2-full-preview --no-same-owner; "

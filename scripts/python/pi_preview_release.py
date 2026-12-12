@@ -68,3 +68,13 @@ def marker(manifest, *, registered_revision, registered_digest, ready):
         raise ValueError('invalid release marker binding')
     return (200 if ready else 503), canonical(dict(ready=ready, revision=registered_revision,
                                                     artifact_digest=registered_digest))
+
+
+def protected_response(manifest, *, registered_revision, registered_digest, ready):
+    """HTTP/1.1 framing for a private measurement responder after role readiness checks."""
+    status, body = marker(manifest, registered_revision=registered_revision,
+                          registered_digest=registered_digest, ready=ready)
+    reason = b'200 OK' if status == 200 else b'503 Service Unavailable'
+    return (b'HTTP/1.1 ' + reason + b'\r\nContent-Type: application/json\r\n'
+            b'Cache-Control: no-store\r\nConnection: close\r\nContent-Length: '
+            + str(len(body)).encode('ascii') + b'\r\n\r\n' + body)

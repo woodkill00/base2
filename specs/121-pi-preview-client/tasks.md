@@ -121,3 +121,9 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 2. Analysis: existing connected tests measure via a shared guard. Remote grants must come from authenticated collector state. An unresolved session blocks normal supervisor startup.
 3. Refine: independently compute approved page pins, verify startup witnesses, use separate recovery-only connections and signed invalidation evidence, then reacquire under fresh supervisors.
 4. Second analysis: test failure before export publication and after owner commit. Keep supervised normal operation separate from privileged recovery. Only disposable synthetic storage and TLS.
+
+### Launch replay c55c6953 / a549dc1f
+1. Exercise filtered broker export, pinned measurement and the launch/recovery paths with Base2 owner verification.
+2. Analysis: the SPA fallback and API readiness schema cannot serve registered markers directly. Recovery needs a scoped pending-state exception. The full-preview bootstrap mutates Compose directly.
+3. Refine: use protected marker framing over disposable TLS, permit only the approved recovery session, serialize bootstrap and refuse direct changes under managed ownership. Test synthetic broker pins and receipt loss.
+4. Second analysis: static recipe exclusion needs manager enforcement for other mutators. Proxy framing and deployment permissions require a separately authorized trial.

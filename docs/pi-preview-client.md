@@ -518,3 +518,27 @@ host exports and enforced mutation exclusion. Bind source measurements to the ap
 HTTPS profile. Verify the deployment lease, backup restore, emergency revocation and
 teardown before a separately authorized trial. Never retry a committed consumption
 when its acknowledgment is missing.
+
+### Installation readiness replay a549dc1f
+
+The pinned launch suite runs filtered broker publication, signed owner registration,
+TLS measurement and separate recovery entrypoints. It starts measurement in a clean
+Python process before the bounded worker forks. Forking a threaded supervisor inherited
+enough virtual memory to exhaust the worker's 128 MiB limit in combined tests.
+Keep measurement isolated and verify actual response framing under the proxy.
+
+The private response formatter emits one Content-Length and uncompressed JSON.
+The existing SPA fallback and public API dependency report cannot directly supply
+that contract. A protected responder must derive each role's readiness independently,
+bind it to the approved release and enforce a dedicated TLS target policy. Preserve
+public endpoints and refuse redirects. Test both 200 and 503 through actual ingress.
+
+Direct full-preview bootstrap checks /etc/preview-evidence/managed before transfer
+and again under /run/base2-preview-mutation.lock before extraction and Compose.
+The manager must own the marker and take the same lock during transitions. This
+advisory lock cannot mediate other recipes, daemon restarts or uncooperative writers.
+Input transfer still precedes the lock. Require isolated per-run staging and enforced
+writer restrictions before using this workflow on a supervised deployment.
+Recovery must remain separately authorized for the exact pending session. Pin both
+packages and signed release inputs, verify protected state ownership and rollback
+history, and practice teardown before granting any live trial.

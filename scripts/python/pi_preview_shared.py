@@ -162,7 +162,7 @@ class OwnerCallbacks:
         return min(deadlines)
 
 
-def check_owner_startup(db, registration, verify_startup):
+def check_owner_startup(db, registration, verify_startup, *, recovery_sid=None):
     """Read-only supervisor gate inside an exclusive owner startup transaction.
 
     The injected verifier must check the independent event/registration witnesses,
@@ -170,7 +170,11 @@ def check_owner_startup(db, registration, verify_startup):
     """
     if not db.in_transaction:
         raise Rejected('TRANSACTION_REQUIRED')
-    if db.execute("SELECT 1 FROM collector_flow WHERE state IS NULL OR state NOT IN ('done','invalidated') LIMIT 1").fetchone():
+    pending = db.execute("SELECT sid,state FROM collector_flow WHERE state IS NULL OR "
+                         "state NOT IN ('done','invalidated') LIMIT 2").fetchall()
+    if pending and (len(pending) != 1 or recovery_sid is None or pending[0][0] != recovery_sid
+                    or pending[0][1] not in ('capture','captured','PUBLISH-intent','PUBLISH-committed',
+                                             'published','CONSUME-intent','CONSUME-committed')):
         raise Rejected('FLOW_RECOVERY_REQUIRED')
     if db.execute("SELECT 1 FROM collector_flow AS f LEFT JOIN preview_events AS e "
                   "ON f.owner_seq=e.seq WHERE f.state='done' AND "

@@ -22,6 +22,12 @@ archive_sha256="$4"
 owner_cidr="$5"
 preview_mode="${6:-full}"
 [[ "$preview_mode" == full || "$preview_mode" == restricted ]] || fail_stage 2
+# Shared host lock with the evidence manager. Managed scopes require fenced writes.
+if [[ ! /proc/self/fd/9 -ef /run/base2-preview-mutation.lock ]]; then
+  exec 9>>/run/base2-preview-mutation.lock
+fi
+flock -n 9 || fail_stage 75
+[[ ! -e /etc/preview-evidence/managed && ! -L /etc/preview-evidence/managed ]] || fail_stage 75
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
 env_file="/run/base2-full-preview.env"
 operator_auth="/run/base2-operator.htpasswd"
