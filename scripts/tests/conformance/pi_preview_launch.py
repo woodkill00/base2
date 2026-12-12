@@ -21,7 +21,7 @@ import test_preview_health_producer as producer
 import test_preview_health_adapters as adapters
 
 
-class InstalledProfile(SupervisedFixture, unittest.TestCase):
+class LaunchFixture(SupervisedFixture):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -131,6 +131,11 @@ class InstalledProfile(SupervisedFixture, unittest.TestCase):
         with closing(self.owner.connect()) as db:
             return db.execute("SELECT 1 FROM collector_flow WHERE state='PUBLISH-committed'").fetchone()
 
+    def recovery_pair(self, sid):
+        return self.launch('source',sid),self.launch('collector',sid)
+
+
+class InstalledProfile(LaunchFixture, unittest.TestCase):
     def test_complete(self):
         self.assertEqual(self.measurement()['outcome'],'healthy')
         self.assertFalse(self.session()['execution_authorized'])
@@ -198,7 +203,7 @@ class InstalledProfile(SupervisedFixture, unittest.TestCase):
                 with self.launch(role):
                     pass
         self.open_wire()
-        source,collector = self.launch('source',sid),self.launch('collector',sid)
+        source,collector = self.recovery_pair(sid)
         key = Ed25519PrivateKey.generate()
         public = key.public_key()
         def attest(q,result):

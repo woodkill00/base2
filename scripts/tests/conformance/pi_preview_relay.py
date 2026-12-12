@@ -61,6 +61,8 @@ class HostFixture:
     def prepare_owner(self):
         owner = self.owner = shared.SharedOwner()
         self.addCleanup(owner.doCleanups)
+        if hasattr(self, "owner_path"):
+            owner.owner_path = self.owner_path
         owner.setUp(self.configure)
         providers = self.providers
         owner.reader.sources = (providers.routing, providers.network, providers.instances, providers.images)

@@ -13,7 +13,7 @@ from project_preview_contract import canonical, Refused
 from scripts.python.pi_preview_release import protected_response
 
 
-def run(packet):
+def responder(packet):
     root = Path(packet['root'])
     target = packet['target']
     server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -36,12 +36,28 @@ def run(packet):
         threading.Thread(target=reply,daemon=True).start()
         return client
 
-    with patch.object(socket,'create_connection',new=dial):
+    return dial
+
+
+def run(packet):
+    root = Path(packet['root'])
+    target = packet['target']
+    with patch.object(socket,'create_connection',new=responder(packet)):
         return measure(packet['binding'],packet['actor'],1,target,packet['pin'],lambda:packet['now'],
                        root=root,profile='test-ca',ca_pin=packet['ca'],uid=os.getuid())
 
 
 if __name__ == '__main__':
+    if len(sys.argv) == 3:
+        import runpy
+        import resource
+        dial = responder(json.loads(sys.argv[2]))
+        def isolated(address, timeout):
+            assert resource.getrlimit(resource.RLIMIT_AS) == (128*1024**2,)*2
+            return dial(address,timeout)
+        socket.create_connection = isolated
+        runpy.run_path(sys.argv[1],run_name='__main__')
+        sys.exit(0)
     try:
         result = run(json.load(sys.stdin))
     except Refused as error:

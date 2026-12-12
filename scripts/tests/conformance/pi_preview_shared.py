@@ -25,7 +25,7 @@ class SharedOwner(unittest.TestCase):
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
         case = self.case = fixture.case
-        fixture.archive = fixture.archive.with_name('scope.db')
+        fixture.archive = getattr(self, 'owner_path', fixture.archive.with_name('scope.db'))
         with closing(sqlite3.connect(fixture.archive)) as db:
             install_scope(db, case.genesis, install_schema, install_inventory)
         self.connect = lambda: connect_existing(fixture.archive)

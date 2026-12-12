@@ -542,3 +542,39 @@ writer restrictions before using this workflow on a supervised deployment.
 Recovery must remain separately authorized for the exact pending session. Pin both
 packages and signed release inputs, verify protected state ownership and rollback
 history, and practice teardown before granting any live trial.
+
+### Managed installation replay 28a10780
+
+The combined runner exercises the managed service wrappers with separate temporary
+role directories, dedicated TLS identities and synthetic 0400 config and approval
+files. Each inventory page and OCI blob uses a new Unix packet connection with
+kernel peer credentials and a pinned export. The fixture uses one OS UID. Prove
+distinct broker and source UIDs and directory protection on the deployment host.
+The managed measurement test runs the isolated interpreter under a multithreaded
+parent with 160 MiB reserved. A test-only child dialer connects disposable socket
+pairs. The worker keeps TLS verification and its 128 MiB address-space ceiling.
+
+Base2 ManagedDeployment takes the bootstrap lock and requires the managed marker
+before entering the independent manager lock. Inject only prebound synchronous
+deploy, reload, restart and teardown operations. Never invoke the unmanaged SSH
+bootstrap from the executor. Check approval against the exact action, release,
+scope, generation, expiry and revocation. A pending ticket blocks admission.
+Inspect completion or rollback and journal continuity independently before
+reconciliation. A terminal teardown cannot be reconciled into another deployment.
+
+Trial sequence after separate approval:
+
+1. Verify both pinned artifacts and restore isolated backups. Drain all writers and
+   sessions. Verify the current registration, event watermarks and independent anchors.
+2. Stage disabled packages and per-role credentials. Enforce sole manager ownership,
+   protected marker and lock paths, private database directories and broker ACLs.
+   Validate managed preflights and denied direct access before enabling any session.
+3. Install the source interlock under BEGIN IMMEDIATE, validate both schemas and
+   commit only on success. Bootstrap and independently reconcile a fresh generation.
+4. Run one scoped deployment under the approved budget and lease. Verify effective
+   routes, signed image pair, private responder framing and complete journal coverage.
+   Run one managed capture and redemption. Check actual observation outcome.
+5. Demonstrate revocation and interrupted-session refusal, authenticate recovery,
+   then require fresh acquisition. Stop on any unresolved identity or history gap.
+6. Drain, preserve both ledgers and audit, perform terminal teardown and independently
+   verify resource absence, DNS restoration and credential revocation.

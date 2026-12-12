@@ -1,0 +1,227 @@
+"""Disposable source manager, pinned inventory IPC and isolated HTTPS worker."""
+from contextlib import closing, ExitStack
+from copy import deepcopy
+import fcntl
+import json
+import mmap
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+import unittest
+from unittest.mock import patch, Mock
+
+import pi_preview_launch as launch
+from preview_health_host import HostProviders
+from preview_health_inventory import Inventory
+from preview_health_ipc import InventoryClient, serve
+from preview_health_manager import Manager, install_interlock, validate_schema
+from preview_health_remote import native_capture
+from preview_health_service import managed, source_session, collector_session
+from preview_health_shared import SharedEvidence
+from preview_health_worker import measure_isolated
+from project_preview_contract import canonical, digest, Refused
+from scripts.python.pi_preview_shared import collector_evidence
+from scripts.python.pi_preview_manager import ManagedDeployment
+
+
+class ManagedProfile(launch.LaunchFixture, unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        for role in ('source','collector'):
+            directory = self.base/role
+            directory.mkdir(mode=0o700)
+            for suffix in ('.db','.lock'):
+                (directory/(role+suffix)).touch(mode=0o600)
+        self.source_path = self.base/'source/source.db'
+        self.owner_path = self.base/'collector/collector.db'
+        super().setUp()
+        with closing(self.connect()) as db, db:
+            db.execute('BEGIN IMMEDIATE')
+            install_interlock(db)
+            validate_schema(db,'source')
+        with closing(self.owner.connect()) as db:
+            validate_schema(db,'collector')
+        self.executor = Mock()
+        for kind in ('deploy','reload','restart','teardown'):
+            getattr(self.executor,kind).return_value = None
+        for name in ('manager.lock','deployment.lock','managed'):
+            (self.base/name).touch(mode=0o600)
+        self.scope = self.owner.case.policy['scope_digest']
+        self.manager = ManagedDeployment(Manager,self.connect,self.scope,
+            lambda db,scope,kind,old,approval:approval==digest([scope,kind,old]),
+            lambda db,scope,ticket,kind,old,new,proof:proof==digest([ticket,new]),
+            self.executor,self.base/'manager.lock',self.base/'deployment.lock',self.base/'managed')
+        self.generation = None
+        self.advance('bootstrap')
+        self.ipc_calls = 0
+        self.stack = ExitStack()
+        self.addCleanup(self.stack.close)
+
+    def change(self,kind):
+        return self.manager.change(kind,self.generation,digest([self.scope,kind,self.generation]))
+
+    def advance(self,kind):
+        ticket = self.change(kind)
+        self.generation = digest([ticket,kind])
+        self.manager.reconcile(ticket,self.generation,digest([ticket,self.generation]))
+
+    def test_manager(self):
+        def deploy(ticket):
+            with (self.base/'deployment.lock').open('a') as lock:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            with self.assertRaises(BlockingIOError):
+                self.change('restart')
+        self.executor.deploy.side_effect = deploy
+        self.advance('deploy')
+        self.advance('reload')
+        self.executor.restart.side_effect = InterruptedError
+        with self.assertRaises(InterruptedError):
+            self.change('restart')
+        with self.assertRaisesRegex(Refused,'MANAGER_GENERATION'):
+            self.change('restart')
+        ticket = self.executor.restart.call_args.args[0]
+        fresh = digest('reconciled')
+        with self.assertRaisesRegex(Refused,'MANAGER_PROOF'):
+            self.manager.reconcile(ticket,fresh,digest('wrong'))
+        self.manager.reconcile(ticket,fresh,digest([ticket,fresh]))
+        self.generation = fresh
+        self.executor.restart.assert_called_once()
+        terminal = self.change('teardown')
+        with self.assertRaisesRegex(Refused,'MANAGER_PENDING'):
+            self.manager.reconcile(terminal,digest('new'),digest('proof'))
+        with self.assertRaisesRegex(Refused,'MANAGER_GENERATION'):
+            self.change('deploy')
+        with self.assertRaisesRegex(Refused,'SERVICE_GENERATION'):
+            with managed('source',*self.arguments('source')) as service:
+                with service:
+                    pass
+
+    def test_direct_bootstrap_refuses_managed_host(self):
+        recipe = Path('digital_ocean/scripts/bash/full-preview-remote.sh').read_text()
+        gate = recipe[recipe.index('if [[ ! /proc/self/fd/9'):recipe.index('repo_root=')]
+        gate = gate.replace('/run/base2-preview-mutation.lock',str(self.base/'deployment.lock'))
+        gate = gate.replace('/etc/preview-evidence/managed',str(self.base/'managed'))
+        result = subprocess.run(['bash','-c','set -eu; fail_stage() { exit 75; }\n'+gate],timeout=3)
+        self.assertEqual(result.returncode,75)
+        (self.base/'managed').unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.change('deploy')
+        self.executor.deploy.assert_not_called()
+
+    def collect(self,request):
+        with self.assertRaisesRegex(Refused,'MANAGER_BUSY'):
+            self.change('deploy')
+        self.executor.deploy.assert_not_called()
+        futures = []
+        def connect(deadline):
+            self.assertGreater(deadline,time.monotonic())
+            client,server = socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+            futures.append(self.pool.submit(serve,server,os.getuid(),self.scope,self.root,
+                os.getuid(),self.manifest,self.approval,self.witness))
+            self.ipc_calls += 1
+            return client
+        ipc = InventoryClient(connect,os.getuid(),self.scope,self.manifest,self.approval,self.witness)
+        p = self.providers
+        provider = HostProviders(ipc.read,ipc.blob,p.expected,p.resolve_auth,p.environment,p.platforms)
+        reader = Inventory(provider.routing,provider.network,provider.instances,provider.images,p.resolve_auth)
+        try:
+            return native_capture(request,reader,self.roles,self.policies,lambda:deepcopy(self.stamp),lambda:self.now)
+        finally:
+            for future in futures:
+                future.result(timeout=3)
+
+    def job(self):
+        return dict(expected=self.owner.binding,producer=self.owner.actor,sequence=1,target=self.target,
+                    root=self.tls.root,profile='test-ca',ca_pin=self.tls.hash,uid=os.getuid())
+
+    def isolated(self):
+        # Substitute only the worker's outbound dialer. Run the pinned worker as __main__.
+        run = subprocess.run
+        packet = dict(root=str(self.tls.root),target=self.target,binding=self.owner.binding,
+                      manifest=self.owner.case.plan['manifest'],ready=self.ready)
+        def invoke(args,**kwargs):
+            self.assertEqual(args[1:4],['-I','-S','-B'])
+            self.assertEqual(Path(args[-1]).name,'preview_health_worker.py')
+            wrapper = ('import runpy,sys,os;sys.path[:0]=[os.path.dirname(sys.argv[1]),sys.argv.pop(3)];'
+                       'runpy.run_path(sys.argv.pop(3),run_name="__main__")')
+            helper = Path(__file__).with_name('measure_fixture.py')
+            result = run(args[:-1]+['-c',wrapper,args[-1],json.dumps(packet),str(Path.cwd()),str(helper)],**kwargs)
+            self.now = int(time.time())
+            self.last_outcome = json.loads(result.stdout).get('outcome')
+            return result
+        return patch('subprocess.run',invoke)
+
+    def test_large_parent(self):
+        with mmap.mmap(-1,160*1024**2), self.isolated():
+            for ready, outcome in ((True,'healthy'),(False,'unhealthy')):
+                self.ready['api'] = ready
+                result = self.pool.submit(measure_isolated,approved_pin=self.pin,**self.job()).result(timeout=7)
+                self.assertEqual(result['outcome'],outcome)
+
+    def arguments(self,role,sid=None):
+        template = super().launch(role,sid)
+        directory = self.base/role
+        creds = Path(tempfile.mkdtemp(dir=self.base))
+        anchor = digest(self.source_anchor if role=='source' else self.anchor)
+        pins = dict(role=role,config_digest=digest(template.config),generation=self.generation,
+                    anchor=anchor,measurement=self.pin if role=='source' else None)
+        for name,value in [('config',template.config),('approval',pins)]:
+            with os.fdopen(os.open(creds/name,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o400),'wb') as file:
+                file.write(canonical(value))
+        def witness(db,who,pin):
+            self.assertEqual(pin,anchor)
+            return template.verify_witness(db,who)
+        def startup(db,who,approved):
+            self.assertEqual(approved,pins)
+            return template.verify_startup(db,who)
+        return creds,directory,self.policy(),template.dependencies,witness,startup,template.audit
+
+    def recovery_pair(self,sid):
+        def role(name):
+            authorization = lambda r,key,binding:(r,key,binding)==(name,sid,self.policy().binding)
+            return self.stack.enter_context(managed(name,*self.arguments(name,sid),
+                                                    recovery=(sid,authorization)))
+        return role('source'),role('collector')
+
+    def session(self,lose=False):
+        self.now = int(time.time())
+        self.open_wire()
+        o = self.owner
+        b = o.broker
+        request = b.store.issue(b.peer,self.now)
+        if lose:
+            send = self.server.send
+            def interrupt(reply,deadline):
+                if self.committed():
+                    self.server.close()
+                    raise Refused('WIRE_DISCONNECTED')
+                send(reply,deadline)
+            self.server.send = interrupt
+        def bind(c):
+            self.c = c
+            owner = collector_evidence(c,o.callbacks,SharedEvidence,lambda:self.now,o.audit)
+            owner.recover()
+            return owner
+        src,dst = self.arguments('source'),self.arguments('collector')
+        with self.isolated():
+            future = self.pool.submit(source_session,self.server,*src,self.collect,
+                                      lambda:deepcopy(self.stamp),self.job)
+            try:
+                return collector_session(self.client,*dst,admission=b.store,peer=b.peer,producer=o.actor,
+                    request=request,accept=lambda r,raw:b.store.accept(b.peer,r,raw,self.now,reconciliation='fixture'),
+                    bind=bind)
+            finally:
+                future.result(timeout=10)
+
+    def test_managed(self):
+        self.assertFalse(self.session()['execution_authorized'])
+        self.assertEqual(self.last_outcome,'healthy')
+        self.assertEqual(self.ipc_calls,len(self.manifest['pins']))
+
+    test_recovery = launch.InstalledProfile.test_recovery

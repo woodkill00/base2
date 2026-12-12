@@ -27,7 +27,7 @@ class ConnectedFixture(HostFixture):
         self.contexts[0].hostname_checks_common_name = False
         self.pool = ThreadPoolExecutor(max_workers=2)
         self.addCleanup(self.pool.shutdown)
-        path = self.owner.fixture.archive.with_name('source.db')
+        path = getattr(self, 'source_path', self.owner.fixture.archive.with_name('source.db'))
         with closing(sqlite3.connect(path)) as db, db:
             db.execute('BEGIN IMMEDIATE')
             install_holds(db)

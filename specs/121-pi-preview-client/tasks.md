@@ -127,3 +127,9 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 2. Analysis: the SPA fallback and API readiness schema cannot serve registered markers directly. Recovery needs a scoped pending-state exception. The full-preview bootstrap mutates Compose directly.
 3. Refine: use protected marker framing over disposable TLS, permit only the approved recovery session, serialize bootstrap and refuse direct changes under managed ownership. Test synthetic broker pins and receipt loss.
 4. Second analysis: static recipe exclusion needs manager enforcement for other mutators. Proxy framing and deployment permissions require a separately authorized trial.
+
+### Managed integration 7d61bebf / 28a10780
+1. Replay isolated HTTPS, authenticated packet inventory and managed recovery across separate disposable state directories.
+2. Analysis: the worker intentionally discards inherited descriptors. Substitute the synthetic dialer inside its isolated interpreter. Bind the owner through the collector supplied by collector_session.
+3. Refine: use a new packet pair per pinned object, fixed deployment operations with the existing host lock, durable pending tickets, one-use approvals and terminal teardown. Test contention and interrupted reconciliation.
+4. Second analysis: same-UID packet tests cannot establish distinct host identities. Production still needs host enforcement and independent approval providers. No runtime action in this batch.

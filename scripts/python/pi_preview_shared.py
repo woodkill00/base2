@@ -195,9 +195,14 @@ def supervised_evidence(supervisor, callbacks, evidence_type, clock, audit):
     def bind(collector):
         if supervisor.role != 'collector' or collector.connect is not supervisor.connect:
             raise Rejected('COLLECTOR_REQUIRED')
-        view = copy(callbacks)
-        view.grants = collector.grants
-        return evidence_type(connect=supervisor.connect, current=view.current,
-                             verify_pair=view.verify_pair, clock=clock, audit=audit,
-                             inventory_check=collector.inventory_check, commit_fence=collector)
+        return collector_evidence(collector, callbacks, evidence_type, clock, audit)
     return supervisor.run(bind)
+
+
+def collector_evidence(collector, callbacks, evidence_type, clock, audit):
+    """Bind to the verified collector provided by the managed session."""
+    view = copy(callbacks)
+    view.grants = collector.grants
+    return evidence_type(connect=collector.connect, current=view.current,
+                         verify_pair=view.verify_pair, clock=clock, audit=audit,
+                         inventory_check=collector.inventory_check, commit_fence=collector)
