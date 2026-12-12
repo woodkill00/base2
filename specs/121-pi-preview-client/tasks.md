@@ -45,3 +45,9 @@
 2. Analysis: Compose selects tags and arguments. A valid OCI blob alone supplies neither an authenticated builder statement nor evidence that any route serves it. A shared socket, app echo, or rendered template cannot close these gaps.
 3. Refine: require verifier-authenticated statements for both roles; independently match policy, source, inputs, platform and OCI subject. Check normalized protected routing/instance observations before and after collection; retain failures and forbid ambiguous or partial inventory.
 4. Second analysis: bracket equality misses ABA changes without an independently maintained change epoch. Insist on a trustworthy epoch, generation and expiry; refuse unsupported topology and leave trust adapters unmounted.
+
+### Authority revision 2 conformance
+1. Compare producer_fixture and inspector_fixture to the local promotion and inspection drafts.
+2. Analysis: the old flat generation/epoch and nested backend records cannot represent event gaps, config identity, mount policy, port or endpoint-to-instance linkage.
+3. Refine: derive role registrations from authenticated build claims and OCI bytes plus protected route policy. Replace the draft snapshot shape. Check a fresh schema-3 request after a healthy read and keep authority internals out of the client.
+4. Re-analysis: durable fencing and freshness leases belong to the coordinator. A pure client can reject a replay for a fresh request but cannot independently detect a dishonest coordinator or revoke a retained old result.

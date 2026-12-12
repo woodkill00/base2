@@ -1,5 +1,9 @@
 """Offline checks on separately trusted inputs; no runtime or signing adapters."""
+import hashlib
+import json
 import re
+
+from .pi_preview_status import canonical, unique
 
 from .pi_preview_release import ROLES, build_manifest, hex_value
 
@@ -31,32 +35,64 @@ def promote(revision, platform, policies, images, envelopes, verify):
     return manifest
 
 
-def inspection_deadline(registration, before, after, *, now):
-    """Validate protected adapter snapshots; return the last admissible expiry."""
-    require(fields(registration, 'generation lease_end roles') and fields(registration['roles'], 'frontend api'))
-    require(type(now) is int and now >= 0 and type(registration['lease_end']) is int)
-    require(hex_value(registration['generation'], 64))
+INSTANCE = ('artifact_digest', 'config_digest', 'platform', 'launch_digest', 'mount_digest')
+
+
+def role_registrations(revision, platform, policies, images, envelopes, verify, routes):
+    """Prepare both role records only after joint verified promotion. Does not persist them."""
+    manifest = promote(revision, platform, policies, images, envelopes, verify)
+    require(fields(routes, 'frontend api'))
+    result = {}
+    for role in ROLES:
+        require(fields(routes[role], 'route_digest network_digest port launch_digest mount_digest'))
+        # promote verified the hash and strict OCI structure of these immutable bytes.
+        image = json.loads(images[role][1].decode(), object_pairs_hook=unique)
+        result[role] = dict(routes[role], artifact_digest=manifest['components'][role],
+                            config_digest=image['config']['digest'][7:], platform=platform.replace('/', '-'))
+    validate_registration(result)
+    return manifest, result
+
+
+def validate_registration(roles):
+    require(fields(roles, 'frontend api'))
+    for r in roles.values():
+        require(fields(r, 'route_digest network_digest port artifact_digest config_digest platform launch_digest mount_digest'))
+        require(all(hex_value(v, 64) for k, v in r.items() if k.endswith('_digest')))
+        require(type(r['port']) is int and 1 <= r['port'] <= 65535)
+        require(isinstance(r['platform'], str) and re.fullmatch(r'[a-z][a-z0-9-]{2,47}', r['platform']))
+
+
+def inspection_deadline(registration, before, after, *, started_at, now, membership_expires_at):
+    """Compare two detached snapshots. Clock and lease are external to the wire snapshots."""
+    require(fields(registration, 'roles generation_digest policy_revision lease_end'))
+    validate_registration(registration['roles'])
+    require(all(type(t) is int and 0 <= t <= 2**53 for t in (started_at, now, membership_expires_at, registration['lease_end'])))
+    deadline = min(started_at + 300, membership_expires_at, registration['lease_end'])
+    require(started_at <= now < deadline)
     for snap in (before, after):
-        require(fields(snap, 'generation epoch observed_at roles') and fields(snap['roles'], 'frontend api'))
-        require(snap['generation'] == registration['generation'] and type(snap['epoch']) is int
-                and snap['epoch'] >= 0 and type(snap['observed_at']) is int and snap['observed_at'] >= 0)
-        for role in ROLES:
-            approved = registration['roles'][role]
-            require(fields(approved, 'route network launch manifest_digest')
-                    and all(hex_value(v, 64) for v in approved.values()))
+        require(fields(snap, 'schema_version generation stream roles'))
+        require(type(snap['schema_version']) is int and snap['schema_version'] == 1)
+        gen = snap['generation']
+        require(fields(gen, 'boot daemon deployment policy trust routing') and all(hex_value(v, 64) for v in gen.values()))
+        require(hashlib.sha256(canonical(gen)).hexdigest() == registration['generation_digest']
+                and gen['policy'] == registration['policy_revision'])
+        stream = snap['stream']
+        require(fields(stream, 'epoch cursor complete') and stream['complete'] is True
+                and hex_value(stream['epoch'], 64) and type(stream['cursor']) is int and 0 <= stream['cursor'] <= 2**53)
+        require(fields(snap['roles'], 'frontend api'))
+        for role, approved in registration['roles'].items():
             obs = snap['roles'][role]
-            require(fields(obs, 'winning_routes kind backends'))
-            require(obs['winning_routes'] == [approved['route']] and obs['kind'] == 'direct')
-            require(type(obs['backends']) is list and len(obs['backends']) == 1)
-            backend = obs['backends'][0]
-            require(fields(backend, 'instances networks') and backend['networks'] == [approved['network']])
-            require(type(backend['instances']) is list and len(backend['instances']) == 1)
-            member = backend['instances'][0]
-            require(fields(member, 'instance_digest manifest_digest launch')
-                    and hex_value(member['instance_digest'], 64)
-                    and member['manifest_digest'] == approved['manifest_digest']
-                    and member['launch'] == approved['launch'])
-    require(before['epoch'] == after['epoch'] and before['roles'] == after['roles'])
-    end = min(before['observed_at'] + 300, registration['lease_end'])
-    require(before['observed_at'] <= after['observed_at'] <= now < end)
-    return end
+            require(fields(obs, 'route_digest complete simple_service backends instances')
+                    and obs['route_digest'] == approved['route_digest']
+                    and obs['complete'] is True and obs['simple_service'] is True)
+            for key in ('backends', 'instances'):
+                require(type(obs[key]) is list and len(obs[key]) == 1)
+            backend, instance = obs['backends'][0], obs['instances'][0]
+            require(fields(instance, 'instance_digest running ' + ' '.join(INSTANCE))
+                    and hex_value(instance['instance_digest'], 64) and instance['running'] is True
+                    and all(instance[k] == approved[k] for k in INSTANCE))
+            require(fields(backend, 'instance_digest network_digest port') and type(backend['port']) is int
+                    and backend['port'] == approved['port'] and backend['network_digest'] == approved['network_digest']
+                    and backend['instance_digest'] == instance['instance_digest'])
+    require(before == after)
+    return deadline

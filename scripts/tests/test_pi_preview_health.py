@@ -94,3 +94,21 @@ class HealthTests(unittest.TestCase):
             with self.assertRaisesRegex(h.HealthError,code) as err:
                 h.parse_response(self.req,rc,raw)
             self.assertNotIn('PRIVATE_CANARY',str(err.exception))
+
+    def test_fresh_read_never_falls_back_to_prior_success(self):
+        self.assertEqual(self.parse().outcome,'healthy')
+        fresh = h.build_request(enabled=True, **self.args)
+        previous = json.dumps(self.reply).encode()
+        with self.assertRaises(h.HealthError):
+            h.parse_response(fresh,0,previous,now=1052)
+        # Pending, superseded, event-gap and expired authority share this public shape.
+        public_unknown = self.reply | fresh | dict(
+            request_digest=hashlib.sha256(h.canonical(fresh)).hexdigest(),
+            outcome='unknown',reason='EVIDENCE_UNAVAILABLE_OR_INVALID',observed_at=None,
+            expires_at=None,evidence_digest=None,observed_revision=None,producer=None)
+        self.assertEqual(h.parse_response(fresh,0,json.dumps(public_unknown).encode(),now=1052),
+                         h.HealthResult('unknown','EVIDENCE_UNAVAILABLE_OR_INVALID'))
+        for code,data in [(0,dict(public_unknown,watermark=5)),(0,dict(public_unknown,outcome='healthy')),
+                          (255,{}),(None,{})]:
+            with self.assertRaises(h.HealthError):
+                h.parse_response(fresh,code,json.dumps(data).encode(),now=1052)

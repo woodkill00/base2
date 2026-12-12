@@ -223,3 +223,48 @@ verification; an issuer/root transition needs a reviewed overlap bundle, new pol
 revision, controlled cutover and removal of the old pin. On suspected compromise
 disable the profile, supersede old evidence, revoke or replace affected material
 through the operator and require independent reapproval. No automatic trust discovery.
+
+### Authority revision 2 — offline handoff
+
+OpenClaw 83c8fbc7db9b7d2229b248ecb588ab0d7009de3a now implements the durable
+authority and fixed snapshot() interface described above. The earlier failure
+journal proposal is historical. Base2 prepares two closed role registrations via
+role_registrations(). Per role the verified OCI manifest supplies artifact_digest
+and the referenced config_digest. The verified build platform supplies the
+registered spelling (linux/arm64/v8 becomes linux-arm64-v8). Protected policy
+must separately supply route_digest, network_digest, backend port, launch_digest
+and mount_digest. The manifest config descriptor binds a digest; native inspection
+still needs to establish the running platform/config/rootfs relationship.
+
+Synthetic inspector_fixture example: frontend and API each use port 8080 and
+platform linux-amd64. A frontend backend's instance digest F must equal its sole
+running instance's F; a different API instance I has its own separate mapping.
+A changed mount digest, two copies of F, or a gap in the stream invalidates the
+collection. Example native inputs are a loaded Host+PathPrefix rule selecting
+frontend, ordered security/rate-limit middleware, one service URL with port 8080,
+one DNS answer on the registered network, and one agreeing runtime endpoint.
+These inputs are illustrative; the normalized fixture is not a native observation.
+
+Proposed adapter budget for operator review: one fixed parameterless snapshot per
+side of the sampling interval; one read-only effective routing graph and a scoped
+inventory snapshot per call; 2-second total deadline per snapshot and 1 MiB input
+cap per source. On timeout, truncation, pagination beyond budget, insufficient
+permissions, unsupported rules or multiple candidate endpoints, refuse the
+sample. Evaluate the registered target against the complete loaded graph, then
+join network ID/address/port to runtime task and content-store manifest, config
+and platform. Compare full effective launch/mount inventory to protected policy.
+Bracket both snapshots with a watcher covering boot, daemon, deployment, policy,
+trust, routing and endpoint lifecycle. Require complete history with identical
+epoch/cursor across the interval. Never pass the socket or raw graph to the
+workstation. Budget feasibility and digest canonicalization for real inputs need
+agreement and native acceptance before use.
+
+Only the coordinator reads pinned current authority. It persists begin before
+sampling, fences late finish and superseded generations, and preserves failure
+history. A missing/pending/invalid authority returns schema-3 unknown with no
+receipt metadata. Base2 issues fresh offline request IDs and parses each answer
+independently; no previous result is used on timeout/refusal/error. A stored
+response alone cannot prove the current 30-second authority lease or independently
+detect server rollback. Do not redisplay an earlier healthy response as current.
+No watcher, lease renewal, privileged acquisition, trust-store change, protected
+writer/loader or signature verification backend has been added to Base2.
