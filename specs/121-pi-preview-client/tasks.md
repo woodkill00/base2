@@ -39,3 +39,9 @@
 4. Second analysis: artifact integrity, publisher provenance, running membership, and TLS trust
    are separate checks. Keep the adapter pure and leave membership/lease verification with
    the coordinator. No HTTP route or health transport is required for these tests.
+
+### Source provenance and runtime inspection design
+1. Task: trace both Docker build contexts and the file-provider serving graph. Identify the trust boundary between byte integrity and approved builder identity.
+2. Analysis: Compose selects tags and arguments. A valid OCI blob alone supplies neither an authenticated builder statement nor evidence that any route serves it. A shared socket, app echo, or rendered template cannot close these gaps.
+3. Refine: require verifier-authenticated statements for both roles; independently match policy, source, inputs, platform and OCI subject. Check normalized protected routing/instance observations before and after collection; retain failures and forbid ambiguous or partial inventory.
+4. Second analysis: bracket equality misses ABA changes without an independently maintained change epoch. Insist on a trustworthy epoch, generation and expiry; refuse unsupported topology and leave trust adapters unmounted.

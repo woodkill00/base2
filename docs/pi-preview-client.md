@@ -124,3 +124,102 @@ For CA rotation stage an approved overlap bundle, replace and verify the leaf,
 then remove the old root under a new pin/policy. On compromise disable the
 profile, invalidate old evidence, rotate keys and re-enroll before resuming.
 No real issuer, hostname, trust enrollment or automatic revocation is configured.
+
+### Provenance and inspector boundary (offline design)
+
+**Build and promotion.** The local Compose frontend context is react-app/:
+Dockerfile, .dockerignore, package lock, npm settings, patches, build scripts, Vite
+inputs and profile/layout/build arguments affect its output. Node and final nginx
+bases must each resolve to a platform manifest. The API context is api/: its
+Dockerfile copies requirements.txt and source, uses a Python base and installs OS
+and Python dependencies. Record resolved package inputs as well as the recipe.
+Both contexts use directory copies. A Git SHA alone cannot detect local additions,
+generated files or build-time downloads. Build only from a verified clean immutable
+checkout; hash the actual context after ignore processing. Include effective
+Dockerfile, target stage, platform, toolchain, resolved base manifests, dependency
+hashes, and allowlisted nonsecret build parameters in a versioned canonical input
+inventory. Fail if inputs cannot be locked or accounted for. Never include secret
+values in that inventory. Per-role inputs_digest is its canonical SHA-256.
+
+Proposed authenticated statement projection (symbolic synthetic values):
+role=frontend, revision=40hex-A, platform=linux/amd64, builder=sample-builder,
+inputs_digest=64hex-B, manifest_digest=64hex-C. API has its own inputs and
+subject. The trusted verifier must validate the original signed build evidence
+against independently approved issuer, repository, builder/workflow revision,
+source, inputs and subject; archive the original envelope and its hash. The
+pure promotion function consumes only the normalized claims via a caller-supplied
+verifier and compares them to protected per-role policy and exact OCI bytes.
+An echo callback provides no security. No production verifier, approved identity,
+reproducible dependency closure, role/platform attestation export, or protected
+registration writer was established here. Do not promote either component alone.
+After both verifications register the existing common manifest digest and scope
+atomically; mount metadata read-only after the build.
+
+**Effective serving evidence.** traefik/traefik.yml enables the watched file
+provider, leaves the Docker provider commented out, and disables insecure API
+access. traefik/entrypoint.sh selects local, minimal-canary or full-preview
+templates and renders /tmp/dynamic.yml. local.docker.yml nevertheless mounts
+the daemon socket into Traefik: a read-only bind is not API authorization. Do
+not reuse or extend that access. Full-preview declares frontend at priority 100
+and API at 200 with overlapping prefixes; the ordinary lower-priority SPA route
+is expected. Refuse an unapproved competing match, tie, unsupported rule syntax,
+error/disabled dependency or unknown provider. Check entrypoint, TLS, method,
+Host and exact probe path against the effective rule graph, explicit or computed
+priority, ordered middleware chain, rewrites, strip/add prefix, headers and
+redirects. Bind the approved normalized graph and final destination to the route
+digest; refuse unknown transformations. Never publish auth material from raw config.
+
+Proposed operator adapter inputs, all scoped and read-only:
+- Protected release/target registration, signed-verifier policy, lease, deployment
+  generation, expected route, network and launch specifications.
+- A filtered operator-side Traefik API snapshot of /api/rawdata and effective HTTP
+  routers, middlewares and services. Verify provider-qualified names, errors and
+  loaded edges. Rendered files or labels alone are insufficient. Support only one
+  direct load-balancer server, never weighted, mirrored, failover or plugin chains.
+- A host inventory broker resolving the backend alias from Traefik's network
+  perspective, all A/AAAA answers, backend port/scheme, network endpoint membership,
+  serving instances and readiness. Require exactly one expected network, endpoint
+  and instance for each role, including when two replicas share the same image.
+  Cross-check a runtime/containerd content-store platform manifest descriptor and
+  original bytes, image platform/config association and unpacked running instance.
+  Docker inspect .Image is a config ID; RepoDigests can identify an index. If the
+  runtime cannot bind the selected child manifest to the running rootfs, refuse.
+- The launch digest covers actual entrypoint, command, overrides, mounts (source
+  identity, destination and mode), image rootfs integrity and execution-affecting
+  settings. Refuse unapproved code overlays, even read-only ones, writable code
+  paths, changed entrypoints and unexplained contract/config mounts. Inventory
+  fingerprints protected configuration without exposing values. No exec, secret
+  reads, writes, broad Docker socket or host access for Woody, apps or readers.
+
+The Python checks consume normalized observations only. Missing fields or a
+permission error must terminate the adapter cycle. A protected monotonic epoch
+covering route reloads, alias/endpoint changes, replacements and launch changes is
+required in addition to generation. Bracket the entire probe interval; recheck
+both samples before accepting results. Event gaps or inspector restarts invalidate
+the epoch. Fence publication against concurrent generation changes. Bound expiry
+to the earliest of membership expiry, observation TTL and lease. These are sampled
+claims; a compromised operator or later change remains outside the guarantee.
+
+Proposed failure publication: append a scope/generation/sequence-bound failure
+event, atomically advance the current pointer to unavailable/unknown, and retain
+prior receipts. Never treat inspection failure as absence. The reader must reject
+older sequences after invalidation. If the exporter cannot publish the failure,
+require a separate protected freshness watermark/heartbeat or fail closed on its
+loss; receipt TTL alone cannot immediately revoke previously cached healthy data.
+Agree on writer, sequencing, crash recovery, watermark semantics and bounded lag
+before activation. Neither the broker nor failure journal is implemented here.
+
+**Trust ownership decision.** Prefer the candidate's existing le-staging resolver
+and TLS challenge at the Let's Encrypt staging ACME directory; entrypoint rejects
+other resolvers. This supersedes the earlier tentative private-issuer proposal.
+Base2's deployment operator owns approved DNS names, validation prerequisites,
+ACME account/storage, private leaf keys, renewal and chain delivery. A localhost
+name cannot serve as the registered public staging target. OpenClaw owns independent
+approval of the exact staging CA bundle hash, policy and collector-local trust
+context. Connect only to the registered public IP with the approved DNS SAN as
+SNI and hostname verification, validate chain/expiry, disallow redirects and system
+trust expansion. Normal leaf renewal under the same approved chain needs certificate
+verification; an issuer/root transition needs a reviewed overlap bundle, new policy
+revision, controlled cutover and removal of the old pin. On suspected compromise
+disable the profile, supersede old evidence, revoke or replace affected material
+through the operator and require independent reapproval. No automatic trust discovery.
