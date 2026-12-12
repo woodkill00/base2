@@ -79,3 +79,48 @@ projection would emit only ready (boolean), revision (40 hex) and artifact_diges
 distinguished from an unavailable HTTP 503. Use fixed approved HTTPS targets,
 hostname and certificate-chain verification against the approved trust root,
 no redirect following, and bounded response size/time. No endpoint was added.
+
+### Offline producer mapping (OpenClaw handoff 145d5dc7)
+
+`scripts/python/pi_preview_release.py` implements the agreed release and marker
+format. After both images exist, a trusted publisher must select the target
+platform and provide each role's original OCI image manifest bytes and descriptor.
+The builder checks their size, media type and exact SHA-256. Register the canonical
+release digest independently, then supply release metadata read-only outside the
+images. The pure marker projection requires that registered revision and digest.
+It can project API readiness from evaluate_readiness(). For the frontend, verify
+the built assets for the registered serving instance. Neither projection is mounted.
+HTTP 200 carries ready=true; 503 carries ready=false. The collector checks identity
+before declaring a valid negative unready. Malformed 503 is unavailable, and a
+positive 503 is inconsistent. No status code establishes absence.
+
+Local Compose builds the frontend and tags the API with DEPLOY_EXPECTED_COMMIT
+or local. The existing deployment evidence format has sourceCommit, manifestDigest
+and named file hashes. Neither establishes a platform-specific OCI manifest for
+each running role. Before activation, export/publish OCI descriptors with trusted
+source/platform provenance and independently register scope, target and lease.
+The offline helper validates input bytes; it cannot attest who built or ran them.
+
+Proposed protected inspection source: a host-side, least-privilege inventory
+service queries the runtime/content-store metadata for the running task and its
+platform-specific image manifest, and the effective ingress backend mapping for
+the registered route. Verify each serving replica against the registered role,
+hash stable instance identities using an agreed canonical format, and refuse
+ambiguous routes or replica sets the receipt cannot represent. Do not give the
+app or collector a Docker socket. A tag, image config ID or multi-platform index
+cannot supply a missing runtime manifest. Require protected receipt ownership,
+scope, policy, observer and target digest checks before probing. Cap observation
+expiry at both membership expiry and lease end; retain the membership digest with
+the protected evidence. The OpenClaw producer owns these checks.
+
+Proposed test PKI: an operator-owned offline test root delegates to a dedicated
+preview issuing intermediate. Issue short-lived server certificates (proposed
+24 hours, renew halfway through) with an exact DNS SAN for the approved preview
+hostname. Keep the issuer key protected and leaf keys at the serving edge.
+The collector alone loads the reviewed CA bundle by pinned hash and policy
+revision. Connect to the registered public IP with the approved hostname for
+SNI and verification; require TLS 1.2+, chain/expiry checks and no redirects.
+For CA rotation stage an approved overlap bundle, replace and verify the leaf,
+then remove the old root under a new pin/policy. On compromise disable the
+profile, invalidate old evidence, rotate keys and re-enroll before resuming.
+No real issuer, hostname, trust enrollment or automatic revocation is configured.

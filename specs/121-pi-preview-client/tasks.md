@@ -28,3 +28,14 @@
    transport loss, check receipt metadata and both clocks, and test the CLI network block.
 4. Second analysis: keep this adapter callable only by explicit offline consumers.
    Do not register a transport or add public diagnostics; check real marker provenance separately.
+
+### Producer revision 1 — offline packaging
+1. Task: identify frontend/API packaging inputs and project existing readiness to exact marker bytes.
+2. Analysis: local Compose builds and the API commit tag do not identify the platform-specific
+   OCI manifests. Two arbitrary hex strings could just as easily be config or index digests.
+3. Refined tasks: accept publisher-selected OCI image manifest bytes only; match their exact
+   byte hashes to independently supplied descriptors. Reproduce the coordinator's shared vector
+   and reject invalid packaging, wrong source/release binding, and non-boolean readiness.
+4. Second analysis: artifact integrity, publisher provenance, running membership, and TLS trust
+   are separate checks. Keep the adapter pure and leave membership/lease verification with
+   the coordinator. No HTTP route or health transport is required for these tests.
