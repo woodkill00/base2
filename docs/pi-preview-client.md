@@ -49,3 +49,33 @@ access. Separate VS Code windows alone do not isolate OS-user permissions.
 Do not export this section to React, service environments or generated deployment
 snapshots. Existing Docker ignores exclude `.env*`; keep that exclusion. Public
 examples remain synthetic. Current code emits fixed status codes, never env values.
+
+### Cached preview health (offline only)
+
+The optional Python request builder and reply parser in `scripts/python/pi_preview_health.py`
+implement the staged Feature124 schema from OpenClaw PR 656 at
+`b804075bedc13c2c9c402fa3096f8720408d0558`. Request construction requires explicit
+opt-in. The application and wrappers have no health transport or health CLI action.
+A handled read returns an outcome and a reason. Refusal, invalid data and transport
+failure have no outcome. Local time can downgrade evidence at display time.
+
+**Proposed producer mapping, pending review.** For the API, reuse the boolean
+`ok` from `api/startup.py:evaluate_readiness` used by `GET /api/health`.
+For the frontend, the existing container check fetches the SPA root. Its 200/HTML
+and fallback to index.html cannot identify a release. A private adapter would
+need to check the expected built index and referenced assets against a trusted
+release manifest before setting frontend readiness. Neither existing response
+supplies the exact three-field probe document.
+
+Base2 deployment evidence validates `sourceCommit`, `manifestDigest` and named
+artifact hashes in `digital_ocean/scripts/python/deployment_evidence.py`. These
+are candidate inputs, not proof of what the running services serve. Agree on one
+release artifact identity shared by both probes. Independently register its
+digest and source at approved deployment, then verify each running service
+against its component in that release. Do not substitute a mutable image tag,
+an arbitrary evidence-file checksum, or the requested revision. The private
+projection would emit only ready (boolean), revision (40 hex) and artifact_digest
+(64 hex). Producer and operator must agree how a genuine readiness false is
+distinguished from an unavailable HTTP 503. Use fixed approved HTTPS targets,
+hostname and certificate-chain verification against the approved trust root,
+no redirect following, and bounded response size/time. No endpoint was added.

@@ -54,7 +54,7 @@ jobs:
 
       - name: Pi preview client offline security contracts
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
-        run: python3 -m unittest scripts.tests.test_pi_preview scripts.tests.test_pi_preview_status -v
+        run: python3 -m unittest scripts.tests.test_pi_preview scripts.tests.test_pi_preview_status scripts.tests.test_pi_preview_health -v
 
       - name: Pi preview PowerShell wrapper (synthetic configuration only)
         if: always() && !cancelled() && steps.checkout.outcome == 'success'

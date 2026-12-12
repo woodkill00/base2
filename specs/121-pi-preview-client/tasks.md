@@ -19,3 +19,12 @@
 - [x] Refined tasks: require a single explicitly bound private enrollment, enforce fixed transport
   options, limit bytes and wall time, bind the complete reply to a fresh request, and
   run one authenticated status check. Keep every other remote verb blocked.
+
+### Offline cached health contract (OpenClaw PR 656)
+1. Task: build a fresh schema-3 request and validate synthetic replies; review readiness inputs.
+2. Analysis: status authenticates coordinator access only. Echo equality in Python can
+   confuse booleans and integers; a fresh server result can expire before display.
+3. Refined tasks: enforce canonical byte equality, classify refusal separately from
+   transport loss, check receipt metadata and both clocks, and test the CLI network block.
+4. Second analysis: keep this adapter callable only by explicit offline consumers.
+   Do not register a transport or add public diagnostics; check real marker provenance separately.
