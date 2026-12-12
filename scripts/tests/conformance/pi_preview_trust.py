@@ -49,11 +49,20 @@ class RegistrationTests(unittest.TestCase):
         self.anchor = FixtureAnchor(self.genesis)
         self.trust = FixtureTrust()
         self.inputs = {r:dict(platform='linux/amd64',inputs_digest=digest(r)) for r in ('frontend','api')}
-        self.store = Registration(self.db,self.policy,self.genesis,self.anchor,self.trust,T.review_plan,self.inputs)
+        self.binding = FixtureTrust()
+        self.failures = []
+        class Audit:
+            def append(_, operation, cause):
+                self.failures.append((operation, cause))
+        self.audit = Audit()
+        self.store = Registration(self.db,self.policy,self.genesis,self.anchor,self.trust,T.review_plan,self.inputs, environment=self, audit=self.audit)
         self.writer=self.policy['registration_writer']
         self.collector=self.policy['collector']
         self.recovery=self.policy['recovery_authority']
         self.issue(self.plan)
+
+    def verify(self, reference, expected):
+        self.binding.verify(reference, 'environment', expected)
 
     def issue(self,p):
         common={k:p[k] for k in ('scope_digest','policy_digest','epoch')}
@@ -66,7 +75,7 @@ class RegistrationTests(unittest.TestCase):
             claim={k:v for k,v in b.items() if k!='verification_receipt_digest'}
             self.trust.add(b['verification_receipt_digest'],'build',claim | common | self.inputs[role])
         env=p['environment']
-        self.trust.add(env['verification_receipt_digest'],'environment',
+        self.binding.add(env['verification_receipt_digest'],'environment',
                        common | {k:v for k,v in env.items() if k!='verification_receipt_digest'})
         if p['action']=='recover':
             self.trust.add(owner,'reconciled',common | {'base_state_digest':p['base_state_digest']})
@@ -91,14 +100,14 @@ class RegistrationTests(unittest.TestCase):
     def test_register_and_current_only_read(self):
         self.store.write(self.writer,self.plan)
         self.assertEqual(self.store.load(self.collector),self.plan)
-        self.trust.invalid.add(self.plan['environment']['verification_receipt_digest'])
+        self.binding.invalid.add(self.plan['environment']['verification_receipt_digest'])
         with self.assertRaises(Rejected):
             self.store.load(self.collector)
 
     def test_each_build_binding_and_environment_must_match(self):
         for role in ('frontend','api','environment'):
             ref=(self.plan['environment'] if role=='environment' else self.plan['builds'][role])['verification_receipt_digest']
-            row=self.trust.claims[ref,'environment' if role=='environment' else 'build']
+            row=(self.binding if role=='environment' else self.trust).claims[ref,'environment' if role=='environment' else 'build']
             for key in row['claims']:
                 old=row['claims'][key]
                 row['claims'][key]=digest('other')
@@ -171,7 +180,7 @@ class RegistrationTests(unittest.TestCase):
         self.store.write(self.recovery,p)
         self.assertEqual(self.store.load(self.collector),p)
         self.assertEqual(self.db.execute('SELECT count(*) FROM records').fetchone(),(3,))
-        self.assertGreater(self.db.execute('SELECT count(*) FROM failures').fetchone()[0],0)
+        self.assertTrue(self.failures)
 
     def test_backup_before_revocation_cannot_restore_access(self):
         state=self.store.write(self.writer,self.plan)
@@ -184,6 +193,49 @@ class RegistrationTests(unittest.TestCase):
         with self.assertRaises(Rejected):
             self.store.write(self.writer,self.plan)
         self.assertEqual(self.anchor.head(),current)
+
+    def test_peer_denial_before_head_access_and_double_failure(self):
+        def forbidden():
+            self.fail('denied peer reached head')
+        self.anchor.head = forbidden
+        with self.assertRaises(PermissionError):
+            self.store.load(self.writer)
+        self.assertEqual(self.failures, [('read', 'PEER_AUTHORIZATION_FAILED')])
+        def unavailable(operation, cause):
+            raise OSError('synthetic sink failure')
+        self.audit.append = unavailable
+        with self.assertRaises(PermissionError) as failure:
+            self.store.write(self.collector, self.plan)
+        self.assertIn('REGISTRATION_FAILURE_AUDIT_UNAVAILABLE', failure.exception.__notes__)
+
+    def test_lost_acknowledgment_cannot_republish_after_reopen(self):
+        publish = self.anchor.compare_and_swap
+        def lose_ack(old, new):
+            publish(old, new)
+            raise OSError('synthetic lost acknowledgment')
+        self.anchor.compare_and_swap = lose_ack
+        with self.assertRaisesRegex(OSError, 'lost acknowledgment'):
+            self.store.write(self.writer, self.plan)
+        self.anchor.compare_and_swap = publish
+        reopened = Registration(self.db, self.policy, self.genesis, self.anchor, self.trust,
+                                T.review_plan, self.inputs, environment=self, audit=self.audit)
+        self.assertEqual(reopened.load(self.collector), self.plan)
+        with self.assertRaises(ValueError):
+            reopened.write(self.writer, self.plan)
+        self.assertEqual(self.failures, [('write', 'REGISTRATION_WRITE_FAILED')] * 2)
+
+    def test_read_only_loader_and_independent_environment(self):
+        self.store.write(self.writer, self.plan)
+        self.db.execute('PRAGMA query_only=ON')
+        class ReaderHead:
+            head = self.anchor.head
+        self.store.anchor = ReaderHead()
+        self.assertEqual(self.store.load(self.collector), self.plan)
+        self.trust.claims.update(self.binding.claims)
+        self.binding.claims.clear()
+        with self.assertRaisesRegex(Rejected, 'RECEIPT_INVALID'):
+            self.store.load(self.collector)
+        self.assertEqual(self.failures, [('read', 'REGISTRATION_READ_FAILED')])
 
     def test_interrupted_insert_and_corruption(self):
         self.db.execute("CREATE TRIGGER stop BEFORE INSERT ON records BEGIN SELECT RAISE(ABORT,'synthetic'); END")

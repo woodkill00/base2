@@ -1,5 +1,5 @@
 """Offline registration interfaces. No credentials, service, file opener or default adapters."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 from copy import deepcopy
 import hashlib
 import json
@@ -25,6 +25,16 @@ class Trust(Protocol):
     # signature, exact binding, issuer, validity period and current revocation.
 
 
+class EnvironmentVerifier(Protocol):
+    def verify(self, reference, expected): ...
+    # Resolve protected deployment evidence independently of either builder.
+
+
+class FailureAudit(Protocol):
+    def append(self, operation, cause): ...
+    # Independently owned append-only sink. Return None after durable append.
+
+
 class Anchor(Protocol):
     def head(self): ...
     def compare_and_swap(self, old, new): ...
@@ -39,12 +49,14 @@ def checked(result):
 
 class Registration:
     """Exercise against an injected SQLite connection; caller supplies trusted bootstrap."""
-    def __init__(self, db, policy, genesis, anchor: Anchor, trust: Trust, review_plan, role_inputs):
+    def __init__(self, db, policy, genesis, anchor: Anchor, trust: Trust, review_plan, role_inputs, *, environment: EnvironmentVerifier, audit: FailureAudit):
         self.db = db
         self.policy = deepcopy(policy)
         self.genesis = deepcopy(genesis)
         self.anchor = anchor
         self.trust = trust
+        self.environment = environment
+        self.audit = audit
         self.review = review_plan
         if set(role_inputs) != {'frontend','api'}:
             raise Rejected('BUILD_POLICY_INVALID')
@@ -59,7 +71,6 @@ class Registration:
         # Explicit synthetic setup only. Opening a reader must never create tables.
         with db:
             db.execute('CREATE TABLE records (id TEXT PRIMARY KEY, body BLOB NOT NULL)')
-            db.execute('CREATE TABLE failures (reason TEXT NOT NULL)')
 
     def _chain(self, head):
         states = []
@@ -94,7 +105,7 @@ class Registration:
             checked(self.trust.verify(ref, 'build', common | claim | self.inputs[role]))
         env = dict(plan['environment'])
         ref = env.pop('verification_receipt_digest')
-        checked(self.trust.verify(ref, 'environment', common | env))
+        checked(self.environment.verify(ref, common | env))
         if recovery:
             checked(self.trust.verify(plan['owner_approval_digest'], 'reconciled', common |
                                       {'base_state_digest':plan['base_state_digest']}))
@@ -111,8 +122,7 @@ class Registration:
         plan = deepcopy(proposal)
         action = plan.get('action')
         identity = self.policy['recovery_authority' if action == 'recover' else 'registration_writer']
-        checked(self.trust.authorize(peer, identity))
-        try:
+        with self._access(peer, identity, 'write'):
             head = self.anchor.head()
             history = self._chain(head)
             state = history[0]['state'] if history else self.genesis
@@ -136,13 +146,26 @@ class Registration:
                     raise Rejected('ARCHIVE_INVALID')
             checked(self.anchor.compare_and_swap(head,key))
             return new
-        except Exception:
-            with self.db:
-                self.db.execute("INSERT INTO failures VALUES ('WRITE_REFUSED')")
+
+    @contextmanager
+    def _access(self, peer, identity, operation):
+        cause = 'PEER_AUTHORIZATION_FAILED'
+        try:
+            checked(self.trust.authorize(peer, identity))
+            cause = 'REGISTRATION_' + operation.upper() + '_FAILED'
+            yield
+        except Exception as original:
+            try:
+                checked(self.audit.append(operation, cause))
+            except Exception:
+                original.add_note('REGISTRATION_FAILURE_AUDIT_UNAVAILABLE')
             raise
 
     def load(self, peer):
-        checked(self.trust.authorize(peer, self.policy['collector']))
+        with self._access(peer, self.policy['collector'], 'read'):
+            return self._load_current()
+
+    def _load_current(self):
         head = self.anchor.head()
         history = self._chain(head)
         if not history or history[0]['state']['revoked']:

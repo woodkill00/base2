@@ -342,8 +342,7 @@ identity. Test doubles exercise these outcomes; they cannot verify real signatur
 
 Store complete records immutably in a transaction, then advance the external
 anchor by CAS. Unpublished prepared records are ineligible. Accepted ancestry
-preserves revocations, prior records and consumed references. Failed writes are
-recorded with a fixed local cause. Reconciliation is a separately verified
+preserves revocations, prior records and consumed references. Denied peers and failed operations go to a separate injected audit sink. Reconciliation is a separately verified
 recovery assertion, not proof of health. Recovery requires an unused epoch,
 new owner/build/environment receipts and a separate recovery peer. A loader
 rechecks eligibility and the pinned head and returns only registration metadata.
@@ -357,8 +356,26 @@ protected environment observation, deployment/owner approval and reconciliation
 authorities, real peer authorization and least-privilege private file/database
 opening, synchronized policy/revocation decisions, tamper-resistant durable CAS
 and failure audit storage, and reviewed crash/backup/recovery procedures.
-An archive-only backup cannot establish the current head. Local failed-attempt
-rows alone are not a rollback-resistant audit log. Do not admit an existing
+An archive-only backup cannot establish the current head. The fixture audit sink alone cannot prove independent durability. Do not admit an existing
 sequence-7 fixture genesis as a production checkpoint: a migrated checkpoint
 must also preserve prior evidence, consumed approvals, epoch history and the
 protected high-water anchor. Policy revision migration is not implemented.
+
+
+### Operator decision packet for acquisition handoff 65f6902b
+
+Proposals awaiting operator approval, with all actual descriptor values kept private:
+
+| Decision | Proposed binding and approval |
+| --- | --- |
+| Frontend and API builds | Approve separate role descriptors for the Base2 repository, issuer, exact subject and audience, and immutable workflow path/revision plus dependency digest. Map the frontend to react-app/Dockerfile and the API to api/Dockerfile. Bind source, platform, build context/inputs and original platform manifest bytes. Select reviewed publishing workflows for each role before trusting receipts. |
+| Receipt trust | Pin approved issuer roots and signature formats by purpose. Require current policy, allowed signer, validity interval and current revocation evidence on write and read. Missing or stale revocation information refuses access. Determine maximum age, rotation overlap and emergency revocation owner before enrollment. |
+| Roles | Keep build principals separate from deployment binding authority, writer, recovery principal and read-only collector. Protect owner approval independently. Deployment authority verifies environment schema and protected version references against the same release and scope as both builds. Select private peer descriptors and access enforcement. |
+| Durable state | Base2 operator owns transactional archive; designate a separately administered per-scope linearizable head service and append-only audit owner with independent credentials/backups. Writer may CAS the head, loader may only read it, and both may submit bounded failure codes without audit read/delete rights. Select retention, storage guarantees and incident handling for an unavailable sink. Reconcile restored archive, revocation history and consumed approvals against the surviving head; fence ambiguous restores for recovery review. |
+| Acquisition topology | Prefer a same-host, operator-owned broker with a restricted local authenticated channel. Collector receives scoped evidence only. Approve kernel peer mapping, source coverage, retention floor and crash reconciliation owner. Cross-host collection requires a separately approved mutually authenticated session and replay/retention design. OpenClaw owns acquisition and authority integration. |
+
+The offline API requires separate environment and audit adapters. A sink failure adds
+a fixed note to the original exception. Inspect the protected head after an uncertain
+CAS acknowledgment before retrying. A failure-audit call alone cannot prove that
+a failed sink retained the event. Production needs separate loader credentials,
+a read-only archive/head, and an independently monitored audit availability policy.
