@@ -1,5 +1,5 @@
 """Offline registration interfaces. No credentials, service, file opener or default adapters."""
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, nullcontext
 from copy import deepcopy
 import hashlib
 import json
@@ -118,11 +118,14 @@ class Registration:
             refs.append(plan['environment']['verification_receipt_digest'])
         return refs
 
+    def _write_transaction(self):
+        return nullcontext()
+
     def write(self, peer, proposal):
         plan = deepcopy(proposal)
         action = plan.get('action')
         identity = self.policy['recovery_authority' if action == 'recover' else 'registration_writer']
-        with self._access(peer, identity, 'write'):
+        with self._access(peer, identity, 'write'), self._write_transaction():
             head = self.anchor.head()
             history = self._chain(head)
             state = history[0]['state'] if history else self.genesis
@@ -138,14 +141,20 @@ class Registration:
             new.update(record_digest=digest(plan), revoked=action == 'revoke')
             key = digest(new)
             blob = canonical({'state':new,'plan':plan})
-            # Commit complete immutable bytes BEFORE publishing; orphaned proposals
-            # are never readable through the head and consume no approvals.
-            with self.db:
-                self.db.execute('INSERT INTO records VALUES (?,?) ON CONFLICT(id) DO NOTHING',(key,blob))
-                if self.db.execute('SELECT body FROM records WHERE id=?',(key,)).fetchone() != (blob,):
-                    raise Rejected('ARCHIVE_INVALID')
-            checked(self.anchor.compare_and_swap(head,key))
+            self._persist(head, key, blob)
             return new
+
+    def _insert(self, key, blob):
+        self.db.execute('INSERT INTO records VALUES (?,?) ON CONFLICT(id) DO NOTHING', (key, blob))
+        if self.db.execute('SELECT body FROM records WHERE id=?', (key,)).fetchone() != (blob,):
+            raise Rejected('ARCHIVE_INVALID')
+
+    def _persist(self, head, key, blob):
+        # The independent anchor only publishes committed archive records.
+        with self.db:
+            self._insert(key, blob)
+        checked(self.anchor.compare_and_swap(head, key))
+
 
     @contextmanager
     def _access(self, peer, identity, operation):

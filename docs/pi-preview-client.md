@@ -410,3 +410,24 @@ and head do not participate. Copying the initial head cannot make those stores a
 Production requires an operator-approved transaction shared with the authoritative Base2
 head or an enforced lease. Any external effect after consumption must independently enforce
 the expected head at its own commit. A lost acknowledgment requires recovery before reuse.
+
+### Shared owner adapter at OpenClaw 7289e220
+
+The offline runner now includes the shared adapter suite. Base2 installs one new scope
+per database explicitly. SharedRegistration and SharedEvidence serialize registration
+changes, publication and redemption on independent connections to that same database.
+The older FixtureAuthority tests remain regression coverage. The independent witness
+can veto a read but cannot supply the transactional head. A commit followed by a
+witness outage fences access until reconciliation. A simultaneous archive rollback
+during that gap requires independent durable intent history and recovery checks.
+
+Only the trusted owner may provide the path, policy, scope mapping and local resolvers.
+The protected projection must resolve both original OCI identities, approved routes,
+environment and generation. The grants resolver must authenticate the current admission,
+measurement and continuous mutation guard inside the transaction, rejecting superseded
+or revoked inputs. It supplies each grant's binding, subject and validity interval.
+The fixture uses synthetic claims and a separately checked v2 receipt. Live acquisition
+state and independent signature verification remain external integration requirements.
+A recovery marker invalidates prior publications. Before allowing recovery, independently
+check the head, audit, watermark and clock under exclusive service ownership.
+Redemption grants no action. External effects require their own expected-head fence.

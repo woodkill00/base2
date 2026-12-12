@@ -88,6 +88,8 @@ class Integrated(unittest.TestCase):
         self.addCleanup(reader.close)
         loader = copy(self.case.store)
         loader.db = reader
+        if hasattr(loader, "with_connection"):
+            loader = loader.with_connection(reader)
         collector = self.case.collector
         # Protected fixture projection: keyed by the verified environment commitment.
         projections = {digest(records): deepcopy(records)}

@@ -91,3 +91,9 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 2. Analysis: promotion accepts injected normalized claims. Acquisition hashes the role records, whereas the Base2 head also binds sequence, scope and approvals. Identical roles can survive a registration change.
 3. Refine: require authenticated statement bytes and independent signer/workflow and revocation checks. Reopen an archive read-only. Draft inert role-specific workflows and test each refusal at its owning interface.
 4. Second analysis: file fixtures cannot establish independent live durability. Fence a changed registration head across issue/accept in the coordinator before any live acceptance.
+
+### Shared evidence owner integration, 3d6ccac9 / 7289e220
+1. Task: use a single scope database for registration CAS and evidence operations.
+2. Analysis: the archive writer commits before external CAS. Reusing that commit inside a shared transaction breaks serialization. The file-backed v2 checker also cannot run inside the callback.
+3. Refine: split persistence from registration validation. Use BEGIN IMMEDIATE and transaction-local reads, a fixed collector, independently verified projection and pair grants, independent rollback witness and audit. Exercise contention, replay, revocation, uncertain commits and recovery.
+4. Second analysis: the witness must fence a lost acknowledgment until reconciliation. Pair checks require current admission and generation through publication. Offline adapters use synthetic grants only. Run combined pinned regression suite.
