@@ -269,10 +269,10 @@ detect server rollback. Do not redisplay an earlier healthy response as current.
 No watcher, lease renewal, privileged acquisition, trust-store change, protected
 writer/loader or signature verification backend has been added to Base2.
 
-### Native conformance revision 3 (offline)
+### Native conformance revision 4 (offline)
 
 Use an existing trusted local OpenClaw object database containing
-`b8d714e1720c124fbbc8712526b56825533d16ca`. Run from the Base2 candidate in
+`d255e03c132794a1db6f9c579d52401f402053d3`. Run from the Base2 candidate in
 a fresh shell. Exporting the pinned test sources avoids importing a dirty checkout.
 No installation, credentials, socket or enrollment is required.
 
@@ -280,29 +280,22 @@ No installation, credentials, socket or enrollment is required.
 set -eu -o pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-git -C "$OPENCLAW_REPO" archive b8d714e1720c124fbbc8712526b56825533d16ca \
+git -C "$OPENCLAW_REPO" archive d255e03c132794a1db6f9c579d52401f402053d3 \
   operator/scripts projects/credential-manager | tar -x -C "$tmp"
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD:$tmp/operator/scripts:$tmp/projects/credential-manager"
 python3 scripts/tests/conformance/pi_preview_native.py
 python3 -m unittest test_preview_health_native.NativeTests test_preview_health_native.ContinuityTests
 ```
 
-**Parser compatibility.** In traefik/dynamic-full-preview.yml, frontend and API
-select direct backends at priorities 100 and 200, but both apply ordered headers
-and rateLimit policies. Headers include CSP, frame, referrer and robots policies.
-Validate supported keys/types, preserve ordering and fingerprint effective policy;
-reject unknown request-header mutations. The Swagger router on websecure has an
-OR of path predicates. It affects parsing even for another hostname because the
-parser validates the rule before ruling out that candidate. Add bounded literal
-Host/Path/PathPrefix disjunctions with explicit grouping; do not discard an
-unparsed router. HostRegexp HTTP catchall on web need not match websecure.
-Full-preview private routes also use ipAllowList, basicAuth and redirectRegex.
-Keep those targets ineligible until their access and redirect semantics can be
-modelled; bind private auth policy through a protected version, never export users.
-Distinguish local dynamic.yml: its frontend ORs two hosts, API uses buffering,
-inFlightReq, rateLimit and retry, and load balancers reference a named
-serversTransport. Fingerprint resolved limits, retries and transport/timeouts or
-refuse the profile. Do not follow redirects or weaken middleware for probes.
+**Parser compatibility.** Revision 4 admits the synthetic full-preview frontend and
+API routes with literal grouped Host/Path/PathPrefix matches, ordered supported
+response-security headers and local rateLimit settings. Both the order and values
+are fingerprinted. A nonmatching Swagger disjunction parses; selecting the guarded
+Swagger route refuses. The seven retained negative cases are buffering, inFlightReq,
+retry, ipAllowList, basicAuth, redirectRegex and named serversTransport. The first six
+return NATIVE_MIDDLEWARE_UNSUPPORTED and the last returns NATIVE_SERVICE_UNSUPPORTED.
+This qualifies the fixture, not the entire local profile, native acquisition or
+the strength of any particular policy. Preserve the actual security chain.
 
 **Remaining native boundary.** Have the operator broker authenticate its own
 read-only capture channel and pin native Traefik/runtime API versions. Bound

@@ -40,11 +40,24 @@ class Base2Native(unittest.TestCase):
         with self.assertRaises(Refused):
             source.snapshot()
 
-    def test_tracked_middleware_shapes_remain_unsupported(self):
-        shapes = {
+    def test_supported_public_policies_individually_bind_the_route(self):
+        policies = {
             'headers': {'frameDeny':True,'contentTypeNosniff':True,'referrerPolicy':'no-referrer',
                         'customResponseHeaders':{'X-Robots-Tag':'noindex, nofollow, noarchive'}},
             'rateLimit': {'average':100,'burst':50},
+        }
+        for kind, value in policies.items():
+            with self.subTest(kind=kind):
+                routers, services, mw, q = native_fixture()
+                baseline = N.select_route(routers, services, mw, q)
+                routers['api@file']['middlewares'] = ['fixture-policy']
+                mw['fixture-policy'] = {kind:value}
+                route = N.select_route(routers, services, mw, q)
+                self.assertEqual((route['alias'],route['port'],route['upstream_path']),('api',8080,'/api/health'))
+                self.assertNotEqual(route['route_digest'],baseline['route_digest'])
+
+    def test_remaining_middleware_shapes_refused(self):
+        shapes = {
             'buffering': {'maxRequestBodyBytes':1048576},
             'inFlightReq': {'amount':20},
             'retry': {'attempts':2},
@@ -59,11 +72,34 @@ class Base2Native(unittest.TestCase):
             with self.subTest(kind=kind),self.assertRaisesRegex(Refused,'NATIVE_MIDDLEWARE_UNSUPPORTED'):
                 N.select_route(routers,services,mw,q)
 
-    def test_swagger_disjunction_on_same_entrypoint_is_not_silently_ignored(self):
-        routers,services,mw,q=native_fixture()
-        routers['docs@file']=dict(routers['api@file'],rule='Host(`docs.example.invalid`) && (PathPrefix(`/docs`) || PathPrefix(`/redoc`))')
-        with self.assertRaisesRegex(Refused,'NATIVE_RULE_UNSUPPORTED'):
-            N.select_route(routers,services,mw,q)
+    def test_paired_public_roles_and_selected_protected_routes(self):
+        routers, services, mw, q = native_fixture()
+        mw.update({
+            'security': {'headers': {'frameDeny':True, 'contentTypeNosniff':True,
+                                     'customResponseHeaders':{'X-Robots-Tag':'noindex, nofollow, noarchive'}}},
+            'limit': {'rateLimit':{'average':100,'burst':50}},
+            'owner': {'ipAllowList':{'sourceRange':['192.0.2.0/24']}},
+            'login': {'basicAuth':{'users':['synthetic-placeholder'],'removeHeader':True}},
+        })
+        for role in ('frontend','api'):
+            routers[role+'@file']['middlewares'] = ['security','limit']
+        routers['docs@file'] = dict(routers['api@file'],
+            rule='Host(`docs.example.invalid`) && (PathPrefix(`/docs`) || PathPrefix(`/redoc`))',
+            middlewares=['owner','login','security','limit'])
+        for role, path in [('frontend','/health'),('api','/api/health')]:
+            with self.subTest(role=role):
+                request = dict(q,path=path)
+                route = N.select_route(routers,services,mw,request)
+                self.assertEqual((route['alias'],route['port'],route['upstream_path']),(role,8080,path))
+                reordered = deepcopy(routers)
+                reordered[role+'@file']['middlewares'].reverse()
+                self.assertNotEqual(route['route_digest'], N.select_route(reordered,services,mw,request)['route_digest'])
+                changed = deepcopy(mw)
+                changed['limit']['rateLimit']['burst'] += 1
+                self.assertNotEqual(route['route_digest'], N.select_route(routers,services,changed,request)['route_digest'])
+        for path in ('/docs','/redoc'):
+            with self.subTest(protected=path), self.assertRaisesRegex(Refused,'NATIVE_MIDDLEWARE_UNSUPPORTED'):
+                N.select_route(routers,services,mw,dict(q,hostname='docs.example.invalid',path=path))
 
     def test_named_backend_transport_is_not_dropped(self):
         routers,services,mw,q=native_fixture()
