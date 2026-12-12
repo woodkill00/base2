@@ -1,0 +1,27 @@
+# Inert review template outside .github/workflows. Pin base descriptors before activation.
+name: Build frontend platform image
+on: workflow_call
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Export single-platform OCI layout
+        env:
+          PLATFORM: UNAPPROVED
+          NODE_VERSION: UNAPPROVED
+          NGINX_VERSION: UNAPPROVED
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PLATFORM" =~ ^linux/(amd64|arm64)$ ]]
+          [[ "$NODE_VERSION" =~ ^[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$ ]]
+          [[ "$NGINX_VERSION" =~ ^[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$ ]]
+          docker buildx build --platform "$PLATFORM" \
+            --build-arg "NODE_VERSION=$NODE_VERSION" \
+            --build-arg "NGINX_VERSION=$NGINX_VERSION" \
+            --output "type=oci,dest=$RUNNER_TEMP/frontend.tar" react-app

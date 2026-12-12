@@ -85,3 +85,9 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 2. Analysis at 000764e2 against OpenClaw 65f6902b: authorization runs outside write failure handling; the failure table shares the archive and its own exception masks the first failure. Reads lack audit. Deployment evidence shares the builder verifier.
 3. Fixed tasks: require an independent environment verifier and append-only failure sink; classify authorization/read/write failures without copying peer input. Preserve original exception if append fails. Run reader through a query-only archive and read-only head. Exercise interrupted publication, replay and restored archive against independent head/audit.
 4. Second analysis: injected adapters model separation only. Bound tests to offline conformance and preview regression suites. External durability, authentic peer identity, atomic revocation policy and native capture require operator decisions.
+
+### Offline integrated acceptance
+1. Exercise original OCI bytes, purpose-bound build evidence, environment receipt, on-disk registration and a single acquisition challenge in one fixture.
+2. Analysis: promotion accepts injected normalized claims. Acquisition hashes the role records, whereas the Base2 head also binds sequence, scope and approvals. Identical roles can survive a registration change.
+3. Refine: require authenticated statement bytes and independent signer/workflow and revocation checks. Reopen an archive read-only. Draft inert role-specific workflows and test each refusal at its owning interface.
+4. Second analysis: file fixtures cannot establish independent live durability. Fence a changed registration head across issue/accept in the coordinator before any live acceptance.

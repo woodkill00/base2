@@ -163,6 +163,12 @@ class Registration:
 
     def load(self, peer):
         with self._access(peer, self.policy['collector'], 'read'):
+            _, plan = self._load_current()
+            return plan
+
+    def load_versioned(self, peer):
+        """Verified current head and plan from the same read. No execution authority."""
+        with self._access(peer, self.policy['collector'], 'read'):
             return self._load_current()
 
     def _load_current(self):
@@ -176,4 +182,4 @@ class Registration:
         self._verify(plan)
         if self.anchor.head() != head:
             raise Rejected('HEAD_CHANGED')
-        return deepcopy(plan)  # registration only; never a healthy verdict
+        return head, deepcopy(plan)  # registration only; never a healthy verdict
