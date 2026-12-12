@@ -383,7 +383,7 @@ a read-only archive/head, and an independently monitored audit availability poli
 ### Offline acquisition v2 registration fence
 
 Run `bash scripts/bash/pi-preview-offline-acceptance.sh <openclaw-checkout>` from the Base2 root.
-The runner pins OpenClaw 8b19c23846b84b99a85c329ce1055061db8090da. Tests create fresh v2 capture
+The original v2 replay used OpenClaw 8b19c23846b84b99a85c329ce1055061db8090da. Tests create fresh v2 capture
 stores in temporary directories. The fixed collector reopens the synthetic registration archive
 read-only. Each admission read obtains the head and verified plan together via load_versioned.
 The plan selects a protected fixture projection through its environment commitment; both role
@@ -399,3 +399,14 @@ transaction, define a bounded lease with enforcement at the consuming resource a
 revocation semantics. Refuse on missing head, outage or an expired lease. Separate read-then-write
 operations across independent stores cannot implement this guarantee. Storage ownership,
 transaction placement, protected projection and lease semantics require operator approval.
+
+### Offline transaction replay
+
+The combined runner now pins OpenClaw 09347f827e07cc897183e98da44ce05bf0162310.
+The verified Base2 collector view and checked v2 receipt seed a disposable FixtureAuthority.
+Its synthetic observation expires at fixture time 106. Only owner operations, publication
+and consumption inside that SQLite domain serialize at commit. The separate Base2 archive
+and head do not participate. Copying the initial head cannot make those stores atomic.
+Production requires an operator-approved transaction shared with the authoritative Base2
+head or an enforced lease. Any external effect after consumption must independently enforce
+the expected head at its own commit. A lost acknowledgment requires recovery before reuse.

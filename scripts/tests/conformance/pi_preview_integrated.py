@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
+import test_preview_health_transaction as transaction
 import pi_preview_trust as registration
 import test_preview_health_acquisition as acquisition
 from test_preview_health_native import capture_fixture, N
@@ -327,3 +328,79 @@ class Integrated(unittest.TestCase):
                          [('read', 'PEER_AUTHORIZATION_FAILED')])
         self.assertEqual(connect('head').execute('SELECT value FROM current').fetchone()[0],
                          self.case.store.load_versioned(self.case.collector)[0])
+
+
+class IntegratedTransactions(unittest.TestCase):
+    # Replay the pinned interleavings and fault injections with Base2-derived inputs.
+    ordered = transaction.TransactionTests.ordered
+    refuse = transaction.TransactionTests.refuse
+
+    def setUp(self):
+        fixture = Integrated()
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        broker = fixture.broker()
+        current = broker.reader()
+        self.head = current['head_digest']
+        self.roles = digest(current['roles'])
+        self.admission = broker.bootstrap()
+        broker.store.check_admission(broker.peer, self.admission, 101)
+        self.assertEqual(self.admission['registration_head'], self.head)
+        self.assertEqual(self.admission['registration_digest'], self.roles)
+        expected = deepcopy(self.admission)
+        self.pub = digest(['publication', self.head])
+        self.obs = digest(['synthetic-observation', expected, 101, 106])
+
+        def verify(receipt, observation, now, expires_at):
+            if (receipt != expected or observation != self.obs
+                    or not 101 <= now < expires_at <= 106):
+                raise ValueError('invalid synthetic observation')
+
+        self.verify = Mock(side_effect=verify)
+        self.audit = Mock(return_value=None)
+        self.store = transaction.FixtureAuthority(verify_observation=self.verify, audit_failure=self.audit)
+        self.addCleanup(self.store.close)
+        # Only the disposable authority orders mutations after this initialization.
+        self.store.owner_replace(None, self.head, self.roles, 101)
+
+    def publish(self):
+        return self.store.publish(self.pub, self.admission, self.obs, 101, 106)
+
+    def test_expiry_and_observation_binding(self):
+        self.refuse('AUTHORITY_OBSERVATION_INVALID', lambda: self.store.publish(
+            self.pub, self.admission, digest('unrelated'), 101, 106))
+        self.publish()
+        self.refuse('AUTHORITY_EXPIRED', lambda: self.store.consume(self.pub, self.head, 106))
+
+    def test_identical_roles_replacement_before_publication(self):
+        transaction.TransactionTests.test_identical_roles_replacement_before_publication(self)
+
+    def test_revocation_before_publication(self):
+        transaction.TransactionTests.test_revocation_before_publication(self)
+
+    def test_revocation_between_publish_and_consume(self):
+        transaction.TransactionTests.test_revocation_between_publish_and_consume(self)
+
+    def test_competing_replacement_commits_first(self):
+        transaction.TransactionTests.test_competing_replacement_commits_first(self)
+
+    def test_competing_publication_commits_first(self):
+        transaction.TransactionTests.test_competing_publication_commits_first(self)
+
+    def test_competing_revocation_commits_before_consume(self):
+        transaction.TransactionTests.test_competing_revocation_commits_before_consume(self)
+
+    def test_competing_consume_commits_before_revocation(self):
+        transaction.TransactionTests.test_competing_consume_commits_before_revocation(self)
+
+    def test_consumption_replay_after_reopen(self):
+        transaction.TransactionTests.test_consumption_replay_after_reopen(self)
+
+    def test_audit_failure_preserves_original_and_durable_watermark(self):
+        transaction.TransactionTests.test_audit_failure_preserves_original_and_durable_watermark(self)
+
+    def test_storage_failure_preserves_cause_and_poison_requires_reopen(self):
+        transaction.TransactionTests.test_storage_failure_preserves_cause_and_poison_requires_reopen(self)
+
+    def test_lost_commit_ack_is_not_retried_as_success(self):
+        transaction.TransactionTests.test_lost_commit_ack_is_not_retried_as_success(self)
