@@ -268,3 +268,64 @@ response alone cannot prove the current 30-second authority lease or independent
 detect server rollback. Do not redisplay an earlier healthy response as current.
 No watcher, lease renewal, privileged acquisition, trust-store change, protected
 writer/loader or signature verification backend has been added to Base2.
+
+### Native conformance revision 3 (offline)
+
+Use an existing trusted local OpenClaw object database containing
+`b8d714e1720c124fbbc8712526b56825533d16ca`. Run from the Base2 candidate in
+a fresh shell. Exporting the pinned test sources avoids importing a dirty checkout.
+No installation, credentials, socket or enrollment is required.
+
+```bash
+set -eu -o pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+git -C "$OPENCLAW_REPO" archive b8d714e1720c124fbbc8712526b56825533d16ca \
+  operator/scripts projects/credential-manager | tar -x -C "$tmp"
+export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD:$tmp/operator/scripts:$tmp/projects/credential-manager"
+python3 scripts/tests/conformance/pi_preview_native.py
+python3 -m unittest test_preview_health_native.NativeTests test_preview_health_native.ContinuityTests
+```
+
+**Parser compatibility.** In traefik/dynamic-full-preview.yml, frontend and API
+select direct backends at priorities 100 and 200, but both apply ordered headers
+and rateLimit policies. Headers include CSP, frame, referrer and robots policies.
+Validate supported keys/types, preserve ordering and fingerprint effective policy;
+reject unknown request-header mutations. The Swagger router on websecure has an
+OR of path predicates. It affects parsing even for another hostname because the
+parser validates the rule before ruling out that candidate. Add bounded literal
+Host/Path/PathPrefix disjunctions with explicit grouping; do not discard an
+unparsed router. HostRegexp HTTP catchall on web need not match websecure.
+Full-preview private routes also use ipAllowList, basicAuth and redirectRegex.
+Keep those targets ineligible until their access and redirect semantics can be
+modelled; bind private auth policy through a protected version, never export users.
+Distinguish local dynamic.yml: its frontend ORs two hosts, API uses buffering,
+inFlightReq, rateLimit and retry, and load balancers reference a named
+serversTransport. Fingerprint resolved limits, retries and transport/timeouts or
+refuse the profile. Do not follow redirects or weaken middleware for probes.
+
+**Remaining native boundary.** Have the operator broker authenticate its own
+read-only capture channel and pin native Traefik/runtime API versions. Bound
+time, bytes, graph size and endpoint count; refuse partial/error/paginated input
+unless completeness is proven. Join effective routes, all reachable networks and
+aliases to task/instance identity, running rootfs, manifest/config bytes, platform,
+launch and mount fingerprints. Feed an authenticated retained change journal for
+every relevant mutator; save source identity, boot epoch and cursor. Resume only
+with verifiable contiguous replay. On retention loss, dropped events, restart
+without proof, or unknown writer, invalidate then reconcile under a new epoch.
+A barrier alternative requires enforceable exclusion across *all* mutators.
+A heartbeat/complete flag or equal before/after snapshots is insufficient.
+Use revision-3 authority CAS and its existing watermark. Renewal caps include the
+original readiness/membership validity; never use a timer to revive an expired record.
+
+**Remaining registration boundary.** For each role an approved verifier must check
+issuer, builder/workflow identity and revision, source/context/build inputs,
+platform, subject digest and original OCI bytes against independently approved
+policy. Require evidence for both roles before promotion. Implement a restricted
+publisher and separate read-only loader with authenticated ownership, exact scope,
+generation, durable atomic update and rollback/replay protection. Derive the
+environment-binding digest from an independently verified effective allowlist of
+configuration and protected secret-version references; missing or unverifiable
+bindings refuse registration. Never export environment contents, trust an app
+echo or infer the binding from the running image. No live source, verifier or
+protected store was supplied by the synthetic cross-repository suite.

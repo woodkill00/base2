@@ -51,3 +51,9 @@
 2. Analysis: the old flat generation/epoch and nested backend records cannot represent event gaps, config identity, mount policy, port or endpoint-to-instance linkage.
 3. Refine: derive role registrations from authenticated build claims and OCI bytes plus protected route policy. Replace the draft snapshot shape. Check a fresh schema-3 request after a healthy read and keep authority internals out of the client.
 4. Re-analysis: durable fencing and freshness leases belong to the coordinator. A pure client can reject a replay for a fresh request but cannot independently detect a dishonest coordinator or revoke a retained old result.
+
+### Native records and renewal revision 3
+1. Task: compare actual file-provider templates and the pinned native and renewal fixtures.
+2. Analysis: normalized registration alone misses source-byte, route-grammar, security-chain and continuity discrepancies. Ordinary Base2 unit runs do not execute the coordinator's renewal CAS.
+3. Refine: run a separately invoked, pinned cross-repository fixture suite. Compare Base2 promotion and snapshot admission to the actual native parser, and exercise the authority in temporary synthetic storage.
+4. Re-analysis: parser refusal is the safe expected result for unsupported protected routes. No transport, middleware changes, public schema extensions, or imitation of the authority writer belong in Base2.
