@@ -184,3 +184,16 @@ def check_owner_startup(db, registration, verify_startup):
     if not gate or not event:
         raise Rejected('OWNER_HISTORY_INVALID')
     checked(verify_startup(head, gate[0], event))
+
+
+def supervised_evidence(supervisor, callbacks, evidence_type, clock, audit):
+    """Bind one owner service to the admitted collector for this supervisor lifetime."""
+    def bind(collector):
+        if supervisor.role != 'collector' or collector.connect is not supervisor.connect:
+            raise Rejected('COLLECTOR_REQUIRED')
+        view = copy(callbacks)
+        view.grants = collector.grants
+        return evidence_type(connect=supervisor.connect, current=view.current,
+                             verify_pair=view.verify_pair, clock=clock, audit=audit,
+                             inventory_check=collector.inventory_check, commit_fence=collector)
+    return supervisor.run(bind)

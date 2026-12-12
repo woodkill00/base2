@@ -19,10 +19,10 @@ from project_preview_contract import digest, Refused
 from scripts.python.pi_preview_shared import connect_existing, check_owner_startup
 
 
-class ConnectedOwner(HostFixture, unittest.TestCase):
+class ConnectedFixture(HostFixture):
     endpoint = 'source.example.invalid'
 
-    def setUp(self):
+    def prepare_databases(self):
         self.prepare_owner()
         self.contexts[0].hostname_checks_common_name = False
         self.pool = ThreadPoolExecutor(max_workers=2)
@@ -36,6 +36,20 @@ class ConnectedOwner(HostFixture, unittest.TestCase):
         with closing(self.owner.connect()) as db, db:
             db.execute('BEGIN IMMEDIATE')
             install_collector(db)
+
+    def open_wire(self):
+        client, server = socket.socketpair()
+        handshake = self.pool.submit(connected,server,self.contexts[1],server=True,
+                                     endpoint=self.endpoint,peer_pin=self.pins[0])
+        self.client = connected(client,self.contexts[0],server=False,endpoint=self.endpoint,peer_pin=self.pins[1])
+        self.addCleanup(self.client.close)
+        self.server = handshake.result(timeout=5)
+        self.addCleanup(self.server.close)
+
+
+class ConnectedOwner(ConnectedFixture, unittest.TestCase):
+    def setUp(self):
+        self.prepare_databases()
         self.fence = SourceFence(self.connect)
         self.start(100)
 
@@ -77,13 +91,7 @@ class ConnectedOwner(HostFixture, unittest.TestCase):
         def policy():
             return Policy(self.endpoint,scope,owner.clock,lambda binding:binding == approved)
 
-        client, server = socket.socketpair()
-        handshake = self.pool.submit(connected,server,self.contexts[1],server=True,
-                                     endpoint=self.endpoint,peer_pin=self.pins[0])
-        self.client = connected(client,self.contexts[0],server=False,endpoint=self.endpoint,peer_pin=self.pins[1])
-        self.addCleanup(self.client.close)
-        self.server = handshake.result(timeout=5)
-        self.addCleanup(self.server.close)
+        self.open_wire()
         self.source = Source(policy(),self.fence,owner.collect)
         self.collector = Collector(policy(),owner.connect,self.client)
         owner.service = owner.open_service()

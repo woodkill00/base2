@@ -115,3 +115,9 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 2. Analysis: the earlier relay runs synchronously. Connected source reads require a thread-local registration connection. Final ack loss can leave a committed redemption and a released hold.
 3. Refine: use bounded connected TLS pairs, independent ledgers, exact recovery evidence, duplicate and delayed frames. Check all Traefik modes use the file provider and remove the unused daemon mount.
 4. Second analysis: validate inactive preflight and startup refusal on ambiguous ledgers. Local synthetic state cannot attest exporter integrity or identity enrollment.
+
+### Supervised remote evidence replay 344d46a1 / 0f12f511
+1. Pin the package and export two-role inventory. Compose separate owner and source supervisors.
+2. Analysis: existing connected tests measure via a shared guard. Remote grants must come from authenticated collector state. An unresolved session blocks normal supervisor startup.
+3. Refine: independently compute approved page pins, verify startup witnesses, use separate recovery-only connections and signed invalidation evidence, then reacquire under fresh supervisors.
+4. Second analysis: test failure before export publication and after owner commit. Keep supervised normal operation separate from privileged recovery. Only disposable synthetic storage and TLS.

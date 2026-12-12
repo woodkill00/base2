@@ -499,3 +499,22 @@ a committed redemption and a released hold. Verify terminal source history, neve
 repeat the action, and require fresh acquisition. These tests share a synthetic guard
 and measurement process. Production must convey authenticated generation, continuity,
 measurement and invalidation evidence between supervised hosts without remote SQL.
+
+### Independent supervisors at OpenClaw 0f12f511
+
+The combined runner exercises source-owned export and native capture, then a separate
+authenticated measurement frame. Base2 binds grants, inventory validation and the
+commit fence to one supervised collector. The synthetic approver computes expected
+page and OCI pins before export. It uses the same fixture inputs, so production needs
+a separately authenticated inventory authority. The test recovery signer checks
+committed invalidation and the referenced publication before signing a fresh challenge
+and high-water mark. Startup and recovery use disposable witnesses.
+
+The OpenClaw bundle still needs a reviewed Base2 owner package including registration,
+projection, signed-build verification and its cryptography dependency. Pin both artifacts
+independently. Require exclusive supervisor wrappers, authenticated local startup and
+rollback receipts, protected private TLS configuration and clock, filtered effective
+host exports and enforced mutation exclusion. Bind source measurements to the approved
+HTTPS profile. Verify the deployment lease, backup restore, emergency revocation and
+teardown before a separately authorized trial. Never retry a committed consumption
+when its acknowledgment is missing.
