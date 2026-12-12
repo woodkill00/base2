@@ -322,3 +322,43 @@ configuration and protected secret-version references; missing or unverifiable
 bindings refuse registration. Never export environment contents, trust an app
 echo or infer the binding from the running image. No live source, verifier or
 protected store was supplied by the synthetic cross-repository suite.
+
+### Trust-plan conformance and synthetic registration archive
+
+Pinned ownership vector: OpenClaw 9f63cb55168dff5a6099c18a25a82a7a48a200bd,
+test_preview_health_trust_plan.trust_fixture. With the pinned test sources on
+PYTHONPATH as above, run `python3 scripts/tests/conformance/pi_preview_trust.py`
+and `python3 -m unittest test_preview_health_trust_plan`. This is explicit
+offline conformance; there is no CLI, live database path or default trust adapter.
+
+Base2's Registration accepts a trusted policy/genesis and per-role input/platform
+policy, a peer/receipt verifier, the pure plan checker, an archive connection and
+a separate scope-specific head/CAS interface. Authorize the peer before archive
+or receipt lookup. Resolve owner intent, both role receipts and the deployment
+environment receipt; check exact release, scope, epoch, policy and expected claims.
+A receipt verifier must resolve opaque references from protected storage, enforce
+current signature trust/revocation/expiry and bind real builder or deployment
+identity. Test doubles exercise these outcomes; they cannot verify real signatures.
+
+Store complete records immutably in a transaction, then advance the external
+anchor by CAS. Unpublished prepared records are ineligible. Accepted ancestry
+preserves revocations, prior records and consumed references. Failed writes are
+recorded with a fixed local cause. Reconciliation is a separately verified
+recovery assertion, not proof of health. Recovery requires an unused epoch,
+new owner/build/environment receipts and a separate recovery peer. A loader
+rechecks eligibility and the pinned head and returns only registration metadata.
+A fresh observation is still required. Missing/inconsistent anchored records
+refuse reads/writes rather than choosing another snapshot.
+
+Tests supply a private in-memory SQLite archive and independent synthetic anchor.
+Production still needs approved policy/bootstrap and immutable workflow/issuer
+descriptors, signature and receipt resolvers, role-specific OCI verification and
+protected environment observation, deployment/owner approval and reconciliation
+authorities, real peer authorization and least-privilege private file/database
+opening, synchronized policy/revocation decisions, tamper-resistant durable CAS
+and failure audit storage, and reviewed crash/backup/recovery procedures.
+An archive-only backup cannot establish the current head. Local failed-attempt
+rows alone are not a rollback-resistant audit log. Do not admit an existing
+sequence-7 fixture genesis as a production checkpoint: a migrated checkpoint
+must also preserve prior evidence, consumed approvals, epoch history and the
+protected high-water anchor. Policy revision migration is not implemented.
