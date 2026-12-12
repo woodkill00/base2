@@ -1,6 +1,7 @@
 """Offline Base2 registration to OpenClaw acquisition acceptance."""
 from copy import copy, deepcopy
 import base64
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -85,17 +86,16 @@ class Integrated(unittest.TestCase):
 
     def broker(self):
         records = self.register()
-        reader = sqlite3.connect(self.archive.as_uri()+'?mode=ro', uri=True)
-        self.addCleanup(reader.close)
-        loader = copy(self.case.store)
-        loader.db = reader
-        if hasattr(loader, "with_connection"):
-            loader = loader.with_connection(reader)
         collector = self.case.collector
         # Protected fixture projection: keyed by the verified environment commitment.
         projections = {digest(records): deepcopy(records)}
         def read_registration():
-            head, plan = loader.load_versioned(collector)
+            with closing(sqlite3.connect(self.archive.as_uri()+'?mode=ro', uri=True)) as reader:
+                loader = copy(self.case.store)
+                loader.db = reader
+                if hasattr(loader, 'with_connection'):
+                    loader = loader.with_connection(reader)
+                head, plan = loader.load_versioned(collector)
             binding = plan['environment']['configuration_digest']
             roles = deepcopy(projections[binding])
             artifacts = {role:record['artifact_digest'] for role,record in roles.items()}

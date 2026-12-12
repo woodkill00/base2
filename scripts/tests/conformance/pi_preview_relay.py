@@ -17,7 +17,7 @@ from scripts.python.pi_preview_shared import DeploymentProjection
 from scripts.python.pi_preview_build_statement import verify_registered_builds
 
 
-class RelayOwner(unittest.TestCase):
+class HostFixture:
     setUpClass = classmethod(relay.RelayTests.setUpClass.__func__)
 
     def configure(self, fixture):
@@ -58,7 +58,7 @@ class RelayOwner(unittest.TestCase):
         fixture.packet.update({k:cfg[k] for k in ('routers','services','middlewares')})
         fixture.packet['inventory']['endpoints'][0]['aliases'] = ['react-app']
 
-    def setUp(self):
+    def prepare_owner(self):
         owner = self.owner = shared.SharedOwner()
         self.addCleanup(owner.doCleanups)
         owner.setUp(self.configure)
@@ -81,7 +81,12 @@ class RelayOwner(unittest.TestCase):
             return projection(db, plan)
 
         owner.callbacks.project = verified_projection
-        path = owner.fixture.archive.with_name('source.db')
+
+
+class RelayOwner(HostFixture, unittest.TestCase):
+    def setUp(self):
+        self.prepare_owner()
+        path = self.owner.fixture.archive.with_name('source.db')
         with closing(sqlite3.connect(path, isolation_level=None)) as db:
             install_holds(db)
         self.connect = lambda:sqlite3.connect(path.as_uri()+'?mode=rw',uri=True,isolation_level=None)

@@ -160,3 +160,27 @@ class OwnerCallbacks:
                 raise Rejected('GRANT_INVALID')
             deadlines.append(grant['expires_at'])
         return min(deadlines)
+
+
+def check_owner_startup(db, registration, verify_startup):
+    """Read-only supervisor gate inside an exclusive owner startup transaction.
+
+    The injected verifier must check the independent event/registration witnesses,
+    package and policy pins, clock, disk, identity and sole-writer controls.
+    """
+    if not db.in_transaction:
+        raise Rejected('TRANSACTION_REQUIRED')
+    if db.execute("SELECT 1 FROM collector_flow WHERE state IS NULL OR state NOT IN ('done','invalidated') LIMIT 1").fetchone():
+        raise Rejected('FLOW_RECOVERY_REQUIRED')
+    if db.execute("SELECT 1 FROM collector_flow AS f LEFT JOIN preview_events AS e "
+                  "ON f.owner_seq=e.seq WHERE f.state='done' AND "
+                  "(e.code IS NULL OR e.code!='CONSUME') LIMIT 1").fetchone():
+        raise Rejected('OWNER_HISTORY_INVALID')
+    view = registration.with_connection(db)
+    head = view.anchor.head()
+    view._chain(head)
+    gate = db.execute('SELECT serial FROM capture_gate WHERE id=1').fetchone()
+    event = db.execute('SELECT seq,at FROM preview_events ORDER BY seq DESC LIMIT 1').fetchone()
+    if not gate or not event:
+        raise Rejected('OWNER_HISTORY_INVALID')
+    checked(verify_startup(head, gate[0], event))

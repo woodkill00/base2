@@ -109,3 +109,9 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 2. Analysis: the existing local tests supply normalized pages and invoke evidence directly. They cannot establish source hold ordering or a lost acknowledgment.
 3. Refine: reuse registration and guard setup, insert bounded host providers and a single fenced service per scope. Keep the source store separate. Test interruption, restart, recovery and new challenge.
 4. Second analysis: offline TLS and synchronous transactions establish local ordering only. Keep authenticated deployment sources and durable distributed acknowledgments as explicit activation blockers.
+
+### Connected endpoint replay 6cea9cac / ca108d8a
+1. Integrate separate source and collector correlation with signed owner registration and pinned snapshot files.
+2. Analysis: the earlier relay runs synchronously. Connected source reads require a thread-local registration connection. Final ack loss can leave a committed redemption and a released hold.
+3. Refine: use bounded connected TLS pairs, independent ledgers, exact recovery evidence, duplicate and delayed frames. Check all Traefik modes use the file provider and remove the unused daemon mount.
+4. Second analysis: validate inactive preflight and startup refusal on ambiguous ledgers. Local synthetic state cannot attest exporter integrity or identity enrollment.

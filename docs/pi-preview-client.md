@@ -463,3 +463,39 @@ gate, then requires fresh reconciliation and acquisition. The offline TLS exchan
 runs in memory. Production requires durable local transitions on each host, authenticated
 idempotent acknowledgments, independent recovery evidence, and bounded supervised I/O.
 Do not carry a SQLite transaction across a network call or allow unfenced owner access.
+
+### Connected collector replay at ca108d8a
+
+The pinned runner exercises independently connected TLS endpoints on local socket pairs.
+The owner migration adds collector_flow beside registration, evidence and capture_gate.
+The dedicated source migration adds source_flow beside holds and challenge tombstones.
+Only new disposable databases are initialized. Use one supervisor per scope and retain
+the independent head witness. No endpoint may open its peer's database.
+
+For each immutable export generation, hold a supervisor-opened producer-owned directory
+descriptor (0750 or stricter) through capture. Require single-link regular files (0640
+or stricter, no symlinks), independent SHA-256 pins and a common generation witness.
+Export routing-0.json, contiguous network/instances/images-N.json pages (0 through 7,
+1–16 records per page, explicit terminal flag), and exact <manifest digest>.manifest
+and .config blobs. Bound each file before allocation to 65536 bytes. Require complete
+effective routing and errors, alias membership, redacted launch and mount information,
+independently verified environment commitments and original OCI bytes. Preserve all
+page and policy pins independently of the exporter. Never expose the daemon socket.
+
+The inactive collector examples under specs/121-pi-preview-client/packaging require
+the pinned OpenClaw package and dependencies in a root-owned immutable code directory.
+The disabled-only preflight checks configuration shape. No credential loading, listener
+or activation unit is supplied. The supervisor must enforce protected parent ownership,
+root-owned single-link configuration, dedicated group, identity validity and rotation,
+clock and disk bounds, exclusive access and independently verified startup witnesses.
+Run check_owner_startup under the owner startup lock before serving existing state.
+Fresh bootstrap requires a separately reviewed baseline. Require independent audit,
+backup and rollback checks before any recovery marker.
+
+On interruption isolate both peers. Match the session and its owner event sequence.
+Invalidate owner eligibility and independently authenticate the entire recovery proof
+before releasing any outstanding source hold. A lost final acknowledgment can leave
+a committed redemption and a released hold. Verify terminal source history, never
+repeat the action, and require fresh acquisition. These tests share a synthetic guard
+and measurement process. Production must convey authenticated generation, continuity,
+measurement and invalidation evidence between supervised hosts without remote SQL.
