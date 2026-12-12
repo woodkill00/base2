@@ -1,15 +1,20 @@
 """Disposable Base2 owner and OpenClaw evidence integration."""
 from contextlib import closing
 from copy import deepcopy
+import os
+import socket
 import sqlite3
 import unittest
 from unittest.mock import Mock, patch
 
 import pi_preview_integrated as integrated
 import preview_health as health
+from preview_health_inventory import Inventory, OwnerGuard, install_inventory
+from preview_health_local_source import acquire, receive
+from project_preview_contract import canonical
 from preview_health_shared import SharedEvidence, StorageFailure, install_schema
 from scripts.python.pi_preview_shared import (
-    OwnerCallbacks, SharedRegistration, ScopeHead, install_scope, connect_existing,
+    DeploymentProjection, OwnerCallbacks, SharedRegistration, ScopeHead, install_scope, connect_existing,
 )
 from scripts.python.pi_preview_registration import digest, Rejected
 
@@ -22,7 +27,7 @@ class SharedOwner(unittest.TestCase):
         case = self.case = fixture.case
         fixture.archive = fixture.archive.with_name('scope.db')
         with closing(sqlite3.connect(fixture.archive)) as db:
-            install_scope(db, case.genesis, install_schema)
+            install_scope(db, case.genesis, install_schema, install_inventory)
         self.connect = lambda: connect_existing(fixture.archive)
         writer = self.connect()
         self.addCleanup(writer.close)
@@ -30,28 +35,77 @@ class SharedOwner(unittest.TestCase):
         case.store = SharedRegistration(writer, case.policy, case.genesis, head, case.trust,
                                         case.store.review, case.inputs, environment=case, audit=case.audit)
         broker = fixture.broker()
-        self.receipt = broker.bootstrap()
-        broker.store.check_admission(broker.peer, self.receipt, 102)
-        self.head = self.receipt['registration_head']
+        self.broker = broker
         self.roles = deepcopy(broker.registered)
-        self.generation = digest(broker.snap['generation'])
         self.scope = dict(project_id='demo-site', profile_id='development', preview_id='preview-one')
         self.actor = 'collector-one'
-        binding = dict(self.scope, revision=case.plan['manifest']['revision'],
-                       artifact_digest=digest(case.plan['manifest']), policy_revision=case.policy['policy_digest'])
-        self.sample = health.collect(binding, self.actor, 1, 102, lambda role: dict(
-            ready=True, revision=binding['revision'], artifact_digest=binding['artifact_digest']))
-        common = dict(head=self.head, roles=digest(self.roles), generation=self.generation,
-                      scope=case.policy['scope_digest'], policy=case.policy['policy_digest'], actor=self.actor)
-        self.claims = [dict(issued_at=101, subject=digest(value), binding=common.copy(), expires_at=until)
-                       for value, until in zip((self.receipt,self.sample,[self.receipt,self.sample]),
-                                                (broker.store.load()['admitted_until'],110,106))]
-        self.callbacks = OwnerCallbacks(case.store, case.collector, self.scope, self.actor,
-                                        self.project, lambda db,capture,evidence:self.claims)
-        self.clock = Mock(return_value=102)
+        self.binding = dict(self.scope, revision=case.plan['manifest']['revision'],
+                            artifact_digest=digest(case.plan['manifest']), policy_revision=case.policy['policy_digest'])
+        packet = fixture.packet
+        packet['serversTransports'] = {}
+        self.stamp = dict(epoch=packet['stream']['epoch'], cursor=10, retention_floor=1,
+                          generation=deepcopy(packet['generation']), versions=broker.policy['versions'],
+                          coverage={k:True for k in broker.policy['versions']}, expires_at=106)
+        self.generation = digest(self.stamp['generation'])
+        self.terminal = True
+
+        def provider(*keys):
+            return lambda: dict(terminal=self.terminal, witness=digest(self.stamp),
+                                data={key:packet[key] for key in keys})
+
+        self.reader = Inventory(provider('routers','services','middlewares','serversTransports'),
+                                provider('inventory'),provider('instances'),provider('images'),None)
+        self.clock = Mock(return_value=100)
         self.audit = Mock(return_value=None)
+        self.approved = deepcopy(self.stamp)
+        self.guard = self.new_guard()
+        self.guard.recover()
+        self.callbacks = OwnerCallbacks(case.store, case.collector, self.scope, self.actor,
+                                        self.project, self.guard.grants)
         self.service = self.open_service()
         self.service.recover()
+        self.capture(100)
+
+    def new_guard(self):
+        def reconcile(db, stamp, serial):
+            if stamp != self.approved or not db.in_transaction or serial <= 0:
+                raise Rejected('BASELINE_DENIED')
+
+        def measure():
+            return health.collect(self.binding, self.actor, 1, self.clock(), lambda role: dict(
+                ready=True, revision=self.binding['revision'], artifact_digest=self.binding['artifact_digest']))
+
+        def change(kind):
+            self.stamp['cursor'] += 1
+            self.stamp['generation'][kind] = digest([kind,self.stamp['cursor']])
+
+        return OwnerGuard(connect=self.connect, reader=self.reader, witness=lambda:self.stamp,
+                          reconcile=reconcile, clock=self.clock, admission=self.broker.store,
+                          peer=self.broker.peer, measure=measure, producer=self.actor,
+                          mutators={'routing':lambda:change('routing'), 'instances':lambda:change('deployment')})
+
+    def capture(self, start):
+        broker = self.broker
+        request = broker.store.issue(broker.peer,start)
+        self.clock.return_value = start+1
+
+        def verify_request(candidate):
+            if candidate != request or candidate['registration_head'] != broker.reader()['head_digest']:
+                raise Rejected('REQUEST_CHANGED')
+
+        peer = os.getuid(), os.getpid()
+        sender, receiver = socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+        with sender, receiver:
+            sender.sendall(canonical(request))
+            acquire(receiver,peer,policy=broker.policy,registered=self.roles,
+                    role_policies=self.fixture.native_policy,reader=self.reader,
+                    barrier=self.guard.barrier,profile=self.reader.profile,
+                    clock=self.clock,verify_request=verify_request)
+            raw = receive(sender,*peer)
+        self.receipt = broker.store.accept(broker.peer,request,raw,start+1,reconciliation='fixture')
+        self.head = self.receipt['registration_head']
+        self.clock.return_value = start+2
+        self.sample = self.guard.observe(self.receipt)
 
     def project(self, db, plan):
         self.assertTrue(db.in_transaction)
@@ -62,7 +116,8 @@ class SharedOwner(unittest.TestCase):
 
     def open_service(self):
         return SharedEvidence(connect=self.connect, current=self.callbacks.current,
-                              verify_pair=self.callbacks.verify_pair, clock=self.clock, audit=self.audit)
+                              verify_pair=self.callbacks.verify_pair, clock=self.clock, audit=self.audit,
+                              inventory_check=self.guard.inventory_check)
 
     def publish(self):
         return self.service.publish(self.receipt, self.sample)
@@ -110,13 +165,6 @@ class SharedOwner(unittest.TestCase):
             self.consume()
 
     def test_pair_and_environment(self):
-        for key in ('actor','generation','scope','head','policy','roles'):
-            binding = self.claims[1]['binding']
-            old = binding[key]
-            binding[key] = digest('other')
-            with self.subTest(key=key), self.assertRaisesRegex(ValueError,'SHARED_PAIR_INVALID'):
-                self.publish()
-            binding[key] = old
         self.receipt['checkpoint_digest'] = digest('other')
         with self.assertRaisesRegex(ValueError,'SHARED_PAIR_INVALID'):
             self.publish()
@@ -124,10 +172,25 @@ class SharedOwner(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'SHARED_HEAD_UNAVAILABLE'):
             self.publish()
 
+    def test_protected_deployment_drift(self):
+        plan = self.case.plan
+        binding = dict(plan['environment'])
+        ref = binding.pop('verification_receipt_digest')
+        binding.update(epoch=plan['epoch'], policy_digest=plan['policy_digest'])
+        expected = dict(binding=binding, roles=self.roles, generation=self.generation)
+        observed = deepcopy(expected)
+        self.callbacks.project = DeploymentProjection(
+            lambda db,key:{ref:expected}[key],
+            lambda db,scope:{plan['scope_digest']:observed}[scope])
+        self.publish()
+        observed['roles']['api']['mount_digest'] = digest('changed')
+        with self.assertRaisesRegex(ValueError,'SHARED_HEAD_UNAVAILABLE'):
+            self.consume()
+
     def test_expiry(self):
         self.publish()
         self.clock.return_value = 106
-        with self.assertRaisesRegex(ValueError,'SHARED_EXPIRED'):
+        with self.assertRaisesRegex(ValueError,'SHARED_INVENTORY_CHANGED'):
             self.consume()
 
     def test_restart(self):
@@ -180,9 +243,46 @@ class SharedOwner(unittest.TestCase):
         with patch.object(self.callbacks,'grants',side_effect=Rejected('ADMISSION_SUPERSEDED')):
             with self.assertRaisesRegex(ValueError,'SHARED_PAIR_INVALID'):
                 self.publish()
-        self.claims[0]['expires_at'] = 102
-        with self.assertRaisesRegex(ValueError,'SHARED_EXPIRED'):
+        self.clock.return_value = 106
+        with self.assertRaisesRegex(ValueError,'SHARED_PAIR_INVALID'):
             self.publish()
+
+    def test_reload_and_reacquire(self):
+        self.guard.mutate('routing')
+        with self.assertRaisesRegex(ValueError,'SHARED_PAIR_INVALID'):
+            self.publish()
+        with self.assertRaisesRegex(ValueError,'BASELINE_DENIED'):
+            self.guard.recover()
+        self.stamp['expires_at'] = 116
+        self.approved = deepcopy(self.stamp)
+        self.generation = digest(self.approved['generation'])
+        self.guard.recover()
+        with self.assertRaisesRegex(ValueError,'SHARED_PAIR_INVALID'):
+            self.publish()
+        self.capture(110)
+        self.publish()
+        self.assertFalse(self.consume()['execution_authorized'])
+
+    def test_instance_change_before_consumption(self):
+        self.publish()
+        self.guard.mutate('instances')
+        with self.assertRaisesRegex(ValueError,'SHARED_SUPERSEDED'):
+            self.consume()
+
+    def test_retention_and_restart(self):
+        self.publish()
+        self.stamp['retention_floor'] = 12
+        with self.assertRaisesRegex(ValueError,'SHARED_INVENTORY_CHANGED'):
+            self.consume()
+        restarted = self.new_guard()
+        self.assertTrue(restarted.blocked)
+        with self.assertRaisesRegex(ValueError,'SOURCE_RETENTION_LOSS'):
+            restarted.recover()
+
+    def test_incomplete_page(self):
+        self.terminal = False
+        with self.assertRaisesRegex(ValueError,'SOURCE_INCOMPLETE'):
+            self.capture(103)
 
     def test_owner_lock_blocks_publication(self):
         original = self.case.store._persist

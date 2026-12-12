@@ -1,5 +1,6 @@
 """Offline Base2 registration to OpenClaw acquisition acceptance."""
 from copy import copy, deepcopy
+import base64
 import hashlib
 import json
 from pathlib import Path
@@ -12,7 +13,7 @@ import test_preview_health_transaction as transaction
 import pi_preview_trust as registration
 import test_preview_health_acquisition as acquisition
 from test_preview_health_native import capture_fixture, N
-from scripts.python.pi_preview_build_statement import verified_claims
+from scripts.python.pi_preview_build_statement import authenticate_dsse, verified_claims
 from scripts.python.pi_preview_inspection import role_registrations
 from scripts.python.pi_preview_status import canonical
 from scripts.python.pi_preview_registration import digest, Registration, Rejected
@@ -235,6 +236,30 @@ class Integrated(unittest.TestCase):
         state = broker.store.load()
         self.assertTrue(state['blocked'])
         self.assertEqual(state['watermark'],state['sequence'])
+
+    def test_signed_two_role_promotion(self):
+        from cryptography.exceptions import InvalidSignature
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+        trusted = {}
+        for role, token in self.bundles.items():
+            payload, signer = self.authenticated[token]
+            key = Ed25519PrivateKey.generate()
+            trusted[role] = key.public_key(), signer
+            message = b'DSSEv1 28 application/vnd.in-toto+json %d ' % len(payload) + payload
+            self.bundles[role] = canonical(dict(payloadType='application/vnd.in-toto+json',
+                payload=base64.b64encode(payload).decode(),
+                signatures=[dict(sig=base64.b64encode(key.sign(message)).decode())]))
+
+        def verify(role, bundle):
+            return verified_claims(bundle, self.policies[role],
+                authenticate=lambda raw:authenticate_dsse(raw,*trusted[role]), check_current=self.check_current)
+
+        self.verify = verify
+        self.register()
+        self.bundles['api'] = self.bundles['frontend']
+        with self.assertRaises(InvalidSignature):
+            self.prepare()
 
     def test_build_refusals(self):
         for role in self.policies:

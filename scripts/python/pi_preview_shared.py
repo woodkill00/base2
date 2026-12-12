@@ -19,7 +19,7 @@ def connect_existing(path):
         raise
 
 
-def install_scope(db, genesis, install_evidence):
+def install_scope(db, genesis, install_evidence, install_inventory):
     """Explicit new-scope migration. Never called during open or recovery."""
     if db.in_transaction:
         raise Rejected('TRANSACTION_ACTIVE')
@@ -31,6 +31,7 @@ def install_scope(db, genesis, install_evidence):
         db.execute('INSERT INTO registration VALUES(1,?,?,?)',
                    (genesis['scope_digest'], genesis['policy_digest'], digest(genesis)))
         install_evidence(db)
+        install_inventory(db)
 
 
 class ScopeHead:
@@ -75,6 +76,29 @@ class SharedRegistration(Registration):
                                   (key, head))
         if changed.rowcount != 1:
             raise Rejected('CAS_CONFLICT')
+
+
+class DeploymentProjection:
+    """Resolve approved and independently observed deployment records in the owner transaction."""
+    def __init__(self, approved, observed):
+        self.approved = approved
+        self.observed = observed
+
+    def __call__(self, db, plan):
+        if not db.in_transaction:
+            raise Rejected('TRANSACTION_REQUIRED')
+        environment = plan['environment']
+        ref = environment['verification_receipt_digest']
+        expected = self.approved(db, ref)
+        actual = self.observed(db, plan['scope_digest'])
+        binding = {key:environment[key] for key in (
+            'scope_digest', 'release_digest', 'schema_digest', 'configuration_digest', 'authority_identity')}
+        binding.update(epoch=plan['epoch'], policy_digest=plan['policy_digest'])
+        if (not isinstance(expected, dict) or expected.keys() != {'binding','generation','roles'}
+                or expected['binding'] != binding or digest(expected) != digest(actual)):
+            raise Rejected('DEPLOYMENT_DRIFT')
+        validate_registration(expected['roles'])
+        return deepcopy(expected['roles']), expected['generation']
 
 
 class OwnerCallbacks:

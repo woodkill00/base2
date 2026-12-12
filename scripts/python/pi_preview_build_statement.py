@@ -23,3 +23,23 @@ def verified_claims(bundle, policy, *, authenticate, check_current):
     require(statement['subject'] == [{'name':policy['role'], 'digest':{'sha256':manifest_digest}}])
     return {key:predicate[key] for key in ('role','revision','platform','inputs_digest')} | {
         'builder':policy['builder'], 'manifest_digest':manifest_digest}
+
+
+def authenticate_dsse(bundle, public_key, signer):
+    """Verify a single Ed25519 DSSE signature using a separately pinned key and identity."""
+    import base64
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    require(isinstance(public_key, Ed25519PublicKey))
+    require(type(bundle) is bytes and 0 < len(bundle) <= 1024 * 1024)
+    envelope = json.loads(bundle.decode('utf-8'), object_pairs_hook=unique)
+    require(fields(envelope, 'payloadType payload signatures'))
+    require(envelope['payloadType'] == 'application/vnd.in-toto+json')
+    signatures = envelope['signatures']
+    require(type(signatures) is list and len(signatures) == 1 and fields(signatures[0], 'sig'))
+    payload = base64.b64decode(envelope['payload'], validate=True)
+    signature = base64.b64decode(signatures[0]['sig'], validate=True)
+    kind = envelope['payloadType'].encode('ascii')
+    message = b' '.join((b'DSSEv1', str(len(kind)).encode(), kind, str(len(payload)).encode(), payload))
+    public_key.verify(signature, message)
+    return payload, signer

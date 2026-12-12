@@ -431,3 +431,20 @@ state and independent signature verification remain external integration require
 A recovery marker invalidates prior publications. Before allowing recovery, independently
 check the head, audit, watermark and clock under exclusive service ownership.
 Redemption grants no action. External effects require their own expected-head fence.
+
+### Inventory replay at 260fc3b1
+
+The pinned runner now includes inventory tests. New disposable scope databases install
+capture_gate in the same migration as registration and evidence. The guarded replay
+uses OwnerGuard.grants and inventory_check, a connected local socket pair, synthetic
+terminal pages and a fresh two-role measurement. Recovery requires reacquisition.
+DeploymentProjection compares independent normalized approved and observed records
+inside the owner transaction. Deployment providers still need authentication and
+complete effective routing, network, image, launch, mount and configuration coverage.
+
+The tracked profile tests apply ordered middleware and named transport to normalized
+fixture routes after synthetic template substitution. redirectScheme and redirectRegex
+remain refused. Whole effective router selection and native reload coverage require
+deployment-host evidence. The signature test uses disposable Ed25519 keys and a
+single-signature DSSE profile. Production signer enrollment, workflow authentication,
+revocation freshness and protected receipt issuance remain prerequisites.

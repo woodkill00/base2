@@ -97,3 +97,9 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 2. Analysis: the archive writer commits before external CAS. Reusing that commit inside a shared transaction breaks serialization. The file-backed v2 checker also cannot run inside the callback.
 3. Refine: split persistence from registration validation. Use BEGIN IMMEDIATE and transaction-local reads, a fixed collector, independently verified projection and pair grants, independent rollback witness and audit. Exercise contention, replay, revocation, uncertain commits and recovery.
 4. Second analysis: the witness must fence a lost acknowledgment until reconciliation. Pair checks require current admission and generation through publication. Offline adapters use synthetic grants only. Run combined pinned regression suite.
+
+### Protected inventory replay 329c805d / 260fc3b1
+1. Install the capture gate with the owner schema and connect guard grants at both evidence operations.
+2. Analysis: the earlier grant doubles cannot detect a mutation between measurement and redemption. Full preview YAML requires explicit synthetic substitutions before parsing.
+3. Refine: use connected disposable local sockets, fixed providers, approved projection and independent reconciliation. Exercise tracked middleware in order and reject redirects. Verify signed synthetic build statements against pinned test keys.
+4. Second analysis: guard recovery requires fresh capture. No host completeness, production key trust or cross-host lease follows from local tests.
