@@ -379,3 +379,23 @@ a fixed note to the original exception. Inspect the protected head after an unce
 CAS acknowledgment before retrying. A failure-audit call alone cannot prove that
 a failed sink retained the event. Production needs separate loader credentials,
 a read-only archive/head, and an independently monitored audit availability policy.
+
+### Offline acquisition v2 registration fence
+
+Run `bash scripts/bash/pi-preview-offline-acceptance.sh <openclaw-checkout>` from the Base2 root.
+The runner pins OpenClaw 8b19c23846b84b99a85c329ce1055061db8090da. Tests create fresh v2 capture
+stores in temporary directories. The fixed collector reopens the synthetic registration archive
+read-only. Each admission read obtains the head and verified plan together via load_versioned.
+The plan selects a protected fixture projection through its environment commitment; both role
+artifact identities must match the verified manifest. Only this fixture defines that commitment
+as the digest of the entire role dictionary. Production needs an approved projection resolver.
+The acquisition audit receives bounded failure records separately from registration audit.
+
+A replacement immediately after the last registration read can race either publication or use.
+For live acceptance, propose an authority-side transaction that compares the expected registration
+head and records publication under the same lock as head replacement/revocation. Consumption must
+also compare the current head and redeem the result in one transaction. For work outside that
+transaction, define a bounded lease with enforcement at the consuming resource and explicit
+revocation semantics. Refuse on missing head, outage or an expired lease. Separate read-then-write
+operations across independent stores cannot implement this guarantee. Storage ownership,
+transaction placement, protected projection and lease semantics require operator approval.

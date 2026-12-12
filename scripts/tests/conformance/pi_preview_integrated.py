@@ -1,4 +1,5 @@
 """Offline Base2 registration to OpenClaw acquisition acceptance."""
+from copy import copy, deepcopy
 import hashlib
 import json
 from pathlib import Path
@@ -80,30 +81,64 @@ class Integrated(unittest.TestCase):
         self.case.store.write(self.case.writer, plan)
         return records
 
-    def test_register_reopen_admit_then_refuse_checkpoint_loss(self):
+    def broker(self):
         records = self.register()
         reader = sqlite3.connect(self.archive.as_uri()+'?mode=ro', uri=True)
         self.addCleanup(reader.close)
-        self.case.store.db = reader
-        head, loaded = self.case.store.load_versioned(self.case.collector)
-        self.assertEqual(head, self.case.anchor.head())
-        self.assertEqual(loaded['environment']['configuration_digest'], digest(records))
-        with self.assertRaises(sqlite3.OperationalError):
-            reader.execute('DELETE FROM records')
+        loader = copy(self.case.store)
+        loader.db = reader
+        collector = self.case.collector
+        # Protected fixture projection: keyed by the verified environment commitment.
+        projections = {digest(records): deepcopy(records)}
+        def read_registration():
+            head, plan = loader.load_versioned(collector)
+            binding = plan['environment']['configuration_digest']
+            roles = deepcopy(projections[binding])
+            artifacts = {role:record['artifact_digest'] for role,record in roles.items()}
+            if digest(roles) != binding or artifacts != plan['manifest']['components']:
+                raise Rejected('PROJECTION_INVALID')
+            return dict(head_digest=head, roles=roles, scope_digest=plan['scope_digest'],
+                        policy_digest=plan['policy_digest'])
+
         broker = acquisition.AcquisitionTests()
-        self.addCleanup(broker.doCleanups)
-        broker.setUp()
-        broker.store.__exit__(None,None,None)
         broker.tmp = tempfile.TemporaryDirectory()
-        broker.addCleanup(broker.tmp.cleanup)
-        broker.registered = records
-        for key in ('scope_digest','policy_digest'):
-            broker.policy[key] = broker.peer[key] = loaded[key]
+        self.addCleanup(broker.tmp.cleanup)
+        broker.reader = read_registration
+        current = read_registration()
+        broker.registered = current['roles']
+        broker.policy = dict(mode='offline-only',source='fixture-source',audience='fixture-collector',
+                             scope_digest=current['scope_digest'],policy_digest=current['policy_digest'],
+                             versions={key:'fixture-v1' for key in acquisition.B.COVERAGE})
+        broker.peer = {key:broker.policy[key] for key in ('source','audience','scope_digest','policy_digest')}
+        broker.peer['session'] = digest('fixture-session')
+        broker.auth = deepcopy
+        broker.capture = Mock(return_value=None)
+        broker.reconcile = Mock(return_value=None)
+        broker.audit_records = []
+        broker.audit = Mock(side_effect=broker.audit_records.append)
         broker.snap = N.NativeSource(Mock(capture=lambda:self.packet),records,self.native_policy).snapshot()
         broker.store = broker.open()
+        self.addCleanup(lambda:broker.store.__exit__(None,None,None))
         broker.store.initialize_fixture()
+        return broker
+
+    def replace_registration(self, *, binding=None):
+        head, old = self.case.store.load_versioned(self.case.collector)
+        plan = deepcopy(old)
+        plan.update(sequence=old['sequence']+1,base_state_digest=head,
+                    owner_approval_digest=digest(['owner',head]))
+        for role, receipt in list(plan['builds'].items()) + [('environment',plan['environment'])]:
+            receipt['verification_receipt_digest'] = digest([head,role])
+        if binding is not None:
+            plan['environment']['configuration_digest'] = binding
+        self.case.issue(plan)
+        self.case.store.write(self.case.writer,plan)
+
+    def test_register_reopen_admit_then_refuse_checkpoint_loss(self):
+        broker = self.broker()
         request = broker.store.issue(broker.peer,100)
-        self.assertEqual(request['registration_digest'], digest(records))
+        self.assertEqual(request['registration_digest'], digest(broker.registered))
+        self.assertEqual(request['registration_head'], self.case.anchor.head())
         result = broker.store.accept(broker.peer,request,canonical(broker.envelope(request,101)),101,
                                      reconciliation='fixture')
         self.assertTrue(result['fresh_observation_required'])
@@ -114,6 +149,89 @@ class Integrated(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'CAPTURE_RETENTION_LOSS'):
             broker.store.accept(broker.peer,request,canonical(envelope),111)
         self.assertTrue(broker.store.load()['blocked'])
+
+    def test_replaced_pending_head_audit_failure_survives_restart(self):
+        broker = self.broker()
+        request = broker.store.issue(broker.peer,100)
+        self.replace_registration()
+        self.assertEqual(digest(broker.reader()['roles']),request['registration_digest'])
+        broker.audit.side_effect = OSError('synthetic')
+        with self.assertRaisesRegex(ValueError,'CAPTURE_REGISTRATION_HEAD_CHANGED') as error:
+            broker.store.accept(broker.peer,request,b'{}',101)
+        self.assertIn('CAPTURE_FAILURE_AUDIT_UNAVAILABLE', error.exception.__notes__)
+        broker.capture.assert_not_called()
+        broker.store.__exit__(None,None,None)
+        broker.store = broker.open()
+        state = broker.store.load()
+        self.assertTrue(state['blocked'])
+        self.assertEqual(state['watermark'], state['sequence'])
+        self.assertEqual(state['failures'][-1]['code'], error.exception.code)
+        broker.audit.assert_called_once_with(state['failures'][-1])
+
+    def test_revoked_pending(self):
+        broker = self.broker()
+        request = broker.store.issue(broker.peer,100)
+        state = self.case.store._chain(self.case.anchor.head())[0]['state']
+        self.case.revoke(state)
+        with self.assertRaisesRegex(ValueError,'CAPTURE_REGISTRATION_REVOKED_OR_MISSING'):
+            broker.store.accept(broker.peer,request,b'{}',101)
+        broker.capture.assert_not_called()
+
+    def test_verified_plan_without_protected_projection_refuses(self):
+        broker = self.broker()
+        self.replace_registration(binding=digest('unmapped environment'))
+        with self.assertRaisesRegex(ValueError,'CAPTURE_REGISTRATION_UNAVAILABLE'):
+            broker.store.issue(broker.peer,100)
+        self.assertTrue(broker.store.load()['blocked'])
+
+    def test_missing_and_unavailable_head(self):
+        broker = self.broker()
+        self.case.anchor.value = digest('missing')
+        with self.assertRaisesRegex(ValueError,'CAPTURE_REGISTRATION_UNAVAILABLE'):
+            broker.store.issue(broker.peer,100)
+        self.case.anchor.head = Mock(side_effect=OSError('offline'))
+        with self.assertRaisesRegex(ValueError,'CAPTURE_REGISTRATION_UNAVAILABLE'):
+            broker.store.issue(broker.peer,101)
+
+    def test_replay_after_restart_invalidates_cached_use(self):
+        broker = self.broker()
+        request = broker.store.issue(broker.peer,100)
+        receipt = broker.store.accept(broker.peer,request,canonical(broker.envelope(request,101)),101,
+                                      reconciliation='fixture')
+        broker.store.__exit__(None,None,None)
+        broker.store = broker.open()
+        with self.assertRaisesRegex(ValueError,'CAPTURE_REPLAY_OR_SESSION'):
+            broker.store.accept(broker.peer,request,b'{}',102)
+        with self.assertRaisesRegex(ValueError,'CAPTURE_ADMISSION_SUPERSEDED'):
+            broker.store.check_admission(broker.peer,receipt,102)
+
+    def test_cached_use_rechecks_replacement(self):
+        broker = self.broker()
+        receipt = broker.bootstrap()
+        self.replace_registration()
+        with self.assertRaisesRegex(ValueError,'CAPTURE_REGISTRATION_HEAD_CHANGED'):
+            broker.store.check_admission(broker.peer,receipt,102)
+
+    def test_replacement_during_verification(self):
+        broker = self.broker()
+        broker.capture.side_effect = lambda *_: self.replace_registration()
+        with self.assertRaisesRegex(ValueError,'CAPTURE_REGISTRATION_HEAD_CHANGED'):
+            broker.bootstrap()
+        self.assertTrue(broker.store.load()['blocked'])
+
+    def test_replacement_at_publication(self):
+        broker = self.broker()
+        save = broker.store.save
+        def publish(state):
+            save(state)
+            if state['checkpoint'] and not state['blocked']:
+                self.replace_registration()
+        broker.store.save = publish
+        with self.assertRaisesRegex(ValueError,'CAPTURE_REGISTRATION_HEAD_CHANGED'):
+            broker.bootstrap()
+        state = broker.store.load()
+        self.assertTrue(state['blocked'])
+        self.assertEqual(state['watermark'],state['sequence'])
 
     def test_build_refusals(self):
         for role in self.policies:
