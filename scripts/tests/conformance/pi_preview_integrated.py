@@ -237,8 +237,7 @@ class Integrated(unittest.TestCase):
         self.assertTrue(state['blocked'])
         self.assertEqual(state['watermark'],state['sequence'])
 
-    def test_signed_two_role_promotion(self):
-        from cryptography.exceptions import InvalidSignature
+    def sign_builds(self):
         from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
         trusted = {}
@@ -255,7 +254,12 @@ class Integrated(unittest.TestCase):
             return verified_claims(bundle, self.policies[role],
                 authenticate=lambda raw:authenticate_dsse(raw,*trusted[role]), check_current=self.check_current)
 
+        self.trusted_keys = trusted
         self.verify = verify
+
+    def test_signed_two_role_promotion(self):
+        from cryptography.exceptions import InvalidSignature
+        self.sign_builds()
         self.register()
         self.bundles['api'] = self.bundles['frontend']
         with self.assertRaises(InvalidSignature):

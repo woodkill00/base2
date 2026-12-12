@@ -20,7 +20,7 @@ from scripts.python.pi_preview_registration import digest, Rejected
 
 
 class SharedOwner(unittest.TestCase):
-    def setUp(self):
+    def setUp(self, configure=None):
         fixture = self.fixture = integrated.Integrated()
         self.addCleanup(fixture.doCleanups)
         fixture.setUp()
@@ -34,6 +34,8 @@ class SharedOwner(unittest.TestCase):
         head = ScopeHead(writer, case.policy, case.anchor)
         case.store = SharedRegistration(writer, case.policy, case.genesis, head, case.trust,
                                         case.store.review, case.inputs, environment=case, audit=case.audit)
+        if configure:
+            configure(fixture)
         broker = fixture.broker()
         self.broker = broker
         self.roles = deepcopy(broker.registered)
@@ -62,6 +64,8 @@ class SharedOwner(unittest.TestCase):
         self.guard.recover()
         self.callbacks = OwnerCallbacks(case.store, case.collector, self.scope, self.actor,
                                         self.project, self.guard.grants)
+        if configure:
+            return
         self.service = self.open_service()
         self.service.recover()
         self.capture(100)
@@ -89,6 +93,14 @@ class SharedOwner(unittest.TestCase):
         request = broker.store.issue(broker.peer,start)
         self.clock.return_value = start+1
 
+        raw = self.collect(request)
+        self.receipt = broker.store.accept(broker.peer,request,raw,start+1,reconciliation='fixture')
+        self.head = self.receipt['registration_head']
+        self.clock.return_value = start+2
+        self.sample = self.guard.observe(self.receipt)
+
+    def collect(self, request):
+        broker = self.broker
         def verify_request(candidate):
             if candidate != request or candidate['registration_head'] != broker.reader()['head_digest']:
                 raise Rejected('REQUEST_CHANGED')
@@ -101,11 +113,7 @@ class SharedOwner(unittest.TestCase):
                     role_policies=self.fixture.native_policy,reader=self.reader,
                     barrier=self.guard.barrier,profile=self.reader.profile,
                     clock=self.clock,verify_request=verify_request)
-            raw = receive(sender,*peer)
-        self.receipt = broker.store.accept(broker.peer,request,raw,start+1,reconciliation='fixture')
-        self.head = self.receipt['registration_head']
-        self.clock.return_value = start+2
-        self.sample = self.guard.observe(self.receipt)
+            return receive(sender,*peer)
 
     def project(self, db, plan):
         self.assertTrue(db.in_transaction)

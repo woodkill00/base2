@@ -43,3 +43,21 @@ def authenticate_dsse(bundle, public_key, signer):
     message = b' '.join((b'DSSEv1', str(len(kind)).encode(), kind, str(len(payload)).encode(), payload))
     public_key.verify(signature, message)
     return payload, signer
+
+
+def verify_registered_builds(plan, policies, bundles, keys, check_current):
+    """Revalidate both protected DSSE records against the loaded registration."""
+    manifest = plan['manifest']
+    for role in ('frontend', 'api'):
+        build = plan['builds'][role]
+        policy = policies[role]
+        require(build['role'] == role and policy['role'] == role)
+        require(build['identity_digest'] == policy['builder'])
+        require(build['workflow_digest'] == policy['workflow_digest'])
+        require(build['revision'] == manifest['revision'] == policy['revision'])
+        require(build['artifact_digest'] == manifest['components'][role])
+        public_key, signer = keys[role]
+        claims = verified_claims(bundles[role], policy,
+            authenticate=lambda raw: authenticate_dsse(raw, public_key, signer),
+            check_current=check_current)
+        require(claims['manifest_digest'] == build['artifact_digest'])

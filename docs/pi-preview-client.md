@@ -448,3 +448,18 @@ remain refused. Whole effective router selection and native reload coverage requ
 deployment-host evidence. The signature test uses disposable Ed25519 keys and a
 single-signature DSSE profile. Production signer enrollment, workflow authentication,
 revocation freshness and protected receipt issuance remain prerequisites.
+
+### Fenced host replay at 2ecd0ff6
+
+The combined runner includes host and relay suites. The full-preview synthetic render
+matches the pinned fixture. The web upgrade and two protected root redirects are
+checked as routing metadata only. Secure frontend and API fingerprints are registered
+before capture. Both signed build statements and the independently supplied deployment
+projection are rechecked during evidence operations using disposable trust inputs.
+
+The source hold database is separate from the owner database. Recovery after an
+uncertain commit checks the held session, invalidates owner evidence and the inventory
+gate, then requires fresh reconciliation and acquisition. The offline TLS exchange
+runs in memory. Production requires durable local transitions on each host, authenticated
+idempotent acknowledgments, independent recovery evidence, and bounded supervised I/O.
+Do not carry a SQLite transaction across a network call or allow unfenced owner access.

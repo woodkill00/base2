@@ -103,3 +103,9 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 2. Analysis: the earlier grant doubles cannot detect a mutation between measurement and redemption. Full preview YAML requires explicit synthetic substitutions before parsing.
 3. Refine: use connected disposable local sockets, fixed providers, approved projection and independent reconciliation. Exercise tracked middleware in order and reject redirects. Verify signed synthetic build statements against pinned test keys.
 4. Second analysis: guard recovery requires fresh capture. No host completeness, production key trust or cross-host lease follows from local tests.
+
+### Host and relay replay 71665fe6 / 2ecd0ff6
+1. Compare the synthetic render before registration. Exercise both protected role fingerprints from the complete routing projection.
+2. Analysis: the existing local tests supply normalized pages and invoke evidence directly. They cannot establish source hold ordering or a lost acknowledgment.
+3. Refine: reuse registration and guard setup, insert bounded host providers and a single fenced service per scope. Keep the source store separate. Test interruption, restart, recovery and new challenge.
+4. Second analysis: offline TLS and synchronous transactions establish local ordering only. Keep authenticated deployment sources and durable distributed acknowledgments as explicit activation blockers.
