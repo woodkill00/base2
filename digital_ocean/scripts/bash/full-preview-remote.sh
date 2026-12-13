@@ -12,7 +12,7 @@ fail_stage() {
 
 if [[ "$#" -ne 5 && "$#" -ne 6 ]]; then
   echo "usage: full-preview-remote.sh <domain> <project> <commit> <archive-sha256> <owner-cidr>" >&2
-  exit 2
+  fail_stage 2
 fi
 
 domain="$1"
@@ -49,8 +49,13 @@ trap cleanup_private_inputs EXIT
 [[ "$project" =~ ^[a-z0-9][a-z0-9-]{6,62}$ ]] || fail_stage 2
 [[ "$source_commit" =~ ^[0-9a-f]{40}$ ]] || fail_stage 2
 [[ "$archive_sha256" =~ ^[0-9a-f]{64}$ ]] || fail_stage 2
+stage="host-prerequisites"; printf 'full-preview-stage:%s\n' "$stage" >&2
+for tool in python3 openssl systemctl fallocate swapon mkswap base64 awk stat; do
+  command -v "$tool" >/dev/null 2>&1 || fail_stage 127
+done
+stage="private-inputs"; printf 'full-preview-stage:%s\n' "$stage" >&2
 for private_input in "$operator_auth" "$flower_auth" "$django_username" "$django_email" "$django_password" "$pgadmin_email" "$pgadmin_password"; do
-  [[ -f "$private_input" && ! -L "$private_input" ]] || { echo "private authentication input is missing" >&2; exit 2; }
+  [[ -f "$private_input" && ! -L "$private_input" ]] || fail_stage 2
   chmod 600 "$private_input"
 done
 
@@ -73,7 +78,7 @@ systemctl enable --now docker >/dev/null
 # made persistent across boots.
 stage="swap-admission"; printf 'full-preview-stage:%s\n' "$stage" >&2
 swap_file="/swapfile"
-if [[ -e "$swap_file" ]]; then
+if [[ -e "$swap_file" || -L "$swap_file" ]]; then
   [[ -f "$swap_file" && ! -L "$swap_file" ]] || fail_stage 4
 else
   fallocate -l 2G "$swap_file"
@@ -178,13 +183,11 @@ for attempt in $(seq 1 180); do
       else
         printf 'full-preview-warmup-cause:unhealthy\n' >&2
       fi
-      "${compose[@]}" logs --tail 40 clamav >&2 || true
       fail_stage 4
     fi
   fi
   if [[ "$attempt" -eq 180 ]]; then
     printf 'full-preview-warmup-cause:deadline\n' >&2
-    "${compose[@]}" logs --tail 40 clamav >&2 || true
     fail_stage 4
   fi
   sleep 2
@@ -214,8 +217,18 @@ running_inspector_image="$(docker inspect --format '{{.Image}}' "$inspector_cont
 unset inspector_image_ref inspector_image_id inspector_build_identity inspector_container_id running_inspector_image
 fi
 stage="service-inventory"; printf 'full-preview-stage:%s\n' "$stage" >&2
-mapfile -t services < <("${compose[@]}" config --services)
-[[ "${#services[@]}" -gt 0 ]] || exit 3
+inventory="$("${compose[@]}" config --services 2>/dev/null)" || fail_stage 3
+[[ -n "$inventory" ]] || fail_stage 3
+mapfile -t services <<<"$inventory"
+declare -A listed=()
+for service in "${services[@]}"; do
+  [[ "$service" =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ ]] || fail_stage 3
+  [[ -z "${listed[$service]+present}" ]] || fail_stage 3
+  listed[$service]=1
+done
+for service in react-app api postgres redis traefik; do
+  [[ -n "${listed[$service]+present}" ]] || fail_stage 3
+done
 one_shot_services=(workspace-db-role media-inspector-spool-init)
 
 stage="service-health"; printf 'full-preview-stage:%s\n' "$stage" >&2
@@ -245,8 +258,6 @@ for attempt in $(seq 1 180); do
   [[ "$ready" -eq "${#services[@]}" ]] && break
   if [[ "$attempt" -eq 180 ]]; then
     printf 'full preview services did not become healthy: %s\n' "${pending[*]}" >&2
-    "${compose[@]}" ps >&2
-    for service in "${services[@]}"; do "${compose[@]}" logs --tail 40 "$service" >&2 || true; done
     fail_stage 4
   fi
   sleep 2

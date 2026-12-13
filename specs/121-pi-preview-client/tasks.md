@@ -139,3 +139,11 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 2. Analysis: a reserved ticket precedes execution. Automatic restart in development Compose violates Engine launch requirements. Recovery and journal verification need separate keys and fresh local heads.
 3. Refine: use fixed handlers, check the committed dispatch row before mirroring proofs, exercise changed signatures, witness expiry and managed recovery. Provide an inactive managed restart override and private readiness mapping.
 4. Second analysis: synthetic launch pins cannot establish installed mount or daemon behavior. Preserve ordinary development settings and keep real host capabilities disabled.
+
+### Bounded trial replay 12f1eba4 / 9c6b5654
+1. Preserve the direct descendant of f9acf47e. Run synthetic WSL tests only, one bounded session per case and one combined regression pass after targeted repairs.
+2. Analysis. High priority: remote inventory process substitution hides a failed producer and timeout diagnostics dump container logs. Reproduce with a partial fake Compose result. A consumed receipt alone can also represent unhealthy evidence.
+3. Refine. Stop on missing tools, partial or ambiguous inventory, report only bounded stages. Correlate healthy samples to current registration, generation and durable publication/consumption. Reject stale, replayed and changed evidence.
+4. Second analysis. Keep the provider bootstrap separate from managed recipes. Exercise the same registered owner and independent source with disposable fixtures. No activation or recovery on failure.
+
+5. Offline results. Partial service inventory, duplicate names and raw log emission addressed in full-preview-remote.sh and test_full_preview_systemd.py. Trial receipt, unhealthy, expiry, head and session checks passed in pi_preview_managed.py. Real isolation, active session cancellation and host-enforced recipe custody remain unverified.

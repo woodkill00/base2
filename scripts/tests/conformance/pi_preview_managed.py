@@ -5,6 +5,8 @@ from preview_health_records import recovery_attestor
 from preview_health_watch import install_watch
 from preview_health_loop import exporter, SessionLoop, reconcile_session
 from pi_preview_platform import Platform
+from scripts.python.pi_preview_trial import Trial
+from scripts.python.pi_preview_registration import Rejected
 from hashlib import sha256
 import fcntl
 import json
@@ -213,7 +215,7 @@ class ManagedProfile(Platform, launch.LaunchFixture, unittest.TestCase):
             return template.verify_startup(db,who)
         return creds,directory,self.policy(),template.dependencies,witness,startup,template.audit
 
-    def session(self,lose=False):
+    def session(self,lose=False,capture=None):
         self.now = int(time.time())
         self.open_wire()
         o = self.owner
@@ -230,6 +232,13 @@ class ManagedProfile(Platform, launch.LaunchFixture, unittest.TestCase):
         def bind(c):
             self.c = c
             owner = collector_evidence(c,o.callbacks,SharedEvidence,lambda:self.now,o.audit)
+            if capture:
+                verify = owner.verify_pair
+                def checked(db,receipt,sample):
+                    until = verify(db,receipt,sample)
+                    capture(sample)
+                    return until
+                owner.verify_pair = checked
             owner.recover()
             return owner
         src,dst = self.arguments('source'),self.arguments('collector')
@@ -254,6 +263,47 @@ class ManagedProfile(Platform, launch.LaunchFixture, unittest.TestCase):
                     bind=bind)
             finally:
                 future.result(timeout=10)
+
+    def trial(self):
+        return Trial(self.owner.connect,self.owner.callbacks,self.policy().scope['registration_head'],
+                     self.owner.binding,lambda:self.now)
+
+    def trial_session(self,end,capture):
+        self.assertGreater(end,time.monotonic())
+        return self.session(capture=capture),self.c.sid
+
+    def test_trial(self):
+        trial = self.trial()
+        self.assertTrue(trial.run(self.trial_session,seconds=12)['accepted'])
+        with self.assertRaisesRegex(Rejected,'TRIAL_LIMIT'):
+            trial.run(self.trial_session)
+
+    def test_trial_unhealthy(self):
+        self.ready['api'] = False
+        with self.assertRaisesRegex(Rejected,'TRIAL_OBSERVATION'):
+            self.trial().run(self.trial_session)
+
+    def test_trial_wrong_head(self):
+        runner = self.trial()
+        runner.head = digest('replacement')
+        with self.assertRaisesRegex(Rejected,'TRIAL_SCOPE'):
+            runner.run(self.trial_session)
+        self.assertEqual(self.ipc_calls,0)
+
+    def test_trial_expired(self):
+        def late(end,capture):
+            result = self.trial_session(end,capture)
+            self.now += 31
+            return result
+        with self.assertRaisesRegex(Rejected,'TRIAL_EXPIRED'):
+            self.trial().run(late)
+
+    def test_trial_wrong_session(self):
+        def unrelated(end,capture):
+            result,_ = self.trial_session(end,capture)
+            return result,digest('other')
+        with self.assertRaisesRegex(Rejected,'TRIAL_RECEIPT'):
+            self.trial().run(unrelated)
 
     def test_managed(self):
         self.assertFalse(self.session()['execution_authorized'])

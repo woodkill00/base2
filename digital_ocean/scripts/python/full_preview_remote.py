@@ -30,7 +30,7 @@ class FullPreviewRemoteError(RuntimeError):
         )
 
 
-BOOTSTRAP_STAGES = frozenset("argument-validation cloud-init-wait docker-install docker-start swap-admission env-render media-inspector-attestation acme-bootstrap compose-build clamav-warmup migration-dependencies database-role-bootstrap api-migrations django-migrations preview-lifecycle-bootstrap compose-up media-inspector-identity service-inventory service-health application-owner traefik-policy receipt".split())
+BOOTSTRAP_STAGES = frozenset("argument-validation host-prerequisites private-inputs cloud-init-wait docker-install docker-start swap-admission env-render media-inspector-attestation acme-bootstrap compose-build clamav-warmup migration-dependencies database-role-bootstrap api-migrations django-migrations preview-lifecycle-bootstrap compose-up media-inspector-identity service-inventory service-health application-owner traefik-policy receipt".split())
 TRANSPORT_STAGES = frozenset({"ssh-readiness", "source-transfer", "private-input-transfer", "bootstrap-receipt"})
 STAGE_MARKER = re.compile(r"full-preview-stage(?:-failed)?:([a-z-]+)(?: exit=([0-9]{1,3}))?")
 WARMUP_CAUSES = frozenset({"oom", "exited", "unhealthy", "deadline"})
