@@ -12,6 +12,34 @@ from api.tests import media_inspector_build_inputs as build
 from api.tests import media_inspector_noble_inputs as noble
 
 
+def test_alpine_libffi_build_runtime_and_linked_inventory_agree(tmp_path):
+    from api.tests import media_inspector_alpine_inputs as inputs
+    from api.tests import media_inspector_alpine_inventory as inventory
+
+    root = Path(__file__).resolve().parents[1]
+    lock = json.loads((root / 'media-inspector-alpine.lock.json').read_text())
+    package, = [row for row, _ in inputs.entries(lock) if row['name'] == 'libffi']
+    assert package['version'] == '3.8.3-r0'
+    assert package['sha256'] == 'b20cb6ad84888133688e3b90e3bf10dcb11d2264e74465bcda9b728f2ffacbe4'
+    for suffix in ('', '-runtime-trial'):
+        tokens = (root / f'Dockerfile.media-inspector-alpine{suffix}').read_text().split()
+        pins = [token for token in tokens if token.startswith('libffi-dev')]
+        assert pins == [f"libffi-dev={package['version']}"]
+
+    linked = [{'name': name} for name in (
+        'ffmpeg', 'openssl', 'fontconfig', 'librsvg', 'cairo', 'pango', 'glib', 'libxml2')]
+    linked.append({'name': 'freetype', 'sourcePatch': 'f3ca71c9900fe860849b3163a6e2c1e765b291d9'})
+    ledger = tmp_path / 'linked.json'
+    for version in (package['version'], '3.8.2-r0'):
+        ffi = {'name': 'libffi', 'version': version, 'purl': f'pkg:apk/alpine/libffi@{version}'}
+        ledger.write_text(json.dumps({'coverageComplete': True, 'linked': [*linked, ffi], 'unresolved': []}))
+        if version == package['version']:
+            inventory.require_link_coverage(ledger)
+        else:
+            with pytest.raises(AssertionError, match='Unexpected source for linked libffi'):
+                inventory.require_link_coverage(ledger)
+
+
 def test_download_rejects_hash_mismatch(tmp_path):
     with patch.object(build.urllib.request, 'urlopen') as request:
         request.return_value.__enter__.return_value.read.return_value = b'wrong'
