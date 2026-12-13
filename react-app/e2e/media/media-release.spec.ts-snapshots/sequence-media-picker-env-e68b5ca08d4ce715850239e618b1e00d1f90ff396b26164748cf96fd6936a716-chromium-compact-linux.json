@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-compact",
+    "test": "media picker is visually and keyboard contained in a real workflow",
+    "route": "/media",
+    "state": "media-picker",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "f88b758874207e116981b2d99d0b70ac9ed42766ce5bca1e18c0b234f3279d20",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 130,
+        "height": 537,
+        "inset": 0,
+        "scale": 1.000347866419295,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          539.1875
+        ],
+        "extent": 667,
+        "start": 0,
+        "end": 539,
+        "next": 130
+      },
+      {
+        "offset": 130,
+        "max": 130,
+        "height": 537,
+        "inset": 0,
+        "scale": 1.000347866419295,
+        "viewport": [
+          320,
+          568,
+          1
+        ],
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          539.1875
+        ],
+        "extent": 667,
+        "start": 130,
+        "end": 667,
+        "next": 130
+      }
+    ]
+  },
+  "images": [
+    {
+      "name": "sequence-media-picker-overview.png",
+      "sha256": "e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82"
+    },
+    {
+      "name": "sequence-media-picker-000.png",
+      "sha256": "e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82"
+    },
+    {
+      "name": "sequence-media-picker-001.png",
+      "sha256": "d2a6ecc6afa7ca957d3c4bd8d8a8ff8f8660d605e7917b421da252ec7a4809f7"
+    }
+  ],
+  "review": {
+    "sourceCommit": "88aa0a061102d1f6e643ab2ba28a97b5d1f3ad56",
+    "sourceTree": "345a04c3f6107258e2bd5eaad36bdda9ac1625d7",
+    "recordSha256": "0bee40c5374c24b9989179e0cb24161ae4882f317ae72f8d5164e813bfe366bf"
+  }
+}

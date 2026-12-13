@@ -9,7 +9,7 @@
     "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "environmentHash": "e68b5ca08d4ce715850239e618b1e00d1f90ff396b26164748cf96fd6936a716",
     "fixtureVersion": "synthetic-v1",
-    "dependencyHash": "ba1a8decf8c51c5d6b10b5855f5016c2e21fafdcdfcca24eb6a5918dd4439021",
+    "dependencyHash": "f88b758874207e116981b2d99d0b70ac9ed42766ce5bca1e18c0b234f3279d20",
     "geometryVersion": 1,
     "pixelPolicy": {
       "maxDiffPixelRatio": 0.01,
@@ -304,11 +304,6 @@
       }
     ]
   },
-  "review": {
-    "sourceCommit": "a5d9293f7d6b29e60e81318475f2ff2c462d01c5",
-    "sourceTree": "98d94c2a0027e448294faef2463dfdb1fef9a053",
-    "recordSha256": "167326539f526127c038e0440de52923d111d295f8a669f9d33806d6eee5da9c"
-  },
   "images": [
     {
       "name": "sequence-operations-center-read-only-overview.png",
@@ -366,5 +361,10 @@
       "name": "sequence-operations-center-read-only-012.png",
       "sha256": "aa0440052afec31131d578447275ee46b3ad7b7817198ec541908728a60aafea"
     }
-  ]
+  ],
+  "review": {
+    "sourceCommit": "88aa0a061102d1f6e643ab2ba28a97b5d1f3ad56",
+    "sourceTree": "345a04c3f6107258e2bd5eaad36bdda9ac1625d7",
+    "recordSha256": "53750c543e9381029a939a53495c11b54785280d89729ae85e7b8aa2bdc0454b"
+  }
 }
