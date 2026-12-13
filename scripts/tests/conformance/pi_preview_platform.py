@@ -1,5 +1,12 @@
 """Base2 synthetic platform adapters. No installed services or runtime readers."""
 from contextlib import closing
+import time
+from concurrent.futures import ThreadPoolExecutor
+from preview_health_local_reads import LocalReads
+from preview_health_loop import serve_manager, serve_executor, serve_journal
+from preview_health_records import Feed
+from preview_health_exchange import (Exchange, permit_provider, permit_client, CompletionSigner,
+                                     install_decisions, apply_completion, fetch_mirror)
 from copy import deepcopy
 from hashlib import sha256
 import os
@@ -21,7 +28,7 @@ from preview_health_manager import Manager
 from preview_health_service import load_authority, peer_frames
 from preview_health_watch import Watch, install_watch
 from project_preview_contract import canonical, digest, Refused
-from scripts.python.pi_preview_manager import bind_dispatch, CompletionMirror, pending_reader
+from scripts.python.pi_preview_manager import bind_dispatch, CompletionMirror, pending_reader, fixed_recipes
 from scripts.python.pi_preview_registration import Rejected
 
 
@@ -102,10 +109,40 @@ class Platform:
             docs[key] = doc
         blobs = {sha256(raw).hexdigest():raw for pair in self.owner.fixture.packet['images'].values()
                  for raw in pair.values()}
-        native = SimpleNamespace(traefik=lambda _:canonical(proxy),network=lambda _:canonical(network),
-            container=lambda key,_:canonical(docs[key]),content=lambda key,_:blobs[key])
+        def http(routes):
+            def respond(sock):
+                with sock:
+                    sock.settimeout(2)
+                    request = sock.makefile('rb')
+                    with request:
+                        path = request.readline(512).split()[1].decode()
+                        while request.readline(512) not in (b'',b'\r\n'):
+                            pass
+                    data = routes[path]()
+                    sock.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n'%len(data)+data)
+            def connect(deadline):
+                a,b = socket.socketpair()
+                self.pool.submit(respond,b)
+                return a
+            return connect,os.getuid()
+        docker = {'/containers/'+k+'/json':lambda k=k:canonical(docs[k]) for k in docs}
+        docker['/networks/'+network['Id']] = lambda:canonical(network)
+        manifests = {doc['ImageManifestDescriptor']['digest'][7:] for doc in docs.values()}
+        self.blobs = blobs
+        native = LocalReads(http(docker),http({'/blobs/sha256:'+k:lambda k=k:blobs[k] for k in blobs}),
+            http({'/effective/file':lambda:canonical(proxy)}),network['Id'],docs,manifests,self.witness)
         self.inspected = docs
         return Engine(native,self.readers.serving,network['Id'],p.platforms,pins,self.witness)
+
+    def test_bad_manifest_stops_config(self):
+        reads = self.readers.native
+        reads.configs.clear()
+        key = next(iter(reads.manifests))
+        self.blobs[key] += b' '
+        with self.assertRaisesRegex(Refused,'READ_DIGEST'):
+            reads.content(key,time.monotonic()+2)
+        with self.assertRaisesRegex(Refused,'READ_IMAGE'):
+            reads.content(next(iter(self.blobs.keys()-reads.manifests)),time.monotonic()+2)
 
     def test_signed_dispatch(self):
         dispatch = lambda:sqlite3.connect(self.base/'dispatch.db')
@@ -119,19 +156,55 @@ class Platform:
         lock.touch(mode=0o600)
         recipes = SimpleNamespace(**{name:Mock(return_value=None) for name in ACTIONS})
         pins = {name:digest(['fixed',name]) for name in ACTIONS}
+        uid = os.getuid()
+        pool = ThreadPoolExecutor(max_workers=6)
+        self.addCleanup(pool.shutdown)
+        decisions = lambda:sqlite3.connect(self.base/'signer.db')
+        with closing(decisions()) as db:
+            install_decisions(db)
+        def endpoint(protocol,provider):
+            def read():
+                client,server = socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
+                result = pool.submit(protocol.serve,server,uid,provider)
+                fetch = protocol.read if isinstance(protocol,Feed) else protocol.fetch
+                try:
+                    return fetch(lambda _:client,uid)
+                finally:
+                    result.result(timeout=4)
+            return read
+        def feed(view,db):
+            return endpoint(Feed(self.scope,view),db)
+        def exchange(purpose,provider):
+            return endpoint(Exchange(self.scope,purpose),provider)
+        current = feed('pending',self.connect)
+        committed = feed('committed',dispatch)
+        reserved = feed('reserved',dispatch)
+        def signer():
+            return CompletionSigner(decisions,self.authority,current,reserved,committed,
+                lambda:(generation,receipt),lambda observed:exited and observed==tuple(subject),self.sign)
         def link(deadline):
             client,server = socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
-            self.dispatch_result = self.pool.submit(worker.serve,server)
+            self.dispatch_result = pool.submit(serve_executor,worker,lambda _:server,lambda:False)
             return client
         release = self.owner.binding['artifact_digest']
         permits = {}
         pending = pending_reader(self.connect,self.authority_scope,release,permits.__getitem__)
         with self.assertRaisesRegex(Rejected,'NO_CURRENT_DISPATCH'):
             pending()
+        def lookup(ticket):
+            return pending()
+        remote = permit_client(exchange('permit',permit_provider(self.scope,current,lookup)))
+        measured = {k:(release,v) for k,v in pins.items()}
+        handlers = fixed_recipes(recipes,pins,release,measured.__getitem__)
+        measured['deploy'] = (release,digest('tampered'))
+        with self.assertRaisesRegex(Rejected,'RECIPE_CHANGED'):
+            handlers.deploy()
+        recipes.deploy.assert_not_called()
+        measured['deploy'] = (release,pins['deploy'])
         manager,worker = bind_dispatch(Manager,Executor,actions,completion_check,
             scope=self.authority_scope,authority=self.authority,manager_db=self.connect,
             dispatch_db=dispatch,authorize=lambda db,s,k,g,a:a==digest([s,k,g]),
-            bootstrap=lambda *_:False,pending=pending,recipes=recipes,pins=pins,
+            bootstrap=lambda *_:False,pending=remote,recipes=handlers,pins=pins,
             manager_uid=os.getuid(),executor_uid=os.getuid(),channel=link,confirmed=mirror.confirmed,
             manager_lock=self.base/'manager.lock',executor_lock=lock,
             deployment_lock_path=self.base/'deployment.lock',marker=self.base/'managed')
@@ -142,8 +215,15 @@ class Platform:
                           recipe=pins[kind],release=self.owner.binding['artifact_digest'])
             signature = self.sign('execution',[ticket,permit])
             permits[ticket] = permit,signature
-            self.assertEqual(manager.change(kind,self.generation,approval),ticket)
-            self.assertEqual(self.dispatch_result.result(timeout=4),ticket)
+            request = dict(operation=kind,expected=self.generation,approval=approval)
+            if kind=='restart':
+                recipes.restart.side_effect = InterruptedError
+            self.assertEqual(serve_manager(manager,lambda _:request,lambda:False),[ticket])
+            if kind=='restart':
+                with self.assertRaisesRegex(Refused,'EXEC_UNCERTAIN'):
+                    self.dispatch_result.result(timeout=4)
+            else:
+                self.assertEqual(self.dispatch_result.result(timeout=4),1)
             for field in ('approval','previous','release','kind'):
                 permits[ticket] = dict(permit,**{field:digest('wrong')}),signature
                 with self.assertRaisesRegex(Rejected,'DISPATCH_BINDING'):
@@ -157,15 +237,30 @@ class Platform:
             subject = [ticket,digest(permit),kind,generation,receipt]
             with self.assertRaisesRegex(Refused,'ATTEST_BINDING'):
                 worker.complete(ticket,generation,receipt,self.sign('execution',subject))
-            proof = self.sign('completion',subject)
-            worker.complete(ticket,generation,receipt,proof)
-            with closing(dispatch()) as db:
-                mirror.record(db,ticket,generation,receipt,proof,self.authority)
+            exited = False
+            with self.assertRaisesRegex(Refused,'RECORD_UNVERIFIED'):
+                signer().completion()
+            exited = True
+            # Drop first signed response, reconstruct the signer on its durable ledger.
+            lost = exchange('completion',signer().completion)()
+            original = receipt
+            receipt = digest(['conflict',ticket])
+            subject[-1] = receipt
+            with self.assertRaisesRegex(Refused,'SIGN_CONFLICT'):
+                signer().completion()
+            receipt = subject[-1] = original
+            apply_completion(worker,exchange('completion',signer().completion))
+            with self.assertRaisesRegex(Refused,'EXEC_UNKNOWN'):
+                apply_completion(worker,lambda:lost)
+            key,confirmed = fetch_mirror(committed,self.authority,exchange('mirror',signer().mirror))
+            mirror.record(confirmed,*key)
+            getattr(recipes,kind).assert_called_once_with()
             if kind == 'teardown':
                 with self.assertRaisesRegex(Refused,'MANAGER_PENDING'):
                     manager.reconcile(ticket,generation,receipt)
             else:
-                manager.reconcile(ticket,generation,receipt)
+                reconcile = dict(operation='reconcile',ticket=ticket,generation=generation,receipt=receipt)
+                self.assertEqual(serve_manager(manager,lambda _:reconcile,lambda:False),[ticket])
                 self.generation = generation
                 with self.assertRaisesRegex(Rejected,'NO_CURRENT_DISPATCH'):
                     pending()
@@ -200,3 +295,24 @@ class Platform:
         with self.assertRaisesRegex(ValueError,'preview evidence rejected'):
             verify_registered_builds(self.owner.case.plan,fixture.policies,fixture.bundles,
                                      keys,fixture.check_current)
+
+    def test_journal_service(self):
+        self.stamp['epoch'] = digest('independent')
+        event = dict(epoch=self.stamp['epoch'],cursor=self.stamp['cursor']+1,
+                     floor=1,kind='heartbeat',stamp=digest(self.stamp))
+        packet = event,self.sign('journal',['event',event])
+        forwarded,cancelled = [],[]
+        serve_journal(self.watch,self.stamp,self.sign('journal',['reconcile',self.stamp]),
+            lambda _:packet,lambda value,_:forwarded.append(value),cancelled.append,lambda:bool(forwarded))
+        self.assertEqual(forwarded,[packet])
+        self.assertEqual(cancelled,['WATCH_STOPPED'])
+
+    def test_changed_builder_pin(self):
+        from scripts.python.pi_preview_build_statement import verify_registered_builds
+        fixture = self.owner.fixture
+        for role in ('frontend','api'):
+            policies = deepcopy(fixture.policies)
+            policies[role]['key_digest'] = digest('superseded')
+            with self.assertRaisesRegex(ValueError,'preview evidence rejected'):
+                verify_registered_builds(self.owner.case.plan,policies,fixture.bundles,
+                                         fixture.trusted_keys,fixture.check_current)

@@ -42,6 +42,26 @@ class ManagedDeployment:
             self.manager.reconcile(ticket, generation, proof)
 
 
+def fixed_recipes(handlers, pins, release, inspect_package):
+    """Bind four reviewed capabilities. Recheck protected package measurements at use."""
+    from types import SimpleNamespace
+    from .pi_preview_release import hex_value
+
+    def bind(name, handler):
+        expected = pins[name]
+        if not callable(handler) or not hex_value(expected, 64) or not hex_value(release, 64):
+            raise Rejected('RECIPE_INVALID')
+
+        def execute():
+            if inspect_package(name) != (release, expected):
+                raise Rejected('RECIPE_CHANGED')
+            return handler()
+        return execute
+
+    return SimpleNamespace(**{name: bind(name, getattr(handlers, name))
+                              for name in ('deploy', 'reload', 'restart', 'teardown')})
+
+
 def bind_dispatch(manager_type, executor_type, actions, completion_check, *, scope, authority,
                   manager_db, dispatch_db, authorize, bootstrap, pending, recipes, pins,
                   manager_uid, executor_uid, channel, confirmed, manager_lock, executor_lock,
@@ -70,16 +90,11 @@ class CompletionMirror:
         db.execute('CREATE TABLE completion_receipts (ticket TEXT PRIMARY KEY, permit TEXT NOT NULL, '
                    'generation TEXT UNIQUE NOT NULL, receipt TEXT UNIQUE NOT NULL, proof BLOB NOT NULL)')
 
-    def record(self, dispatch, ticket, generation, receipt, proof, authority):
+    def record(self, confirmed, ticket, generation, receipt):
         from .pi_preview_status import canonical
-        if dispatch.in_transaction:
-            raise Rejected('DISPATCH_UNCOMMITTED')
-        row = dispatch.execute('SELECT permit,action FROM dispatch WHERE ticket=? AND generation=? AND receipt=?',
-                               (ticket,generation,receipt)).fetchone()
-        if row is None:
-            raise Rejected('DISPATCH_INCOMPLETE')
-        authority.verify('completion',proof,[ticket,*row,generation,receipt])
-        value = (ticket,row[0],generation,receipt,canonical(proof))
+        # Only a locally prepared fetch_mirror callback. No executor SQL or RPC.
+        permit, proof = confirmed(ticket, generation, receipt)
+        value = (ticket,permit,generation,receipt,canonical(proof))
         with self.db:
             self.db.execute('INSERT INTO completion_receipts VALUES(?,?,?,?,?) ON CONFLICT(ticket) DO NOTHING',value)
             if self.db.execute('SELECT * FROM completion_receipts WHERE ticket=?',(ticket,)).fetchone() != value:

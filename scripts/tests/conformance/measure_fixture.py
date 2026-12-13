@@ -9,6 +9,7 @@ import sys
 import threading
 from unittest.mock import patch
 
+from api.startup import evaluate_readiness
 from preview_health_measure import measure
 from project_preview_contract import canonical, Refused
 from scripts.python.pi_preview_release import readiness_response
@@ -36,7 +37,10 @@ def responder(packet):
                     probe = lambda: index if ready else b''
                     pin = hashlib.sha256(index).hexdigest()
                 else:
-                    probe = lambda: (200 if ready else 503, dict(service='api',ok=ready))
+                    probe = lambda: evaluate_readiness(
+                        probes=dict(database=lambda:ready,schema=lambda:True,
+                                    redis=lambda:True,celery=lambda:True),
+                        celery_required=True,startup_components={})
                     pin = None
                 response = readiness_response(role,packet['manifest'],
                     registered_revision=packet['binding']['revision'],

@@ -1,6 +1,9 @@
 """Disposable source manager, pinned inventory IPC and isolated HTTPS worker."""
 from contextlib import closing
 from preview_health_service import recovery_session
+from preview_health_records import recovery_attestor
+from preview_health_watch import install_watch
+from preview_health_loop import exporter, SessionLoop, reconcile_session
 from pi_preview_platform import Platform
 from hashlib import sha256
 import fcntl
@@ -55,6 +58,10 @@ class ManagedProfile(Platform, launch.LaunchFixture, unittest.TestCase):
             (self.base/name).touch(mode=0o600)
         self.scope = digest(self.policy().scope)
         self.prepare_platform()
+        import sqlite3
+        self.sessions = lambda:sqlite3.connect(self.base/'source-sessions.db')
+        with closing(self.sessions()) as db:
+            install_watch(db)
         self.manager = ManagedDeployment(Manager,self.connect,self.scope,
             lambda db,scope,kind,old,approval:approval==digest([scope,kind,old]),
             lambda db,scope,ticket,kind,old,new,proof:proof==digest([ticket,new]),
@@ -73,14 +80,20 @@ class ManagedProfile(Platform, launch.LaunchFixture, unittest.TestCase):
 
     def publish_files(self):
         self.readers = self.engine()
-        return super().publish_files()
+        receipts = {}
+        p = self.providers
+        pin = exporter(self.root,self.readers,p.expected,p.platforms,p.resolve_auth,p.environment,
+                       lambda:self.stamp,lambda k,r:receipts.update({k:r}))
+        receipt = receipts[self.witness()]
+        self.assertEqual(pin,digest(receipt))
+        return receipt
 
     def test_automatic_restart_refused(self):
         self.readers.docs.clear()
         first = next(iter(self.inspected.values()))
         first['HostConfig']['RestartPolicy']['Name'] = 'unless-stopped'
         with self.assertRaisesRegex(Refused,'ENGINE_LAUNCH'):
-            self.readers.network(0)
+            self.readers.network(time.monotonic()+2)
 
     def test_manager(self):
         def deploy(ticket):
@@ -220,9 +233,21 @@ class ManagedProfile(Platform, launch.LaunchFixture, unittest.TestCase):
             owner.recover()
             return owner
         src,dst = self.arguments('source'),self.arguments('collector')
+        counter = self.stamp['cursor']
+        def receive(deadline):
+            nonlocal counter
+            time.sleep(0.02)
+            counter += 1
+            event = dict(epoch=self.stamp['epoch'],cursor=counter,floor=1,
+                         kind='heartbeat',stamp=digest(self.stamp))
+            return event,self.sign('journal',['event',event])
+        def invalidate(code):
+            raise OSError('owner unavailable')
+        self.loop = SessionLoop(self.sessions,self.authority,self.stamp['versions'],invalidate)
         with self.isolated():
-            future = self.pool.submit(source_session,self.server,*src,self.collect,
-                                      self.watch.witness,self.job)
+            future = self.pool.submit(self.loop.run,self.server,self.stamp,
+                self.sign('journal',['reconcile',self.stamp]),receive,
+                lambda wire,witness:source_session(wire,*src,self.collect,witness,self.job),lambda:False)
             try:
                 return collector_session(self.client,*dst,admission=b.store,peer=b.peer,producer=o.actor,
                     request=request,accept=lambda r,raw:b.store.accept(b.peer,r,raw,self.now,reconciliation='fixture'),
@@ -239,6 +264,12 @@ class ManagedProfile(Platform, launch.LaunchFixture, unittest.TestCase):
     def test_recovery(self):
         with self.assertRaisesRegex(Refused,'WIRE_DISCONNECTED'):
             self.session(lose=True)
+        self.assertTrue(self.loop.poisoned)
+        restart = SessionLoop(self.sessions,self.authority,self.stamp['versions'],Mock())
+        with self.assertRaisesRegex(Refused,'LOOP_RECOVERY_REQUIRED'):
+            restart.run(Mock(),self.stamp,None,None,None,lambda:False)
+        with closing(self.sessions()) as db:
+            serial,nonce = db.execute("SELECT seq,stamp FROM watch_log WHERE reason='SESSION_BEGIN'").fetchone()
         sid = self.c.sid
         with closing(self.owner.connect()) as db:
             state, seq = db.execute('SELECT state,owner_seq FROM collector_flow WHERE sid=?',(sid,)).fetchone()
@@ -264,8 +295,12 @@ class ManagedProfile(Platform, launch.LaunchFixture, unittest.TestCase):
             self.assertGreater(mark,seq)
             self.assertEqual((q['sid'],q['source_epoch'],q['step'],q['last'],q['binding']),
                              (sid,epoch,step,last,self.policy().binding))
-            receipt = dict(sid=sid,owner_sequence=mark,state='invalidated',execution_authorized=False)
-            return dict(receipt=receipt,attestation=self.sign('recovery',[q,receipt]))
+            self.assertEqual(result['invalidation_sequence'],mark)
+            self.watermark = mark
+            issue = recovery_attestor(self.owner.connect,self.sign)
+            with self.assertRaisesRegex(Refused,'RECOVERY_WATERMARK'):
+                issue(q,dict(result,invalidation_sequence=seq))
+            return issue(q,result)
         def recover(role,wire,**kwargs):
             creds,state,policy,checks,witness,startup,audit = self.arguments(role,sid)
             anchor = digest(self.source_anchor if role=='source' else self.anchor)
@@ -279,6 +314,10 @@ class ManagedProfile(Platform, launch.LaunchFixture, unittest.TestCase):
         b = self.owner.broker
         recover('collector',self.client,attest=attest,admission=b.store,peer=b.peer,producer=self.owner.actor)
         future.result(timeout=7)
+        proof = self.sign('recovery',['session-drained-v1',serial,nonce,self.watermark])
+        with self.assertRaisesRegex(Refused,'ATTEST_BINDING'):
+            reconcile_session(self.sessions,self.authority,seq,proof)
+        reconcile_session(self.sessions,self.authority,self.watermark,proof)
         self.record_owner_anchor()
         self.stamp.update(epoch=digest('new'),expires_at=self.now+20)
         self.baseline()

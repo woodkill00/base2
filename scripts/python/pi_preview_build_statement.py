@@ -63,6 +63,7 @@ def verify_registered_builds(plan, policies, bundles, keys, check_current):
         require(build['revision'] == manifest['revision'] == policy['revision'])
         require(build['artifact_digest'] == manifest['components'][role])
         public_key, signer = keys[role]
+        require(policy.get('key_digest') == hashlib.sha256(public_key.public_bytes_raw()).hexdigest())
         claims = verified_claims(bundles[role], policy,
             authenticate=lambda raw: authenticate_dsse(raw, public_key, signer),
             check_current=check_current)

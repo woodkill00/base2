@@ -245,6 +245,8 @@ class Integrated(unittest.TestCase):
             payload, signer = self.authenticated[token]
             key = Ed25519PrivateKey.generate()
             trusted[role] = key.public_key(), signer
+            from hashlib import sha256
+            self.policies[role]['key_digest'] = sha256(key.public_key().public_bytes_raw()).hexdigest()
             message = b'DSSEv1 28 application/vnd.in-toto+json %d ' % len(payload) + payload
             self.bundles[role] = canonical(dict(payloadType='application/vnd.in-toto+json',
                 payload=base64.b64encode(payload).decode(),
