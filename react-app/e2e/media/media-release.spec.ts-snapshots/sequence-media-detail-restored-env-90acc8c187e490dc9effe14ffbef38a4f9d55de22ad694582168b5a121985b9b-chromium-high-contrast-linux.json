@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "project": "chromium-high-contrast",
+    "test": "media detail preserves safe preview usage and consequence context",
+    "route": "/media",
+    "state": "media-detail-restored",
+    "target": "dialog",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "environmentHash": "90acc8c187e490dc9effe14ffbef38a4f9d55de22ad694582168b5a121985b9b",
+    "fixtureVersion": "synthetic-v1",
+    "dependencyHash": "f88b758874207e116981b2d99d0b70ac9ed42766ce5bca1e18c0b234f3279d20",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "schedule": [
+      {
+        "offset": 0,
+        "max": 383,
+        "height": 862,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1280,
+          900,
+          1
+        ],
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "extent": 1245,
+        "start": 0,
+        "end": 864,
+        "next": 383
+      },
+      {
+        "offset": 383,
+        "max": 383,
+        "height": 862,
+        "inset": 0,
+        "scale": 1,
+        "viewport": [
+          1280,
+          900,
+          1
+        ],
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "extent": 1245,
+        "start": 383,
+        "end": 1245,
+        "next": 383
+      }
+    ]
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-restored-overview.png",
+      "sha256": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1"
+    },
+    {
+      "name": "sequence-media-detail-restored-000.png",
+      "sha256": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1"
+    },
+    {
+      "name": "sequence-media-detail-restored-001.png",
+      "sha256": "ae0ada0d66a56ba86f364a69b01f4dedcf05bccecf6627136ee962610e981549"
+    }
+  ],
+  "review": {
+    "sourceCommit": "8468a653b9421a860e3503907b7eed53ad35b31b",
+    "sourceTree": "bd3bdc17e6a74c62a05bc999c6b0d113df47c548",
+    "recordSha256": "a1fcd9a8ae584c8d3a0cbc488e61c0fde0359e7e2d5dd59cd17e52d7b198b1f0"
+  }
+}
