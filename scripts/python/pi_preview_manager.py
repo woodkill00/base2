@@ -25,7 +25,7 @@ def deployment_lock(lock_path, marker):
 
 
 class ManagedDeployment:
-    """Fixed operations only. The executor must wait for actual completion."""
+    """Fixed operations only. Only reconciliation confirms completion."""
     def __init__(self, manager_type, connect, scope, authorize, verify, executor,
                  manager_lock, deployment_lock_path, marker):
         self.lock_path = deployment_lock_path
@@ -93,3 +93,28 @@ class CompletionMirror:
         if not row:
             raise Rejected('COMPLETION_MISSING')
         return row[0], json.loads(row[1])
+
+
+def pending_reader(connect, scope, release, load_permit):
+    """Manager-side projection. Expose only this operation to the executor."""
+    from contextlib import closing
+    from hashlib import sha256
+    from .pi_preview_status import canonical
+
+    def current():
+        with closing(connect()) as db:
+            db.execute('PRAGMA query_only=ON')
+            db.execute('BEGIN')
+            rows = db.execute('SELECT seq,ticket,kind,previous FROM mutation_log '
+                              'WHERE proof IS NULL LIMIT 2').fetchall()
+            if len(rows) != 1 or rows[0][0] != db.execute('SELECT max(seq) FROM mutation_log').fetchone()[0]:
+                raise Rejected('NO_CURRENT_DISPATCH')
+            _, ticket, kind, previous = rows[0]
+            permit, signature = load_permit(ticket)
+            if (kind not in ('deploy', 'reload', 'restart', 'teardown')
+                    or type(permit) is not dict or permit.get('kind') != kind
+                    or permit.get('previous') != previous or permit.get('release') != release
+                    or sha256(canonical([scope, kind, previous, permit.get('approval')])).hexdigest() != ticket):
+                raise Rejected('DISPATCH_BINDING')
+            return permit, signature
+    return current

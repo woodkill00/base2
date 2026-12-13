@@ -21,7 +21,7 @@ from preview_health_manager import Manager
 from preview_health_service import load_authority, peer_frames
 from preview_health_watch import Watch, install_watch
 from project_preview_contract import canonical, digest, Refused
-from scripts.python.pi_preview_manager import bind_dispatch, CompletionMirror
+from scripts.python.pi_preview_manager import bind_dispatch, CompletionMirror, pending_reader
 from scripts.python.pi_preview_registration import Rejected
 
 
@@ -123,11 +123,11 @@ class Platform:
             client,server = socket.socketpair(socket.AF_UNIX,socket.SOCK_SEQPACKET)
             self.dispatch_result = self.pool.submit(worker.serve,server)
             return client
-        def pending():
-            with closing(self.connect()) as db:
-                row = db.execute('SELECT ticket,kind,previous FROM mutation_log WHERE proof IS NULL').fetchone()
-            self.assertEqual(row,(ticket,kind,self.generation))
-            return permit,signature
+        release = self.owner.binding['artifact_digest']
+        permits = {}
+        pending = pending_reader(self.connect,self.authority_scope,release,permits.__getitem__)
+        with self.assertRaisesRegex(Rejected,'NO_CURRENT_DISPATCH'):
+            pending()
         manager,worker = bind_dispatch(Manager,Executor,actions,completion_check,
             scope=self.authority_scope,authority=self.authority,manager_db=self.connect,
             dispatch_db=dispatch,authorize=lambda db,s,k,g,a:a==digest([s,k,g]),
@@ -141,8 +141,14 @@ class Platform:
             permit = dict(kind=kind,previous=self.generation,approval=approval,
                           recipe=pins[kind],release=self.owner.binding['artifact_digest'])
             signature = self.sign('execution',[ticket,permit])
+            permits[ticket] = permit,signature
             self.assertEqual(manager.change(kind,self.generation,approval),ticket)
             self.assertEqual(self.dispatch_result.result(timeout=4),ticket)
+            for field in ('approval','previous','release','kind'):
+                permits[ticket] = dict(permit,**{field:digest('wrong')}),signature
+                with self.assertRaisesRegex(Rejected,'DISPATCH_BINDING'):
+                    pending()
+            permits[ticket] = permit,signature
             getattr(recipes,kind).assert_called_once_with()
             generation, receipt = digest(['next',ticket]),digest(['finished',ticket])
             if kind != 'teardown':
@@ -161,6 +167,8 @@ class Platform:
             else:
                 manager.reconcile(ticket,generation,receipt)
                 self.generation = generation
+                with self.assertRaisesRegex(Rejected,'NO_CURRENT_DISPATCH'):
+                    pending()
 
     def test_watch_fences(self):
         for kind,code in [('reload','WATCH_MUTATION'),('replace','WATCH_MUTATION'),
