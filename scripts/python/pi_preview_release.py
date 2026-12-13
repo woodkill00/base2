@@ -78,3 +78,23 @@ def protected_response(manifest, *, registered_revision, registered_digest, read
     return (b'HTTP/1.1 ' + reason + b'\r\nContent-Type: application/json\r\n'
             b'Cache-Control: no-store\r\nConnection: close\r\nContent-Length: '
             + str(len(body)).encode('ascii') + b'\r\n\r\n' + body)
+
+
+def readiness_response(role, manifest, *, registered_revision, registered_digest,
+                       probe, index_digest=None):
+    """Private adapter over a fixed local index reader or API startup probe."""
+    if role == 'frontend' and hex_value(index_digest, 64):
+        index = probe()
+        ready = (type(index) is bytes and 0 < len(index) <= 1048576
+                 and hashlib.sha256(index).hexdigest() == index_digest)
+    elif role == 'api' and index_digest is None:
+        status, payload = probe()
+        if (type(payload) is not dict or payload.get('service') != 'api'
+                or type(payload.get('ok')) is not bool or type(status) is not int
+                or status != (200 if payload['ok'] else 503)):
+            raise ValueError('invalid local readiness')
+        ready = payload['ok']
+    else:
+        raise ValueError('invalid readiness role or pin')
+    return protected_response(manifest, registered_revision=registered_revision,
+                              registered_digest=registered_digest, ready=ready)

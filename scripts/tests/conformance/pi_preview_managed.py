@@ -1,6 +1,8 @@
 """Disposable source manager, pinned inventory IPC and isolated HTTPS worker."""
-from contextlib import closing, ExitStack
-from copy import deepcopy
+from contextlib import closing
+from preview_health_service import recovery_session
+from pi_preview_platform import Platform
+from hashlib import sha256
 import fcntl
 import json
 import mmap
@@ -27,7 +29,7 @@ from scripts.python.pi_preview_shared import collector_evidence
 from scripts.python.pi_preview_manager import ManagedDeployment
 
 
-class ManagedProfile(launch.LaunchFixture, unittest.TestCase):
+class ManagedProfile(Platform, launch.LaunchFixture, unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -51,7 +53,8 @@ class ManagedProfile(launch.LaunchFixture, unittest.TestCase):
             getattr(self.executor,kind).return_value = None
         for name in ('manager.lock','deployment.lock','managed'):
             (self.base/name).touch(mode=0o600)
-        self.scope = self.owner.case.policy['scope_digest']
+        self.scope = digest(self.policy().scope)
+        self.prepare_platform()
         self.manager = ManagedDeployment(Manager,self.connect,self.scope,
             lambda db,scope,kind,old,approval:approval==digest([scope,kind,old]),
             lambda db,scope,ticket,kind,old,new,proof:proof==digest([ticket,new]),
@@ -59,8 +62,6 @@ class ManagedProfile(launch.LaunchFixture, unittest.TestCase):
         self.generation = None
         self.advance('bootstrap')
         self.ipc_calls = 0
-        self.stack = ExitStack()
-        self.addCleanup(self.stack.close)
 
     def change(self,kind):
         return self.manager.change(kind,self.generation,digest([self.scope,kind,self.generation]))
@@ -69,6 +70,17 @@ class ManagedProfile(launch.LaunchFixture, unittest.TestCase):
         ticket = self.change(kind)
         self.generation = digest([ticket,kind])
         self.manager.reconcile(ticket,self.generation,digest([ticket,self.generation]))
+
+    def publish_files(self):
+        self.readers = self.engine()
+        return super().publish_files()
+
+    def test_automatic_restart_refused(self):
+        self.readers.docs.clear()
+        first = next(iter(self.inspected.values()))
+        first['HostConfig']['RestartPolicy']['Name'] = 'unless-stopped'
+        with self.assertRaisesRegex(Refused,'ENGINE_LAUNCH'):
+            self.readers.network(0)
 
     def test_manager(self):
         def deploy(ticket):
@@ -131,13 +143,13 @@ class ManagedProfile(launch.LaunchFixture, unittest.TestCase):
         provider = HostProviders(ipc.read,ipc.blob,p.expected,p.resolve_auth,p.environment,p.platforms)
         reader = Inventory(provider.routing,provider.network,provider.instances,provider.images,p.resolve_auth)
         try:
-            return native_capture(request,reader,self.roles,self.policies,lambda:deepcopy(self.stamp),lambda:self.now)
+            return native_capture(request,reader,self.roles,self.policies,self.watch.witness,lambda:self.now)
         finally:
             for future in futures:
                 future.result(timeout=3)
 
     def job(self):
-        return dict(expected=self.owner.binding,producer=self.owner.actor,sequence=1,target=self.target,
+        return dict(expected=self.owner.binding,producer=self.owner.actor,sequence=self.source_anchor+1,target=self.target,
                     root=self.tls.root,profile='test-ca',ca_pin=self.tls.hash,uid=os.getuid())
 
     def isolated(self):
@@ -166,6 +178,8 @@ class ManagedProfile(launch.LaunchFixture, unittest.TestCase):
 
     def arguments(self,role,sid=None):
         template = super().launch(role,sid)
+        other = 'source' if role=='collector' else 'collector'
+        template.config['issuer_pin'] = sha256(self.identities[other][1]).hexdigest()
         directory = self.base/role
         creds = Path(tempfile.mkdtemp(dir=self.base))
         anchor = digest(self.source_anchor if role=='source' else self.anchor)
@@ -174,20 +188,17 @@ class ManagedProfile(launch.LaunchFixture, unittest.TestCase):
         for name,value in [('config',template.config),('approval',pins)]:
             with os.fdopen(os.open(creds/name,os.O_CREAT|os.O_EXCL|os.O_WRONLY,0o400),'wb') as file:
                 file.write(canonical(value))
+        signed = self.sign('witness',[role,anchor,anchor])
         def witness(db,who,pin):
+            self.authority.witness(signed,lambda db,who:digest(
+                db.execute('SELECT count(*) FROM source_seen').fetchone()[0] if who=='source' else self.anchor
+            ))(db,who,pin)
             self.assertEqual(pin,anchor)
             return template.verify_witness(db,who)
         def startup(db,who,approved):
             self.assertEqual(approved,pins)
             return template.verify_startup(db,who)
         return creds,directory,self.policy(),template.dependencies,witness,startup,template.audit
-
-    def recovery_pair(self,sid):
-        def role(name):
-            authorization = lambda r,key,binding:(r,key,binding)==(name,sid,self.policy().binding)
-            return self.stack.enter_context(managed(name,*self.arguments(name,sid),
-                                                    recovery=(sid,authorization)))
-        return role('source'),role('collector')
 
     def session(self,lose=False):
         self.now = int(time.time())
@@ -211,7 +222,7 @@ class ManagedProfile(launch.LaunchFixture, unittest.TestCase):
         src,dst = self.arguments('source'),self.arguments('collector')
         with self.isolated():
             future = self.pool.submit(source_session,self.server,*src,self.collect,
-                                      lambda:deepcopy(self.stamp),self.job)
+                                      self.watch.witness,self.job)
             try:
                 return collector_session(self.client,*dst,admission=b.store,peer=b.peer,producer=o.actor,
                     request=request,accept=lambda r,raw:b.store.accept(b.peer,r,raw,self.now,reconciliation='fixture'),
@@ -224,4 +235,54 @@ class ManagedProfile(launch.LaunchFixture, unittest.TestCase):
         self.assertEqual(self.last_outcome,'healthy')
         self.assertEqual(self.ipc_calls,len(self.manifest['pins']))
 
-    test_recovery = launch.InstalledProfile.test_recovery
+
+    def test_recovery(self):
+        with self.assertRaisesRegex(Refused,'WIRE_DISCONNECTED'):
+            self.session(lose=True)
+        sid = self.c.sid
+        with closing(self.owner.connect()) as db:
+            state, seq = db.execute('SELECT state,owner_seq FROM collector_flow WHERE sid=?',(sid,)).fetchone()
+            self.assertEqual(state,'PUBLISH-committed')
+        with closing(self.connect()) as db:
+            epoch, step, last = db.execute('SELECT epoch,step,last FROM source_flow WHERE sid=?',(sid,)).fetchone()
+        self.assertEqual(step,2)
+        self.source_anchor = 1
+        self.record_owner_anchor()
+        for role in ('source','collector'):
+            with self.assertRaisesRegex(Refused,'SUPERVISOR_RECOVERY_REQUIRED'):
+                with self.launch(role):
+                    pass
+        self.open_wire()
+        def attest(q,result):
+            self.assertEqual(result['owner_sequence'],seq)
+            self.assertEqual(result['previous'],state)
+            with closing(self.owner.connect()) as db:
+                self.assertEqual(db.execute('SELECT code FROM preview_events WHERE seq=?',(seq,)).fetchone(),('PUBLISH',))
+                mark, code = db.execute('SELECT seq,code FROM preview_events ORDER BY seq DESC LIMIT 1').fetchone()
+                self.assertEqual(code,'FLOW_INVALIDATED')
+                self.assertEqual(db.execute('SELECT state FROM collector_flow WHERE sid=?',(sid,)).fetchone(),('invalidated',))
+            self.assertGreater(mark,seq)
+            self.assertEqual((q['sid'],q['source_epoch'],q['step'],q['last'],q['binding']),
+                             (sid,epoch,step,last,self.policy().binding))
+            receipt = dict(sid=sid,owner_sequence=mark,state='invalidated',execution_authorized=False)
+            return dict(receipt=receipt,attestation=self.sign('recovery',[q,receipt]))
+        def recover(role,wire,**kwargs):
+            creds,state,policy,checks,witness,startup,audit = self.arguments(role,sid)
+            anchor = digest(self.source_anchor if role=='source' else self.anchor)
+            def head(db,who):
+                witness(db,who,anchor)
+                return anchor
+            packet = self.sign('witness',[role,anchor,anchor])
+            recovery_session(wire,role,creds,state,policy,checks,self.authority,packet,
+                head,startup,audit,sid,lambda r,k,b:(r,k,b)==(role,sid,policy.binding),**kwargs)
+        future = self.pool.submit(recover,'source',self.server)
+        b = self.owner.broker
+        recover('collector',self.client,attest=attest,admission=b.store,peer=b.peer,producer=self.owner.actor)
+        future.result(timeout=7)
+        self.record_owner_anchor()
+        self.stamp.update(epoch=digest('new'),expires_at=self.now+20)
+        self.baseline()
+        self.export_generation()
+        self.assertFalse(self.session()['execution_authorized'])
+        self.assertEqual(self.last_outcome,'healthy')
+        self.assertNotEqual(self.c.sid,sid)

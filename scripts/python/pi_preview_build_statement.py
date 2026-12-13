@@ -47,6 +47,12 @@ def authenticate_dsse(bundle, public_key, signer):
 
 def verify_registered_builds(plan, policies, bundles, keys, check_current):
     """Revalidate both protected DSSE records against the loaded registration."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    require(all(fields(mapping, 'frontend api') for mapping in
+                (plan['builds'], policies, bundles, keys, plan['manifest']['components'])))
+    require(all(isinstance(key, Ed25519PublicKey) for key, _ in keys.values()))
+    require(len({key.public_bytes_raw() for key, _ in keys.values()}) == 2)
     manifest = plan['manifest']
     for role in ('frontend', 'api'):
         build = plan['builds'][role]

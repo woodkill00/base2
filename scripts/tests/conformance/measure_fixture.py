@@ -1,4 +1,5 @@
 """Disposable HTTPS responder and isolated bounded measurement worker."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,7 +11,7 @@ from unittest.mock import patch
 
 from preview_health_measure import measure
 from project_preview_contract import canonical, Refused
-from scripts.python.pi_preview_release import protected_response
+from scripts.python.pi_preview_release import readiness_response
 
 
 def responder(packet):
@@ -29,9 +30,17 @@ def responder(packet):
             with server_context.wrap_socket(server,server_side=True) as stream:
                 request = stream.recv(4096)
                 role = {b'/health':'frontend',b'/api/health':'api'}[request.split()[1]]
-                response = protected_response(packet['manifest'],
+                ready = packet['ready'][role]
+                index = b'<html>fixture</html>'
+                if role == 'frontend':
+                    probe = lambda: index if ready else b''
+                    pin = hashlib.sha256(index).hexdigest()
+                else:
+                    probe = lambda: (200 if ready else 503, dict(service='api',ok=ready))
+                    pin = None
+                response = readiness_response(role,packet['manifest'],
                     registered_revision=packet['binding']['revision'],
-                    registered_digest=packet['binding']['artifact_digest'],ready=packet['ready'][role])
+                    registered_digest=packet['binding']['artifact_digest'],probe=probe,index_digest=pin)
                 stream.sendall(response)
         threading.Thread(target=reply,daemon=True).start()
         return client

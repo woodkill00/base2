@@ -30,8 +30,7 @@ class ManagedDeployment:
                  manager_lock, deployment_lock_path, marker):
         self.lock_path = deployment_lock_path
         self.marker = marker
-        actions = dict(deploy=executor.deploy, reload=executor.reload,
-                       restart=executor.restart, teardown=executor.teardown)
+        actions = {name:getattr(executor,name) for name in ('deploy','reload','restart','teardown')}
         self.manager = manager_type(connect, scope, authorize, verify, actions, manager_lock)
 
     def change(self, action, expected_generation, approval):
@@ -41,3 +40,56 @@ class ManagedDeployment:
     def reconcile(self, ticket, generation, proof):
         with deployment_lock(self.lock_path, self.marker):
             self.manager.reconcile(ticket, generation, proof)
+
+
+def bind_dispatch(manager_type, executor_type, actions, completion_check, *, scope, authority,
+                  manager_db, dispatch_db, authorize, bootstrap, pending, recipes, pins,
+                  manager_uid, executor_uid, channel, confirmed, manager_lock, executor_lock,
+                  deployment_lock_path, marker):
+    """Compose trusted fixed capabilities. A manager ticket means reservation only."""
+    from types import SimpleNamespace
+    if authority.scope != scope:
+        raise Rejected('SCOPE_INVALID')
+    fixed = dict(deploy=recipes.deploy, reload=recipes.reload,
+                 restart=recipes.restart, teardown=recipes.teardown)
+    worker = executor_type(dispatch_db, manager_uid, authority, pending, fixed, pins, executor_lock)
+    dispatch = SimpleNamespace(**actions(channel, executor_uid))
+    manager = ManagedDeployment(manager_type, manager_db, scope, authorize,
+        completion_check(authority, confirmed, bootstrap), dispatch, manager_lock,
+        deployment_lock_path, marker)
+    return manager, worker
+
+
+class CompletionMirror:
+    """Owner-local signed receipts. Read only committed, matching dispatch entries."""
+    def __init__(self, db):
+        self.db = db
+
+    @staticmethod
+    def install(db):
+        db.execute('CREATE TABLE completion_receipts (ticket TEXT PRIMARY KEY, permit TEXT NOT NULL, '
+                   'generation TEXT UNIQUE NOT NULL, receipt TEXT UNIQUE NOT NULL, proof BLOB NOT NULL)')
+
+    def record(self, dispatch, ticket, generation, receipt, proof, authority):
+        from .pi_preview_status import canonical
+        if dispatch.in_transaction:
+            raise Rejected('DISPATCH_UNCOMMITTED')
+        row = dispatch.execute('SELECT permit,action FROM dispatch WHERE ticket=? AND generation=? AND receipt=?',
+                               (ticket,generation,receipt)).fetchone()
+        if row is None:
+            raise Rejected('DISPATCH_INCOMPLETE')
+        authority.verify('completion',proof,[ticket,*row,generation,receipt])
+        value = (ticket,row[0],generation,receipt,canonical(proof))
+        with self.db:
+            self.db.execute('INSERT INTO completion_receipts VALUES(?,?,?,?,?) ON CONFLICT(ticket) DO NOTHING',value)
+            if self.db.execute('SELECT * FROM completion_receipts WHERE ticket=?',(ticket,)).fetchone() != value:
+                raise Rejected('COMPLETION_CONFLICT')
+
+    def confirmed(self, ticket, generation, receipt):
+        import json
+        row = self.db.execute('SELECT permit,proof FROM completion_receipts '
+                              'WHERE ticket=? AND generation=? AND receipt=?',
+                              (ticket,generation,receipt)).fetchone()
+        if not row:
+            raise Rejected('COMPLETION_MISSING')
+        return row[0], json.loads(row[1])

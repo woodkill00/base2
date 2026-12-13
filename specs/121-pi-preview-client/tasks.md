@@ -133,3 +133,9 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 2. Analysis: the worker intentionally discards inherited descriptors. Substitute the synthetic dialer inside its isolated interpreter. Bind the owner through the collector supplied by collector_session.
 3. Refine: use a new packet pair per pinned object, fixed deployment operations with the existing host lock, durable pending tickets, one-use approvals and terminal teardown. Test contention and interrupted reconciliation.
 4. Second analysis: same-UID packet tests cannot establish distinct host identities. Production still needs host enforcement and independent approval providers. No runtime action in this batch.
+
+### Platform replay 774b5e3f / 5fbc23fd
+1. Bind the four ticket-only manager actions to a separate executor and signed completion mirror. Run native projections through the guarded exchange.
+2. Analysis: a reserved ticket precedes execution. Automatic restart in development Compose violates Engine launch requirements. Recovery and journal verification need separate keys and fresh local heads.
+3. Refine: use fixed handlers, check the committed dispatch row before mirroring proofs, exercise changed signatures, witness expiry and managed recovery. Provide an inactive managed restart override and private readiness mapping.
+4. Second analysis: synthetic launch pins cannot establish installed mount or daemon behavior. Preserve ordinary development settings and keep real host capabilities disabled.
