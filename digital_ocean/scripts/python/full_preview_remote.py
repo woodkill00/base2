@@ -13,7 +13,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from digital_ocean.scripts.python.full_preview_policy import validate_owner_cidrs
+from digital_ocean.scripts.python.full_preview_policy import DEFAULT_PROFILE, SITE_PROFILES, validate_owner_cidrs
 from digital_ocean.scripts.python.live_preview_provider import LivePreviewConfig
 
 
@@ -102,6 +102,7 @@ class FullPreviewSshBootstrap:
         if preview_mode not in {'full', 'restricted'}:
             raise FullPreviewRemoteError('invalid preview mode')
         self.preview_mode = preview_mode
+        self.application_owner = application_owner
         self.mail_trial = mail_trial
         self.google_client_id = google_client_id
         self.known_hosts = known_hosts
@@ -145,13 +146,23 @@ class FullPreviewSshBootstrap:
     def deploy(self, ip_address: str, config: LivePreviewConfig) -> None:
         address = str(ipaddress.IPv4Address(ip_address))
         config.validate()
+        if config.site_profile not in SITE_PROFILES:
+            raise FullPreviewRemoteError("unknown preview site profile")
+        if config.profile_digest is not None and not re.fullmatch(r"[0-9a-f]{64}", config.profile_digest):
+            raise FullPreviewRemoteError("invalid preview profile digest")
+        if config.site_profile != DEFAULT_PROFILE and (
+            config.profile_digest is None or self.application_owner is not None
+        ):
+            raise FullPreviewRemoteError("invalid profile binding for bootstrap")
         if self.mail_trial is not None:
             from digital_ocean.scripts.python.mail_trial_config import load_trial
             load_trial(self.mail_trial, config.zone)
         if self.google_client_id is not None:
             from digital_ocean.scripts.python.google_preview_config import read_client_id
             read_client_id(self.google_client_id)
-        if hashlib.sha256(config.source_archive.read_bytes()).hexdigest() != config.archive_sha256:
+        with config.source_archive.open("rb") as stream:
+            archive_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if archive_digest != config.archive_sha256:
             raise FullPreviewRemoteError("source archive digest mismatch")
         self.known_hosts.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.known_hosts.touch(mode=0o600, exist_ok=True)
@@ -211,7 +222,9 @@ class FullPreviewSshBootstrap:
             "exec bash /opt/base2-full-preview/digital_ocean/scripts/bash/full-preview-remote.sh "
             f"'{config.zone}' '{config.droplet_name}' '{config.source_commit}' '{config.archive_sha256}' '{self.owner_cidr}'"
         )
-        if self.preview_mode == 'restricted':
+        if config.profile_digest is not None:
+            command += f" '{self.preview_mode}' '{config.site_profile}' '{config.profile_digest}'"
+        elif self.preview_mode == 'restricted':
             command += " 'restricted'"
         try:
             deployed = self._run(
@@ -245,6 +258,14 @@ class FullPreviewSshBootstrap:
             raise FullPreviewRemoteError("bootstrap receipt failed validation", stage="bootstrap-receipt")
         if self.preview_mode == 'restricted' and receipt.get('previewMode') != 'restricted':
             raise FullPreviewRemoteError('restricted bootstrap receipt missing', stage="bootstrap-receipt")
+
+        if config.profile_digest is not None and (
+            receipt.get("profileId") != config.site_profile
+            or receipt.get("profileDigest") != config.profile_digest
+            or receipt.get("sourceCommit") != config.source_commit
+            or receipt.get("sourceArchiveSha256") != config.archive_sha256
+        ):
+            raise FullPreviewRemoteError("bootstrap profile or source mismatch", stage="bootstrap-receipt")
 
     def health(self, ip_address: str, fqdn: str) -> bool:
         address = str(ipaddress.IPv4Address(ip_address))

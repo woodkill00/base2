@@ -147,3 +147,12 @@ On restart verify durable epoch, checkpoint, retention floor, high-water mark an
 4. Second analysis. Keep the provider bootstrap separate from managed recipes. Exercise the same registered owner and independent source with disposable fixtures. No activation or recovery on failure.
 
 5. Offline results. Partial service inventory, duplicate names and raw log emission addressed in full-preview-remote.sh and test_full_preview_systemd.py. Trial receipt, unhealthy, expiry, head and session checks passed in pi_preview_managed.py. Real isolation, active session cancellation and host-enforced recipe custody remain unverified.
+
+## Offline factory batch from 892deff
+- [x] F01 Reproduce size mismatch (745625600 vs 16777216 bytes), bind archive,
+      revision, site and expiry in signed metadata and test tampering.
+- [x] F02 Check private streaming, overflow, interruption and no replacement.
+- [x] F03 Exercise two synthetic sites with OpenClaw verification and journal.
+- [ ] F04 Live use blocked pending enrollment, host, release and approval gates.
+
+- [x] F05 Check archive commit metadata and reject modified content even with a matching header. Test wrong trees, profile substitution, size limits and descriptor staging offline.

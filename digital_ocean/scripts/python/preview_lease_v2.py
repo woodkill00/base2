@@ -15,6 +15,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from digital_ocean.scripts.python.full_preview_policy import SITE_PROFILES
+
 
 RUN_ID = re.compile(r"^[a-z0-9][a-z0-9-]{7,80}$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -79,7 +81,7 @@ def validate_lease(value: Any) -> dict:
     for field in ("sourceArchiveSha256", "profileDigest", "ownerAdmissionDigest"):
         if not HEX64.fullmatch(str(value[field])):
             raise LeaseV2ValidationError(f"{field} is invalid")
-    if value["profileId"] != "base2-obsidian":
+    if value["profileId"] not in SITE_PROFILES:
         raise LeaseV2ValidationError("profile identity is invalid")
     if value["certificateMode"] != "letsencrypt-staging-only":
         raise LeaseV2ValidationError("certificate mode is invalid")

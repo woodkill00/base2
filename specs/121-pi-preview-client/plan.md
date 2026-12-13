@@ -34,3 +34,10 @@ including real PowerShell checks on the existing Ubuntu runner. Added a repo-onl
 handoff that distinguishes GitHub access from workstation/private enrollment.
 
 Read-only status supersedes the initial transport deferral for that verb alone. Use the existing wrappers and a separate fixed-command SSH transport. Bind the reply to all six request fields and their canonical digest, with strict JSON types and a ten-second output deadline. Keep identity, pins, policy selection and live evidence outside Git.
+
+## Offline factory
+Bind a compact Ed25519 signed descriptor to a content-addressed archive
+and an independently approved site. Stream up to 1 GiB into private storage
+and publish without overwriting. No deployment grants or remote commands.
+
+The owner supplies an approved source, tree, profile digest, window and in-memory signing key. Compare Git archive metadata, selected profile, tree and the whole archive against a fresh canonical Git export before signing. The consumer independently verifies the envelope and payload. Retain only safe digests and test results for rehearsal. Preserve full release checks before activation.

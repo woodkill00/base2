@@ -40,6 +40,9 @@ def test_preview_lifecycle_precedes_serving_and_probe_catalog_is_read_only():
         'stage="preview-lifecycle-bootstrap"'
     )
     assert script.index('stage="preview-lifecycle-bootstrap"') < script.index('stage="compose-up"')
+    assert 'export SITE_PROFILE="$site_profile"' in script
+    assert '--site-profile "$site_profile"' in script
+    assert '-e BASE2_PREVIEW_APPROVED_PROFILE="$site_profile"' in script
     assert (
         "-e BASE2_PREVIEW_LIFECYCLE_ENABLED=true --entrypoint python api -m api.scripts.ensure_preview_lifecycle"
         in script
@@ -162,6 +165,14 @@ def test_cli_policy_and_probe_entrypoints(tmp_path, monkeypatch, capsys):
     policy = json.loads(capsys.readouterr().out)
     assert policy["status"] == "ready_for_live_approval"
     assert len(policy["policyDigest"]) == 64
+    assert policy["profileId"] == "base2-obsidian"
+    assert full_preview_cli.main([
+        "policy", "--site-profile", "ember-studio", "--domain", "woodkilldev.com",
+        "--owner-cidr", "8.8.8.8/32",
+    ]) == 0
+    alternate = json.loads(capsys.readouterr().out)
+    assert alternate["profileId"] == "ember-studio"
+    assert alternate["policyDigest"] != policy["policyDigest"]
 
     username = private_file(tmp_path / "username", "owner")
     password = private_file(tmp_path / "password", "secret")
@@ -703,3 +714,34 @@ def test_live_owner_identity_accepts_owner_accounts(tmp_path):
     email = private_file(tmp_path / "email", "owner@woodkilldev.com")
     assert full_preview_live._owner_identity(username, "username") == "woodkill"
     assert full_preview_live._owner_identity(email, "email", email=True) == "owner@woodkilldev.com"
+
+
+def test_bootstrap_binds_site_and_archive_before_acceptance(tmp_path):
+    calls = []
+    config = replace(remote_config(tmp_path), site_profile="ember-studio", profile_digest="d" * 64)
+    receipt = {
+        "ok": True, "mode": "full-preview", "secretValuesEmitted": 0,
+        "profileId": config.site_profile, "profileDigest": config.profile_digest,
+        "sourceCommit": config.source_commit, "sourceArchiveSha256": config.archive_sha256,
+    }
+
+    def runner(argv, **kwargs):
+        calls.append(argv)
+        return SimpleNamespace(returncode=0, stderr="", stdout=json.dumps(receipt))
+
+    remote = FullPreviewSshBootstrap(
+        known_hosts=tmp_path / "known_hosts", owner_cidr="8.8.8.8/32",
+        operator_auth=private_file(tmp_path / "operator", "fixture"),
+        flower_auth=private_file(tmp_path / "flower", "fixture"),
+        **application_inputs(tmp_path), runner=runner,
+    )
+    remote.deploy("8.8.8.8", config)
+    command = shlex.split(calls[-1][-1])[0]
+    assert command.endswith(f" 'full' 'ember-studio' '{config.profile_digest}'")
+    receipt["profileId"] = "base2-obsidian"
+    with pytest.raises(FullPreviewRemoteError, match="profile or source mismatch"):
+        remote.deploy("8.8.8.8", config)
+    calls.clear()
+    with pytest.raises(FullPreviewRemoteError, match="profile"):
+        remote.deploy("8.8.8.8", replace(config, site_profile="../other"))
+    assert calls == []

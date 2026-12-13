@@ -11,3 +11,9 @@ no secret output, no automatic startup hooks, safe input handling and discoverab
 paired shell entrypoints. An explicitly enrolled status request verifies coordinator access only and reports unknown preview state. Full live preview acceptance depends on OpenClaw Feature123's
 approved installed transport and image-promotion integration; local tests cannot
 substitute for it.
+
+## Offline factory
+Reject substituted site profiles, revisions, expired descriptors and changed
+payloads without sending large archives through the Pi or granting execution.
+
+The Base2 release owner can prepare a signed descriptor only for the approved Git commit, tree, site and exact archive. A copied commit header alone must not authorize other bytes.

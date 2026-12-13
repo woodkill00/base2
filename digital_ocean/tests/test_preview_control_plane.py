@@ -516,7 +516,8 @@ def test_launch_config_rejects_unknown_fields_and_invalid_ttl():
         validate_launch_config({**value, "ttlMinutes": 600})
 
 
-def test_launch_orchestration_arms_expiry_and_cleans_up_if_arming_fails(tmp_path, monkeypatch):
+@pytest.mark.parametrize("profile", ["base2-obsidian", "ember-studio"])
+def test_launch_orchestration_arms_expiry_and_cleans_up_if_arming_fails(tmp_path, monkeypatch, profile):
     import digital_ocean.scripts.python.preview_control as control
 
     state = tmp_path / "state"
@@ -555,7 +556,7 @@ def test_launch_orchestration_arms_expiry_and_cleans_up_if_arming_fails(tmp_path
         "domain": "woodkilldev.com",
         "ownerCidr": "203.0.113.7/32",
         "ttlMinutes": 60,
-        "profilePath": str(ROOT / "site_profiles/base2-obsidian.json"),
+        "profilePath": str(ROOT / f"site_profiles/{profile}.json"),
         "sourceArchiveDir": str(source),
         "sshKeyId": 1,
         "pythonExecutable": sys.executable,
@@ -581,8 +582,9 @@ def test_launch_orchestration_arms_expiry_and_cleans_up_if_arming_fails(tmp_path
             Path(output).write_bytes(b"archive")
             return Result()
         if "digital_ocean.scripts.python.full_preview_live" in args:
+            assert args[args.index("--site-profile") + 1] == profile
             lease_root = state / RUN / "leases"
-            FullPreviewLeaseStore(lease_root).create(lease_payload(sourceCommit="a" * 40))
+            FullPreviewLeaseStore(lease_root).create(lease_payload(sourceCommit="a" * 40, profileId=profile))
             return Result(
                 output=json.dumps({"ok": True, "status": "live-verified", "secretValuesEmitted": 0})
             )
@@ -606,6 +608,7 @@ def test_launch_orchestration_arms_expiry_and_cleans_up_if_arming_fails(tmp_path
     )
     assert result["expiry"]["armed"] and result["budgetCeilingUsd"] == "0.25"
     intent = json.loads((state / "intents" / f"{RUN}.json").read_text())
+    assert intent["profileId"] == profile
     assert intent["state"] == "live-bounded" and "expiryPlanDigest" in intent
 
     other = tmp_path / "other"

@@ -153,6 +153,8 @@ class LivePreviewConfig:
     admission_tag: str = ""
     maximum_wait_attempts: int = 60
     wait_interval_seconds: float = 5.0
+    site_profile: str = "base2-obsidian"
+    profile_digest: str | None = None
 
     def validate(self) -> "LivePreviewConfig":
         if not HEX40.fullmatch(self.source_commit):

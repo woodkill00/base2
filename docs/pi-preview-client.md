@@ -578,3 +578,56 @@ Trial sequence after separate approval:
    then require fresh acquisition. Stop on any unresolved identity or history gap.
 6. Drain, preserve both ledgers and audit, perform terminal teardown and independently
    verify resource absence, DNS restoration and credential revocation.
+
+## Preparing an offline Base2 release descriptor
+
+The release owner supplies an independently approved commit, tree, site ID and
+SHA-256 of the exact tracked profile JSON. The input is a plain, unprefixed
+`git archive --format=tar` of the full commit. Keep the archive in private
+storage outside the checkout. A Git archive contains committed files only.
+The caller must separately establish release eligibility, including review
+of the committed files, the required integration verdict and approved source.
+
+Use the internal Python API from the repository root. Pass the trusted local
+Base2 checkout and archive as paths. The signing service supplies an in-memory
+Ed25519 key under its own policy. Do not place the key or other credentials
+in the archive, environment template, command line or repository.
+
+```python
+from hashlib import sha256
+from scripts.python.pi_preview_prepare import prepare
+
+claims, descriptor = prepare(
+    archive, repo=checkout, source=approved_commit, tree=approved_tree,
+    site=approved_site, profile_sha256=approved_profile_digest,
+    issued=issued_epoch_seconds, expires=expiry_epoch_seconds,
+    private_key=signing_key,
+)
+artifact_digest = sha256(descriptor).hexdigest()
+```
+
+Use `base2-obsidian` for the Base2-only Vaultwarden rehearsal. The separate
+`ember-studio` profile exercises offline website selection only. It does not
+select another vault project or extend the broker's scope.
+
+The producer checks the Git PAX commit comment, the selected profile's
+identity and digest, the Git tree and the full archive SHA-256 against a
+separate local Git export. A missing commit, divergent archive or changed
+profile blocks signing. The extra export uses private temporary storage and
+a 120-second Git timeout. Allow space for a second archive of up to 1 GiB.
+The maximum descriptor validity window is one hour.
+
+The Pi's v1 artifact digest identifies the exact signed descriptor bytes.
+The `payload_sha256` claim identifies the larger source tar. The
+`manifest_sha256` claim hashes the canonical JSON release fields before the
+time window is added. The receiver must independently trust its expected
+claims, current public key, time and authorized descriptor digest. Call
+`scripts.python.pi_preview_descriptor.stage` to verify and privately stage
+the archive without extracting it. Keep the signed descriptor and archive
+together under release retention policy. Delete disposable rehearsal files
+after verification. Never retain test signing keys as deployment credentials.
+
+Run the offline checks with
+`python3 -B -m unittest scripts.tests.test_pi_preview_prepare scripts.tests.test_pi_preview_descriptor scripts.tests.test_pi_preview_payload`.
+These checks use disposable keys and do not grant execution, contact the
+provider, issue a release verdict or replace the full release gate.

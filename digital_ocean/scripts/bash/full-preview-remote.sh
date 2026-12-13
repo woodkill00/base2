@@ -10,8 +10,8 @@ fail_stage() {
   exit "$code"
 }
 
-if [[ "$#" -ne 5 && "$#" -ne 6 ]]; then
-  echo "usage: full-preview-remote.sh <domain> <project> <commit> <archive-sha256> <owner-cidr>" >&2
+if [[ "$#" -ne 5 && "$#" -ne 6 && "$#" -ne 8 ]]; then
+  echo "usage: full-preview-remote.sh <domain> <project> <commit> <archive-sha256> <owner-cidr> [mode [site-profile profile-sha256]]" >&2
   fail_stage 2
 fi
 
@@ -21,6 +21,12 @@ source_commit="$3"
 archive_sha256="$4"
 owner_cidr="$5"
 preview_mode="${6:-full}"
+site_profile="${7-base2-obsidian}"
+profile_digest="${8-}"
+[[ "$site_profile" == base2-obsidian || "$site_profile" == ember-studio ]] || fail_stage 2
+if [[ "$#" -eq 8 ]]; then
+  [[ "$profile_digest" =~ ^[0-9a-f]{64}$ ]] || fail_stage 2
+fi
 [[ "$preview_mode" == full || "$preview_mode" == restricted ]] || fail_stage 2
 # Shared host lock with the evidence manager. Managed scopes require fenced writes.
 if [[ ! /proc/self/fd/9 -ef /run/base2-preview-mutation.lock ]]; then
@@ -29,6 +35,13 @@ fi
 flock -n 9 || fail_stage 75
 [[ ! -e /etc/preview-evidence/managed && ! -L /etc/preview-evidence/managed ]] || fail_stage 75
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)"
+if [[ -n "$profile_digest" ]]; then
+  profile_path="$repo_root/site_profiles/$site_profile.json"
+  [[ -f "$profile_path" && ! -L "$profile_path" ]] || fail_stage 2
+  printf '%s  %s\n' "$profile_digest" "$profile_path" | sha256sum -c - >/dev/null || fail_stage 2
+fi
+# Compose prioritizes exported variables over --env-file.
+export SITE_PROFILE="$site_profile"
 env_file="/run/base2-full-preview.env"
 operator_auth="/run/base2-operator.htpasswd"
 flower_auth="/run/base2-flower.htpasswd"
@@ -70,7 +83,7 @@ fi
 stage="docker-start"; printf 'full-preview-stage:%s\n' "$stage" >&2
 systemctl enable --now docker >/dev/null
 
-# The fixed 2 GiB preview profile intentionally keeps provider cost low, while
+# The fixed 4 GiB preview profile intentionally keeps provider cost low, while
 # the isolated ClamAV process may briefly need close to 1 GiB in addition to the
 # application stack.  Give only this disposable host bounded encrypted-at-rest
 # backing storage so the kernel does not kill a scanner process under that
@@ -102,7 +115,7 @@ fi
 (
   cd "$repo_root"
   python3 -m digital_ocean.scripts.python.render_full_preview_env \
-    --source .env.example --target "$env_file" \
+    --source .env.example --target "$env_file" --site-profile "$site_profile" \
     --domain "$domain" --project "$project" --owner-cidr "$owner_cidr" \
     --operator-basic-auth-file "$operator_auth" --flower-basic-auth-file "$flower_auth" \
     --django-username-file "$django_username" --django-email-file "$django_email" \
@@ -205,7 +218,7 @@ stage="django-migrations"; printf 'full-preview-stage:%s\n' "$stage" >&2
 # startup after migrations, which can make this bounded one-shot gate hang.
 "${compose[@]}" run --rm --no-deps --entrypoint python django manage.py migrate --noinput >/dev/null
 stage="preview-lifecycle-bootstrap"; printf 'full-preview-stage:%s\n' "$stage" >&2
-"${compose[@]}" run --rm --no-deps -e BASE2_PREVIEW_LIFECYCLE_ENABLED=true --entrypoint python api -m api.scripts.ensure_preview_lifecycle
+"${compose[@]}" run --rm --no-deps -e BASE2_PREVIEW_APPROVED_PROFILE="$site_profile" -e BASE2_PREVIEW_LIFECYCLE_ENABLED=true --entrypoint python api -m api.scripts.ensure_preview_lifecycle
 stage="compose-up"; printf 'full-preview-stage:%s\n' "$stage" >&2
 "${compose[@]}" up -d --no-build
 stage="media-inspector-identity"; printf 'full-preview-stage:%s\n' "$stage" >&2
@@ -265,6 +278,7 @@ done
 
 stage="application-owner"; printf 'full-preview-stage:%s\n' "$stage" >&2
 if [[ -e /run/base2-owner.json ]]; then
+  [[ "$site_profile" == base2-obsidian ]] || fail_stage 2
   [[ -f /run/base2-owner.json && ! -L /run/base2-owner.json ]] || fail_stage 2
   [[ "$(stat -c %a /run/base2-owner.json)" == "600" ]] || fail_stage 2
   "${compose[@]}" exec -T -e BASE2_OWNER_ENABLED=true api python -m api.scripts.ensure_owner --stdin < /run/base2-owner.json
@@ -282,12 +296,12 @@ docker exec "$traefik_id" sh -ec '
 '
 
 stage="receipt"; printf 'full-preview-stage:%s\n' "$stage" >&2
-python3 - "$source_commit" "$archive_sha256" "${#services[@]}" "$preview_mode" <<'PY'
+python3 - "$source_commit" "$archive_sha256" "${#services[@]}" "$preview_mode" "$site_profile" "$profile_digest" <<'PY'
 import json, sys
 print(json.dumps({
     "ok": True, "sourceCommit": sys.argv[1], "sourceArchiveSha256": sys.argv[2],
     "servicesHealthy": int(sys.argv[3]), "certificateMode": "letsencrypt-staging-only",
     "mode": "full-preview", "secretValuesEmitted": 0,
-    "previewMode": sys.argv[4],
+    "previewMode": sys.argv[4], "profileId": sys.argv[5], "profileDigest": sys.argv[6],
 }, sort_keys=True))
 PY
