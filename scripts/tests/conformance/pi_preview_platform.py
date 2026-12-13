@@ -195,6 +195,8 @@ class Platform:
             return pending()
         remote = permit_client(exchange('permit',permit_provider(self.scope,current,lookup)))
         measured = {k:(release,v) for k,v in pins.items()}
+        with self.assertRaisesRegex(Rejected,'RECIPE_INVALID'):
+            fixed_recipes(recipes,dict(pins,restart=pins['deploy']),release,measured.__getitem__)
         handlers = fixed_recipes(recipes,pins,release,measured.__getitem__)
         measured['deploy'] = (release,digest('tampered'))
         with self.assertRaisesRegex(Rejected,'RECIPE_CHANGED'):
@@ -294,7 +296,7 @@ class Platform:
         keys['api'] = keys['frontend'][0],keys['api'][1]
         with self.assertRaisesRegex(ValueError,'preview evidence rejected'):
             verify_registered_builds(self.owner.case.plan,fixture.policies,fixture.bundles,
-                                     keys,fixture.check_current)
+                                     keys,fixture.check_current,**self.build_checks)
 
     def test_journal_service(self):
         self.stamp['epoch'] = digest('independent')
@@ -315,4 +317,4 @@ class Platform:
             policies[role]['key_digest'] = digest('superseded')
             with self.assertRaisesRegex(ValueError,'preview evidence rejected'):
                 verify_registered_builds(self.owner.case.plan,policies,fixture.bundles,
-                                         fixture.trusted_keys,fixture.check_current)
+                                         fixture.trusted_keys,fixture.check_current,**self.build_checks)

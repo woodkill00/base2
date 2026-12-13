@@ -6,7 +6,7 @@ import json
 from typing import Protocol
 
 from .pi_preview_release import hex_value
-from .pi_preview_status import canonical
+from .pi_preview_status import canonical, unique
 
 
 def digest(value):
@@ -83,7 +83,13 @@ class Registration:
                 row = cursor.fetchone()
             if row is None:
                 raise Rejected('ANCHOR_RECORD_UNAVAILABLE')
-            record = json.loads(row[0])
+            try:
+                record = json.loads(row[0], object_pairs_hook=unique)
+                if (type(record) is not dict or set(record) != {'state','plan'}
+                        or canonical(record) != row[0]):
+                    raise ValueError
+            except (TypeError, ValueError, RecursionError):
+                raise Rejected('ARCHIVE_INVALID') from None
             state, plan = record['state'], record['plan']
             if digest(state) != head or state['record_digest'] != digest(plan):
                 raise Rejected('ARCHIVE_INVALID')

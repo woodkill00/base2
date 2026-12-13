@@ -14,7 +14,7 @@ from preview_health_relay import SourceFence, OfflineRelay, install_holds
 from preview_health_host import HostProviders, ROUTES
 from scripts.python.pi_preview_registration import digest, Rejected
 from scripts.python.pi_preview_shared import DeploymentProjection
-from scripts.python.pi_preview_build_statement import verify_registered_builds
+from scripts.python.pi_preview_build_statement import builder_commitment, verify_registered_builds
 
 
 class HostFixture:
@@ -76,10 +76,17 @@ class HostFixture:
         projection = DeploymentProjection(
             lambda db,key:self.projections[key],
             lambda db,scope:{plan['scope_digest']:self.observed}[scope])
+        fixture = owner.fixture
+        # Synthetic enrollment is frozen before the first read.
+        self.build_checks = dict(
+            approved={r:builder_commitment(policy) for r,policy in fixture.policies.items()},
+            inputs=deepcopy(owner.case.inputs),
+            configs={r:fixture.packet['images'][artifact]['config']
+                     for r,artifact in plan['manifest']['components'].items()})
         def verified_projection(db, plan):
             fixture = owner.fixture
             verify_registered_builds(plan, fixture.policies, fixture.bundles,
-                                     fixture.trusted_keys, fixture.check_current)
+                                     fixture.trusted_keys, fixture.check_current, **self.build_checks)
             return projection(db, plan)
 
         owner.callbacks.project = verified_projection
@@ -144,6 +151,28 @@ class RelayOwner(HostFixture, unittest.TestCase):
         self.publish()
         bundles = self.owner.fixture.bundles
         bundles['api'] = bundles['frontend']
+        with self.assertRaisesRegex(ValueError,'SHARED_HEAD_UNAVAILABLE'):
+            self.consume()
+
+    def test_descriptor_and_signer_substitution(self):
+        self.publish()
+        fixture = self.owner.fixture
+        key, signer = fixture.trusted_keys['frontend']
+        replacement = dict(signer,issuer='unapproved')
+        fixture.trusted_keys['frontend'] = key,replacement
+        fixture.policies['frontend']['signer'] = replacement
+        with self.assertRaisesRegex(ValueError,'SHARED_HEAD_UNAVAILABLE'):
+            self.consume()
+
+    def test_original_config_substitution(self):
+        self.publish()
+        self.build_checks['configs']['api'] += b' '
+        with self.assertRaisesRegex(ValueError,'SHARED_HEAD_UNAVAILABLE'):
+            self.consume()
+
+    def test_builder_revoked_after_publication(self):
+        self.publish()
+        self.owner.fixture.check_current.side_effect = PermissionError
         with self.assertRaisesRegex(ValueError,'SHARED_HEAD_UNAVAILABLE'):
             self.consume()
 

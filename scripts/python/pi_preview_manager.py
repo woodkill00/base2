@@ -47,6 +47,11 @@ def fixed_recipes(handlers, pins, release, inspect_package):
     from types import SimpleNamespace
     from .pi_preview_release import hex_value
 
+    if (type(pins) is not dict or set(pins) != {'deploy','reload','restart','teardown'}
+            or not all(hex_value(pin,64) for pin in pins.values())
+            or len(set(pins.values())) != 4):
+        raise Rejected('RECIPE_INVALID')
+
     def bind(name, handler):
         expected = pins[name]
         if not callable(handler) or not hex_value(expected, 64) or not hex_value(release, 64):
@@ -72,7 +77,7 @@ def bind_dispatch(manager_type, executor_type, actions, completion_check, *, sco
         raise Rejected('SCOPE_INVALID')
     fixed = dict(deploy=recipes.deploy, reload=recipes.reload,
                  restart=recipes.restart, teardown=recipes.teardown)
-    worker = executor_type(dispatch_db, manager_uid, authority, pending, fixed, pins, executor_lock)
+    worker = executor_type(dispatch_db, manager_uid, authority, pending, fixed, dict(pins), executor_lock)
     dispatch = SimpleNamespace(**actions(channel, executor_uid))
     manager = ManagedDeployment(manager_type, manager_db, scope, authorize,
         completion_check(authority, confirmed, bootstrap), dispatch, manager_lock,

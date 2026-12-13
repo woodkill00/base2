@@ -29,3 +29,22 @@ LocalReads requires three filtered Unix stream services for exact network and me
 2. Compare the independently rebuilt archive outside the package. Stage its exact layout under /opt/preview-evidence-stage as immutable root-owned files readable by service accounts. Stop if this would replace an existing selection. Root-only /etc/preview-evidence/stage/ROLE.json files must be 0400 and contain only role, enabled=false and manifest_sha256.
 3. Validate manager, executor, signer, journal and exporter using the disabled stage checker with a ten-second budget per role. Use only disposable state. Verify interrupted staging, exclusion, schema and isolated restore checks where applicable. Compare selection and service state afterward.
 4. Stop at the first mismatch or deadline. Quarantine the new copy and retain diagnostics. Leave prior selection and independent anchors intact. No socket, timer, live database, enrollment, trust provisioning, migration or active cutover in this trial.
+
+## First live trial after disabled staging and separate approval
+
+Proposed limit is one existing isolated preview, one paired observation, one publication and one consumption within 15 minutes. Stop sooner at the first credential, registration, evidence or lease deadline. No deploy, restart, teardown, scheduler, public diagnostic route or automatic retry. An absent preview requires a separately authorized deployment before this trial.
+
+### Required before the window
+
+1. Retain successful five-role disabled staging evidence. Independently approve exact package hashes, scope, release, environment, operator and rollback owner. Record prior selection, current independent heads, read-only status and service state. Prove isolated restore against those heads.
+2. Provide two DSSE in-toto statements using the Base2 predicate, original platform OCI manifests and configs, reviewed revision and input digests. Independently pin builder_commitment for each role using role, builder identity digest, issuer/subject/audience, public-key digest and immutable workflow digest. Never compute approval from an incoming bundle. Require live revocation and receipt validity checks. A CI pass or image tag is insufficient.
+3. Verify the registered release after both images exist. Check current head, epoch, policy, lease, predecessor, role projections and deployment authority receipt against independent effective environment data. Give the collector read-only registration access. Verify separate writer, recovery, audit, signer and anchor custody.
+4. Prove exclusive mutation control, denial of direct Compose and engine access, automatic restarts disabled for serving roles, immutable recipe bytes and no pending tickets. Verify mount, entrypoint, network membership, OCI retention and effective file-provider routes with exactly one backend per role. Require continuous authenticated journal coverage and no unresolved session or hold.
+5. Approve the private target, fixed address, SAN, chain and collector-only CA pin. Bind the protected frontend index reader to the approved release's index hash and the API adapter to local evaluate_readiness. Check peer UIDs, credential isolation, monotonic heads and clock skew. Require a tested independent stop and invalidation path before enabling any session.
+
+### Evidence and stop conditions
+
+- Obtain explicit time-limited authorization for the operator-run session. Keep workstation health transport disabled. Verify status separately. Require a fresh challenge, complete capture, fresh measurement and current generation under the collector commit fence.
+- Require private HTTPS GET /health and /api/health with no redirect or compression, one Content-Length and only ready, revision and artifact_digest. Both must match the same registered release. A valid 503 with ready=false is unhealthy after identity checks. Stop on any other mismatch or transport failure.
+- Verify a single publication and consumption against the same current head, unexpired evidence, no execution authority and no cached fallback. A healthy observation does not prove browser rendering. Verify no deployment or unexpected service changes.
+- On failure close the session, block admission, preserve the original error and durable watermark, and retain unresolved holds. No retry or automatic thaw. Require independent drain and signed reconciliation for incomplete sessions. At exit verify pretrial service selection and disabled controls, and retain redacted evidence privately.

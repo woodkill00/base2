@@ -237,6 +237,13 @@ class RegistrationTests(unittest.TestCase):
             self.store.load(self.collector)
         self.assertEqual(self.failures, [('read', 'REGISTRATION_READ_FAILED')])
 
+    def test_duplicate_archive_member(self):
+        self.store.write(self.writer,self.plan)
+        body = self.db.execute('SELECT body FROM records').fetchone()[0]
+        self.db.execute('UPDATE records SET body=?',(b'{"state":null,'+body[1:],))
+        with self.assertRaisesRegex(Rejected,'ARCHIVE_INVALID'):
+            self.store.load(self.collector)
+
     def test_interrupted_insert_and_corruption(self):
         self.db.execute("CREATE TRIGGER stop BEFORE INSERT ON records BEGIN SELECT RAISE(ABORT,'synthetic'); END")
         with self.assertRaises(sqlite3.IntegrityError):

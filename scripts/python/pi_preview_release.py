@@ -93,7 +93,18 @@ def readiness_response(role, manifest, *, registered_revision, registered_digest
                 or type(payload.get('ok')) is not bool or type(status) is not int
                 or status != (200 if payload['ok'] else 503)):
             raise ValueError('invalid local readiness')
-        ready = payload['ok']
+        checks, components = payload.get('checks'), payload.get('components')
+        if (type(checks) is not dict or type(components) is not dict
+                or set(checks) != {'database','schema','redis','celery'}
+                or any(type(v) is not dict or type(v.get('required')) is not bool
+                       for v in [*checks.values(), *components.values()])
+                or any(type(v.get('ok')) is not bool for v in checks.values())
+                or not all(checks[k]['required'] for k in ('database','schema','redis'))):
+            raise ValueError('invalid local checks')
+        ready = (all(v['ok'] for v in checks.values() if v['required'])
+                 and all(v.get('status') == 'ready' for v in components.values() if v['required']))
+        if ready != payload['ok']:
+            raise ValueError('inconsistent local checks')
     else:
         raise ValueError('invalid readiness role or pin')
     return protected_response(manifest, registered_revision=registered_revision,
