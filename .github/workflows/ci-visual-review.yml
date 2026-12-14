@@ -125,6 +125,7 @@ jobs:
           PYTHON
 
       - name: Run selected full native matrix without changing references
+        shell: python3 ../scripts/python/run_evidence.py --lane visual --step 1 -- /usr/bin/bash --noprofile --norc -e -o pipefail {0}
         id: matrix
         working-directory: react-app
         run: |
@@ -309,6 +310,28 @@ jobs:
       - name: Retain bounded project PNG parts
         if: always() && steps.bounded.outputs.upload_ready == 'true'
         uses: ./.artifacts/visual-upload-action
+
+      - name: Finalize bounded command evidence
+        id: command_summary
+        if: always()
+        timeout-minutes: 1
+        working-directory: ${{ github.workspace }}
+        run: |
+          if python3 scripts/python/run_evidence.py --lane visual --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.matrix.outcome }}"; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::warning::Command evidence missing'
+          fi
+
+      - name: Retain bounded command evidence
+        if: always() && steps.command_summary.outputs.ready == 'true'
+        timeout-minutes: 2
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: command-evidence-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-run/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}

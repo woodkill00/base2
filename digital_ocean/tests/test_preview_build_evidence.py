@@ -110,3 +110,34 @@ sys.exit(1)"""
         self.assertIn("permission denied", e.report())
         self.assertNotIn("private", e.path.read_text())
         self.assertIn("truncated", e.report())
+
+    def test_missing_locked_package_redacts_untrusted_suffix(self):
+        e = self.evidence()
+        e.feed("stderr", b"#19 [media-inspector-spool-init 3/8] RUN private_demo\n")
+        e.feed(
+            "stderr",
+            b"#19 10.0 ValueError: Exact package missing from signed Ubuntu index: gcc-14-base\n",
+        )
+        e.feed("stderr", b"Exact package missing from signed Ubuntu index: private_demo\n")
+        e.finish("failed", 1)
+        self.assertIn("media-inspector-spool-init #19", e.report())
+        self.assertIn("Exact package missing from signed Ubuntu index: gcc-14-base", e.report())
+        self.assertNotIn("private_demo", e.report() + e.path.read_text())
+
+    def test_unrecognized_error_and_signed_package_version(self):
+        e = self.evidence()
+        e.feed(
+            "stderr",
+            b"#19 [media-inspector-spool-init 3/8] RUN private_demo\n#19 FATAL odd private_demo\n",
+        )
+        e.feed("stderr", b"Authorization: Bearer private_demo\n")
+        e.feed(
+            "stderr", b"#19 base2-package-mismatch:gcc-14-base version=14.2.0-4ubuntu2~24.04.1\n"
+        )
+        e.feed("stderr", b"#19 base2-package-mismatch:libc6 version=private_demo\n")
+        e.finish("failed", 1)
+        self.assertIn("unclassified error", e.path.read_text())
+        self.assertIn(
+            "signed package mismatch gcc-14-base version=14.2.0-4ubuntu2~24.04.1", e.report()
+        )
+        self.assertNotIn("private_demo", e.path.read_text() + e.report())

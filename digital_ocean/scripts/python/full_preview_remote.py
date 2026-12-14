@@ -18,6 +18,7 @@ from pathlib import Path
 from digital_ocean.scripts.python.full_preview_policy import validate_owner_cidrs
 from digital_ocean.scripts.python.live_preview_provider import LivePreviewConfig
 from digital_ocean.scripts.python.preview_build_evidence import Evidence, run_bootstrap
+from digital_ocean.scripts.python.preview_run_events import run_key
 
 
 class FullPreviewRemoteError(RuntimeError):
@@ -210,7 +211,7 @@ class FullPreviewSshBootstrap:
         try:
             argv = ["ssh", *options, target, "bash", "-lc", shlex.quote(command)]
             if self.runner is subprocess.run:
-                evidence = Evidence(config.source_commit, config.archive_sha256, BOOTSTRAP_STAGES, config.plan_digest)
+                evidence = Evidence(config.source_commit, config.archive_sha256, BOOTSTRAP_STAGES, run_key(config.admission_tag) if config.admission_tag else config.plan_digest)
                 argv[-1] = shlex.quote("export BUILDKIT_PROGRESS=plain COMPOSE_PROGRESS=plain; " + command)
                 try:
                     deployed = run_bootstrap(argv, REMOTE_BOOTSTRAP_TIMEOUT_SECONDS, evidence)

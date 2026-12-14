@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
 
       - name: Generate SBOMs with Syft
+        id: security1
         uses: anchore/sbom-action@fc46e51fd3cb168ffb36c6d1915723c47db58abb
         with:
           path: .
@@ -34,9 +35,11 @@ jobs:
           output-format: sarif
 
       - name: Test inspector exception boundaries
+        id: security3
         run: python3 -m unittest discover -s scripts/python -p test_inspector_grype_exception_gate.py
 
       - name: Prepare the independent FFmpeg fixture decoder
+        id: security4
         run: |
           mkdir -m 0700 "$RUNNER_TEMP/base2-ffmpeg-receipts"
           if [ ! -x /usr/bin/ffmpeg ] || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
@@ -45,6 +48,7 @@ jobs:
           fi
 
       - name: Build the authenticated Expat-free FFmpeg in the same runner
+        id: security5
         env:
           BASE2_FFMPEG_VARIANT: fontconfig-link-verified
           BASE2_FFMPEG_RELEASE: "9.1"
@@ -54,6 +58,7 @@ jobs:
             "$RUNNER_TEMP/base2-ffmpeg-receipts" "$RUNNER_TEMP/base2-ffmpeg-bin"
 
       - name: Bind the FFmpeg runtime verdict to its exact binaries
+        id: security6
         run: |
           bash scripts/ffmpeg-parity/observed.sh runtime "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
             python3 scripts/ffmpeg-parity/parity_validator.py \
@@ -95,14 +100,17 @@ jobs:
           docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-acceptance --tag base2-media-inspector:acceptance api
 
       - name: Remove generated FFmpeg staging files
+        id: security11
         if: always()
         run: rm -rf -- api/base2-generated-ffmpeg
 
       - name: Exercise hardened ClamAV updater lifecycle
+        id: security12
         if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         run: bash api/tests/clamav_updater_container_acceptance.sh
 
       - name: Verify production inspector excludes acceptance code
+        id: security13
         if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         run: >-
           docker run --rm --entrypoint /usr/bin/python
@@ -110,6 +118,7 @@ jobs:
           "from pathlib import Path; raise SystemExit(Path('/app/api/tests/media_inspector_acceptance_entrypoint.py').exists())"
 
       - name: Verify final Python runtime and binary wheel imports
+        id: security14
         if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         run: >-
           docker run --rm --user 0:0 --network none --read-only --cap-drop ALL
@@ -123,6 +132,7 @@ jobs:
           /usr/bin/python /tmp/runtime_acceptance.py
 
       - name: Exercise hardened media inspector supervisor
+        id: security15
         if: ${{ !cancelled() && steps.inspector-acceptance.outcome == 'success' }}
         run: |
           docker run --rm \
@@ -144,6 +154,7 @@ jobs:
             /app/api/tests/media_inspector_container_acceptance.py
 
       - name: Exercise fresh-volume two-UID spool lifecycle
+        id: security16
         if: ${{ !cancelled() && steps.inspector-acceptance.outcome == 'success' }}
         run: MEDIA_INSPECTOR_TEST_IMAGE=base2-media-inspector:acceptance bash api/tests/media_inspector_two_uid_container_acceptance.sh
 
@@ -197,6 +208,7 @@ jobs:
           done
 
       - name: Verify the Alpine and static component identities supplement the actual SBOM
+        id: security21
         if: ${{ !cancelled() && steps.inspector-raw-sbom.outcome == 'success' && steps.inspector-enriched-sbom.outcome == 'success' && steps.inspector-native-provenance.outcome == 'success' }}
         run: >-
           python api/tests/media_inspector_alpine_inventory.py verify
@@ -204,6 +216,7 @@ jobs:
           media-inspector-alpine-native.bom.json api/media-inspector-alpine.lock.json
 
       - name: Verify added QPDF component without dropping existing inventory
+        id: security22
         if: ${{ !cancelled() && steps.inspector-raw-sbom.outcome == 'success' && steps.inspector-enriched-sbom.outcome == 'success' && steps.inspector-native-provenance.outcome == 'success' }}
         run: >-
           python api/tests/media_inspector_qpdf_inventory.py /
@@ -245,10 +258,12 @@ jobs:
           [ "$status" = 0 ] || [ "$status" = 2 ]
 
       - name: Normalize SBOM result
+        id: security25
         if: always()
         run: python scripts/python/security_result_adapter.py --family sbom --format cyclonedx --tool syft --source-commit "$GITHUB_SHA" --input sbom.cdx.json --output sbom.normalized.json
 
       - name: Normalize Grype result
+        id: security26
         if: always()
         run: python scripts/python/security_result_adapter.py --family dependency --format sarif --tool grype --source-commit "$GITHUB_SHA" --input "${{ steps.grype.outputs.sarif }}" --output grype.normalized.json
 
@@ -264,6 +279,7 @@ jobs:
           [ "$status" = 0 ] || [ "$status" = 1 ]
 
       - name: Preserve safe package-level scan attribution
+        id: security28
         if: always()
         env:
           SOURCE_SARIF: ${{ steps.grype.outputs.sarif }}
@@ -299,10 +315,12 @@ jobs:
             --output media-inspector-grype.attribution.json
 
       - name: Require verified static dependency coverage
+        id: security30
         if: always() && steps.inspector-grype.outputs.sarif != ''
         run: python api/tests/media_inspector_alpine_inventory.py require-link-coverage media-inspector-ffmpeg-linked-origins.json
 
       - name: Enforce inspector security threshold with reviewed temporary exceptions
+        id: security31
         if: ${{ !cancelled() }}
         env:
           ATTRIBUTION_OUTCOME: ${{ steps.inspector-package-attribution.outcome }}
@@ -319,6 +337,7 @@ jobs:
           exit "$status"
 
       - name: Upload SBOM artifact
+        id: security32
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -352,6 +371,25 @@ jobs:
             grype-source.evidence.json
             grype-inspector.evidence.json
 
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.grype.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }},${{ steps.security6.outcome }},${{ steps.inspector-context.outcome }},${{ steps.inspector-production.outcome }},${{ steps.inspector-image-id.outcome }},${{ steps.inspector-acceptance.outcome }},${{ steps.security11.outcome }},${{ steps.security12.outcome }},${{ steps.security13.outcome }},${{ steps.security14.outcome }},${{ steps.security15.outcome }},${{ steps.security16.outcome }},${{ steps.inspector-syft.outcome }},${{ steps.inspector-raw-sbom.outcome }},${{ steps.inspector-enriched-sbom.outcome }},${{ steps.inspector-native-provenance.outcome }},${{ steps.security21.outcome }},${{ steps.security22.outcome }},${{ steps.inspector-grype-tool.outcome }},${{ steps.inspector-grype.outcome }},${{ steps.security25.outcome }},${{ steps.security26.outcome }},${{ steps.inspector-grype-normalized.outcome }},${{ steps.security28.outcome }},${{ steps.inspector-package-attribution.outcome }},${{ steps.security30.outcome }},${{ steps.security31.outcome }},${{ steps.security32.outcome }}'
+        run: |
+          python3 scripts/python/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+          python3 scripts/python/security_evidence.py sbom-scan "$RUNNER_TEMP/security-evidence" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+            ${{ runner.temp }}/security-evidence/scanner.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
         shell: bash
@@ -382,19 +420,24 @@ jobs:
           python-version: '3.12'
 
       - name: Install root deps
+        id: security1
         run: npm ci --legacy-peer-deps
 
       - name: Install frontend dependency graph
+        id: security2
         run: cd react-app && npm ci --legacy-peer-deps
 
       - name: Audit frontend deps
+        id: security3
         run: cd react-app && npm audit --audit-level=moderate --json > ../frontend-npm-audit.json
 
       - name: Normalize npm audit result
+        id: security4
         if: always()
         run: python scripts/python/security_result_adapter.py --family dependency --format npm-audit --tool npm-audit --source-commit "$GITHUB_SHA" --input frontend-npm-audit.json --output frontend-npm-audit.normalized.json
 
       - name: Upload npm audit result
+        id: security5
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -402,6 +445,23 @@ jobs:
           path: |
             frontend-npm-audit.json
             frontend-npm-audit.normalized.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }}'
+        run: |
+          python3 scripts/python/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -429,9 +489,11 @@ jobs:
           python-version: '3.12'
 
       - name: Install pip-audit
+        id: security1
         run: python -m pip install --upgrade pip pip-audit
 
       - name: Audit Python dependencies
+        id: security2
         run: |
           set +e
           pip-audit -r api/requirements.txt --format=json --output=api-pip-audit.json
@@ -442,12 +504,14 @@ jobs:
           if [ "$api_status" -ne 0 ] || [ "$django_status" -ne 0 ]; then exit 1; fi
 
       - name: Normalize pip audit results
+        id: security3
         if: always()
         run: |
           python scripts/python/security_result_adapter.py --family dependency --format pip-audit --tool pip-audit-api --source-commit "$GITHUB_SHA" --input api-pip-audit.json --output api-pip-audit.normalized.json
           python scripts/python/security_result_adapter.py --family dependency --format pip-audit --tool pip-audit-django --source-commit "$GITHUB_SHA" --input django-pip-audit.json --output django-pip-audit.normalized.json
 
       - name: Upload pip audit results
+        id: security4
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -457,6 +521,25 @@ jobs:
             django-pip-audit.json
             api-pip-audit.normalized.json
             django-pip-audit.normalized.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }}'
+        run: |
+          python3 scripts/python/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+          python3 scripts/python/security_evidence.py pip-audit "$RUNNER_TEMP/security-evidence" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+            ${{ runner.temp }}/security-evidence/scanner.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -482,16 +565,19 @@ jobs:
           fetch-depth: 0
 
       - name: Run gitleaks
+        id: security1
         uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
 
       - name: Normalize Gitleaks result
+        id: security2
         if: always()
         run: python scripts/python/security_result_adapter.py --family secret --format sarif --tool gitleaks --source-commit "$GITHUB_SHA" --input results.sarif --output gitleaks.normalized.json
 
       - name: Upload Gitleaks results
+        id: security3
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -499,6 +585,23 @@ jobs:
           path: |
             results.sarif
             gitleaks.normalized.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }}'
+        run: |
+          python3 scripts/python/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -523,17 +626,22 @@ jobs:
         with:
           fetch-depth: 0
       - name: Setup Python
+        id: security1
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
       - name: Install Semgrep CLI
+        id: security2
         run: python -m pip install --upgrade pip semgrep
       - name: Run Semgrep SAST
+        id: security3
         run: semgrep --config .semgrep.yml --sarif --output semgrep.sarif
       - name: Normalize Semgrep result
+        id: security4
         if: always()
         run: python scripts/python/security_result_adapter.py --family sast --format sarif --tool semgrep --source-commit "$GITHUB_SHA" --input semgrep.sarif --output semgrep.normalized.json
       - name: Upload Semgrep SARIF
+        id: security5
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
@@ -541,6 +649,23 @@ jobs:
           path: |
             semgrep.sarif
             semgrep.normalized.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }}'
+        run: |
+          python3 scripts/python/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -567,12 +692,15 @@ jobs:
           node-version: 24.20.0
           cache: npm
       - name: Install license-checker
+        id: security1
         run: npm install -g license-checker
       - name: Install locked Node dependencies
+        id: security2
         run: |
           npm ci --legacy-peer-deps
           npm ci --prefix react-app --omit=dev --legacy-peer-deps
       - name: Check Node licenses
+        id: security3
         run: |
           license-checker --production --json --excludePrivatePackages > root-node-licenses.json
           cd react-app
@@ -580,6 +708,7 @@ jobs:
           cd ..
           python scripts/python/validate_supply_chain_policy.py --kind npm-license --input react-node-licenses.json --output react-node-licenses.policy.json
       - name: Upload Node license results
+        id: security4
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -589,6 +718,23 @@ jobs:
             root-node-licenses.policy.json
             react-node-licenses.json
             react-node-licenses.policy.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }}'
+        run: |
+          python3 scripts/python/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -614,22 +760,27 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install pip-licenses
+        id: security1
         run: python -m pip install --upgrade pip pip-licenses
       - name: Generate API licenses
+        id: security2
         run: |
           python -m venv .license-api
           .license-api/bin/pip install -r api/requirements.txt pip-licenses
           .license-api/bin/pip-licenses --from=mixed --format=json --output-file api-licenses.json
       - name: Generate Django licenses
+        id: security3
         run: |
           python -m venv .license-django
           .license-django/bin/pip install -r django/requirements.txt pip-licenses
           .license-django/bin/pip-licenses --from=mixed --format=json --output-file django-licenses.json
       - name: Validate licenses (allowlist)
+        id: security4
         run: |
           python scripts/python/validate_supply_chain_policy.py --kind python-license --input api-licenses.json --output api-licenses.policy.json
           python scripts/python/validate_supply_chain_policy.py --kind python-license --input django-licenses.json --output django-licenses.policy.json
       - name: Upload Python license results
+        id: security5
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -639,6 +790,23 @@ jobs:
             api-licenses.policy.json
             django-licenses.json
             django-licenses.policy.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }}'
+        run: |
+          python3 scripts/python/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -664,15 +832,34 @@ jobs:
         with:
           python-version: '3.12'
       - name: Validate license, package, provenance, and generated-artifact policy
+        id: security1
         run: |
           python -m unittest scripts.tests.test_supply_chain_policy
           python scripts/python/validate_supply_chain_policy.py --output supply-chain-policy.json
       - name: Upload supply-chain policy result
+        id: security2
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: supply-chain-policy
           path: supply-chain-policy.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }}'
+        run: |
+          python3 scripts/python/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}

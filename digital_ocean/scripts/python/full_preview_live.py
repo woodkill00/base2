@@ -3,28 +3,44 @@
 from __future__ import annotations
 
 import argparse
-from functools import wraps
-from datetime import UTC, datetime, timedelta
 import hashlib
 import ipaddress
 import json
 import os
-from pathlib import Path
 import stat
 import sys
 import time
+from datetime import UTC, datetime, timedelta
+from functools import wraps
+from pathlib import Path
 from typing import Callable
 
-from digital_ocean.scripts.python.full_preview_dns import migrate_required_records, restore_migration
-from digital_ocean.scripts.python.full_preview_expire import LeaseDigitalOceanProvider, bounded_inventory
-from digital_ocean.scripts.python.preview_dns_journal import DnsJournal, JournaledDnsProvider
+from digital_ocean.scripts.python.full_preview_dns import (
+    migrate_required_records,
+    restore_migration,
+)
+from digital_ocean.scripts.python.full_preview_expire import (
+    LeaseDigitalOceanProvider,
+    bounded_inventory,
+)
 from digital_ocean.scripts.python.full_preview_policy import canonical_digest, full_preview_policy
 from digital_ocean.scripts.python.full_preview_probe import verify_full_preview
-from digital_ocean.scripts.python.full_preview_remote import FullPreviewSshBootstrap, FullPreviewRemoteError
-from digital_ocean.scripts.python.live_preview_provider import DigitalOceanHttpClient, LivePreviewConfig
-from digital_ocean.scripts.python.preview_lease_v2 import (
-    DNS_RECONCILIATION_REQUIRED, FullPreviewLeaseStore, LeaseV2Conflict, RUN_ID,
+from digital_ocean.scripts.python.full_preview_remote import (
+    FullPreviewRemoteError,
+    FullPreviewSshBootstrap,
 )
+from digital_ocean.scripts.python.live_preview_provider import (
+    DigitalOceanHttpClient,
+    LivePreviewConfig,
+)
+from digital_ocean.scripts.python.preview_dns_journal import DnsJournal, JournaledDnsProvider
+from digital_ocean.scripts.python.preview_lease_v2 import (
+    DNS_RECONCILIATION_REQUIRED,
+    RUN_ID,
+    FullPreviewLeaseStore,
+    LeaseV2Conflict,
+)
+from digital_ocean.scripts.python.preview_run_events import record
 
 
 class FullPreviewLaunchError(RuntimeError):
@@ -180,7 +196,13 @@ def launch(
     }
     store.create(lease)
     if schedule is not None:
-        schedule(lease)  # No create is permitted if persistent cleanup cannot arm.
+        record(store.root, run_id, "schedule", "started")
+        try:
+            schedule(lease)
+        except BaseException as exc:
+            record(store.root, run_id, "schedule", "failed", exc)
+            raise
+        record(store.root, run_id, "schedule", "completed")
     droplet = None
     dns_receipt = None
     dns_journal = None
@@ -188,6 +210,8 @@ def launch(
     def require_unexpired():
         if clock().astimezone(UTC) >= started + timedelta(minutes=ttl_minutes):
             raise FullPreviewLaunchError("preview lease expired during launch")
+    stage = "create"
+    record(store.root, run_id, stage, "started")
     try:
         require_unexpired()
         droplet = (client.droplets.create({
@@ -206,6 +230,9 @@ def launch(
         }
         lease["state"] = "compute-bound"
         store.replace(lease)
+        record(store.root, run_id, stage, "completed")
+        stage = "readiness"
+        record(store.root, run_id, stage, "started")
         address = None
         for attempt in range(maximum_wait_attempts):
             droplet = (client.droplets.get(int(provider_id)) or {}).get("droplet") or {}
@@ -216,8 +243,14 @@ def launch(
                 sleep(5)
         if not address:
             raise FullPreviewLaunchError("bounded Droplet readiness wait exhausted")
+        record(store.root, run_id, stage, "completed")
+        stage = "bootstrap"
+        record(store.root, run_id, stage, "started")
         remote.deploy(address, config)
         require_unexpired()
+        record(store.root, run_id, stage, "completed")
+        stage = "health"
+        record(store.root, run_id, stage, "started")
         direct_healthy = False
         for attempt in range(DIRECT_HEALTH_ATTEMPTS):
             if remote.health(address, domain) is True:
@@ -230,6 +263,9 @@ def launch(
         require_unexpired()
         # Fail closed if interrupted anywhere inside the DNS transaction. A
         # compute-only lease must not masquerade as complete cleanup afterward.
+        record(store.root, run_id, stage, "completed")
+        stage = "dns"
+        record(store.root, run_id, stage, "started")
         lease["lastError"] = DNS_RECONCILIATION_REQUIRED
         store.replace(lease)
         dns_journal = DnsJournal(store.root / f"{run_id}.dns-journal", run_id, domain)
@@ -241,6 +277,9 @@ def launch(
         lease["state"] = "dns-bound"
         lease["lastError"] = None
         store.replace(lease)
+        record(store.root, run_id, stage, "completed")
+        stage = "probe"
+        record(store.root, run_id, stage, "started")
         probe_receipt = probe(domain, address, username=probe_username, password=probe_password, owner_cidrs=[owner_cidr])
         require_unexpired()
         lease["dnsRecords"] = dns_receipt["records"]
@@ -256,8 +295,12 @@ def launch(
             "secretValuesEmitted": 0,
         }
         _write(state_root / "evidence" / f"{run_id}.json", result)
+        record(store.root, run_id, stage, "completed")
+        record(store.root, run_id, "launch", "completed")
         return result
     except Exception as exc:
+        record(store.root, run_id, stage, "failed", exc)
+        record(store.root, run_id, "rollback", "started")
         if isinstance(exc, FullPreviewRemoteError):
             try:
                 _record_remote_failure(state_root, run_id, source_commit, exc)
@@ -297,6 +340,8 @@ def launch(
                 cleanup_errors.append(type(cleanup).__name__)
         elif droplet:
             cleanup_errors.append("UnboundComputeIdentity")
+        unresolved = cleanup_errors or failed_lease["lastError"] == DNS_RECONCILIATION_REQUIRED
+        record(store.root, run_id, "rollback", "reconciliation-required" if unresolved else "requested")
         if cleanup_errors:
             raise FullPreviewLaunchError("launch failed and cleanup requires reconciliation") from exc
         raise

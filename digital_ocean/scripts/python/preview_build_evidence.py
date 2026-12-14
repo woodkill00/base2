@@ -66,6 +66,78 @@ _ERRORS = (
 _LIMIT = 16 * 1024 * 1024
 
 
+# Only identifiers reviewed in the media-inspector lock may cross this boundary.
+_NATIVE_PACKAGES = frozenset(
+    [
+        "base-files",
+        "gcc-14-base",
+        "libbz2-1.0",
+        "libbz2-dev",
+        "libc6",
+        "libc6-dev",
+        "libcap-ng-dev",
+        "libcap-ng0",
+        "libffi-dev",
+        "libffi8",
+        "libgcc-s1",
+        "libjpeg-turbo8",
+        "libjpeg-turbo8-dev",
+        "liblzma-dev",
+        "liblzma5",
+        "libssl-dev",
+        "libssl3t64",
+        "libstdc++6",
+        "libzstd-dev",
+        "libzstd1",
+        "zlib1g",
+        "zlib1g-dev",
+    ]
+)
+_MISSING_PACKAGE = "Exact package missing from signed Ubuntu index"
+
+
+_KNOWN_VERSIONS = frozenset(
+    [
+        "0.8.4-2build2",
+        "1.0.8-5.1ubuntu0.1",
+        "1.5.5+dfsg2-2build1.1",
+        "1.5.5+dfsg2-2ubuntu0.1",
+        "13ubuntu10.5",
+        "14.2.0-4ubuntu2~24.04.1",
+        "14.2.0-4ubuntu2~24.04.2",
+        "1:1.3.dfsg-3.1ubuntu2.3",
+        "2.1.5-2ubuntu2",
+        "2.39-0ubuntu8.12",
+        "2.39-0ubuntu8.13",
+        "3.0.13-0ubuntu3.18",
+        "3.4.6-1build1",
+        "5.6.1+really5.4.5-1ubuntu0.4",
+    ]
+)
+
+
+def _unknown_error(text):
+    # Preserve an error class without retaining attacker-controlled messages.
+    if re.search(r"(?i)authorization|token|secret|password|https?://|\bkey=|\benv\b", text):
+        return None
+    if re.search(r"(?i)\b(error|fatal|exception|failed|traceback|failure)\b", text):
+        return "unclassified error (details omitted)"
+    return None
+
+
+def _package_error(line):
+    mismatch = re.search(r"base2-package-mismatch:([a-z0-9+.-]+) version=([^ ]+)$", line)
+    if mismatch and mismatch[1] in _NATIVE_PACKAGES:
+        version = mismatch[2] if mismatch[2] in _KNOWN_VERSIONS else "unrecognized"
+        return "signed package mismatch " + mismatch[1] + " version=" + version
+    if _MISSING_PACKAGE not in line:
+        return None
+    package = line.partition(_MISSING_PACKAGE + ": ")[2]
+    if package in _NATIVE_PACKAGES:
+        return _MISSING_PACKAGE + ": " + package
+    return _MISSING_PACKAGE
+
+
 class Evidence:
     def __init__(self, source, digest, stages, plan_digest):
         self.stages = stages
@@ -202,7 +274,11 @@ class Evidence:
             if location:
                 fields["dockerfile_line"] = int(location[1])
         lower = text.lower()
-        err = next((v for v in _ERRORS if v in lower), None)
+        err = (
+            _package_error(text)
+            or next((v for v in _ERRORS if v in lower), None)
+            or _unknown_error(text)
+        )
         code = re.search(r"\bexit code: (\d{1,3})\b", lower)
         if code:
             fields["exit_code"] = int(code[1])
@@ -221,7 +297,11 @@ class Evidence:
                 )
                 if x
             )
-            if err and err not in ("failed to solve", "did not complete successfully", "not found"):
+            if (
+                err
+                and not err.startswith("unclassified")
+                and err not in ("failed to solve", "did not complete successfully", "not found")
+            ):
                 if not self.first:
                     self.first = detail
             elif not self.generic:
