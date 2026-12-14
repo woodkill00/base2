@@ -32,6 +32,10 @@ jobs:
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
         run: python3 -m unittest discover -s scripts/python -p test_pr_ci_repair.py
 
+      - name: Offline publication and handoff regression tests
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        run: python3 -I -B .github/tools/publication/test_publication.py
+
       - name: Validate command matrix
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
         run: |

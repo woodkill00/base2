@@ -1,13 +1,36 @@
 # Quickstart Guide
 
-## Platform Requirements
+## Local WSL workflow
 
-- PowerShell 7+ (Windows) or `pwsh` (macOS/Linux)
-- Bash shell for optional wrapper scripts (Mac, Linux, WSL, or Git Bash)
-- Docker Engine 20.10+
-- Docker Compose v2.0.0 or newer
+Use a user-owned Linux checkout under your home directory inside Ubuntu-24.04
+WSL. Run commands from the repository root as your ordinary Linux user.
+Use Python 3.12, Bash and, for application work, Node 24.20.0, Docker Engine
+20.10+ and Compose v2. PowerShell and Windows Python are optional.
 
-## Setup Steps
+For logging verification alone, run the
+[offline replay](docs/publication-evidence.md#default-wsl-workflow)
+and stop before application setup.
+
+```bash
+/usr/bin/python3 -I -B .github/tools/publication/publication_wsl.py
+```
+
+For a new application checkout, `bash scripts/bash/first-start.sh --skip-setup`
+installs dependencies without guided configuration. Keep existing configuration
+private. Use your approved local Compose and environment files. For an already
+configured local stack using `local.docker.yml` and `.env.local`, the build,
+start and test commands are
+
+```bash
+bash scripts/bash/start.sh --compose-file local.docker.yml --env-file .env.local --build
+bash scripts/bash/test.sh --compose-file local.docker.yml --env-file .env.local
+```
+
+The first command rebuilds and starts services. Skip it when only testing
+an existing stack. For draft repair follow the [publication rules](docs/publication-evidence.md).
+The remaining guided setup and provider examples are optional.
+
+## Optional PowerShell setup
 
 1. Clone the repository:
    ```bash
@@ -20,9 +43,6 @@
 ./scripts/powershell/first-start.ps1
 ```
 
-```bash
-pwsh -ExecutionPolicy Bypass -File ./scripts/powershell/first-start.ps1
-```
 
 This orchestrates onboarding by:
 
@@ -123,7 +143,7 @@ Digital Ocean automation specifics:
 - Cross-platform notes: PowerShell on Windows, `pwsh`/Bash elsewhere. Scripts run in containers as well.
 - See digital_ocean/README.md for troubleshooting, rate limits, and advanced usage.
 
-## Onboarding Checklist
+## Optional provider onboarding checklist
 
 Follow these steps to get started quickly:
 
@@ -133,7 +153,7 @@ Follow these steps to get started quickly:
 2. **Run first-start orchestration**
 
 - `./scripts/powershell/first-start.ps1` (PowerShell)
-- `./scripts/bash/first-start.sh` (Bash)
+- For local WSL setup use the [Linux steps above](#local-wsl-workflow).
 - Re-run with `-ForceVenv` to rebuild the environment if needed.
 
 3.  **Review `.env` output**

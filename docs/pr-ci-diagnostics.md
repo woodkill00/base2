@@ -96,14 +96,14 @@ authenticated for Actions reads. Preview is read-only and lists the failures,
 available log evidence, and any applicable reviewed repair:
 
 ```sh
-bash scripts/bash/pr-ci-repair.sh --pr 91
+python3 -I -B .github/tools/publication/publication_repair.py --pr 91
 # Once you have reviewed the plan, use a clean checkout of the exact draft head:
-bash scripts/bash/pr-ci-repair.sh --pr 91 --apply
+python3 -I -B .github/tools/publication/publication_repair.py --pr 91 --apply
 # Continue verifying a published repair without pushing again:
-bash scripts/bash/pr-ci-repair.sh --pr 91 --verify <published-head>
+python3 -I -B .github/tools/publication/publication_repair.py --pr 91 --verify <published-head>
 ```
 
-On PowerShell use `./scripts/powershell/pr-ci-repair.ps1` with the same arguments.
+The legacy Bash and PowerShell launchers bypass the push observer.
 Apply also requires Git credentials for the canonical HTTPS origin. Do not
 invoke this script from unreviewed PR code or a credentialed PR event. It only
 accepts a same-repository Base2 feature draft targeting `main`; no forks or
@@ -119,3 +119,5 @@ preserved. Verification waits up to 15 minutes by default and requires the
 expected workflows, jobs and designated test steps on the new head. A timeout
 or missing/skipped check is not a pass. Nothing starts another repair round,
 retries a same-commit run, or merges.
+
+See [publication evidence](publication-evidence.md) for the draft push receipt and separate diagnostic controls.
