@@ -104,6 +104,12 @@ def test_remote_failure_metadata_survives_cleanup_without_secrets(tmp_path, monk
                probe_username="owner", probe_password="safe-password", state_root=tmp_path / "state",
                ssh_key_id=77)
     assert client.droplets.deleted == [123]
+    events, = (tmp_path / "state/leases/diagnostics").glob("*.jsonl")
+    rows = [json.loads(line) for line in events.read_text().splitlines()]
+    assert [(row["stage"], row["outcome"]) for row in rows[-3:]] == [
+        ("bootstrap", "failed"), ("rollback", "started"), ("rollback", "requested"),
+    ]
+    assert "never-persist" not in events.read_text()
     captured = capsys.readouterr()
     assert "secret-storage-error" not in captured.err
     if storage_failure:
