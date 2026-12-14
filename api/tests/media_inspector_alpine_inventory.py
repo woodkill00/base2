@@ -10,7 +10,7 @@ import sys
 
 DIR = Path('/usr/local/share/base2')
 BOM = DIR / 'alpine-native.bom.json'
-RECIPE = 'fa08c9a286b772caf422aeccecf4eb391fe7b1c9ebc9e076c5837219bc633563'
+RECIPE = '54dd164c0c41e3ab5fee306d48ee398433b421be9ce543908f4de8a2c72bdfbb'
 APK_DB = Path('/lib/apk/db/installed')
 
 
@@ -188,7 +188,7 @@ def require_link_coverage(path):
     unknown = sorted({row['archive'] for row in ledger['unresolved']})
     assert ledger['coverageComplete'] and not missing and not unknown, (
         f'Incomplete archive provenance: missing {missing}; unresolved {unknown}')
-    replacements = {'pcre2': '10.49-r0', 'libffi': '3.8.2-r0', 'pixman': '0.46.4-r0'}
+    replacements = {'pcre2': '10.49-r0', 'libffi': '3.8.3-r0', 'pixman': '0.46.4-r0'}
     for row in ledger['linked']:
         if row['name'] in replacements:
             assert row['version'] == replacements[row['name']] and row['purl'].startswith('pkg:apk/alpine/'), (

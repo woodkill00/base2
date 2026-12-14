@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
+from digital_ocean.scripts.python.preview_run_events import record
 
 RUN_ID = re.compile(r"^[a-z0-9][a-z0-9-]{7,80}$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -239,8 +240,19 @@ def _dns_equal(expected: dict, actual: dict) -> bool:
 
 
 def teardown_full_preview(store: FullPreviewLeaseStore, provider: Provider, run_id: str, *, now: datetime, early_approved: bool = False) -> dict:
-    with store.operation():
-        return _teardown_full_preview(store, provider, run_id, now=now, early_approved=early_approved)
+    record(store.root, run_id, "teardown", "started")
+    try:
+        with store.operation():
+            result = _teardown_full_preview(store, provider, run_id, now=now, early_approved=early_approved)
+    except TeardownNotDue:
+        record(store.root, run_id, "teardown", "not-due")
+        raise
+    except BaseException as exc:
+        record(store.root, run_id, "teardown", "failed", exc)
+        raise
+    outcome = "destroyed" if result["state"] == "destroyed" else "reconciliation-required"
+    record(store.root, run_id, "teardown", outcome)
+    return result
 
 
 def _teardown_full_preview(store: FullPreviewLeaseStore, provider: Provider, run_id: str, *, now: datetime, early_approved: bool = False) -> dict:

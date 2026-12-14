@@ -9,12 +9,16 @@ import re
 import shlex
 import stat
 import subprocess
+import sys
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 from digital_ocean.scripts.python.full_preview_policy import validate_owner_cidrs
 from digital_ocean.scripts.python.live_preview_provider import LivePreviewConfig
+from digital_ocean.scripts.python.preview_build_evidence import Evidence, run_bootstrap
+from digital_ocean.scripts.python.preview_run_events import run_key
 
 
 class FullPreviewRemoteError(RuntimeError):
@@ -30,7 +34,7 @@ class FullPreviewRemoteError(RuntimeError):
         )
 
 
-BOOTSTRAP_STAGES = frozenset("argument-validation cloud-init-wait docker-install docker-start swap-admission env-render media-inspector-attestation acme-bootstrap compose-build clamav-warmup migration-dependencies database-role-bootstrap api-migrations django-migrations preview-lifecycle-bootstrap compose-up media-inspector-identity service-inventory service-health application-owner traefik-policy receipt".split())
+BOOTSTRAP_STAGES = frozenset(["argument-validation", "cloud-init-wait", "docker-install", "docker-start", "swap-admission", "env-render", "media-inspector-attestation", "acme-bootstrap", "compose-build", "clamav-warmup", "migration-dependencies", "database-role-bootstrap", "api-migrations", "django-migrations", "preview-lifecycle-bootstrap", "compose-up", "media-inspector-identity", "service-inventory", "service-health", "application-owner", "traefik-policy", "receipt"])
 TRANSPORT_STAGES = frozenset({"ssh-readiness", "source-transfer", "private-input-transfer", "bootstrap-receipt"})
 STAGE_MARKER = re.compile(r"full-preview-stage(?:-failed)?:([a-z-]+)(?: exit=([0-9]{1,3}))?")
 WARMUP_CAUSES = frozenset({"oom", "exited", "unhealthy", "deadline"})
@@ -205,10 +209,18 @@ class FullPreviewSshBootstrap:
         if self.preview_mode == 'restricted':
             command += " 'restricted'"
         try:
-            deployed = self._run(
-                ["ssh", *options, target, "bash", "-lc", shlex.quote(command)],
-                timeout=REMOTE_BOOTSTRAP_TIMEOUT_SECONDS,
-            )
+            argv = ["ssh", *options, target, "bash", "-lc", shlex.quote(command)]
+            if self.runner is subprocess.run:
+                evidence = Evidence(config.source_commit, config.archive_sha256, BOOTSTRAP_STAGES, run_key(config.admission_tag) if config.admission_tag else config.plan_digest)
+                argv[-1] = shlex.quote("export BUILDKIT_PROGRESS=plain COMPOSE_PROGRESS=plain; " + command)
+                try:
+                    deployed = run_bootstrap(argv, REMOTE_BOOTSTRAP_TIMEOUT_SECONDS, evidence)
+                finally:
+                    # Reporting must never mask deployment or interrupt cleanup.
+                    with suppress(Exception):
+                        print(evidence.report(), file=sys.stderr)
+            else:
+                deployed = self._run(argv, timeout=REMOTE_BOOTSTRAP_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired as exc:
             diagnostic = safe_diagnostic(
                 _timeout_text(exc.stdout),
