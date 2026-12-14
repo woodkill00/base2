@@ -28,6 +28,74 @@ MARKERS = {
 }
 HEX64 = re.compile(r"[0-9a-f]{64}")
 LIMIT = 2 * 1024 * 1024
+MEDIA = "media-library-visual-release"
+MEDIA_ROOT = "e2e/media/media-release.spec.ts-snapshots/sequence-"
+CASE = r"media-(?:detail-(?:deleted|pending|ready|restored)|library|picker)"
+BROWSER = r"chromium-(?:400-zoom|compact|desktop|high-contrast|light|rtl|landscape-touch|phone-dpr3|tablet|ultrawide|large-text|reduced-motion)"
+MEDIA_PATH = re.compile(re.escape(MEDIA_ROOT) + rf"({CASE})(?:-env-([a-f0-9]{{64}}))?-({BROWSER})-linux\.json")
+CASE_HINT = re.compile(rf"Sequence ({CASE})(?: (?:overview|[0-9]{{3}}) needs an independently approved reference|: runtime identity unavailable; no candidate)")
+
+
+def media_observation(row, reason):
+    """Project only native receipt fields. Never infer the first throw from a later comparison."""
+    match = MEDIA_PATH.fullmatch(row["referenceManifest"])
+    binding = row.get("binding")
+    if not match or row.get("schemaVersion") != 1 or not isinstance(binding, dict):
+        raise ValueError("unknown media receipt")
+    case, alternate, project = match.groups()
+    runtime = binding.get("environmentHash")
+    if (binding.get("project") != project or binding.get("state") != case
+            or not isinstance(runtime, str) or not HEX64.fullmatch(runtime)
+            or (alternate and alternate != runtime)):
+        raise ValueError("inconsistent media identity")
+    reference = row.get("referenceManifestSha256")
+    if reference is not None and (not isinstance(reference, str) or not HEX64.fullmatch(reference)):
+        raise ValueError("invalid manifest digest")
+    error = row["manifestError"]
+    if error == "missing-reference-set":
+        if reference is not None:
+            raise ValueError("inconsistent missing reference")
+        stage, signal = "selection", "missing-reference-set"
+    elif error == "invalid-reference-set":
+        stage, signal = "reference", reason
+    elif error is None:
+        if reference is None:
+            raise ValueError("comparison without reference")
+        results = row["results"]
+        if not isinstance(results, list) or not results:
+            raise ValueError("missing comparison results")
+        status = next((r["status"] for r in results if r["status"] != "matched"), None)
+        if status is None and row.get("complete") is True:
+            return None
+        stage = "comparison"
+        signal = {None: "comparison-incomplete", "mismatch": "snapshot-mismatch",
+                  "comparison-error": "comparison-error", "invalid-reference": "image-digest",
+                  "missing-reference": "missing-image"}[status]
+    else:
+        raise ValueError("unknown manifest outcome")
+    return dict(project=project, caseId=case, environment=runtime,
+                basis="none" if error == "missing-reference-set" else
+                ("exact-environment" if alternate else "default"),
+                reference=reference, stage=stage, signal=signal)
+
+
+def media_summary(report):
+    for check in report["checks"]:
+        if "mediaEvidence" not in check:
+            continue
+        evidence = check["mediaEvidence"]
+        parts = [MEDIA, f"exit={check['exitCode']}"]
+        for key, count in check.get("markers", {}).items():
+            parts.append(f"{key}={count}")
+        if evidence["observations"]:
+            # Scan order is not execution order.
+            parts.append("receipt-example")
+            parts.extend(f"{k}={v or 'unavailable'}" for k, v in evidence["observations"][0].items())
+        else:
+            parts.append("reference=unavailable")
+        parts.extend(f"{k}={v}" for k, v in evidence.items() if k != "observations")
+        return " ".join(parts)
+    return ""
 
 
 def marker_counts(data):
@@ -45,7 +113,7 @@ def verified_read(path, sha, limit):
     return data
 
 
-def binding_details(root, source, tree, run, attempt):
+def binding_details(root, source, tree, run, attempt, media):
     counts = Counter()
     mismatches = {}
     visited = 0
@@ -68,6 +136,17 @@ def binding_details(root, source, tree, run, attempt):
                         continue
                     path, reason, fields = classify(root, row)
                     counts[reason] += 1
+                    if isinstance(path, str) and path.startswith("e2e/media/"):
+                        try:
+                            observation = media_observation(row, reason)
+                        except (KeyError, ValueError, AttributeError, TypeError):
+                            media["invalidReceipts"] += 1
+                            continue
+                        if observation:
+                            if len(media["observations"]) < 64:
+                                media["observations"].append(observation)
+                            else:
+                                media["receiptTruncated"] = True
                     if not isinstance(path, str) or not SCOPE.fullmatch(path) or reason == "no-reference-error":
                         continue
                     item = {"scope": path, "reason": reason, "differingFields": fields}
@@ -100,6 +179,8 @@ def project(root, directory):
         raise ValueError("private evidence source mismatched")
     indexed = {x["id"]: x for x in private["checks"]}
     public = {x["id"]: x for x in summary["checks"]}
+    media = dict(observations=[], invalidReceipts=0, receiptTruncated=False,
+                 firstRejectionUnavailable=True, logCaseHints=[])
     checks = []
     for key in CHECKS:
         old, published = indexed[key], public[key]
@@ -110,12 +191,26 @@ def project(root, directory):
             line["logSha256"] = old["artifactSha256"]
             line["logSize"] = old["artifactSize"]
             if old["artifactSize"] <= LIMIT:
-                line["markers"] = marker_counts(verified_read(
-                    private_path.parent / old["artifact"], old["artifactSha256"], LIMIT))
+                raw = verified_read(
+                    private_path.parent / old["artifact"], old["artifactSha256"], LIMIT)
+                line["markers"] = marker_counts(raw)
+                if key == MEDIA:
+                    media["logCaseHints"] = sorted(set(CASE_HINT.findall(raw.decode("utf8", "replace"))))
+                    pixels = re.findall(rb"\b[0-9]+ pixels \(ratio [0-9.]+ of all image pixels\) are different", raw)
+                    if pixels:
+                        line["markers"]["pixel-difference"] = len(pixels)
             else:
                 line["observation"] = "log-over-budget"
         checks.append(line)
-    counts, mismatches, truncated = binding_details(root, source, tree, run, str(attempt))
+    counts, mismatches, truncated = binding_details(root, source, tree, run, str(attempt), media)
+    for line in checks:
+        if line["id"] == MEDIA and line["status"] == "failed":
+            media["observations"].sort(key=lambda r: (r["project"], r["caseId"], r["signal"]))
+            media["receiptTruncated"] |= truncated
+            media["logOverBudget"] = line.get("observation") == "log-over-budget"
+            media["logUnavailable"] = "markers" not in line
+            media["failureReceiptUnavailable"] = not media["observations"]
+            line["mediaEvidence"] = media
     return {"schemaVersion": 1, "headCommit": source, "sourceTree": tree,
             "githubRunId": run, "githubRunAttempt": attempt,
             "gateSummarySha256": hashlib.sha256(summary_raw).hexdigest(),
@@ -129,6 +224,16 @@ def main():
         report = project(Path.cwd(), directory)
         with (directory / "visual-failure-detail.json").open("x", encoding="utf-8") as stream:
             json.dump(report, stream, indent=2, ensure_ascii=True)
+        text = media_summary(report)
+        if text:
+            print(text)
+            if os.environ.get("GITHUB_STEP_SUMMARY"):
+                try:
+                    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as stream:
+                        stream.write("\n### Media failure evidence\n\n" + text + "\n")
+                except OSError:
+                    # Keep the verified JSON available for the existing upload step.
+                    print("Media Markdown summary unavailable", file=sys.stderr)
     except (KeyError, ValueError, OSError, subprocess.SubprocessError):
         sys.exit("Could not verify the gate's visual failure evidence.")
 
