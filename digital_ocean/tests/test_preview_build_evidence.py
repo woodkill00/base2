@@ -46,9 +46,15 @@ class BuildEvidenceTests(TestCase):
                 self.assertIn("BUILDKIT_PROGRESS=plain", argv[-1])
                 script = """import sys
 open('temporary-build','w').close()
+print('full-preview-stage:docker-install',file=sys.stderr,flush=True)
+print('temporary failure in name resolution',file=sys.stderr,flush=True)
 print('full-preview-stage:compose-build',file=sys.stderr,flush=True)
 print('#12 [api build 2/6] RUN TOKEN=private_demo',flush=True)
 print('#12 ERROR: no space left on device https://user:private_demo@example.invalid',flush=True)
+print('#19 [media-inspector-spool-init build 3/7] RUN private_demo',flush=True)
+print('#19 2.1 base2-package-mismatch:gcc-14-base version=14.2.0-4ubuntu2~24.04.1',flush=True)
+print('#19 ERROR: did not complete successfully: exit code: 1',flush=True)
+print('target media-inspector-spool-init: failed to solve',file=sys.stderr)
 print('Authorization: Bearer private_demo',file=sys.stderr)
 print('full-preview-stage-failed:compose-build exit=1',file=sys.stderr)
 sys.exit(1)"""
@@ -74,7 +80,13 @@ sys.exit(1)"""
         self.assertEqual({r["stream"] for r in rows if "stream" in r}, {"stdout", "stderr"})
         for bad in ("private_demo", "Authorization", "example.invalid", "TOKEN="):
             self.assertNotIn(bad, text + report.getvalue() + str(failure.exception))
-        for word in ("no space left on device", "api", "#12", path.name, "exit 1"):
+        self.assertNotIn("no space left on device", report.getvalue())
+        self.assertNotIn("name resolution", report.getvalue())
+        for word in (
+            "media-inspector-spool-init #19 signed package mismatch gcc-14-base",
+            path.name,
+            "exit 1",
+        ):
             self.assertIn(word, report.getvalue())
 
     def test_timeout(self):
@@ -141,3 +153,54 @@ sys.exit(1)"""
             "signed package mismatch gcc-14-base version=14.2.0-4ubuntu2~24.04.1", e.report()
         )
         self.assertNotIn("private_demo", e.path.read_text() + e.report())
+
+    def test_terminal_target_outranks_recovered_and_sibling_errors(self):
+        e = self.evidence()
+        e.feed(
+            "stderr",
+            b"full-preview-stage:docker-install\ntemporary failure in name resolution\nfull-preview-stage:compose-build\n",
+        )
+        e.feed("stdout", b"#3 [api build 2/4] RUN private\n#3 ERROR: permission denied\n")
+        e.feed("stdout", b"#19 [media-inspector-spool-init 3/8] RUN private\n")
+        e.feed(
+            "stdout",
+            b"#19 1.1 base2-package-mismatch:gcc-14-base version=14.2.0-4ubuntu2~24.04.1\n",
+        )
+        e.feed("stdout", b"#19 ERROR: did not complete successfully: exit code: 1\n")
+        e.feed(
+            "stderr",
+            b"target media-inspector-spool-init: failed to solve\nfull-preview-stage-failed:compose-build exit=1\n",
+        )
+        e.finish("failed", 1)
+        self.assertIn(
+            "media-inspector-spool-init #19 signed package mismatch gcc-14-base", e.report()
+        )
+        self.assertIn("permission denied", e.path.read_text())
+        self.assertNotIn("permission denied", e.report())
+        self.assertNotIn("name resolution", e.report())
+        self.assertNotIn("private", e.path.read_text())
+
+    def test_no_borrowed_cause_and_no_warning_as_failure(self):
+        for result in ("completed", "failed"):
+            e = self.evidence()
+            e.feed(
+                "stderr",
+                b"full-preview-stage:compose-build\n#4 [api 1/2] RUN test\n#4 warning: permission denied\n#4 DONE\n",
+            )
+            if result == "failed":
+                e.feed(
+                    "stdout",
+                    b"#19 [media-inspector-spool-init 1/2] RUN test\n#19 ERROR: did not complete successfully\n",
+                )
+                e.feed(
+                    "stderr",
+                    b"target media-inspector-spool-init: failed to solve\nfull-preview-stage-failed:compose-build exit=1\n",
+                )
+            e.finish(result, int(result == "failed"))
+            self.assertNotIn("permission denied", e.report())
+            if result == "failed":
+                self.assertIn(
+                    "media-inspector-spool-init #19 no correlated cause captured", e.report()
+                )
+            else:
+                self.assertIsNone(e.first)

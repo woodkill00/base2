@@ -130,6 +130,8 @@ def _package_error(line):
     if mismatch and mismatch[1] in _NATIVE_PACKAGES:
         version = mismatch[2] if mismatch[2] in _KNOWN_VERSIONS else "unrecognized"
         return "signed package mismatch " + mismatch[1] + " version=" + version
+    if "failed to calculate checksum" in line.lower() and "not found" in line.lower():
+        return "checksum input not found"
     if _MISSING_PACKAGE not in line:
         return None
     package = line.partition(_MISSING_PACKAGE + ": ")[2]
@@ -138,9 +140,84 @@ def _package_error(line):
     return _MISSING_PACKAGE
 
 
+class _Attribution:
+    """Resolve only after both streams drain. Parallel targets can fail independently."""
+
+    def __init__(self):
+        self.failed_stage = None
+        self.target = None
+        self.by_step = {}
+        self.failed = {}
+        self.by_stage = {}
+        self.diagnostics = 0
+
+    def observe(self, stage, fields, text):
+        state = fields.get("state")
+        if state == "failed":
+            self.failed_stage = stage
+        step = fields.get("step")
+        service = fields.get("service")
+        if service and re.search(r"\btarget [a-z0-9-]+: failed to solve", text):
+            self.target = service
+        if step is not None:
+            if state in ("DONE", "CACHED", "CANCELED"):
+                self.by_step.pop(step, None)
+                self.failed.pop(step, None)
+                return
+            if state == "ERROR":
+                self.failed[step] = service
+        error = fields.get("error")
+        if not error:
+            return
+        self.diagnostics += 1
+        if error in (
+            "failed to solve",
+            "did not complete successfully",
+            "stage failed",
+            "process exited",
+            "unclassified error (details omitted)",
+        ):
+            return
+        if step is None:
+            if stage != "compose-build":
+                self.by_stage.setdefault(stage, error)
+            return
+        # Never use a successful sibling's error or a different step in the same target.
+        if len(self.by_step) >= 1024 and step not in self.by_step:
+            return
+        is_pin = error.startswith(("signed package mismatch", "Exact package missing"))
+        rank = 3 if is_pin else 2 if state == "ERROR" else 1
+        if rank > self.by_step.get(step, (0,))[0]:
+            self.by_step[step] = (rank, error, service)
+
+    def resolve(self, status, last_stage, steps):
+        if status == "completed":
+            return None, None
+        stage = self.failed_stage or last_stage
+        if stage != "compose-build":
+            return stage + " " + self.by_stage.get(stage, "no correlated cause captured"), None
+        candidates = [k for k in self.failed if not self.target or steps.get(k) == self.target]
+        if not self.failed:
+            candidates = [
+                k
+                for k, (rank, _, _) in self.by_step.items()
+                if rank == 3 and (not self.target or steps.get(k) == self.target)
+            ]
+        step = candidates[0] if len(candidates) == 1 else None
+        service = self.target or steps.get(step)
+        rank, cause, source = self.by_step.get(step, (0, None, None))
+        if source != service or rank < 2:
+            cause = None
+        label = " ".join(
+            v for v in (stage, service, "#" + str(step) if step is not None else None) if v
+        )
+        return label + " " + (cause or "no correlated cause captured"), service
+
+
 class Evidence:
     def __init__(self, source, digest, stages, plan_digest):
         self.stages = stages
+        self.attribution = _Attribution()
         self.start = time.monotonic()
         self.fd = None
         self.failure = False
@@ -148,7 +225,7 @@ class Evidence:
         self.size = self.rows = self.hidden = 0
         self.pending = {"stdout": b"", "stderr": b""}
         self.steps = {}
-        self.first = self.generic = None
+        self.first = None
         self.service = None
         self.stage = "preparation"
         self.status = "incomplete"
@@ -238,7 +315,11 @@ class Evidence:
             if text not in self.markers:
                 self.markers.append(text)
             fields["warmup_cause"] = text.split(":")[1]
-        if self.stage == "compose-build" or re.match(r"^#\d{1,5} ", text):
+        if (
+            self.stage == "compose-build"
+            or text.startswith("target ")
+            or re.match(r"^#\d{1,5} ", text)
+        ):
             self.stage = "compose-build"
             match = re.match(
                 r"#(\d{1,5})\b(?:\s+\[([a-z0-9-]+)(?: [^]\r\n]{0,80})?\]\s*(\w{1,16}))?", text
@@ -283,29 +364,8 @@ class Evidence:
         if code:
             fields["exit_code"] = int(code[1])
         if err or code or fields.get("state") in ("ERROR", "failed"):
-            if not self.service:
-                self.service = fields.get("service")
-            problem = err or ("process exited" if code else "stage failed")
-            fields["error"] = problem
-            detail = " ".join(
-                str(x)
-                for x in (
-                    self.stage,
-                    fields.get("service", ""),
-                    "#" + str(fields["step"]) if "step" in fields else "",
-                    problem,
-                )
-                if x
-            )
-            if (
-                err
-                and not err.startswith("unclassified")
-                and err not in ("failed to solve", "did not complete successfully", "not found")
-            ):
-                if not self.first:
-                    self.first = detail
-            elif not self.generic:
-                self.generic = detail
+            fields["error"] = err or ("process exited" if code else "stage failed")
+        self.attribution.observe(self.stage, fields, text)
         if len(fields) == 2:
             fields["omitted"] = True
             self.hidden += 1
@@ -316,16 +376,18 @@ class Evidence:
             for stream, data in self.pending.items():
                 if data:
                     self.line(stream, data)
+            self.first, self.service = self.attribution.resolve(status, self.stage, self.steps)
             self.elapsed = int((time.monotonic() - self.start) * 1000)
             self.status = status + (f" (exit {rc})" if type(rc) is int else "")
             self.write(
                 "end",
+                diagnostic_count=self.attribution.diagnostics,
                 status=status,
                 exit_code=rc,
                 lines=self.rows,
                 omitted=self.hidden,
                 truncated=self.truncated,
-                first=self.first or self.generic,
+                first=self.first,
             )
         except Exception:
             self.failure = True
@@ -340,7 +402,7 @@ class Evidence:
     def report(self):
         lines = [
             f"Remote startup {self.status}. Build {self.build_id}, elapsed {getattr(self, 'elapsed', 0)} ms.",
-            "First recognized error - " + (self.first or self.generic or "none captured") + ".",
+            "Terminal failure - " + (self.first or "none captured") + ".",
             f"Sanitized transcript - {'~/.base2-preview-evidence/' + self.trial + '/' + self.path.name if self.path else 'unavailable'}.",
             f"{self.rows} lines processed, {self.hidden} unrecognized lines omitted. Raw text and arguments excluded.",
         ]
@@ -357,7 +419,7 @@ class Evidence:
                 "Targeted check in a separately approved staging build with the same source and environment - docker compose --progress plain --profile celery --profile media-scan -f development.docker.yml build "
                 + self.service
             )
-        if self.first or self.generic:
+        if self.first:
             lines.append(
                 "Offline capture check - python -m unittest digital_ocean.tests.test_preview_build_evidence"
             )
