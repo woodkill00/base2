@@ -1,0 +1,333 @@
+name: FFmpeg 034d01d isolated diagnostic
+on:
+  push:
+    branches: ['diag/ffmpeg-034d01d-once']
+permissions: {}
+jobs:
+  diagnostic:
+    if: >-
+      github.event_name == 'push' && github.repository == 'woodkill00/base2' &&
+      github.event.repository.full_name == github.repository &&
+      github.actor == 'woodkill00' && github.triggering_actor == 'woodkill00' &&
+      github.event.sender.login == github.actor &&
+      github.ref == 'refs/heads/diag/ffmpeg-034d01d-once' &&
+      github.event.created == true && github.event.deleted == false && github.event.forced == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Check the pinned source and exercise the isolated inspector
+        shell: /usr/bin/python3 -IB {0}
+        run: |
+          import hashlib, json, os, re, shutil, signal, subprocess, tempfile, time
+          from pathlib import Path
+
+          SOURCE = '034d01d1b657df498e69d0b4ad29c071b36b9d32'
+          TREE = '9e1e591e0cc843a850494dbbf1fe9903fd0a7368'
+          PARENT = 'b730f00bbfd3231fa37ab1799ef3b0215949fde1'
+          REF = 'refs/heads/diag/ffmpeg-034d01d-once'
+          FILE = '.github/workflows/ffmpeg-034d01d-once.yml'
+          RECIPE = '54dd164c0c41e3ab5fee306d48ee398433b421be9ce543908f4de8a2c72bdfbb'
+          INSPECTOR = '61e6ce54417754fcaa188be17eb2de7995c7710c530994642f4602373474cd33'
+          PROD = 'base2-media-inspector:security'
+          ACCEPT = 'base2-media-inspector:acceptance'
+          COMMANDS = [
+              ('source', r"""
+          """),
+              ('tools', r"""test "$(uname -m)" = x86_64
+          test -x /usr/bin/ffmpeg
+          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          docker version
+          docker buildx version
+          """),
+              ('build', r"""bash scripts/ffmpeg-parity/observed.sh build "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
+            timeout --signal=TERM --kill-after=20s 112m bash scripts/ffmpeg-parity/build.sh \
+            "$RUNNER_TEMP/base2-ffmpeg-receipts" "$RUNNER_TEMP/base2-ffmpeg-bin"
+          """),
+              ('runtime', r"""bash scripts/ffmpeg-parity/observed.sh runtime "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
+            python3 scripts/ffmpeg-parity/parity_validator.py \
+              --recipe "$RUNNER_TEMP/base2-ffmpeg-receipts/Dockerfile.candidate" \
+              --bin-dir "$RUNNER_TEMP/base2-ffmpeg-bin" \
+              --encoder-evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/candidate-encoder-fixtures.json" \
+              --evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
+          """),
+              ('stage', r"""set -euo pipefail
+          input=api/base2-generated-ffmpeg
+          test ! -e "$input"
+          mkdir -m 0755 "$input"
+          install -m 0755 "$RUNNER_TEMP/base2-ffmpeg-bin/"{ffmpeg,ffprobe} "$input/"
+          install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-bin/"{versions.json,ffmpeg-static-xml.json,linked-origins.json} "$input/"
+          install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json" "$input/"
+          """),
+              ('production', r"""docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-production --tag base2-media-inspector:security api
+          """),
+              ('production_id', r"""
+          """),
+              ('acceptance', r"""docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-acceptance --tag base2-media-inspector:acceptance api
+          """),
+              ('acceptance_id', r"""
+          """),
+              ('unstage', r"""rm -rf -- api/base2-generated-ffmpeg
+          """),
+              ('updater', r"""bash api/tests/clamav_updater_container_acceptance.sh
+          """),
+              ('exclusion', r"""docker run --network none --rm --entrypoint /usr/bin/python "$BASE2_INSPECTOR_IMAGE_ID" -c "from pathlib import Path; raise SystemExit(Path('/app/api/tests/media_inspector_acceptance_entrypoint.py').exists())"
+          """),
+              ('imports', r"""docker run --rm --user 0:0 --network none --read-only --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --security-opt no-new-privileges --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m --mount type=bind,src="$PWD/api/tests/media_inspector_alpine_native_trial.py",dst=/tmp/runtime_acceptance.py,readonly --entrypoint /usr/bin/setpriv "$BASE2_INSPECTOR_IMAGE_ID" --reuid=65534 --regid=65534 --clear-groups --no-new-privs --inh-caps=-all --ambient-caps=-all --bounding-set=-all -- /usr/bin/python /tmp/runtime_acceptance.py
+          """),
+              ('supervisor', r"""docker run --rm \
+            --network none \
+            --ipc=private \
+            --read-only \
+            --cap-drop ALL \
+            --cap-add SETUID \
+            --cap-add SETGID \
+            --cap-add SETPCAP \
+            --security-opt no-new-privileges \
+            --pids-limit 16 \
+            --memory 1536m \
+            --cpus 0.75 \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
+            --tmpfs /var/lib/base2/media-inspector:rw,nosuid,nodev,noexec,size=128m \
+            --entrypoint /usr/bin/python \
+            "$ACCEPTANCE_ID" \
+            /app/api/tests/media_inspector_container_acceptance.py
+          """),
+              ('spool', r"""MEDIA_INSPECTOR_TEST_IMAGE="$ACCEPTANCE_ID" bash api/tests/media_inspector_two_uid_container_acceptance.sh
+          """),
+          ]
+
+          def check(ok):
+              if not ok:
+                  raise ValueError()
+
+          def admit(event, env):
+              check(env['GITHUB_EVENT_NAME'] == 'push' and env['GITHUB_RUN_ATTEMPT'] == '1')
+              check(env['GITHUB_REPOSITORY'] == event['repository']['full_name'] == 'woodkill00/base2')
+              check(env['GITHUB_ACTOR'] == env['GITHUB_TRIGGERING_ACTOR'] == event['sender']['login'] == 'woodkill00')
+              check(event['created'] is True and event['deleted'] is False and event['forced'] is False)
+              check(event['ref'] == env['GITHUB_REF'] == REF and event['before'] == '0'*40)
+              check(event['after'] == env['GITHUB_SHA'] and re.fullmatch('[0-9a-f]{40}', event['after']))
+              check(re.fullmatch('[1-9][0-9]{0,18}', env['GITHUB_RUN_ID']))
+
+          def identity(get, head):
+              check(get('show','-s','--format=%P',head) == SOURCE)
+              check(get('diff','--no-renames','--name-status',SOURCE,head) == 'A\t'+FILE)
+              check(get('rev-parse','HEAD') == SOURCE)
+              check(get('show','-s','--format=%P',SOURCE) == PARENT)
+              check(get('rev-parse','HEAD^{tree}') == TREE)
+              check(get('status','--porcelain','--ignored') == '')
+
+          def payload(path, limit=262144):
+              check(path.is_file() and not path.is_symlink() and path.stat().st_size <= limit)
+              return path.read_bytes()
+
+          def digest(path):
+              return hashlib.sha256(payload(path,1048576)).hexdigest()
+
+          def number(n):
+              check(type(n) is int and 0 <= n <= 255)
+              return n
+
+          def observe(folder, mode, row, run):
+              row['evidence'] = 'missing_or_invalid'
+              outcome = json.loads(payload(folder/(mode+'-outcome.json'),4096))
+              for key in ('childExitCode','traceExitCode','projectorExitCode','wrapperExitCode','failureProjectorExitCode'):
+                  n = outcome[key]
+                  row[key] = None if key == 'failureProjectorExitCode' and n is None else number(n)
+              check(outcome['mode'] == mode and row['wrapperExitCode'] == outcome['exitCode'] == row['exit'])
+              progress = json.loads(payload(folder/(mode+'-progress.json')))
+              check((progress['sourceCommit'],progress['run'],progress['attempt'],progress['mode']) ==
+                    (SOURCE,run,1,mode))
+              check(progress['schemaVersion'] == 1 and not progress['truncated'])
+              stages = progress['stages']
+              check(0 < len(stages) <= 256)
+              row['events'] = len(stages)
+              if mode == 'build' and row['exit']:
+                  fail = json.loads(payload(folder/'compile-failure.json'))
+                  check(row['failureProjectorExitCode'] == 0 and fail['exitCode'] == row['childExitCode'])
+                  check((fail['sourceCommit'],fail['run'],fail['attempt']) == (SOURCE,run,1))
+                  check(fail['status'] in ('classified','located_unclassified','compiler_vertex_unavailable'))
+                  row['classification'] = fail['status']
+                  check(len(fail['failedVertices']) <= 8 and len(fail['dockerfileLineNumbers']) <= 4)
+                  row['lines'] = [v for v in fail['dockerfileLineNumbers'] if type(v) is int and 0 < v < 10000]
+                  row['vertices'] = []
+                  for vertex in fail['failedVertices']:
+                      v = vertex['vertex']
+                      check(type(v) is int and 0 <= v < 10000)
+                      rc = vertex['exitCode']
+                      row['vertices'].append([v, None if rc is None else number(rc)])
+                      if 'packagePin' in vertex:
+                          check(len(fail['failedVertices']) == 1 and row['lines'] == [8] and rc == 1)
+                          check('apk_solver_rejected_pin' in vertex['diagnosticHints'] and row['traceExitCode'] == 0)
+                          check(vertex['recipeSha256'] == digest(folder/'Dockerfile.candidate') == RECIPE)
+                          if vertex['packagePin'] == 'libffi-dev=3.8.3-r0':
+                              row['rejectedPin'] = 'libffi-dev=3.8.3-r0'
+              if row['exit'] == 0:
+                  check(outcome['status'] == 'passed' and not any(row[k] for k in
+                        ('childExitCode','traceExitCode','projectorExitCode','failureProjectorExitCode')))
+                  last = 'record-local-binaries' if mode == 'build' else 'write-parity-receipt'
+                  check(any(s['stage']==last and s['status']=='completed' for s in stages))
+                  check(digest(folder/'Dockerfile.candidate') == RECIPE)
+                  if mode == 'runtime':
+                      parity = json.loads(payload(folder/'codec-parity.json'))
+                      check(parity['recipeSha256'] == RECIPE)
+                      for binary in ('ffmpeg','ffprobe'):
+                          with (folder.parent/'base2-ffmpeg-bin'/binary).open('rb') as f:
+                              actual = hashlib.file_digest(f,'sha256').hexdigest()
+                          check(actual == parity['binaries'][binary]['sha256'])
+                          row[binary] = actual
+              row['evidence'] = 'present'
+
+          def execute(commands, invoke, cleanup, emit):
+              report = dict(first=None, stages=[], cleanup='pending')
+              try:
+                  for name, cmd in commands:
+                      row = dict(stage=name,exit=None,state='not_started')
+                      report['stages'].append(row)
+                      start = time.monotonic()
+                      try:
+                          invoke(name,cmd,row)
+                          check(row['exit'] == 0)
+                          row['state'] = 'passed'
+                      except subprocess.CalledProcessError as failure:
+                          row.update(exit=failure.returncode,state='command_failed')
+                          report['first'] = name
+                      except subprocess.TimeoutExpired:
+                          row.update(state='timed_out')
+                          report['first'] = name
+                      except Exception:
+                          if row['state'] in ('running','not_started'):
+                              row['state'] = 'failed' if row['exit'] is not None else 'launch_or_guard_failed'
+                          report['first'] = name
+                      row['seconds'] = int(time.monotonic()-start)
+                      if report['first']:
+                          break
+                      if name in ('source','build','runtime','production_id','acceptance_id'):
+                          emit(report)
+                  emit(report)
+              finally:
+                  try:
+                      cleanup()
+                      report['cleanup'] = 'checked'
+                  except Exception:
+                      report['cleanup'] = 'failed'
+                      report['first'] = report['first'] or 'cleanup'
+                  emit(report)
+              return 0 if not report['first'] and report['cleanup']=='checked' else 1
+
+          def project_inspector(data, row):
+              row['evidence'] = 'reason_not_retained'
+              hits = re.findall(rb'^#([0-9]{1,4}) ERROR: process [^\r\n]{1,8192}exit code: ([0-9]{1,3})$', data, re.M)
+              lines = re.findall(rb'^Dockerfile(?:\.media-inspector-alpine)?:([1-9][0-9]{0,3})$', data, re.M)
+              if len(hits) == 1 and len(lines) == 1:
+                  row.update(vertex=int(hits[0][0]), vertexExit=number(int(hits[0][1])),
+                             line=int(lines[0]), evidence='located_unclassified')
+
+          def main():
+              e = os.environ
+              admit(json.loads(Path(e['GITHUB_EVENT_PATH']).read_bytes()), e)
+              head = e['GITHUB_SHA']
+              run = int(e['GITHUB_RUN_ID'])
+              deadline = time.monotonic()+140*60
+              root = Path(tempfile.mkdtemp(dir=e['RUNNER_TEMP']))
+              src = root/'src'
+              folder = root/'base2-ffmpeg-receipts'
+              env = dict(PATH='/usr/local/bin:/usr/bin:/bin', HOME=str(root), TMPDIR=str(root),
+                         GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1', GIT_TERMINAL_PROMPT='0',
+                         RUNNER_TEMP=str(root), GITHUB_RUN_ID=str(run), GITHUB_RUN_ATTEMPT='1',
+                         GITHUB_SHA=SOURCE, GITHUB_STEP_SUMMARY='/dev/null', BUILDKIT_PROGRESS='plain',
+                         BASE2_FFMPEG_VARIANT='fontconfig-link-verified', BASE2_FFMPEG_RELEASE='9.1')
+              void = subprocess.DEVNULL
+              owned = False
+              delivery = True
+              def read(*args):
+                  return subprocess.check_output(args, cwd=src, env=env, stderr=void,
+                                                 stdin=void, timeout=90).decode('ascii').rstrip('\n')
+              def git(*args):
+                  return read('git',*args)
+              def inventory():
+                  check(not set(read('docker','ps','-a','--format','{{.Names}}').splitlines()) &
+                        {'base2-clamav-updater-acceptance','base2-media-inspector-two-uid-supervisor'})
+                  check(not set(read('docker','volume','ls','-q').splitlines()) &
+                        {'base2-clamav-updater-acceptance-db','base2-media-inspector-two-uid-spool'})
+              def invoke(name, cmd, row):
+                  nonlocal owned
+                  if name == 'source':
+                      src.mkdir()
+                      folder.mkdir(mode=0o700)
+                      git('init','-q')
+                      git('-c','fetch.fsckObjects=true','fetch','--no-tags','--depth=3',
+                          'https://github.com/woodkill00/base2.git',REF)
+                      check(git('rev-parse','FETCH_HEAD') == head)
+                      git('checkout','--detach','-q',SOURCE)
+                      identity(git,head)
+                      check(digest(src/'api/Dockerfile.media-inspector-alpine') == INSPECTOR)
+                      row['exit'] = 0
+                      return
+                  if name == 'tools':
+                      inventory()
+                      check(not set(read('docker','image','ls','--format','{{.Repository}}:{{.Tag}}').splitlines())
+                            & {PROD,ACCEPT})
+                      owned = True
+                  if name in ('production_id','acceptance_id'):
+                      prod = name == 'production_id'
+                      image = read('docker','image','inspect','--format','{{.Id}}',PROD if prod else ACCEPT)
+                      check(re.fullmatch('sha256:[0-9a-f]{64}', image))
+                      env['BASE2_INSPECTOR_IMAGE_ID' if prod else 'ACCEPTANCE_ID'] = image
+                      row.update(image=image,exit=0)
+                      return
+                  limit = min(deadline-time.monotonic(), {'build':6900,'production':1200,
+                              'acceptance':900,'runtime':600}.get(name,300))
+                  check(limit > 0)
+                  with tempfile.TemporaryFile(dir=root) as log:
+                      child = subprocess.Popen(['/bin/bash','-eo','pipefail','-c',cmd], cwd=src,
+                              env=env, stdin=void, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                      row['state'] = 'running'
+                      try:
+                          row['exit'] = child.wait(timeout=limit)
+                      except subprocess.TimeoutExpired:
+                          row.update(state='timed_out',evidence='interrupted')
+                          os.killpg(child.pid, signal.SIGKILL)
+                          row['exit'] = child.wait(timeout=10)
+                          raise
+                      if name in ('build','runtime'):
+                          observe(folder,name,row,run)
+                      elif name in ('production','acceptance') and row['exit']:
+                          log.seek(max(0,log.tell()-65536))
+                          project_inspector(log.read(65536),row)
+              def cleanup():
+                  try:
+                      if owned:
+                          inventory()
+                  finally:
+                      shutil.rmtree(root)
+                      check(not root.exists())
+              def emit(report):
+                  nonlocal delivery
+                  line = json.dumps(dict(run=run,attempt=1,workflow=head,source=SOURCE,tree=TREE,
+                                         recipeExpected=RECIPE,inspectorExpected=INSPECTOR,**report),
+                                    separators=(',',':'))
+                  try:
+                      print(line,flush=True)
+                  except OSError:
+                      delivery = False
+                  try:
+                      with open(e['GITHUB_STEP_SUMMARY'],'a') as f:
+                          f.write('    '+line+'\n\n')
+                  except (KeyError,OSError):
+                      delivery = False
+                      try:
+                          print('summary_unavailable',flush=True)
+                      except OSError:
+                          pass
+              result = execute(COMMANDS,invoke,cleanup,emit)
+              return result or int(not delivery)
+
+          if __name__ == '__main__':
+              try:
+                  raise SystemExit(main())
+              except Exception:
+                  print('admission_or_supervisor_failed_evidence_incomplete')
+                  raise SystemExit(1)
