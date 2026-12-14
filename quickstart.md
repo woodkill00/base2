@@ -12,7 +12,7 @@ For logging verification alone, run the
 and stop before application setup.
 
 ```bash
-/usr/bin/python3 -I -B scripts/python/publication_wsl.py
+/usr/bin/python3 -I -B .github/tools/publication/publication_wsl.py
 ```
 
 For a new application checkout, `bash scripts/bash/first-start.sh --skip-setup`

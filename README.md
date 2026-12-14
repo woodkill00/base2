@@ -9,7 +9,7 @@ Linux checkout. Use Bash and Linux Python for local builds, tests and
 publication diagnostics. Keep host execution policy unchanged.
 
 For the [offline publication replay](docs/publication-evidence.md#default-wsl-workflow)
-run `/usr/bin/python3 -I -B scripts/python/publication_wsl.py` from the repository
+run `/usr/bin/python3 -I -B .github/tools/publication/publication_wsl.py` from the repository
 root. This requires no Docker stack, credentials, PowerShell or Windows Python.
 
 For application work follow [WSL setup](quickstart.md#local-wsl-workflow)

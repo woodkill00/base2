@@ -2,8 +2,8 @@
 
 ## Normal draft repair
 
-The Bash and PowerShell pr-ci-repair launchers share scripts/python/pr_ci_repair.py.
-Its existing explicit --apply path now records the Git push intent, confirmed
+The WSL entry point runs the stock draft repair CLI with a push observer.
+Its explicit --apply path records the Git push intent, confirmed
 process start, original exit or launch failure and first error as compact JSON
 on stderr. Preserve that stream using the trusted caller. The draft checks,
 single ordinary branch update and later workflow checks retain their original
@@ -13,7 +13,7 @@ Git exit. Read the step record before deciding what happened.
 The fixed diagnostic is separate. It cannot update draft PRs. No ordinary PR or
 CI job calls its live path. Repo guards run the offline tests beside the existing
 repair regression tests. To exercise just the checks from a trusted checkout use
-`python3 -I -B scripts/python/test_publication.py` and
+`python3 -I -B .github/tools/publication/test_publication.py` and
 `python3 -B -m unittest discover -s scripts/python -p test_pr_ci_repair.py`.
 No credentials or network are needed.
 
@@ -21,14 +21,14 @@ No credentials or network are needed.
 
 Use a trusted, user-owned Linux checkout inside Ubuntu-24.04 as a non-root
 user. Run the project's existing build and test commands there, including
-the two guard commands above. Use scripts/bash/pr-ci-repair.sh for ordinary
+the two guard commands above. Use `python3 -I -B .github/tools/publication/publication_repair.py` for ordinary
 draft repair under its existing approval rules. No Windows Python or
 PowerShell script is required. Keep existing host policies unchanged.
 
 From the repository root run the offline check with
 
 ```bash
-/usr/bin/python3 -I -B scripts/python/publication_wsl.py
+/usr/bin/python3 -I -B .github/tools/publication/publication_wsl.py
 ```
 
 In the standalone handoff use the same command with just publication_wsl.py
@@ -98,7 +98,7 @@ Use an independently trusted checkout to check the transport with the
 previously recorded values. Never take the expected hashes from the input.
 
 ```bash
-/usr/bin/python3 -I -B scripts/python/publication_handoff.py "$file" "$transport_sha256" "$original_bytes" "$original_sha256"
+/usr/bin/python3 -I -B .github/tools/publication/publication_handoff.py "$file" "$transport_sha256" "$original_bytes" "$original_sha256"
 ```
 
 The validator checks framing and the entire encoded file before decoding.
@@ -189,7 +189,8 @@ descendants uncertain, check the remote and original process before any decision
 ## Inventory and boundaries at main 2f5b2264712157728b94b77cedf2329296f7c18d
 
 - scripts/bash/pr-ci-repair.sh and scripts/powershell/pr-ci-repair.ps1 enter
-  the same draft publisher. Only its actual push has shared reporting. Earlier
+  the stock draft publisher directly and bypass the observer. Only the WSL
+  command above records the push. Earlier
   recipe, API, commit and shell startup errors retain their original handling.
 - The 19 workflow definitions do not themselves issue this branch push.
   ci-repo-guards.yml runs tests only. Its job receipt and the other CI,

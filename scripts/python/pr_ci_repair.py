@@ -1,7 +1,6 @@
 """One opt-in, deterministic repair round for a Base2 draft PR."""
 
 import argparse
-import publication_launcher
 import hashlib
 import json
 import re
@@ -145,12 +144,7 @@ def verify_once(report, sha):
 
 
 def run_git(root, *args):
-    argv = ("git", "-c", "core.hooksPath=/dev/null", *args)
-    if args and args[0] == "push":
-        if not publication_launcher.observe_repair_push(root, argv):
-            raise StopRepair("Push or receipt failed. Inspect the original attempt and remote head before any decision.")
-        return ""
-    return checked(*argv, cwd=root)
+    return checked("git", "-c", "core.hooksPath=/dev/null", *args, cwd=root)
 
 
 def clean_exact(root, branch, sha):

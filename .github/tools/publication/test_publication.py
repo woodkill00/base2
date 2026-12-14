@@ -296,11 +296,34 @@ class Offline(unittest.TestCase):
         self.assertEqual(self.get()['first']['reason'],'authority-expired-or-used')
         self.assertEqual(self.get()['push'],'not-started')
         self.assertNotIn(m.PUSH,self.calls)
+    def test_repair_preserves_nonpush_and_status(self):
+        import publication_repair as repair
+        stock = repair.stock
+        with patch.object(stock, 'run_git', return_value=7) as original, patch.object(
+                stock, 'main', side_effect=lambda: stock.run_git(self.root, 'status')), patch.object(
+                m, 'observe_repair_push') as push:
+            self.assertEqual(repair.main(), 7)
+            original.assert_called_once_with(self.root, 'status')
+            self.assertIs(stock.run_git, original)
+            push.assert_not_called()
+
+    def test_repair_cli_help(self):
+        result = subprocess.run([sys.executable, '-I', '-B', str(Path(__file__).with_name(
+            'publication_repair.py')), '--help'], capture_output=True, timeout=5)
+        self.assertEqual(result.returncode, 0)
+        self.assertIn(b'--apply', result.stdout)
+
     def test_normal_draft_push_rejection(self):
-        import pr_ci_repair as repair
+        import publication_repair as repair
+        stock = repair.stock
+        original = stock.run_git
         ref=m.SHA+':refs/heads/125-pr-failure-diagnostics'
         with patch.object(m.subprocess,'Popen',return_value=Process(17,b'',b'[remote rejected] SENSITIVE')) as launch:
-            with self.assertRaises(repair.StopRepair):repair.run_git(self.root,'push','origin',ref)
+            with patch.object(stock, 'main', side_effect=lambda: stock.run_git(self.root,'push','origin',ref)):
+                with self.assertRaises(stock.StopRepair):
+                    repair.main()
+            self.assertIs(stock.run_git, original)
+            self.assertEqual(launch.call_args.args[0], ('git','-c','core.hooksPath=/dev/null','push','origin',ref))
             launch.assert_called_once()
         log=self.log.getvalue()
         self.assertNotIn('SENSITIVE',log)

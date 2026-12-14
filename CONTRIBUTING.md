@@ -6,7 +6,7 @@ Thank you for contributing!
 
 On Windows, use [Ubuntu-24.04 WSL](quickstart.md#local-wsl-workflow) by
 default for builds, tests and publication diagnostics. From your user-owned
-Linux checkout run `/usr/bin/python3 -I -B scripts/python/publication_wsl.py`
+Linux checkout run `/usr/bin/python3 -I -B .github/tools/publication/publication_wsl.py`
 for the [offline replay and receipt checks](docs/publication-evidence.md#default-wsl-workflow).
 These checks need no Windows Python, PowerShell, credentials or application setup.
 
