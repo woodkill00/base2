@@ -188,4 +188,4 @@ reporting. This wrapper does not cover those commands or provide a universal raw
 Admission refusals before the lease exists also precede lifecycle capture.
 
 Run the offline checks with
-`python -m pytest -q scripts/tests/test_run_evidence.py scripts/tests/test_security_evidence.py digital_ocean/tests/test_preview_build_evidence.py digital_ocean/tests/test_preview_lease_v2.py`.
+`python -m pytest -q .github/tools/test_run_evidence.py .github/tools/test_security_evidence.py digital_ocean/tests/test_preview_build_evidence.py digital_ocean/tests/test_preview_lease_v2.py`.

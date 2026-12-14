@@ -125,7 +125,7 @@ jobs:
           PYTHON
 
       - name: Run selected full native matrix without changing references
-        shell: python3 ../scripts/python/run_evidence.py --lane visual --step 1 -- /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+        shell: python3 ../.github/tools/run_evidence.py --lane visual --step 1 -- /usr/bin/bash --noprofile --norc -e -o pipefail {0}
         id: matrix
         working-directory: react-app
         run: |
@@ -317,7 +317,7 @@ jobs:
         timeout-minutes: 1
         working-directory: ${{ github.workspace }}
         run: |
-          if python3 scripts/python/run_evidence.py --lane visual --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.matrix.outcome }}"; then
+          if python3 .github/tools/run_evidence.py --lane visual --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.matrix.outcome }}"; then
             echo 'ready=true' >> "$GITHUB_OUTPUT"
           else
             echo '::warning::Command evidence missing'

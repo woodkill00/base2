@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "scripts/python"))
+sys.path.insert(0, str(ROOT / ".github/tools"))
 try:
     import security_evidence as evidence
 finally:
@@ -74,7 +74,7 @@ class SecurityEvidenceTests(unittest.TestCase):
 
     def test_first_failure_and_interruptions(self):
         for outcome in ("failure", "cancelled", "timed_out"):
-            subprocess.run([sys.executable, "-B", str(ROOT / "scripts/python/run_evidence.py"),
+            subprocess.run([sys.executable, "-B", str(ROOT / ".github/tools/run_evidence.py"),
                             "--lane", "security", "--output", str(self.path.parent),
                             "--finalize", "--status", outcome,
                             "--outcomes", "success," + outcome + ",skipped"], check=True)

@@ -45,11 +45,11 @@ jobs:
           python -m pip check
       - name: Verify organization audit boundaries on real PostgreSQL
         id: evidence_1
-        shell: python3 scripts/python/run_evidence.py --lane postgres --step 1 -- /usr/bin/bash -e {0}
+        shell: python3 .github/tools/run_evidence.py --lane postgres --step 1 -- /usr/bin/bash -e {0}
         run: python scripts/python/run_identity_postgres_checks.py
       - name: Verify settings persistence and concurrent saves on real PostgreSQL
         id: evidence_2
-        shell: python3 scripts/python/run_evidence.py --lane postgres --step 2 -- /usr/bin/bash -e {0}
+        shell: python3 .github/tools/run_evidence.py --lane postgres --step 2 -- /usr/bin/bash -e {0}
         run: python -m pytest -c api/pytest.ini --no-cov -m integration api/tests/test_settings_postgres.py
 
       - name: Finalize bounded command evidence
@@ -58,7 +58,7 @@ jobs:
         timeout-minutes: 1
         working-directory: ${{ github.workspace }}
         run: |
-          if python3 scripts/python/run_evidence.py --lane postgres --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.evidence_1.outcome }},${{ steps.evidence_2.outcome }}"; then
+          if python3 .github/tools/run_evidence.py --lane postgres --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.evidence_1.outcome }},${{ steps.evidence_2.outcome }}"; then
             echo 'ready=true' >> "$GITHUB_OUTPUT"
           else
             echo '::warning::Command evidence missing'
@@ -124,7 +124,7 @@ jobs:
 
       - name: Ruff (lint)
         id: evidence_1
-        shell: python3 scripts/python/run_evidence.py --lane backend --step 1 -- /usr/bin/bash -e {0}
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 1 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success'
         run: python -m ruff check "${{ matrix.service }}"
 
@@ -137,19 +137,19 @@ jobs:
 
       - name: Frontend/E2E acceptance contracts
         id: evidence_2
-        shell: python3 scripts/python/run_evidence.py --lane backend --step 2 -- /usr/bin/bash -e {0}
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 2 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'api' && steps.acceptance_node.outcome == 'success'
         run: python -m pytest -q scripts/tests/test_frontend_ci_scope.py scripts/tests/test_shell_png_evidence.py scripts/tests/test_forced_color_transport.py scripts/tests/test_continuous_evidence.py scripts/tests/test_visual_matrix_ci.py scripts/tests/test_visual_matrix_artifacts.py scripts/tests/test_operations_motion_cascade.py scripts/tests/test_media_coverage_slice.py scripts/tests/test_screenshot_archive.py scripts/tests/test_settings_foundation_ci.py scripts/tests/test_stacked_pr_ci.py scripts/tests/test_e2e_workspace_topology.py e2e/support/test_workspace_fixture.py e2e/support/test_workspace_journey_source.py
 
       - name: Validate retained screenshot archive integrity
         id: evidence_3
-        shell: python3 scripts/python/run_evidence.py --lane backend --step 3 -- /usr/bin/bash -e {0}
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 3 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'api'
         run: python -m scripts.python.screenshot_archive --repo . --require-runs
 
       - name: Recovery security and disposable harness contracts
         id: evidence_4
-        shell: python3 scripts/python/run_evidence.py --lane backend --step 4 -- /usr/bin/bash -e {0}
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 4 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'api'
         run: |
           python -m ruff check scripts/python/production_backup.py scripts/python/recovery_assurance.py scripts/python/backup_security_manifest.py scripts/python/workspace_policy_restore_fixture.py
@@ -158,7 +158,7 @@ jobs:
 
       - name: Mypy (typecheck)
         id: evidence_5
-        shell: python3 scripts/python/run_evidence.py --lane backend --step 5 -- /usr/bin/bash -e {0}
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 5 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success'
         run: |
           if [ "${{ matrix.service }}" = "api" ]; then
@@ -168,7 +168,7 @@ jobs:
           fi
 
       - name: Pytest (unit only, with coverage)
-        shell: python3 scripts/python/run_evidence.py --lane backend --step 6 -- /usr/bin/bash -e {0}
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 6 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success'
         id: unit
         env:
@@ -195,7 +195,7 @@ jobs:
           retention-days: 7
       - name: Check Django migrations
         id: evidence_7
-        shell: python3 ../scripts/python/run_evidence.py --lane backend --step 7 -- /usr/bin/bash -e {0}
+        shell: python3 ../.github/tools/run_evidence.py --lane backend --step 7 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'django'
         working-directory: django
         run: |
@@ -223,7 +223,7 @@ jobs:
         timeout-minutes: 1
         working-directory: ${{ github.workspace }}
         run: |
-          if python3 scripts/python/run_evidence.py --lane backend --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.evidence_1.outcome }},${{ steps.evidence_2.outcome }},${{ steps.evidence_3.outcome }},${{ steps.evidence_4.outcome }},${{ steps.evidence_5.outcome }},${{ steps.unit.outcome }},${{ steps.evidence_7.outcome }}"; then
+          if python3 .github/tools/run_evidence.py --lane backend --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.evidence_1.outcome }},${{ steps.evidence_2.outcome }},${{ steps.evidence_3.outcome }},${{ steps.evidence_4.outcome }},${{ steps.evidence_5.outcome }},${{ steps.unit.outcome }},${{ steps.evidence_7.outcome }}"; then
             echo 'ready=true' >> "$GITHUB_OUTPUT"
           else
             echo '::warning::Command evidence missing'
@@ -306,7 +306,7 @@ jobs:
 
       - name: Run API migrations (schema owner)
         id: evidence_1
-        shell: python3 scripts/python/run_evidence.py --lane integration --step 1 -- /usr/bin/bash -e {0}
+        shell: python3 .github/tools/run_evidence.py --lane integration --step 1 -- /usr/bin/bash -e {0}
         env:
           DB_HOST: localhost
           DB_PORT: 5432
@@ -318,7 +318,7 @@ jobs:
 
       - name: Run all Django migrations (schema owner)
         id: evidence_2
-        shell: python3 ../scripts/python/run_evidence.py --lane integration --step 2 -- /usr/bin/bash -e {0}
+        shell: python3 ../.github/tools/run_evidence.py --lane integration --step 2 -- /usr/bin/bash -e {0}
         env:
           DJANGO_SETTINGS_MODULE: project.settings.production
           DB_HOST: localhost
@@ -346,7 +346,7 @@ jobs:
           sleep 5
 
       - name: Run API integration tests
-        shell: python3 ../scripts/python/run_evidence.py --lane integration --step 3 -- /usr/bin/bash -e {0}
+        shell: python3 ../.github/tools/run_evidence.py --lane integration --step 3 -- /usr/bin/bash -e {0}
         id: integration_core
         if: always() && !cancelled() && steps.worker.outcome == 'success'
         working-directory: api
@@ -376,7 +376,7 @@ jobs:
 
       - name: API integration (optional modules)
         id: evidence_4
-        shell: python3 ../scripts/python/run_evidence.py --lane integration --step 4 -- /usr/bin/bash -e {0}
+        shell: python3 ../.github/tools/run_evidence.py --lane integration --step 4 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.worker.outcome == 'success'
         working-directory: api
         env:
@@ -405,7 +405,7 @@ jobs:
 
       - name: API integration (email outbox)
         id: evidence_5
-        shell: python3 ../scripts/python/run_evidence.py --lane integration --step 5 -- /usr/bin/bash -e {0}
+        shell: python3 ../.github/tools/run_evidence.py --lane integration --step 5 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.worker.outcome == 'success'
         working-directory: api
         env:
@@ -435,7 +435,7 @@ jobs:
 
       - name: API integration (restricted preview media)
         id: evidence_6
-        shell: python3 ../scripts/python/run_evidence.py --lane integration --step 6 -- /usr/bin/bash -e {0}
+        shell: python3 ../.github/tools/run_evidence.py --lane integration --step 6 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.worker.outcome == 'success'
         working-directory: api
         env:
@@ -477,7 +477,7 @@ jobs:
           done
 
       - name: Restore Feature124 into separate owned database
-        shell: python3 scripts/python/run_evidence.py --lane integration --step 7 -- /usr/bin/bash -e {0}
+        shell: python3 .github/tools/run_evidence.py --lane integration --step 7 -- /usr/bin/bash -e {0}
         id: workspace_restore
         if: ${{ !cancelled() && (steps.integration_core.outcome == 'success' || steps.integration_core.outcome == 'failure') && steps.restore_clients.outcome == 'success' }}
         timeout-minutes: 6
@@ -554,7 +554,7 @@ jobs:
         timeout-minutes: 1
         working-directory: ${{ github.workspace }}
         run: |
-          if python3 scripts/python/run_evidence.py --lane integration --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.evidence_1.outcome }},${{ steps.evidence_2.outcome }},${{ steps.integration_core.outcome }},${{ steps.evidence_4.outcome }},${{ steps.evidence_5.outcome }},${{ steps.evidence_6.outcome }},${{ steps.workspace_restore.outcome }}"; then
+          if python3 .github/tools/run_evidence.py --lane integration --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.evidence_1.outcome }},${{ steps.evidence_2.outcome }},${{ steps.integration_core.outcome }},${{ steps.evidence_4.outcome }},${{ steps.evidence_5.outcome }},${{ steps.evidence_6.outcome }},${{ steps.workspace_restore.outcome }}"; then
             echo 'ready=true' >> "$GITHUB_OUTPUT"
           else
             echo '::warning::Command evidence missing'

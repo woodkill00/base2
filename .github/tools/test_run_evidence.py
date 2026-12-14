@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / "scripts/python/run_evidence.py"
+SCRIPT = ROOT / ".github/tools/run_evidence.py"
 
 
 class EvidenceTests(unittest.TestCase):
@@ -66,6 +66,18 @@ class EvidenceTests(unittest.TestCase):
         self.assertTrue(doc["truncated"] and doc["missing"])
         self.assertNotIn("private",json.dumps(doc))
 
+    def test_visual_signal_survives_truncated_windows(self):
+        cmd = [*self.cmd, "--lane", "visual", "--", sys.executable, "-c",
+               "print('x'*1200000); print('invalid-reference-set private-value'); print('x'*1200000); exit(1)"]
+        result = subprocess.run(cmd, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn(b"private-value", result.stdout)
+        self.assertIn(b"invalid-reference-set",result.stdout)
+        row = self.finish("failure")["steps"][0]
+        self.assertEqual(row["firstError"],"snapshot")
+        self.assertEqual(row["visualSignal"],"invalid-reference-set")
+        self.assertTrue(row["truncated"])
+
     def test_build_diagnostics(self):
         result = subprocess.run([*self.cmd,"--","/usr/bin/bash","-e","-c",
             "echo 'private.ts error TS2322: unsafe'; echo '12 passed, 4 failed'; exit 2"],
@@ -89,7 +101,7 @@ class EvidenceTests(unittest.TestCase):
 
     def test_result_projection_failure_preserves_child(self):
         from unittest.mock import patch
-        from scripts.python import run_evidence as runner
+        import run_evidence as runner
         with patch.object(runner, "details", side_effect=ValueError):
             for index, code in enumerate((0, 27),1):
                 self.assertEqual(runner.execute(self.folder,index,["bash","-c",f"exit {code}"],3,"backend"),code)

@@ -11,12 +11,18 @@ import subprocess
 import tempfile
 import time
 
+VISUAL_SIGNALS = (
+    "invalid-reference-set", "missing-reference-set", "sequence-reference-environment-mismatch",
+    "snapshot mismatch", "screenshot mismatch", "sequence comparison budget exceeded",
+    "invalid sequence environment evidence", "reference mutated", "font alias changed",
+)
+VISUAL_PATTERN = re.compile(b"|".join(re.escape(v.encode("ascii")) for v in VISUAL_SIGNALS))
 LANES = {"backend", "integration", "postgres", "frontend", "visual", "security"}
 LIMIT = 2**20
 MAX_STEPS = 32
 RESULTS = {"success", "failure", "cancelled", "skipped", "timed_out", "missing", "running"}
 PATTERN = re.compile(
-    rb"(?P<timeout>timed? ?out|timeout(?:error)?)|(?P<resource>out of memory|no space left)"
+    rb"(?P<timeout>timed out|timeouterror|timeout of [0-9]+ms exceeded)|(?P<resource>out of memory|no space left)"
     rb"|(?P<assertion>assertionerror|expect\(|assertion failed)"
     rb"|(?P<snapshot>invalid-reference-set|snapshot mismatch|screenshot mismatch)"
     rb"|(?P<dependency>modulenotfounderror|cannot find module|could not resolve)"
@@ -86,9 +92,9 @@ def write(folder, name, value):
     os.replace(out.name, folder/name)
 
 
-def record(step, result, code=None, category=None, truncated=False, counts=None, ts=None):
+def record(step, result, code=None, category=None, truncated=False, counts=None, ts=None, signal=None):
     return dict(step=step, result=result, returnCode=code, firstError=category,
-                truncated=truncated, testCounts=counts or {}, typescript=ts)
+                truncated=truncated, testCounts=counts or {}, typescript=ts, visualSignal=signal)
 
 
 def load(folder, step):
@@ -100,7 +106,9 @@ def load(folder, step):
             row = json.loads(src.read(1025))
         status, code, category, truncated = (row[k] for k in ("result","returnCode","firstError","truncated"))
         counts, ts = row["testCounts"], row["typescript"]
-        if (row != record(step, status, code, category, truncated, counts, ts)
+        signal = row["visualSignal"]
+        if (signal not in (None, *VISUAL_SIGNALS) or
+                row != record(step, status, code, category, truncated, counts, ts, signal)
                 or type(counts) is not dict or set(counts) - set(COUNTS)
                 or any(type(n) is not int or not 0 <= n <= 999999 for n in counts.values())
                 or (ts is not None and not re.fullmatch("TS[0-9]{4,5}",ts))
@@ -109,7 +117,7 @@ def load(folder, step):
                 or category not in (None, *PATTERN.groupindex, "exit", "spawn", "signal")
                 or (code is not None and not (type(code) is int and 0 <= code <= 255))):
             raise ValueError
-        return record(step, status, code, category, truncated, counts, ts)
+        return record(step, status, code, category, truncated, counts, ts, signal)
     except (OSError, KeyError, ValueError, TypeError, RecursionError):
         return record(step, "missing")
 
@@ -166,6 +174,8 @@ def execute(folder, step, command, timeout, lane):
     previous = {s:signal.signal(s,cancel) for s in (signal.SIGTERM,signal.SIGINT)}
     proc = None
     output = bytearray()
+    marker_tail = b""
+    first_visual = None
     truncated = False
     end = time.monotonic() + timeout
     reason = None
@@ -193,6 +203,16 @@ def execute(folder, step, command, timeout, lane):
                     chunk = os.read(proc.stdout.fileno(), 65536)
                     if not chunk:
                         sel.unregister(proc.stdout)
+                    if lane in ("frontend","visual") and not first_visual:
+                        window = marker_tail + chunk
+                        match = VISUAL_PATTERN.search(window)
+                        if match:
+                            first_visual = match[0].decode("ascii")
+                            try:
+                                print(json.dumps({"step":step,"visualSignal":first_visual}),flush=True)
+                            except OSError:
+                                pass
+                        marker_tail = window[-64:]
                     output.extend(chunk)
                     if len(output) > LIMIT:
                         truncated = True
@@ -232,7 +252,9 @@ def execute(folder, step, command, timeout, lane):
         match = PATTERN.search(output) if code else None
         category = (match.lastgroup if match else {"timed_out":"timeout","cancelled":"signal",
                                                     "failure":"exit"}.get(status))
-        row = record(step,status,code,category,truncated,*details(output))
+        if first_visual and code and not reason:
+            category = "snapshot"
+        row = record(step,status,code,category,truncated,*details(output),signal=first_visual)
         write(folder, name, row)
         project(row,lane)
         print(json.dumps(row,separators=(",",":")))
