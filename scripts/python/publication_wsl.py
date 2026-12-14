@@ -9,7 +9,7 @@ import uuid
 
 HERE = Path(__file__).absolute().parent
 PINS = {
-    'publication_supervisor.py': 'c1dd5a5bf787be7b85e76adc487a109b1d6e67f96270ec05dfb5db061adb510c',
+    'publication_supervisor.py': 'fe2b4fbca3205d694e0a141f508bab87605825bfac8094c62c035f74e272bb57',
     'publication_launcher.py': 'c91deff8c93f9d83324fcdf3e1e6d8891f0c90e1013addd6a51aeca35872cb31',
     'publication_replay.py': '673a5b9612cf7a7262548d0b56d7b3bbfdca9a138bafb95cb76ad799e77b449c',
 }

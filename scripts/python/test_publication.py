@@ -168,6 +168,47 @@ class Offline(unittest.TestCase):
         self.assertEqual(self.get()['inner'],'incomplete')
         self.assertEqual(self.get()['push'],'invoked')
         self.assertEqual(self.get()['first']['reason'],'interrupted')
+    def test_launcher_validation_receipts(self):
+        supervisor = Path(shutil.copy(s.ROOT / 'publication_supervisor.py', self.root))
+        launcher = self.root / 'publication_launcher.py'
+        for case in ('missing', 'altered', 'symlink'):
+            with self.subTest(case=case):
+                if case == 'altered':
+                    launcher.write_bytes(s.LAUNCH.read_bytes() + b'\n')
+                elif case == 'symlink':
+                    launcher.unlink()
+                    launcher.symlink_to(s.LAUNCH)
+                r = subprocess.run([sys.executable, '-I', '-B', str(supervisor),
+                                    '--approved-once', ID, '0' * 64],
+                                   capture_output=True, timeout=5)
+                self.assertEqual(r.returncode, 73)
+                event = json.loads(r.stderr)
+                self.assertEqual(event['attempt'], ID)
+                self.assertEqual(event['bridge'], 'command-not-started')
+                self.assertIsNone(event['bridgeExit'])
+                self.assertEqual(event['first'], dict(stage='launcher-validation',
+                                                      reason='unavailable-or-untrusted', exit=None))
+                self.assertFalse(self.folder.exists())
+
+    def test_loader_uses_only_verified_sibling(self):
+        loader = s._PinnedLauncher()
+        with self.assertRaises(ImportError):
+            loader.get_filename('another_module')
+        with self.assertRaises(OSError):
+            loader.get_data(str(s.LAUNCH.with_suffix('.pyc')))
+        with patch.dict(sys.modules, publication_launcher=object()), \
+                patch.object(Path, 'read_bytes', autospec=True, side_effect=Path.read_bytes) as read:
+            loaded = s.load_launcher()
+            read.assert_called_once_with(s.LAUNCH)
+        self.assertEqual(loaded.__file__, str(s.LAUNCH))
+        self.assertEqual(loaded.PUSH, m.PUSH)
+        self.assertEqual(loaded.GATES, m.GATES)
+
+    def test_loader_rejects_changed_source(self):
+        with patch.object(Path, 'read_bytes', return_value=b''):
+            with self.assertRaisesRegex(ValueError, 'launcher-integrity'):
+                s.load_launcher()
+
     def test_tampered_launcher(self):
         shutil.copy(s.ROOT/'publication_supervisor.py',self.root)
         (self.root/'publication_launcher.py').write_text("raise AssertionError()")
@@ -208,6 +249,8 @@ class Offline(unittest.TestCase):
     def test_controlled_launcher_entry(self):
         digest=self.grant()
         def run(args):
+            self.assertEqual(args, [sys.executable, '-I', '-B', str(s.LAUNCH), ID, digest])
+            self.assertEqual(self.get('before')['bridge'], 'command-not-started')
             with patch.object(m,'native',return_value=self.spawn):
                 return Process(m.main(args[-2:],self.root))
         self.assertEqual(s.supervise(self.root,ID,run,approval=digest),0)
@@ -582,7 +625,7 @@ class PowerShellReplayContract(unittest.TestCase):
         directory = Path(__file__).resolve().parent
         raw = (directory / 'Invoke-Base2Replay.ps1').read_bytes()
         self.assertEqual(hashlib.sha256(raw).hexdigest(),
-                         '826692751ca66a3c46ba1cd5bbdfaebe62446c87471b816b3012863d9869ad9e')
+                         '16592cc27c6b52734f07d4b163bd9397db6872eb0afc8d497a63a9af924b7e94')
         for name in ('publication_replay.py', 'publication_supervisor.py', 'publication_launcher.py'):
             digest = hashlib.sha256((directory / name).read_bytes()).hexdigest()
             self.assertIn(f"'{name}' = '{digest}'", raw.decode('ascii'))

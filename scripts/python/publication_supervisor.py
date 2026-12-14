@@ -1,20 +1,42 @@
 """WSL Python 3 supervisor. No shell. Pinned launcher, publication disabled by default."""
-import hashlib,importlib.util,json,os,subprocess,sys,uuid,time,re
+import hashlib,importlib.abc,importlib.util,json,os,subprocess,sys,uuid,time,re
 from pathlib import Path
 DISTRO="Ubuntu-24.04"
 ROOT=Path(__file__).resolve().parent
 LAUNCH=ROOT/'publication_launcher.py'
 PIN='c91deff8c93f9d83324fcdf3e1e6d8891f0c90e1013addd6a51aeca35872cb31'
+
 def verify():
-    if LAUNCH.is_symlink() or hashlib.sha256(LAUNCH.read_bytes()).hexdigest()!=PIN:
+    if (LAUNCH.is_symlink() or LAUNCH.resolve() != LAUNCH or not LAUNCH.is_file()):
         raise ValueError('launcher-integrity')
+    raw = LAUNCH.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != PIN:
+        raise ValueError('launcher-integrity')
+    return raw
+
+
+class _PinnedLauncher(importlib.abc.SourceLoader):
+    """Expose only the reviewed sibling source. Never read a bytecode cache."""
+
+    def get_filename(self, fullname):
+        if fullname != 'publication_launcher':
+            raise ImportError('unexpected launcher')
+        return str(LAUNCH)
+
+    def get_data(self, path):
+        if path != str(LAUNCH):
+            raise OSError('unexpected launcher path')
+        return verify()
+
+
 def load_launcher():
-    raw=LAUNCH.read_bytes()
-    if LAUNCH.is_symlink() or hashlib.sha256(raw).hexdigest()!=PIN:raise ValueError()
-    spec=importlib.util.spec_from_file_location('publication_launcher',LAUNCH)
-    mod=importlib.util.module_from_spec(spec)
-    exec(compile(raw,str(LAUNCH),'exec'),mod.__dict__)
+    loader = _PinnedLauncher()
+    spec = importlib.util.spec_from_loader('publication_launcher', loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
     return mod
+
+
 if __name__!='__main__':m=load_launcher()
 
 def argv(token,windows):
