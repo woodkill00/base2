@@ -108,5 +108,68 @@ class ProgressTest(unittest.TestCase):
         self.assertEqual(stages[-1]["status"], "completed")
 
 
+class DiagnosticExitTests(unittest.TestCase):
+    def exercise(self, child, trace, progress, projection):
+        import sys
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            evidence = root / 'evidence'
+            evidence.mkdir()
+            # Inert readers consume the pipe to avoid replacing the child exit with SIGPIPE.
+            reader = root / 'python3'
+            reader.write_text("""#!/bin/bash
+case "$1" in
+  */progress.py) cat >/dev/null; exit "$PROGRESS" ;;
+  */project_build_log.py) if (( PROJECTION )); then exit "$PROJECTION"; fi ;;
+esac
+exec "$REAL_PYTHON" "$@"
+""")
+            trace_reader = root / 'tee'
+            trace_reader.write_text("""#!/bin/bash
+if [[ "$1" == -a ]]; then exec /usr/bin/tee "$@"; fi
+/usr/bin/tee "$@"
+exit "$TRACE"
+""")
+            for tool in (reader, trace_reader):
+                tool.chmod(0o700)
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'],
+                       REAL_PYTHON=sys.executable, PROGRESS=str(progress), TRACE=str(trace),
+                       PROJECTION=str(projection), RUNNER_TEMP=directory, GITHUB_SHA=HEAD,
+                       GITHUB_RUN_ID='42', GITHUB_RUN_ATTEMPT='2', GITHUB_STEP_SUMMARY=str(root/'summary'))
+            result = subprocess.run(['bash', str(HERE/'observed.sh'), 'build', str(evidence),
+                                     '--', 'bash', '-c', 'echo PRIVATE >&2; exit "$1"', 'fixture', str(child)],
+                                    env=env, capture_output=True, timeout=8)
+            outcome = json.loads((evidence/'build-outcome.json').read_text())
+            failure = json.loads((evidence/'compile-failure.json').read_text())
+            self.assertEqual(outcome['childExitCode'], child)
+            self.assertEqual(outcome['traceExitCode'], trace)
+            self.assertEqual(outcome['projectorExitCode'], progress)
+            self.assertEqual(outcome['failureProjectorExitCode'], projection)
+            self.assertEqual(outcome['wrapperExitCode'], result.returncode)
+            self.assertEqual(outcome['exitCode'], result.returncode)
+            self.assertEqual(result.returncode, 2 if trace or progress else child)
+            if projection:
+                self.assertEqual(failure, {'status': 'diagnostic_projection_failed'})
+            else:
+                self.assertEqual(failure['exitCode'], child)
+                self.assertEqual(failure['attempt'], 2)
+            self.assertFalse(list(root.glob('base2-ffmpeg-console.*')))
+            self.assertNotIn(b'PRIVATE', result.stdout + result.stderr)
+            self.assertNotIn('PRIVATE', (root/'summary').read_text())
+            return outcome['status']
+
+    def test_simultaneous_failure(self):
+        self.assertEqual(self.exercise(17, 6, 9, 5), 'diagnostics_failed')
+
+    def test_timeout_with_failed_progress(self):
+        self.assertEqual(self.exercise(124, 0, 9, 0), 'diagnostics_failed')
+
+    def test_trace_failure_blocks_success(self):
+        self.assertEqual(self.exercise(0, 6, 0, 0), 'diagnostics_failed')
+
+    def test_projection_failure_preserves_kill(self):
+        self.assertEqual(self.exercise(137, 0, 0, 3), 'killed')
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -29,15 +29,34 @@ elif (( code == 137 )); then
 elif (( code )); then
   state=failed
 fi
-printf '{"mode":"%s","status":"%s","exitCode":%d,"traceExitCode":%d,"projectorExitCode":%d}\n' \
-  "$mode" "$state" "$code" "${codes[1]}" "${codes[2]}" > "$evidence/$mode-outcome.json"
-cat "$evidence/$mode-outcome.json" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+# exitCode remains the wrapper result for existing consumers.
+outcome="$evidence/$mode-outcome.json"
+record() {
+  printf '{"mode":"%s","status":"%s","exitCode":%d,"wrapperExitCode":%d,"childExitCode":%d,"traceExitCode":%d,"projectorExitCode":%d,"failureProjectorExitCode":%s}\n' \
+    "$mode" "$state" "$code" "$code" "${codes[0]}" "${codes[1]}" "${codes[2]}" "$1"
+}
+record null > "$outcome"
 if [[ "$mode" == build ]] && (( code != 0 )); then
   summary="$evidence/compile-failure.json"
-  if ! python3 "$here/project_build_log.py" "$trace" \
-    --head "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --exit-code "$code" > "$summary"; then
+  options=()
+  if (( codes[1] == 0 )); then
+    options+=(--recipe "$evidence/Dockerfile.candidate")
+  fi
+  if [[ "$state" == diagnostics_failed ]]; then
+    options+=(--diagnostics-failed)
+  fi
+  projection=0
+  python3 "$here/project_build_log.py" "$trace" "${options[@]}" \
+    --head "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+    --exit-code "${codes[0]}" > "$summary" || projection=$?
+  if (( projection )); then
     printf '%s\n' '{"status":"diagnostic_projection_failed"}' > "$summary"
   fi
-  cat "$summary" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  record "$projection" > "$outcome.tmp"
+  mv -- "$outcome.tmp" "$outcome"
+fi
+tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" < "$outcome"
+if [[ "$mode" == build ]] && (( code != 0 )); then
+  tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" < "$summary"
 fi
 exit "$code"

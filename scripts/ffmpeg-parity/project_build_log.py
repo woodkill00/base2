@@ -2,6 +2,7 @@
 from collections import defaultdict, deque
 from pathlib import Path
 import argparse
+import hashlib
 import json
 import re
 
@@ -58,7 +59,83 @@ SIGNATURES = {
 PATTERNS = {label: re.compile(pattern) for label, pattern in SIGNATURES.items()}
 
 
-def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
+def reviewed_apk(path):
+    """Return only tokens from the pinned initial builder instruction."""
+    if path is None:
+        return None
+    from parity_validator import LINK_VERIFIED_RECIPES
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        with path.open('rb') as f:
+            raw = f.read(1024 * 1024 + 1)
+    except OSError:
+        return None
+    digest = hashlib.sha256(raw).hexdigest()
+    if len(raw) > 1024 * 1024 or digest not in LINK_VERIFIED_RECIPES:
+        return None
+    # Both reviewed builder recipes start their package layer at Dockerfile:8.
+    instruction = raw.split(b'\n', 7)[-1].partition(b'\n\n')[0]
+    words = instruction.replace(b'\\\n', b' ').split()
+    if words[:5] != [b'RUN', b'apk', b'add', b'--no-cache', b'$APK_OPTS']:
+        return None
+    pins = {p for p in words if re.fullmatch(rb'[a-z0-9+-]{1,40}=[0-9.]{1,24}-r[0-9]{1,4}', p)}
+    return digest, words, pins
+
+
+class Solver:
+    """Accept one contiguous BuildKit apk conflict, with no free-form output."""
+    def __init__(self, recipe):
+        self.recipe = reviewed_apk(recipe)
+        self.vertex = self.pin = None
+        self.phase = 'header'
+
+    def event(self, step, body):
+        if not self.recipe or self.phase == 'invalid':
+            return
+        _, words, pins = self.recipe
+        header = re.fullmatch(rb'\[builder +2/[1-9]\d{0,2}\] (RUN apk add [ -~]+)', body)
+        if header and header[1].split() in (words, words[:4] + words[5:]):
+            if self.vertex is not None:
+                self.phase = 'invalid'
+                return
+            self.vertex = step
+            self.phase = 'start'
+            return
+        if self.vertex != step:
+            return
+        if body.startswith(b'ERROR: '):
+            terminal = (body.startswith(b'ERROR: process ') and
+                        body.endswith(b'did not complete successfully: exit code: 1'))
+            self.phase = 'failed' if self.phase == 'bound' and terminal else 'invalid'
+            return
+        line = re.fullmatch(rb'[0-9]{1,8}\.[0-9]{1,6} +([ -~]{1,180})', body)
+        text = line[1] if line else b''
+        if self.phase == 'start':
+            if text == b'ERROR: unable to select packages:':
+                self.phase = 'package'
+            elif body.startswith(b'[') or body.startswith((b'DONE', b'CACHED', b'CANCELED')):
+                self.phase = 'invalid'
+        elif self.phase == 'package':
+            self.package = text
+            self.phase = 'constraint'
+        elif self.phase == 'constraint':
+            match = re.fullmatch(rb'(breaks|required by): +world\[([^\]]+)\]', text)
+            if match and match[2] in pins:
+                name, version = match[2].split(b'=')
+                if ((match[1] == b'breaks' and self.package != name + b'-' + version + b':' and re.fullmatch(
+                        re.escape(name) + rb'-[0-9.]{1,24}-r[0-9]{1,4}:', self.package))
+                        or (match[1] == b'required by' and self.package == name + b' (no such package):')):
+                    self.pin = match[2].decode('ascii')
+                    self.phase = 'bound'
+                    return
+            self.phase = 'invalid'
+        else:
+            self.phase = 'invalid'
+
+
+def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None, recipe=None, attempt=None):
+    solver = Solver(recipe)
     command = {}
     hints = defaultdict(set)
     failed = deque(maxlen=8)
@@ -80,14 +157,25 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
     link_marker = re.compile(rb'^[0-9.]+ BASE2_LINK_PHASE (jpeg-xl-metadata|ffmpeg-receipt|ffprobe-receipt|origin-ledger-present) (started|passed|failed)(?: exit=([0-9]{1,3}))?$')
     for raw in lines:
         if len(raw) > 65536:
+            solver.phase = "invalid"
             continue
-        line = STAMP.sub(b'', raw, count=1).strip()
+        line = STAMP.sub(b'', raw, count=1).rstrip(b'\r\n')
+        canonical = line == line.strip()
+        line = line.strip()
         m = EVENT.fullmatch(line)
         if not m:
+            if solver.phase in ('package', 'constraint', 'bound'):
+                solver.phase = 'invalid'
             if p := FILE.fullmatch(line):
                 location.append(int(p[1]))
             continue
         step, body = int(m[1]), m[2]
+        if step:
+            if not canonical or m[1] != str(step).encode():
+                if step == solver.vertex or b'RUN apk add' in body:
+                    solver.phase = 'invalid'
+            else:
+                solver.event(step, body)
         if link_match := link_marker.fullmatch(body):
             phase, status, code = link_match.groups()
             phase = phase.decode('ascii')
@@ -118,12 +206,25 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
             failed.append(step)
             hit = EXIT.search(body)
             if hit:
-                exits[step] = int(hit[1])
+                exits.setdefault(step, int(hit[1]))
         else:
             hints[step].update(label for label, p in PATTERNS.items() if p.search(body))
     steps = []
     for step in dict.fromkeys(failed):
+        apk = {}
+        if (solver.phase == 'failed' and step == solver.vertex and exits.get(step) == 1
+                and list(location) == [8] and len(failed) == 1):
+            apk = {'packagePin': solver.pin, 'recipeSha256': solver.recipe[0]}
+            hints[step].add('apk_solver_rejected_pin')
+        configure_reason = configure_fatal.get(step, {}).get('reason')
+        phase_failed = any(phase['status'] == 'failed'
+                           for phases in (link_phases, jxl_phases)
+                           for phase in phases.get(step, {}).values())
+        reason = (bool(hints[step]) or phase_failed or
+                  configure_reason not in (None, 'unclassified', 'console_too_large'))
         steps.append({
+            'reasonRetained': reason,
+            **apk,
             'vertex': step,
             'candidateComponents': sorted(command.get(step, ())),
             'diagnosticHints': sorted(hints.get(step, ())),
@@ -133,16 +234,21 @@ def project(lines, *, run=RUN, head=HEAD, job=JOB, result=None):
             **({'jpegXlPhases': jxl_phases[step]} if jxl_phases.get(step) else {}),
             **({'linkPhases': link_phases[step]} if link_phases.get(step) else {}),
         })
-    return {'run': run, 'job': job, 'sourceCommit': head, 'exitCode': result, 'failedVertices': steps,
-            'dockerfileLineNumbers': sorted(set(location)), 'status': 'classified' if steps else 'compiler_vertex_unavailable'}
+    status = 'compiler_vertex_unavailable'
+    if steps:
+        status = 'classified' if all(s['reasonRetained'] for s in steps) else 'located_unclassified'
+    return {'run': run, 'attempt': attempt, 'job': job, 'sourceCommit': head, 'exitCode': result, 'failedVertices': steps,
+            'dockerfileLineNumbers': sorted(set(location)), 'status': status}
 
 
 def bounded_lines(path):
     with Path(path).open('rb') as source:
         while chunk := source.readline(65537):
             if len(chunk) > 65536:
+                oversized = chunk
                 while not chunk.endswith(b'\n') and (chunk := source.readline(65537)):
                     pass
+                yield oversized
                 continue
             yield chunk
 
@@ -150,14 +256,20 @@ def bounded_lines(path):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('path', type=Path)
+    parser.add_argument('--recipe', type=Path)
+    parser.add_argument('--attempt', type=int)
     parser.add_argument('--head', default=HEAD)
     parser.add_argument('--run', type=int, default=RUN)
+    parser.add_argument('--diagnostics-failed', action='store_true')
     parser.add_argument('--exit-code', type=int, default=None)
     args = parser.parse_args()
     if not re.fullmatch('[a-f0-9]{40}', args.head) or not 0 < args.run < 10**20:
         raise SystemExit('invalid build diagnostic identity')
-    if args.exit_code is not None and not 1 <= args.exit_code <= 255:
+    if args.attempt is not None and not 1 <= args.attempt <= 999:
+        raise SystemExit('invalid attempt')
+    minimum_exit = 0 if args.diagnostics_failed else 1
+    if args.exit_code is not None and not minimum_exit <= args.exit_code <= 255:
         raise SystemExit('invalid process failure status')
     print(json.dumps(project(bounded_lines(args.path), run=args.run, head=args.head,
-                             job=JOB if args.exit_code is None else None, result=args.exit_code),
+                             recipe=args.recipe, attempt=args.attempt, job=JOB if args.exit_code is None else None, result=args.exit_code),
                      sort_keys=True))
