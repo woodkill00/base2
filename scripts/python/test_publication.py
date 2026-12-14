@@ -476,6 +476,38 @@ class LinuxReplay(unittest.TestCase):
         self.assertIsNone(event['bridgeExit'])
         self.assertTrue(event['cause'])
 
+    def test_missing_or_changed_sibling_never_spawns(self):
+        import importlib.util
+        import os
+        script = Path(__file__).with_name('publication_wsl.py')
+        spec = importlib.util.spec_from_file_location('offline_replay', script)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home)
+            module.HERE = root
+            for name in module.PINS:
+                shutil.copyfile(script.with_name(name), root / name)
+            target = root / 'publication_replay.py'
+            original = target.read_bytes()
+            target.unlink()
+            previous = os.umask(0o077)
+            self.addCleanup(os.umask, previous)
+            for case in ('missing', 'changed'):
+                with self.subTest(case=case), patch.dict(os.environ, HOME=home), \
+                        patch.object(sys, 'argv', [str(script)]), \
+                        patch.object(subprocess, 'Popen') as spawn, \
+                        contextlib.redirect_stderr(io.StringIO()) as err:
+                    if case == 'changed':
+                        target.write_bytes(original + b'# changed\n')
+                    self.assertEqual(module.run(), 73)
+                    spawn.assert_not_called()
+                    event = json.loads(err.getvalue())
+                    self.assertEqual(event['stage'], 'source')
+                    self.assertEqual(event['bridge'], 'command-not-started')
+                    self.assertIsNone(event['bridgeExit'])
+                    self.assertFalse(list((root / '.base2-replay').iterdir()))
+
     def test_native_bad_pin_before_launch(self):
         with tempfile.TemporaryDirectory() as home:
             root = Path(home)

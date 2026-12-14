@@ -50,6 +50,31 @@ the WSL outcome unknown. Inside the fixture, bridge fields refer only to
 the Linux child. The caller must report failures before Python starts.
 The historical PowerShell and Windows Python helpers are optional.
 
+### File handoff and launch evidence
+
+Use the reviewed checkout directly. The Linux command above reads its three
+pinned siblings from the same directory. No Library transfer is needed.
+Only use a separate handoff when the reviewed checkout is unavailable.
+
+1. Record **RECEIVED** only when the destination has the actual local bytes.
+   A sidebar entry, queued transfer, filename or link alone leaves receipt
+   unconfirmed. If no supported transfer is available, stop.
+2. Record **VERIFIED** only after checking the independently supplied file
+   SHA-256, reviewed commit and tree, exact file set and each decoded hash.
+   For the V6 text handoff, require at most 65,536 bytes. Hash the payload
+   object as compact sorted-key ASCII JSON without a newline. Compare with
+   both the separate reviewed digest and the envelope's payload_sha256.
+   Reject duplicate keys, invalid Base64, extra names and partial inputs.
+   Only materialize publication_wsl.py, publication_replay.py,
+   publication_supervisor.py and publication_launcher.py in an empty
+   private directory. Verify the written files again. Never execute JSON.
+3. Keep execution **NOT STARTED** with null process exit through both steps.
+   On a missing file or mismatch record the first failed step and stop.
+   Only after verification may the caller start the fixed offline command
+   without arguments. Record the actual process start and exit separately.
+   A lost bridge receipt leaves execution unknown. Check the ledger before
+   considering any retry. No handoff authorizes publication.
+
 ## Separate future publication boundary
 
 The offline replay above is the only immediate action. Neither this guide
