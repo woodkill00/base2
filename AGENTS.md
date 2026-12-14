@@ -5,6 +5,11 @@ This workflow supplements those requirements; it does not waive release gates or
 publication, deployment, spending, credential, destructive-action or approval authority.
 Keep repo work in the native WSL checkout and preserve unrelated/untracked work.
 
+Default to running the offline replay from that same WSL checkout. Before
+launching transferred replay files, verify the handoff with the checked-in
+`scripts/python/publication_handoff.py` and follow the [handoff runbook](docs/publication-evidence.md#file-handoff-and-launch-evidence).
+If verification fails, record **NOT STARTED** and stop.
+
 ## Preserve the approved design
 
 The owner-approved Obsidian/Volcano design is the visual baseline. Extend its
