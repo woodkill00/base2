@@ -1,0 +1,326 @@
+"""Private PC-side typed transcript. Never serialize arbitrary remote text."""
+
+import json
+import os
+import re
+import selectors
+import stat
+import subprocess
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+_SERVICES = set(
+    [
+        "react-app",
+        "api",
+        "api-migrate",
+        "django",
+        "nginx",
+        "media-inspector-spool-init",
+        "media-inspector",
+        "nginx-static",
+        "traefik",
+        "celery-worker",
+        "celery-content-worker",
+        "celery-data-rights-worker",
+        "celery-email-worker",
+        "celery-beat",
+        "flower",
+    ]
+)
+# Persist only matched literals, never arbitrary surrounding messages.
+_ERRORS = (
+    "no space left on device",
+    "out of memory",
+    "cannot allocate memory",
+    "temporary failure in name resolution",
+    "no such host",
+    "connection refused",
+    "connection reset by peer",
+    "i/o timeout",
+    "context deadline exceeded",
+    "tls handshake timeout",
+    "certificate signed by unknown authority",
+    "too many requests",
+    "toomanyrequests",
+    "pull access denied",
+    "unauthorized",
+    "failed to fetch anonymous token",
+    "manifest unknown",
+    "no match for platform",
+    "no matching distribution found",
+    "unable to locate package",
+    "hash sum mismatch",
+    "permission denied",
+    "no such file or directory",
+    "not found",
+    "npm error code eresolve",
+    "npm error code eusage",
+    "failed to calculate checksum",
+    "failed to compute cache key",
+    "failed to resolve source metadata",
+    "failed to solve",
+    "did not complete successfully",
+)
+_LIMIT = 16 * 1024 * 1024
+
+
+class Evidence:
+    def __init__(self, source, digest, stages, plan_digest):
+        self.stages = stages
+        self.start = time.monotonic()
+        self.fd = None
+        self.failure = False
+        self.truncated = False
+        self.size = self.rows = self.hidden = 0
+        self.pending = {"stdout": b"", "stderr": b""}
+        self.steps = {}
+        self.first = self.generic = None
+        self.service = None
+        self.stage = "preparation"
+        self.status = "incomplete"
+        self.markers = []
+        self.build_id = None
+        self.path = None
+        try:
+            self.trial = "trial-" + plan_digest[:16]
+            self.build_id = digest[:16] if re.fullmatch("[a-f0-9]{64}", digest) else None
+            if not (
+                re.fullmatch(r"trial-[a-f0-9]{16}", self.trial)
+                and re.fullmatch("[a-f0-9]{40}", source)
+                and re.fullmatch("[a-f0-9]{64}", digest)
+            ):
+                raise ValueError()
+            root = Path.home() / ".base2-preview-evidence"
+            for directory in (root, root / self.trial):
+                directory.mkdir(mode=0o700, exist_ok=True)
+                st = directory.lstat()
+                if (
+                    directory.resolve() != directory
+                    or not stat.S_ISDIR(st.st_mode)
+                    or st.st_uid != os.geteuid()
+                    or st.st_mode & 0o077
+                ):
+                    raise ValueError()
+            self.path = directory / (digest[:16] + "-" + str(time.time_ns()) + ".jsonl")
+            self.fd = os.open(
+                self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW | os.O_APPEND, 0o600
+            )
+            self.write("start", source=source, build=digest, trial=self.trial, status="incomplete")
+        except Exception:
+            self.failure = True
+
+    def write(self, kind, **fields):
+        if self.fd is None or self.failure:
+            return
+        try:
+            data = (
+                json.dumps(
+                    dict(
+                        event=kind,
+                        utc=datetime.now(UTC).isoformat(),
+                        elapsed_ms=int((time.monotonic() - self.start) * 1000),
+                        **fields,
+                    )
+                )
+                + "\n"
+            ).encode()
+            if self.size + len(data) > _LIMIT and kind == "line":
+                self.truncated = True
+                return
+            if os.write(self.fd, data) != len(data):
+                raise OSError()
+            self.size += len(data)
+        except Exception:
+            self.failure = True
+
+    def feed(self, stream, data):
+        try:
+            parts = (self.pending[stream] + data).split(b"\n")
+            self.pending[stream] = parts.pop()[:8193]
+            for line in parts:
+                self.line(stream, line)
+        except Exception:
+            self.failure = True
+
+    def line(self, stream, line):
+        self.rows += 1
+        if len(line) > 8192:
+            self.truncated = True
+        text = line[:8192].decode("ascii", "replace").strip()
+        fields = dict(stream=stream, seq=self.rows)
+        marker = re.fullmatch(r"full-preview-stage(-failed)?:([a-z-]+)(?: exit=(\d{1,3}))?", text)
+        if marker and marker[2] in self.stages:
+            self.markers = [v for v in self.markers if "warmup-cause" in v] + [text]
+            self.stage = marker[2]
+            fields["state"] = "failed" if marker[1] else "started"
+            if marker[3]:
+                fields["exit_code"] = int(marker[3])
+        if text in (
+            "full-preview-warmup-cause:oom",
+            "full-preview-warmup-cause:exited",
+            "full-preview-warmup-cause:unhealthy",
+            "full-preview-warmup-cause:deadline",
+        ):
+            if text not in self.markers:
+                self.markers.append(text)
+            fields["warmup_cause"] = text.split(":")[1]
+        if self.stage == "compose-build" or re.match(r"^#\d{1,5} ", text):
+            self.stage = "compose-build"
+            match = re.match(
+                r"#(\d{1,5})\b(?:\s+\[([a-z0-9-]+)(?: [^]\r\n]{0,80})?\]\s*(\w{1,16}))?", text
+            )
+            if match:
+                step = int(match[1])
+                fields["step"] = step
+                if match[2] in _SERVICES:
+                    self.steps[step] = match[2]
+                if step in self.steps:
+                    fields["service"] = self.steps[step]
+                if match[3] in (
+                    "RUN",
+                    "FROM",
+                    "COPY",
+                    "ADD",
+                    "WORKDIR",
+                    "ENV",
+                    "ARG",
+                    "USER",
+                    "load",
+                    "resolve",
+                    "exporting",
+                ):
+                    fields["instruction"] = match[3]
+                state = re.match(r"#\d+ (DONE|ERROR|CACHED|CANCELED)\b", text)
+                if state:
+                    fields["state"] = state[1]
+            target = re.search(r"\btarget ([a-z0-9-]+): failed to solve", text)
+            if target and target[1] in _SERVICES:
+                fields["service"] = target[1]
+            location = re.fullmatch(r"Dockerfile(?:\.media-inspector)?:(\d{1,5})", text)
+            if location:
+                fields["dockerfile_line"] = int(location[1])
+        lower = text.lower()
+        err = next((v for v in _ERRORS if v in lower), None)
+        code = re.search(r"\bexit code: (\d{1,3})\b", lower)
+        if code:
+            fields["exit_code"] = int(code[1])
+        if err or code or fields.get("state") in ("ERROR", "failed"):
+            if not self.service:
+                self.service = fields.get("service")
+            problem = err or ("process exited" if code else "stage failed")
+            fields["error"] = problem
+            detail = " ".join(
+                str(x)
+                for x in (
+                    self.stage,
+                    fields.get("service", ""),
+                    "#" + str(fields["step"]) if "step" in fields else "",
+                    problem,
+                )
+                if x
+            )
+            if err and err not in ("failed to solve", "did not complete successfully", "not found"):
+                if not self.first:
+                    self.first = detail
+            elif not self.generic:
+                self.generic = detail
+        if len(fields) == 2:
+            fields["omitted"] = True
+            self.hidden += 1
+        self.write("line", stage=self.stage, **fields)
+
+    def finish(self, status, rc=None):
+        try:
+            for stream, data in self.pending.items():
+                if data:
+                    self.line(stream, data)
+            self.elapsed = int((time.monotonic() - self.start) * 1000)
+            self.status = status + (f" (exit {rc})" if type(rc) is int else "")
+            self.write(
+                "end",
+                status=status,
+                exit_code=rc,
+                lines=self.rows,
+                omitted=self.hidden,
+                truncated=self.truncated,
+                first=self.first or self.generic,
+            )
+        except Exception:
+            self.failure = True
+        finally:
+            if self.fd is not None:
+                try:
+                    os.close(self.fd)
+                except OSError:
+                    self.failure = True
+                self.fd = None
+
+    def report(self):
+        lines = [
+            f"Remote startup {self.status}. Build {self.build_id}, elapsed {getattr(self, 'elapsed', 0)} ms.",
+            "First recognized error - " + (self.first or self.generic or "none captured") + ".",
+            f"Sanitized transcript - {'~/.base2-preview-evidence/' + self.trial + '/' + self.path.name if self.path else 'unavailable'}.",
+            f"{self.rows} lines processed, {self.hidden} unrecognized lines omitted. Raw text and arguments excluded.",
+        ]
+        if self.status == "incomplete":
+            lines.append("Capture interrupted or still running.")
+        if not self.rows:
+            lines.append("Missing remote output.")
+        if self.truncated:
+            lines.append("Capture truncated.")
+        if self.failure:
+            lines.append("Capture failed. Evidence may be incomplete.")
+        if self.service:
+            lines.append(
+                "Targeted check in a separately approved staging build with the same source and environment - docker compose --progress plain --profile celery --profile media-scan -f development.docker.yml build "
+                + self.service
+            )
+        if self.first or self.generic:
+            lines.append(
+                "Offline capture check - python -m unittest digital_ocean.tests.test_preview_build_evidence"
+            )
+        return "\n".join(lines)
+
+
+def run_bootstrap(argv, timeout, evidence):
+    """Drain both streams without storing command text, credentials or unbounded output."""
+    end = time.monotonic() + timeout
+    tail = bytearray()
+    try:
+        with subprocess.Popen(
+            argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL
+        ) as proc:
+            try:
+                with selectors.DefaultSelector() as selector:
+                    selector.register(proc.stdout, selectors.EVENT_READ, "stdout")
+                    selector.register(proc.stderr, selectors.EVENT_READ, "stderr")
+                    while selector.get_map():
+                        remaining = end - time.monotonic()
+                        if remaining <= 0 or not (events := selector.select(remaining)):
+                            raise subprocess.TimeoutExpired(["ssh"], timeout)
+                        for key, _ in events:
+                            data = os.read(key.fd, 65536)
+                            if not data:
+                                selector.unregister(key.fd)
+                                continue
+                            evidence.feed(key.data, data)
+                            if key.data == "stdout":
+                                tail.extend(data)
+                                del tail[:-16384]
+                rc = proc.wait(timeout=max(0, end - time.monotonic()))
+            except BaseException:
+                proc.kill()
+                raise
+    except subprocess.TimeoutExpired:
+        evidence.finish("timeout")
+        raise subprocess.TimeoutExpired(
+            ["ssh"], timeout, stderr="\n".join(evidence.markers)
+        ) from None
+    except BaseException:
+        evidence.finish("interrupted")
+        raise
+    evidence.finish("failed" if rc else "completed", rc)
+    receipt = tail.decode("utf-8", "replace") if rc == 0 else ""
+    return subprocess.CompletedProcess(["ssh"], rc, receipt, "\n".join(evidence.markers))

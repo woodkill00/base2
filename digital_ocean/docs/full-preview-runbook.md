@@ -135,3 +135,27 @@ The versioned service/timer templates in `digital_ocean/systemd/` call the same 
 An owner IP change uses `refresh_full_preview_allowlist.py`. Its approval digest binds the run ID and exact `/32` or `/128` list; the update is atomic, preserves unrelated private values, emits no secrets, and must be followed by an exact Traefik recreate and the outside-in/browser gates. Broad or unapproved CIDRs perform zero writes.
 
 Completion requires `destroyed`, the exact ownership tag returning zero Droplets, every bound DNS ID absent, no failed browser check, and redacted evidence with `secretValuesEmitted: 0`.
+
+## Diagnose a failed SSH bootstrap
+
+The default SSH launcher requests plain Compose and BuildKit progress. During bootstrap
+it streams both output channels into an owner-only JSONL file on the launching Linux
+host under `~/.base2-preview-evidence/trial-<plan prefix>/`. The filename includes the
+archive digest prefix and a unique timestamp. The terminal summary identifies the file
+and the first recognized problem. Custom transports manage their own evidence.
+
+1. Match the start record to the source commit and archive digest. Follow the service
+   and numbered build step across both streams. Parallel output may interleave.
+2. Look for a recognized error, exit code and the end record. A missing end record
+   means capture may be incomplete. Check for omitted lines, truncation, or capture
+   failures before interpreting missing information. The recorder limits each line to
+   8 KiB and the transcript to 16 MiB plus its final status.
+3. Keep the evidence private. The recorder retains only recognized metadata. It
+   excludes arbitrary commands, environment values, URLs, headers and raw output.
+   Unknown errors may require a targeted reproduction in a separately approved
+   test environment. Use the same source, inputs and service as the failed step.
+4. Confirm resource cleanup independently. A diagnostic never authorizes a retry,
+   extends a lease, or replaces a release gate.
+
+From the repository root, run `python -m pytest -q digital_ocean/tests/test_preview_build_evidence.py`
+to simulate failure, timeout and teardown without a build or a provider account.
