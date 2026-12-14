@@ -75,6 +75,38 @@ Only use a separate handoff when the reviewed checkout is unavailable.
    A lost bridge receipt leaves execution unknown. Check the ledger before
    considering any retry. No handoff authorizes publication.
 
+### Bounded private transport
+
+Prefer the same checkout. If transfer is necessary, use an approved private
+file transfer and verify the received bytes. A queued item or visible link
+alone leaves execution NOT STARTED. Never bypass a denied transfer. Only use
+numbered text when the private channel is authorized for that content and
+can carry each piece intact. Avoid sending the whole payload in one message.
+
+Before sending, independently record the exact original byte count and
+SHA-256, compressed SHA-256 and complete transport file SHA-256. Use a
+single gzip member with empty filename, level 9 and mtime 0, then standard
+Base64. The transport is ASCII JSON Lines with sorted keys, compact
+separators and a final LF. Its header has count, width (6000), raw, gzip
+and base64. Each of the last three has bytes and sha256. Following lines
+have index (one-based), total, data, bytes and sha256 for each Base64
+piece. Keep each line within 6500 characters, including LF. Reassemble
+in received order without sorting or padding. Stop on any missing, extra,
+reordered or altered piece. The raw limit is 65536 bytes.
+
+Use an independently trusted checkout to check the transport with the
+previously recorded values. Never take the expected hashes from the input.
+
+```bash
+/usr/bin/python3 -I -B scripts/python/publication_handoff.py "$file" "$transport_sha256" "$original_bytes" "$original_sha256"
+```
+
+The validator checks framing and the entire encoded file before decoding.
+It checks compressed and original bytes before any source interpretation.
+Exit 2 blocks the handoff. Exit 0 verifies transport only. Both leave the
+replay NOT STARTED with a null child exit. Continue with the separate
+source checks above. The validator never unpacks files or runs a child.
+
 ## Separate future publication boundary
 
 The offline replay above is the only immediate action. Neither this guide

@@ -424,6 +424,62 @@ class Offline(unittest.TestCase):
                     with self.assertRaises(ValueError):s.host_bridge(args,ID,None,lambda r:True)
             child.assert_not_called()
 
+class HandoffPieces(unittest.TestCase):
+    def setUp(self):
+        import base64, gzip, random
+        import publication_handoff as h
+        self.h = h
+        self.raw = random.Random(6).randbytes(10000)
+        packed = gzip.compress(self.raw, mtime=0)
+        encoded = base64.b64encode(packed)
+        chunks = [encoded[i:i+h.WIDTH] for i in range(0, len(encoded), h.WIDTH)]
+
+        def meta(data):
+            return dict(bytes=len(data), sha256=h.sha(data))
+
+        def line(**fields):
+            return json.dumps(fields, sort_keys=True, separators=(',', ':')).encode() + b'\n'
+
+        self.lines = [line(width=h.WIDTH, count=len(chunks), raw=meta(self.raw),
+                           gzip=meta(packed), base64=meta(encoded))]
+        self.lines.extend(line(index=i, total=len(chunks), data=data.decode(), **meta(data))
+                          for i, data in enumerate(chunks, 1))
+        self.wire = b''.join(self.lines)
+        self.pins = [h.sha(self.wire), len(self.raw), h.sha(self.raw)]
+
+    def test_valid_transport_returns_bytes_only(self):
+        with patch.object(subprocess, 'Popen') as child:
+            self.assertEqual(self.h.verify(self.wire, *self.pins), self.raw)
+            child.assert_not_called()
+
+    def test_incomplete_transport_stops_before_decode(self):
+        a, b, c, d = self.lines
+        cases = [None, b'', self.wire[:-2], a+b+d, a+c+b+d, a+b+b+d, a+b+c+d+d,
+                 a+b[:-3]+b'\n'+c+d, self.wire]
+        with tempfile.TemporaryDirectory() as root, patch.object(subprocess, 'Popen') as child, \
+                patch.object(self.h.base64, 'b64decode') as decode:
+            path = Path(root) / 'private-input'
+            for i, data in enumerate(cases):
+                with self.subTest(i=i), contextlib.redirect_stderr(io.StringIO()) as err:
+                    if data is not None:
+                        path.write_bytes(data)
+                    digest = '0'*64 if data == self.wire else self.h.sha(data or b'')
+                    rc = self.h.main([str(path), digest, str(len(self.raw)), self.pins[2]])
+                    self.assertEqual(rc, 2)
+                    self.assertNotIn(root, err.getvalue())
+                    event = json.loads(err.getvalue())
+                    self.assertEqual(event['execution'], 'NOT STARTED')
+                    self.assertIsNone(event['exit'])
+                    self.assertFalse(event['verified'])
+            decode.assert_not_called()
+            child.assert_not_called()
+
+    def test_independent_raw_size_and_hash(self):
+        for size, digest in [(1, self.pins[2]), (len(self.raw), '0'*64)]:
+            with self.assertRaises(ValueError):
+                self.h.verify(self.wire, self.pins[0], size, digest)
+
+
 class LinuxReplay(unittest.TestCase):
     def test_native_entry(self):
         import os
