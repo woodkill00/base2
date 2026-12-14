@@ -4,12 +4,17 @@ A robust, production-ready Docker setup with enhanced security, health checks, a
 
 ## Quickstart (Docker-first)
 
-1. `./scripts/powershell/first-start.ps1`
-2. `./scripts/powershell/start.ps1`
-3. `./scripts/powershell/test.ps1`
-4. Open `https://${WEBSITE_DOMAIN}` (staging cert warnings are expected)
-5. For a deeper setup flow, see [quickstart.md](quickstart.md)
-6. Architecture overview: [project_overview.md](project_overview.md)
+On Windows, work inside Ubuntu-24.04 WSL as a non-root user in your own
+Linux checkout. Use Bash and Linux Python for local builds, tests and
+publication diagnostics. Keep host execution policy unchanged.
+
+For the [offline publication replay](docs/publication-evidence.md#default-wsl-workflow)
+run `/usr/bin/python3 -I -B scripts/python/publication_wsl.py` from the repository
+root. This requires no Docker stack, credentials, PowerShell or Windows Python.
+
+For application work follow [WSL setup](quickstart.md#local-wsl-workflow)
+and [contributor instructions](CONTRIBUTING.md). See the
+[architecture overview](project_overview.md) for service details.
 
 ## CI Status
 
@@ -36,7 +41,7 @@ A robust, production-ready Docker setup with enhanced security, health checks, a
 
 Primary automation scripts live in `scripts/powershell/` and `scripts/bash/`.
 
-- Windows: run PowerShell entrypoints with Windows PowerShell or PowerShell 7.
+- Windows defaults to Ubuntu-24.04 WSL. PowerShell entry points are optional.
 - macOS/Linux: run Bash entrypoints or use `pwsh` for PowerShell scripts.
 - Bash entrypoints cover local Docker flows (start/logs/test/seed).
 
@@ -100,7 +105,11 @@ More detail in [project_overview.md](project_overview.md).
 
 ## 🔧 Setup Instructions
 
-### Python Environment (required)
+### Local development in WSL
+
+Follow the [local WSL workflow](quickstart.md#local-wsl-workflow).
+
+### Optional PowerShell onboarding
 
 Use the orchestration script to create/activate the virtual environment and install dependencies:
 
@@ -108,9 +117,6 @@ Use the orchestration script to create/activate the virtual environment and inst
 ./scripts/powershell/first-start.ps1
 ```
 
-```bash
-pwsh -ExecutionPolicy Bypass -File ./scripts/powershell/first-start.ps1
-```
 
 This script:
 

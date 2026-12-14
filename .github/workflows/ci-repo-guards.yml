@@ -30,7 +30,9 @@ jobs:
 
       - name: PR repair loop regression tests
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
-        run: python3 -m unittest discover -s scripts/python -p test_pr_ci_repair.py
+        run: |
+          python3 -m unittest discover -s scripts/python -p test_pr_ci_repair.py
+          python3 -I -B scripts/python/test_publication.py
 
       - name: Validate command matrix
         if: always() && !cancelled() && steps.checkout.outcome == 'success'

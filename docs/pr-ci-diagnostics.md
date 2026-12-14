@@ -119,3 +119,5 @@ preserved. Verification waits up to 15 minutes by default and requires the
 expected workflows, jobs and designated test steps on the new head. A timeout
 or missing/skipped check is not a pass. Nothing starts another repair round,
 retries a same-commit run, or merges.
+
+See [publication evidence](publication-evidence.md) for the draft push receipt and separate diagnostic controls.

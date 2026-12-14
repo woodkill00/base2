@@ -4,6 +4,14 @@ Thank you for contributing!
 
 ## Getting Started
 
+On Windows, use [Ubuntu-24.04 WSL](quickstart.md#local-wsl-workflow) by
+default for builds, tests and publication diagnostics. From your user-owned
+Linux checkout run `/usr/bin/python3 -I -B scripts/python/publication_wsl.py`
+for the [offline replay and receipt checks](docs/publication-evidence.md#default-wsl-workflow).
+These checks need no Windows Python, PowerShell, credentials or application setup.
+
+For a development stack:
+
 - Install Python 3.12 (see .python-version)
 - Install Node 24.20.0 (see react-app/.nvmrc)
 - Copy .env.example to .env and adjust values
