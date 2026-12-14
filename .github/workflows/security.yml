@@ -13,9 +13,20 @@ concurrency:
 
 jobs:
   sbom-scan:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+
+      - name: Resolve verified main media identity
+        id: media-index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/python/media_bundle.py lookup
 
       - name: Generate SBOMs with Syft
         uses: anchore/sbom-action@fc46e51fd3cb168ffb36c6d1915723c47db58abb
@@ -44,7 +55,23 @@ jobs:
             sudo apt-get -q -y --no-install-recommends install ffmpeg fonts-dejavu-core
           fi
 
+      - name: Restore only the indexed branch-scoped bundle
+        id: media-cache
+        if: steps.media-index.outputs.cache != ''
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/media.zip
+          key: ${{ steps.media-index.outputs.cache }}
+
+      - name: Verify build identity and bytes before loading images
+        id: media-restore
+        if: steps.media-cache.outputs.cache-hit == 'true'
+        env:
+          INDEX_DIGEST: ${{ steps.media-index.outputs.index }}
+        run: python3 -B scripts/python/media_bundle.py restore
+
       - name: Build the authenticated Expat-free FFmpeg in the same runner
+        if: steps.media-cache.outputs.cache-hit != 'true'
         env:
           BASE2_FFMPEG_VARIANT: fontconfig-link-verified
           BASE2_FFMPEG_RELEASE: "9.1"
@@ -77,7 +104,9 @@ jobs:
         id: inspector-production
         if: ${{ !cancelled() && steps.inspector-context.outcome == 'success' }}
         run: |
-          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-production --tag base2-media-inspector:security api
+          if [[ "${{ steps.media-restore.outputs.images }}" != verified ]]; then
+            docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-production --tag base2-media-inspector:security api
+          fi
 
       - name: Bind inspector diagnostics to the production image
         id: inspector-image-id
@@ -92,7 +121,12 @@ jobs:
         id: inspector-acceptance
         if: ${{ !cancelled() && steps.inspector-context.outcome == 'success' }}
         run: |
-          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-acceptance --tag base2-media-inspector:acceptance api
+          if [[ "${{ steps.media-restore.outputs.images }}" != verified ]]; then
+            docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-acceptance --tag base2-media-inspector:acceptance api
+          fi
+          image="$(docker image inspect --format '{{.Id}}' base2-media-inspector:acceptance)"
+          [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'ACCEPTANCE_ID=%s\n' "$image" >> "$GITHUB_ENV"
 
       - name: Remove generated FFmpeg staging files
         if: always()
@@ -140,12 +174,12 @@ jobs:
             --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
             --tmpfs /var/lib/base2/media-inspector:rw,nosuid,nodev,noexec,size=128m \
             --entrypoint /usr/bin/python \
-            base2-media-inspector:acceptance \
+            "$ACCEPTANCE_ID" \
             /app/api/tests/media_inspector_container_acceptance.py
 
       - name: Exercise fresh-volume two-UID spool lifecycle
         if: ${{ !cancelled() && steps.inspector-acceptance.outcome == 'success' }}
-        run: MEDIA_INSPECTOR_TEST_IMAGE=base2-media-inspector:acceptance bash api/tests/media_inspector_two_uid_container_acceptance.sh
+        run: MEDIA_INSPECTOR_TEST_IMAGE="$ACCEPTANCE_ID" bash api/tests/media_inspector_two_uid_container_acceptance.sh
 
       - name: Prepare hash-verified media Syft
         id: inspector-syft
@@ -236,13 +270,19 @@ jobs:
           GRYPE_CHECK_FOR_APP_UPDATE: 'false'
         run: |
           echo "sarif=media-inspector-grype.sarif.json" >> "$GITHUB_OUTPUT"
-          status=0
-          "$RUNNER_TEMP/base2-media-grype/grype" sbom:media-inspector-sbom.cdx.json \
+          if "$RUNNER_TEMP/base2-media-grype/grype" sbom:media-inspector-sbom.cdx.json \
             --fail-on high \
             --output sarif=media-inspector-grype.sarif.json \
-            --output json=media-inspector-grype.json || status=$?
+            --output json=media-inspector-grype.json; then
+            status=0
+          else
+            status=$?
+          fi
           echo "raw_exit=$status" >> "$GITHUB_OUTPUT"
-          [ "$status" = 0 ] || [ "$status" = 2 ]
+          case "$status" in
+            0|2) ;;
+            *) exit "$status" ;;
+          esac
 
       - name: Normalize SBOM result
         if: always()
@@ -351,6 +391,34 @@ jobs:
             media-inspector-grype.gate.json
             grype-source.evidence.json
             grype-inspector.evidence.json
+
+      # Publish only after all smoke tests, fresh scans and the exception gate.
+      - name: Seal verified media outputs on main
+        id: media-pack
+        if: >-
+          success() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          github.repository == 'woodkill00/base2' && github.run_attempt == '1' &&
+          steps.media-restore.outputs.images != 'verified'
+        timeout-minutes: 8
+        env:
+          NATIVE_HIT: ${{ steps.media-cache.outputs.cache-hit }}
+        run: python3 -B scripts/python/media_bundle.py pack
+
+      - name: Save branch-scoped binaries without logs or scan databases
+        if: steps.media-pack.outcome == 'success'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/media.zip
+          key: ${{ steps.media-pack.outputs.cache }}
+
+      - name: Publish only the small main provenance index
+        if: steps.media-pack.outcome == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ steps.media-index.outputs.name }}
+          path: ${{ runner.temp }}/media-index.json
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
