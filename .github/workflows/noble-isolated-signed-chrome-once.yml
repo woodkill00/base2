@@ -1,0 +1,207 @@
+name: Qualify isolated signed Chrome on Ubuntu 24.04
+on:
+  push:
+    branches: [diag/noble-isolated-signed-chrome-20261215-once]
+permissions: {}
+jobs:
+  browser:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Verify origin, isolate Chrome and prove the browser sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage=platform
+          trap 'rc=$?; printf "::error::Chrome check stopped at %s (line %s, exit %s). No Media or app build.\n" "$stage" "$LINENO" "$rc"' ERR
+          d=$(mktemp -d "$RUNNER_TEMP/base2-chrome.XXXXXX")
+          root=''
+          cleanup() {
+            local rc=$? failed=0
+            if [[ "$root" == /var/tmp/base2-isolated-chrome.* && ! -L "$root" ]]; then
+              sudo -n rm -rf -- "$root" || failed=1
+            fi
+            [[ "$d" == "$RUNNER_TEMP"/base2-chrome.* && ! -L "$d" ]] && rm -rf -- "$d" || failed=1
+            printf 'cleanup exit=%s\n' "$failed"
+            if (( rc == 0 && failed != 0 )); then exit 1; fi
+          }
+          trap cleanup EXIT
+          . /etc/os-release
+          test "$ID" = ubuntu && test "$VERSION_ID" = 24.04 && test "$(uname -m)" = x86_64
+          test "$(id -u)" -ne 0 && test "$(node -v)" = v24.20.0
+          [[ "$ImageVersion" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          stage=stock-apparmor-policy
+          test "$(cat /sys/module/apparmor/parameters/enabled)" = Y
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          sudo -n grep -E '^chrome \([a-z]+\)$' /sys/kernel/security/apparmor/profiles
+          stage=google-signing-key
+          origin=https://dl.google.com/linux/chrome/deb
+          fingerprint=EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+          mkdir -m 700 "$d/gnupg" "$d/home"
+          export GNUPGHOME="$d/gnupg"
+          dl() { curl --proto '=https' --max-time 50 -fsS -o "$1" "$2"; }
+          dl "$d/key" https://dl.google.com/linux/linux_signing_key.pub
+          gpg --batch --no-autostart --import "$d/key" >/dev/null
+          gpg --batch --no-autostart --export "$fingerprint" >"$d/trusted.gpg"
+          test -s "$d/trusted.gpg"
+          stage=google-signed-release
+          dl "$d/InRelease" "$origin/dists/stable/InRelease"
+          gpg --batch --no-autostart --no-default-keyring --keyring "$d/trusted.gpg" \
+            --no-auto-key-retrieve --output "$d/Release" --decrypt "$d/InRelease"
+          stage=signed-package-index
+          idx=main/binary-amd64/Packages.gz
+          python3 - "$d/Release" "$idx" >"$d/index.sha" <<'PY'
+          import datetime as dt, email.utils, pathlib, re, sys
+          raw=pathlib.Path(sys.argv[1]).read_text()
+          header=re.search(r"^Date: (.+)$",raw,re.M)
+          assert header, "signed release missing date"
+          age=dt.datetime.now(dt.timezone.utc)-email.utils.parsedate_to_datetime(header[1])
+          assert -86400 <= age.total_seconds() <= 21*86400, "signed release outside freshness limit"
+          section=raw.split("\nSHA256:\n",1)[1].split("\n")
+          inside=[]
+          for line in section:
+              if not line.startswith(" "): break
+              inside.append(line.split())
+          h,n,p=next(x for x in inside if len(x)==3 and x[2]==sys.argv[2])
+          assert re.fullmatch(r"[0-9a-f]{64}",h) and 0<int(n)<10_000_000
+          print(h)
+          PY
+          dl "$d/Packages.gz" "$origin/dists/stable/$idx"
+          printf '%s  %s\n' "$(cat "$d/index.sha")" "$d/Packages.gz" | sha256sum -c -
+          stage=exact-signed-chrome-package
+          python3 - "$d/Packages.gz" >"$d/package.fields" <<'PY'
+          import gzip, re, sys
+          with gzip.open(sys.argv[1],"rt") as stream:
+              raw=stream.read(8_000_001)
+          assert len(raw)<=8_000_000
+          rows=[]
+          for p in raw.split("\n\n"):
+              r=dict(line.split(": ",1) for line in p.splitlines() if ": " in line and not line[0].isspace())
+              if r.get("Package")=="google-chrome-stable" and r.get("Architecture")=="amd64":
+                  rows.append(r)
+          r,=rows
+          assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+-[0-9]+",r["Version"])
+          assert re.fullmatch(r"[0-9a-f]{64}",r["SHA256"])
+          assert re.fullmatch(r"(?:\./)?pool/[A-Za-z0-9_./+-]+\.deb",r["Filename"]) and ".." not in r["Filename"]
+          assert 0<int(r["Size"])<300_000_000
+          print(r["Version"],r["SHA256"],r["Size"],r["Filename"])
+          PY
+          read -r package_version package_sha size filename <"$d/package.fields"
+          test "$package_version" = 159.0.8154.58-1
+          test "$package_sha" = 5ab9d93f3a84a2b1d9b5f40ef0561a5f67a242c073988054654f97ba2fa98e9a
+          printf 'Signed Chrome package version=%s sha256=%s\n' "$package_version" "$package_sha"
+          dl "$d/chrome.deb" "$origin/$filename"
+          test "$(stat -c %s "$d/chrome.deb")" = "$size"
+          printf '%s  %s\n' "$package_sha" "$d/chrome.deb" | sha256sum -c -
+          stage=playwright
+          dl "$d/core.tgz" https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz
+          actual="$(openssl dgst -sha512 -binary "$d/core.tgz" | openssl base64 -A)"
+          test "$actual" = 'yZkEtftgwS8CsfYo7nm0KE8jsvm6i/PTgVtB8DL726wNf6H2IMsDuxCpJj59KDaxCtSnrWan2AeDqM7JBaultg=='
+          tar -xzf "$d/core.tgz" --no-same-owner -C "$d"
+          cat >"$d/probe.cjs" <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const http = require('node:http');
+          function status(pid) {
+            const fields = Object.fromEntries(fs.readFileSync('/proc/' + pid + '/status', 'utf8')
+              .split('\n').filter(l => l.includes(':')).map(l => [l.slice(0,l.indexOf(':')), l.slice(l.indexOf(':')+1).trim()]));
+            return {depth:fields.NSpid?.split(/\s+/).length || 0, filters:Number(fields.Seccomp_filters),
+              seccomp:Number(fields.Seccomp), euid:Number(fields.Uid?.split(/\s+/)[1])};
+          }
+          function confined(engine, child, uid) {
+            return uid > 0 && engine.euid === uid && child.euid === uid &&
+              child.seccomp === 2 && child.depth > engine.depth && child.filters > engine.filters;
+          }
+          async function probe([path, version, image, digest]) {
+            const {chromium} = require('./package');
+            assert.equal(require('./package/package.json').version, '1.58.2');
+            assert(process.getuid() > 0);
+            assert.deepEqual(fs.readFileSync('/proc/net/dev','utf8').trim().split('\n').slice(2).map(l=>l.split(':')[0].trim()), ['lo']);
+            assert.equal(fs.readFileSync('/proc/net/route','utf8').trim().split('\n').length,1);
+            const fixture = http.createServer((_, res) => res.end('<p>base2-stock-sandbox</p>'));
+            let stage = 'launch', server, browser, evidence;
+            try {
+              server = await chromium.launchServer({executablePath:path, headless:true,
+                chromiumSandbox:true, host:'127.0.0.1', timeout:12000});
+              const proc = server.process();
+              stage = 'policy-attachment';
+              assert.equal(fs.realpathSync('/proc/' + proc.pid + '/exe'), path);
+              const label = fs.readFileSync('/proc/' + proc.pid + '/attr/apparmor/current','utf8').trim();
+              assert.match(label,/^chrome(?: \([a-z]+\))?$/,'stock chrome profile did not attach');
+              const argv = fs.readFileSync('/proc/' + proc.pid + '/cmdline','utf8').split('\0');
+              assert(!argv.some(arg => /^--(?:no-sandbox|disable-(?:seccomp-filter|namespace|setuid|gpu)-sandbox)(?:=|$)/.test(arg)));
+              browser = await chromium.connect(server.wsEndpoint(),{timeout:5000});
+              assert.equal(browser.version(),version);
+              stage = 'loopback';
+              await new Promise((yes,no) => {fixture.once('error',no); fixture.listen(0,'127.0.0.1',yes);});
+              const page = await browser.newPage();
+              await page.goto('http://127.0.0.1:' + fixture.address().port,{timeout:5000});
+              assert.equal(await page.locator('p').innerText({timeout:3000}),'base2-stock-sandbox');
+              stage = 'renderer';
+              const cdp = await browser.newBrowserCDPSession();
+              const rows = (await cdp.send('SystemInfo.getProcessInfo')).processInfo;
+              assert(rows.some(row => row.type === 'browser' && row.id === proc.pid));
+              const engine = status(proc.pid);
+              const child = rows.filter(row => row.type === 'renderer').map(row => {
+                try {return status(row.id);} catch {return null;}
+              }).find(child => child && confined(engine,child,process.getuid()));
+              assert(child, 'no independently verified sandboxed renderer');
+              evidence = {result:'sandbox-qualified',engine,child,version,image,sha256:digest,apparmor:label,
+                kernel:require('node:os').release(), playwright:'1.58.2', node:process.version};
+            } catch (error) {
+              const msg = String(error?.message);
+              const reason = /No usable sandbox/i.test(msg) ? 'no-usable-sandbox' :
+                /Operation not permitted|Failed to move to new namespace/i.test(msg) ? 'browser-namespace-denied' :
+                error.code === 'ERR_ASSERTION' ? 'proof-failed' : 'browser-or-fixture-error';
+              console.error(JSON.stringify({result:'blocked',stage,reason,kind:error?.code==='ERR_ASSERTION'?'assertion':'runtime'}));
+              const detail = msg.split('\n').find(line => /No usable sandbox|Failed to move to new namespace|namespace sandbox.*Operation not permitted|error while loading shared libraries:/i.test(line));
+              if (detail) console.error('Chrome stderr: '+detail.replace(/[\x00-\x1f\x7f]/g,' ').replace(/\/[^\s:]+/g,'[path]').slice(0,400));
+              if (error?.code === 'ERR_ASSERTION' && ['renderer','loopback'].includes(stage))
+                console.error('Runtime verification did not meet the required proof for stage '+stage);
+              throw new Error('qualification blocked');
+            } finally {
+              try { if (browser) await browser.close(); }
+              finally {
+                try { if (server) await server.close(); }
+                finally { if (fixture.listening) await new Promise(ok=>fixture.close(ok)); }
+              }
+            }
+            console.log(JSON.stringify(evidence));
+          }
+          if (require.main === module)
+            probe(process.argv.slice(2)).catch(() => {process.exitCode = 1;});
+          module.exports = {confined};
+          NODE
+          stage=protected-extraction
+          root="$(sudo -n mktemp -d /var/tmp/base2-isolated-chrome.XXXXXX)"
+          sudo -n chmod 0755 "$root"
+          sudo -n install -m 0644 "$d/chrome.deb" "$root/chrome.deb"
+          printf '%s  %s\n' "$package_sha" "$root/chrome.deb" | sha256sum -c -
+          sudo -n dpkg-deb --extract "$root/chrome.deb" "$root/pkg"
+          sudo -n install -m 0755 "$(command -v node)" "$root/node"
+          stage=private-mount-loopback-and-browser
+          sudo -n /usr/bin/unshare --mount --net --propagation private -- /bin/bash -ec '
+            trap '"'"'printf "::error::Private setup failed at %s (exit %s)\n" "$substage" "$?"'"'"' ERR
+            substage=bind
+            /usr/bin/mount --bind "$1/pkg/opt" /opt
+            /usr/bin/mount -o remount,bind,ro,nosuid,nodev /opt
+            substage=loopback
+            /usr/sbin/ip link set lo up
+            substage=drop-privileges
+            /usr/bin/setpriv --reuid "$2" --regid "$3" --clear-groups --no-new-privs \
+              /usr/bin/env -i PATH=/usr/bin:/bin HOME="$4/home" /bin/bash -ec '"'"'
+                chrome=/opt/google/chrome/chrome
+                for p in / /opt /opt/google /opt/google/chrome "$chrome"; do
+                  test ! -L "$p" && test "$(stat -c %u "$p")" = 0 && test ! -w "$p" ||
+                    { printf "::error::Untrusted private Chrome path: %s\n" "$p"; exit 1; }
+                done
+                digest="$(sha256sum "$chrome" | cut -d" " -f1)"
+                printf "Private Chrome binary SHA256: %s\n" "$digest"
+                exec "$1/node" "$2/probe.cjs" "$chrome" "$3" "$4" "$digest"
+              '"'"' bash "$1" "$4" "$5" "$6"
+          ' bash "$root" "$(id -u)" "$(id -g)" "$d" "${package_version%-*}" "$ImageVersion"
