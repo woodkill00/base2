@@ -1,0 +1,438 @@
+name: Test-only approval for exact PR 107 Media Picker
+run-name: 'Review PR 107 Picker reference 159512173707 (no deployment)'
+on:
+  push:
+    branches: [base2-media-reference-approval]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.created
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/49625653958/job/152832597902
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Verify exact owner approval before checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = woodkill00/base2
+          test "$GITHUB_REF" = refs/heads/base2-media-reference-approval
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" |
+            python3 -c '
+          import json,sys
+          rows=json.load(sys.stdin)
+          approved=[r for r in rows if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in r.get("environments",[]))]
+          assert len(approved)==1, "Expected exactly one recorded decision for the named test environment"
+          r=approved[0]
+          assert r.get("state")=="approved" and r.get("user",{}).get("id")==43331523 and r["user"].get("type")=="User", "Owner approval was not verified"
+          print("Owner approval recorded by GitHub for this exact run and environment.")
+          '
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Run only the desktop Media Picker in the qualified sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage=platform
+          trap 'rc=$?; printf "::error::Chrome check stopped at %s (line %s, exit %s). See the last structured stage above.\n" "$stage" "$LINENO" "$rc"' ERR
+          d=$(mktemp -d "$RUNNER_TEMP/base2-chrome.XXXXXX")
+          root=''
+          trial_ref=''
+          cleanup() {
+            local rc=$? failed=0
+            if [[ "$root" == /var/tmp/base2-isolated-chrome.* && ! -L "$root" ]]; then
+              sudo -n rm -rf -- "$root" || failed=1
+            fi
+            [[ "$d" == "$RUNNER_TEMP"/base2-chrome.* && ! -L "$d" ]] && rm -rf -- "$d" || failed=1
+            if test -n "$trial_ref"; then
+              rm -f -- "$trial_ref.json" "$trial_ref.review.json" || failed=1
+            fi
+            printf 'cleanup exit=%s\n' "$failed"
+            if (( rc == 0 && failed != 0 )); then exit 1; fi
+          }
+          trap cleanup EXIT
+          . /etc/os-release
+          test "$ID" = ubuntu && test "$VERSION_ID" = 24.04 && test "$(uname -m)" = x86_64
+          test "$(id -u)" -ne 0 && test "$(node -v)" = v24.20.0
+          [[ "$ImageVersion" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          stage=runner-identity
+          kernel="$(uname -r)"
+          [[ "$kernel" =~ ^[a-zA-Z0-9._+-]{1,120}$ ]]
+          printf 'runnerImage=%s actualKernel=%s previouslyQualifiedKernel=%s\n' "$ImageVersion" "$kernel" 7.0.0-1020-azure
+          test "$ImageVersion" = 20261129.29.1
+          test "$kernel" = 7.0.0-1018-aws || { echo 'This kernel has no reference in this approval; no test started.'; exit 1; }
+          stage=source
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = cfd6829656bd519f0543d9d7ae34b723abba50f7
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/pr107-owner-approved-picker-once.yml
+          git merge-base --is-ancestor 88aa0a061102d1f6e643ab2ba28a97b5d1f3ad56 HEAD
+          git merge-base --is-ancestor bbff1876b030bebe3f4083fe2e8ba61802e59f98 HEAD
+          stage=stock-apparmor-policy
+          test "$(cat /sys/module/apparmor/parameters/enabled)" = Y
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          sudo -n grep -E '^chrome \([a-z]+\)$' /sys/kernel/security/apparmor/profiles
+          stage=google-signing-key
+          origin=https://dl.google.com/linux/chrome/deb
+          fingerprint=EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796
+          mkdir -m 700 "$d/gnupg" "$d/home"
+          export GNUPGHOME="$d/gnupg"
+          dl() { curl --proto '=https' --max-time 50 -fsS -o "$1" "$2"; }
+          dl "$d/key" https://dl.google.com/linux/linux_signing_key.pub
+          gpg --batch --no-autostart --import "$d/key" >/dev/null
+          gpg --batch --no-autostart --export "$fingerprint" >"$d/trusted.gpg"
+          test -s "$d/trusted.gpg"
+          stage=google-signed-release
+          dl "$d/InRelease" "$origin/dists/stable/InRelease"
+          gpg --batch --no-autostart --no-default-keyring --keyring "$d/trusted.gpg" \
+            --no-auto-key-retrieve --output "$d/Release" --decrypt "$d/InRelease"
+          stage=signed-package-index
+          idx=main/binary-amd64/Packages.gz
+          python3 - "$d/Release" "$idx" >"$d/index.sha" <<'PY'
+          import datetime as dt, email.utils, pathlib, re, sys
+          raw=pathlib.Path(sys.argv[1]).read_text()
+          header=re.search(r"^Date: (.+)$",raw,re.M)
+          assert header, "signed release missing date"
+          age=dt.datetime.now(dt.timezone.utc)-email.utils.parsedate_to_datetime(header[1])
+          assert -86400 <= age.total_seconds() <= 21*86400, "signed release outside freshness limit"
+          section=raw.split("\nSHA256:\n",1)[1].split("\n")
+          inside=[]
+          for line in section:
+              if not line.startswith(" "): break
+              inside.append(line.split())
+          h,n,p=next(x for x in inside if len(x)==3 and x[2]==sys.argv[2])
+          assert re.fullmatch(r"[0-9a-f]{64}",h) and 0<int(n)<10_000_000
+          print(h)
+          PY
+          dl "$d/Packages.gz" "$origin/dists/stable/$idx"
+          printf '%s  %s\n' "$(cat "$d/index.sha")" "$d/Packages.gz" | sha256sum -c -
+          stage=exact-signed-chrome-package
+          python3 - "$d/Packages.gz" >"$d/package.fields" <<'PY'
+          import gzip, re, sys
+          with gzip.open(sys.argv[1],"rt") as stream:
+              raw=stream.read(8_000_001)
+          assert len(raw)<=8_000_000
+          rows=[]
+          for p in raw.split("\n\n"):
+              r=dict(line.split(": ",1) for line in p.splitlines() if ": " in line and not line[0].isspace())
+              if r.get("Package")=="google-chrome-stable" and r.get("Architecture")=="amd64":
+                  rows.append(r)
+          r,=rows
+          assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+-[0-9]+",r["Version"])
+          assert re.fullmatch(r"[0-9a-f]{64}",r["SHA256"])
+          assert re.fullmatch(r"(?:\./)?pool/[A-Za-z0-9_./+-]+\.deb",r["Filename"]) and ".." not in r["Filename"]
+          assert 0<int(r["Size"])<300_000_000
+          print(r["Version"],r["SHA256"],r["Size"],r["Filename"])
+          PY
+          read -r package_version package_sha size filename <"$d/package.fields"
+          test "$package_version" = 159.0.8154.58-1
+          test "$package_sha" = 5ab9d93f3a84a2b1d9b5f40ef0561a5f67a242c073988054654f97ba2fa98e9a
+          printf 'Signed Chrome package version=%s sha256=%s\n' "$package_version" "$package_sha"
+          dl "$d/chrome.deb" "$origin/$filename"
+          test "$(stat -c %s "$d/chrome.deb")" = "$size"
+          printf '%s  %s\n' "$package_sha" "$d/chrome.deb" | sha256sum -c -
+          stage=frontend-dependencies
+          if ! npm ci --prefix react-app --legacy-peer-deps --no-audit --no-fund >"$d/npm.private" 2>&1; then
+            grep -E '^npm error (code|errno) [A-Z0-9_-]+$' "$d/npm.private" | head -5 || true
+            false
+          fi
+          node -e 'const v=require("./react-app/package-lock.json").packages["node_modules/playwright-core"].version; if(v!=="1.58.2"||require("./react-app/node_modules/playwright-core/package.json").version!==v)process.exit(1)'
+          stage=font-inventory
+          if ! sudo -n apt-get install -y --no-install-recommends fonts-ubuntu=0.869+git20240321-0ubuntu1 >"$d/fonts.private" 2>&1; then
+            grep -E '^E: ' "$d/fonts.private" | head -5 || true
+            false
+          fi
+          dpkg-query -W fonts-ubuntu
+          stage=materialize-one-approved-test-reference
+          exact="$GITHUB_WORKSPACE/react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux"
+          test ! -e "$exact.json" && test ! -L "$exact.json"
+          test ! -e "$exact.review.json" && test ! -L "$exact.review.json"
+          trial_ref="$exact"
+          node <<'REF'
+          const fs=require('node:fs'), crypto=require('node:crypto'), assert=require('node:assert/strict'), cp=require('node:child_process');
+          const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
+          const canonical=x=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':
+            x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x);
+          const root='react-app/e2e/media/media-release.spec.ts-snapshots/';
+          const base=root+'sequence-media-picker-chromium-desktop-linux';
+          const raw=fs.readFileSync(base+'.json'), oldReview=fs.readFileSync(base+'.review.json');
+          assert.equal(sha(raw),'101a4f69b4ae1aca4bf22dc62cb96758d0c1ed94ea4f89afbfcc6b8110b88767');
+          const m=JSON.parse(raw), prior=JSON.parse(oldReview);
+          assert.equal(sha(oldReview),m.review.recordSha256);
+          assert.equal(prior.decision,'approved-sequence');
+          assert.equal(prior.bindingSha256,sha(canonical(m.binding)));
+          assert.equal(prior.imagesSha256,sha(canonical(m.images)));
+          for(const i of m.images){
+            assert.match(i.name,/^sequence-media-picker-(?:overview|000)\.png$/);
+            assert.equal(sha(fs.readFileSync(root+i.name.replace(/\.png$/,'-chromium-desktop-linux.png'))),i.sha256);
+          }
+          const paths=cp.execFileSync('git',['ls-files','-z','src','e2e','public','*.config.*','index.html','package*.json','../e2e/support','../scripts'],{cwd:'react-app',maxBuffer:2*1024*1024})
+            .toString().split('\0').filter(x=>x&&!x.includes('-snapshots/')).sort();
+          assert.equal(paths.length,895);
+          const dep=sha(paths.map(p=>p+':'+sha(fs.readFileSync('react-app/'+p))).join('\n'));
+          assert.equal(dep,'f88b758874207e116981b2d99d0b70ac9ed42766ce5bca1e18c0b234f3279d20');
+          assert.equal(dep,m.binding.dependencyHash);
+          assert.equal(m.binding.project,'chromium-desktop'); assert.equal(m.binding.state,'media-picker');
+          const environmentHash='6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57';
+          const binding={...m.binding,environmentHash};
+          const bindingSha256=sha(canonical(binding));
+          assert.equal(bindingSha256,'1595121737073e93d5c8253bf8eca02d4aa20a3db120a218841dc82656a59ef5');
+          const record={schemaVersion:1,decision:'approved-sequence',sourceCommit:'cfd6829656bd519f0543d9d7ae34b723abba50f7',
+            sourceTree:'5ee6c9d59acec5a6a4f72fbe2a929371a136e014',bindingSha256,imagesSha256:prior.imagesSha256,
+            limitations:'captured neutral state only; unrelated overlays and states excluded'};
+          assert.equal(cp.execFileSync('git',['rev-parse',record.sourceCommit+'^{tree}'],{encoding:'utf8'}).trim(),record.sourceTree);
+          const recordBytes=JSON.stringify(record,null,2)+'\n';
+          const stem=root+'sequence-media-picker-env-'+environmentHash+'-chromium-desktop-linux';
+          fs.writeFileSync(stem+'.review.json',recordBytes,{flag:'wx'});
+          fs.writeFileSync(stem+'.json',JSON.stringify({...m,binding,review:{sourceCommit:record.sourceCommit,
+            sourceTree:record.sourceTree,recordSha256:sha(recordBytes)}},null,2)+'\n',{flag:'wx'});
+          console.log(JSON.stringify({scope:'one test only; no baseline files committed',bindingSha256,environmentHash,dependencyHash:dep}));
+          REF
+          cd react-app
+          cat >"$d/guard.cjs" <<'GUARD'
+          const assert=require('node:assert/strict');
+          const {spawn,spawnSync}=require('node:child_process');
+          const fs=require('node:fs');
+          const http=require('node:http');
+          const {chromium}=require(process.env.PW_MODULE);
+          const dir=process.env.PR107_DIAG_DIR;
+          const proof=(key,value)=>console.log(JSON.stringify({key,value}));
+          function status(pid) {
+            try {
+              const s=fs.readFileSync('/proc/'+pid+'/status','utf8');
+              const a=k=>s.split('\n').find(x=>x.startsWith(k+':'))?.split(':')[1]?.trim();
+              return {uid:Number(a('Uid')?.split(/\s+/)[1]),ns:a('NSpid')?.split(/\s+/).length||0,seccomp:Number(a('Seccomp')),filters:Number(a('Seccomp_filters'))};
+            } catch {return null;}
+          }
+          async function evidence(session,proc,exclude) {
+            const rows=(await session.send('SystemInfo.getProcessInfo')).processInfo;
+            if(!rows.some(x=>x.type==='browser'&&x.id===proc.pid))return null;
+            const engine=status(proc.pid);
+            for(const row of rows.filter(x=>x.type==='renderer'&&!exclude.has(x.id))) {
+              const actual=status(row.id);
+              if(actual&&engine&&actual.uid===process.getuid()&&engine.uid===process.getuid()&&actual.seccomp===2&&actual.filters>engine.filters&&actual.ns>engine.ns)
+                return {engine,renderer:actual,exactBrowserProcess:true};
+            }
+            return null;
+          }
+          (async()=>{
+            const fixture=http.createServer((_,r)=>r.end('guarded-fixture'));
+            let phase='sandbox-launch',bs,browser,monitor,log;
+            try {
+              assert.notEqual(process.getuid(),0);
+              bs=await chromium.launchServer({headless:true,chromiumSandbox:true,host:'127.0.0.1',executablePath:'/opt/google/chrome/chrome',timeout:12000});
+              const proc=bs.process();
+              phase='policy-and-binary';
+              assert.equal(fs.realpathSync('/proc/'+proc.pid+'/exe'),'/opt/google/chrome/chrome');
+              assert.match(fs.readFileSync('/proc/'+proc.pid+'/attr/apparmor/current','utf8').trim(),/^chrome(?: \([a-z]+\))?$/);
+              assert.equal(require('node:crypto').createHash('sha256').update(fs.readFileSync('/proc/'+proc.pid+'/exe')).digest('hex'),
+                '092687bd554ab5982cee5f63fb2c3b447463591401fa182a7e31b4a130013c99');
+              assert(!proc.spawnargs.includes('--no-sandbox'));
+              browser=await chromium.connect(bs.wsEndpoint(),{timeout:6000});
+              assert.equal(browser.version(),'159.0.8154.58');
+              const cdp=await browser.newBrowserCDPSession();
+              phase='sandbox-and-loopback';
+              await new Promise((yes,no)=>{fixture.once('error',no);fixture.listen(0,'127.0.0.1',yes);});
+              const page=await browser.newPage();
+              await page.goto('http://127.0.0.1:'+fixture.address().port,{timeout:6000});
+              assert.equal(await page.locator('body').innerText(),'guarded-fixture');
+              assert(await evidence(cdp,proc,new Set()),'sandbox renderer unavailable');
+              const before=new Set((await cdp.send('SystemInfo.getProcessInfo')).processInfo
+                                   .filter(x=>x.type==='renderer').map(x=>x.id));
+              await page.close();
+              proof('isolated-browser-preflight',{result:'passed',chrome:browser.version(),image:process.env.ImageVersion,kernel:require('node:os').release()});
+              phase='one-case-inventory';
+              const args=['node_modules/@playwright/test/cli.js','test','--config=playwright.media-release.config.mjs','--project=chromium-desktop',
+                '--grep','media picker is visually and keyboard contained in a real workflow$'];
+              const env={...process.env,PW_TEST_CONNECT_WS_ENDPOINT:bs.wsEndpoint()};
+              const listing=spawnSync(process.execPath,[...args,'--list'],{env,encoding:'utf8',timeout:15000,maxBuffer:128*1024});
+              fs.writeFileSync(dir+'/list.private',(listing.stdout||'')+(listing.stderr||''));
+              assert.equal(listing.status,0,'test listing failed');
+              assert.match(listing.stdout,/Total: 1 test in 1 file(?:\r?\n|$)/,'expected exactly one case');
+              phase='focused-picker';
+              log=fs.openSync(dir+'/focused.private','wx');
+              const native=spawn('npm',['run','test:media-release','--','--project=chromium-desktop','--grep','media picker is visually and keyboard contained in a real workflow$','--output='+dir+'/artifacts'],
+                {env,stdio:['ignore',log,log]});
+              proof('one-native-case-started','desktop Media Picker; one frontend-only build, no release suite');
+              let real=null,busy=false;
+              monitor=setInterval(async()=>{
+                if(busy||real)return;
+                busy=true;
+                try {real=await evidence(cdp,proc,before);}catch{}finally{busy=false;}
+              },150);
+              const result=await new Promise((resolve,reject)=>{
+                native.once('error',reject);
+                native.once('exit',(exit,signal)=>resolve({exit,signal}));
+              });
+              clearInterval(monitor);
+              if(real)proof('actual-test-renderer-proof',real);
+              else proof('actual-test-renderer-proof','unavailable');
+              proof('native-result',result);
+              fs.writeFileSync(dir+'/result.json',JSON.stringify({result,actualTestRenderer:real,preflight:true}));
+            }catch(error){
+              const raw=String(error?.message||'');
+              const m=[['chromium-no-usable-sandbox',/No usable sandbox/i],['chromium-namespace-denied',/Operation not permitted|Failed to move to new namespace/i],['sandbox-renderer-unavailable',/sandbox renderer unavailable/],['list-failure',/test listing failed/],['unexpected-case-inventory',/exactly one case/]].find(x=>x[1].test(raw));
+              proof('guarded-run-blocked',{phase,category:m?.[0]||'unclassified',errorType:error?.name||'Error'});
+              process.exitCode=2;
+            }finally{
+              if(monitor)clearInterval(monitor);
+              if(typeof log==='number')fs.closeSync(log);
+              if(browser)await browser.close();
+              if(bs)await bs.close();
+              if(fixture.listening)await new Promise(yes=>fixture.close(()=>yes()));
+            }
+          })();
+          GUARD
+          stage=protected-extraction
+          root="$(sudo -n mktemp -d /var/tmp/base2-isolated-chrome.XXXXXX)"
+          sudo -n chmod 0755 "$root"
+          sudo -n install -m 0644 "$d/chrome.deb" "$root/chrome.deb"
+          printf '%s  %s\n' "$package_sha" "$root/chrome.deb" | sha256sum -c -
+          sudo -n dpkg-deb --extract "$root/chrome.deb" "$root/pkg"
+          node_root="$(dirname "$(dirname "$(command -v node)")")"
+          sudo -n mkdir "$root/toolchain"
+          sudo -n cp -a -- "$node_root/bin" "$node_root/lib" "$root/toolchain/"
+          stage=private-mount-and-focused-media
+          sudo -n /usr/bin/unshare --mount --net --propagation private -- /bin/bash -ec '
+            /usr/bin/mount --bind "$1/pkg/opt" /opt
+            /usr/bin/mount -o remount,bind,ro,nosuid,nodev /opt
+            /usr/sbin/ip link set lo up
+            exec /usr/bin/setpriv --reuid "$2" --regid "$3" --clear-groups --no-new-privs \
+              /usr/bin/env -i PATH="$1/toolchain/bin:/usr/bin:/bin" HOME="$4/home" CI=1 NO_COLOR=1 \
+                GITHUB_ACTIONS=true GITHUB_RUN_ID="$5" GITHUB_RUN_ATTEMPT="$6" ImageOS="$7" ImageVersion="$8" \
+                PW_MODULE="$9/node_modules/playwright-core" PR107_DIAG_DIR="$4" /bin/bash -ec '"'"'
+                test "$(node -v)" = v24.20.0 && npm --version
+                test "$(id -u)" -ne 0
+                test "$(awk -F: "NR>2 {gsub(/ /,\"\",\$1); print \$1}" /proc/net/dev)" = lo
+                test -z "$(awk "NR>1 {print}" /proc/net/route)"
+                for p in / /opt /opt/google /opt/google/chrome /opt/google/chrome/chrome; do
+                  test ! -L "$p" && test "$(stat -c %u "$p")" = 0 && test ! -w "$p" ||
+                    { printf "::error::Untrusted private Chrome path: %s\n" "$p"; exit 1; }
+                done
+                cd "$1"
+                exec node "$2/guard.cjs"
+              '"'"' bash "$9" "$4"
+          ' bash "$root" "$(id -u)" "$(id -g)" "$d" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$ImageOS" "$ImageVersion" "$PWD"
+          stage=native-media-receipt
+          export BASE2_APPROVED_PICKER_KERNEL="$kernel"
+          cd ..
+          node - "$d" <<'PIXEL'
+          const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
+          const assert=require('node:assert/strict');
+          const child=require('node:child_process');
+          const d=process.argv[2];
+          const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
+          const canonical=x=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':
+            x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x);
+          try {
+            const run=JSON.parse(fs.readFileSync(path.join(d,'result.json')));
+            assert(run.actualTestRenderer);
+            const artifactRoot=path.join(d,'artifacts');
+            assert(fs.existsSync(artifactRoot));
+            const rows=fs.readdirSync(artifactRoot).map(n=>path.join(artifactRoot,n,'sequence-media-picker.json')).filter(p=>fs.existsSync(p));
+            assert.equal(rows.length,1);
+            assert(fs.statSync(rows[0]).size<=262144);
+            const r=JSON.parse(fs.readFileSync(rows[0]));
+            const tree=child.execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8',timeout:10000}).trim();
+            assert.equal(r.sourceCommit,process.env.GITHUB_SHA);
+            assert.equal(r.sourceTree,tree);
+            assert.equal(r.kind,'sequence-comparison');
+            assert.equal(r.schemaVersion,1);
+            assert.equal(r.runId,process.env.GITHUB_RUN_ID);
+            assert.equal(r.attempt,'1');
+            assert.equal(r.complete,true);
+            assert.equal(r.manifestError,'invalid-reference-set');
+            assert.equal(r.binding.project,'chromium-desktop');
+            assert.equal(r.binding.state,'media-picker');
+            const ref=r.referenceManifest;
+            assert.match(ref,/^e2e\/media\/media-release\.spec\.ts-snapshots\/sequence-media-picker(?:-env-[a-f0-9]{64})?-chromium-desktop-linux\.json$/);
+            const actualRef=path.join('react-app',ref);
+            const bytes=fs.readFileSync(actualRef);
+            assert.equal(sha(bytes),r.referenceManifestSha256);
+            assert.equal(sha(child.execFileSync('git',['show','HEAD:'+actualRef],{timeout:10000})),r.referenceManifestSha256);
+            const m=JSON.parse(bytes);
+            const difference=Object.keys({...r.binding,...m.binding}).filter(k=>canonical(r.binding[k])!==canonical(m.binding[k])).sort();
+            assert(difference.length>0&&difference.every(k=>k==='dependencyHash'||k==='environmentHash'));
+            assert(m.images.length>0&&m.images.length<=65);
+            assert.equal(r.results.length,m.images.length);
+            const cmp=require(path.resolve('react-app/node_modules/playwright-core/lib/server/utils/comparators.js')).getComparator('image/png');
+            const frames=m.images.map((entry,i)=>{
+              const actual=r.results[i].actual;
+              assert.match(entry.name,/^sequence-media-picker-(overview|\d{3})\.png$/);
+              assert.match(actual.file,/^sequence-media-picker-(overview|\d{3})-actual\.png$/);
+              const a=path.join(path.dirname(rows[0]),actual.file);
+              const e=path.join(path.dirname(actualRef),entry.name.replace(/\.png$/,'-chromium-desktop-linux.png'));
+              assert(fs.statSync(a).size<=28*1024*1024&&fs.statSync(e).size<=28*1024*1024);
+              const ab=fs.readFileSync(a),eb=fs.readFileSync(e);
+              assert.equal(sha(ab),actual.sha256);assert.equal(sha(eb),entry.sha256);
+              return {index:i,withinExistingTolerance:cmp(ab,eb,m.binding.pixelPolicy)===null};
+            });
+            const summary={type:'offline-pixel-diagnosis-not-native-acceptance',difference,frames};
+            console.log(JSON.stringify(summary));
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Read-only pixel diagnosis, not acceptance: '+JSON.stringify(summary)+'\n');
+          } catch {
+            console.log('Offline pixel diagnosis unavailable or not applicable; native result unchanged.');
+          }
+          PIXEL
+          PYTHONPATH="$PWD/.github/tools" python3 - "$d" <<'PY'
+          import json, os, re, subprocess, sys
+          from pathlib import Path
+          from visual_evidence_summary import classify, json_read
+
+          root = Path(sys.argv[1])
+          run = json.loads((root/'result.json').read_text())
+          code = run['result']['exit']
+          report = {'nativeExit':code,'workerSandboxVerified':bool(run.get('actualTestRenderer')),
+                    'finding':'comparison-receipt-unavailable','runnerKernel':os.environ['BASE2_APPROVED_PICKER_KERNEL']}
+          files = list(root.glob('artifacts/*/sequence-media-picker.json'))
+          head = subprocess.check_output(['git','rev-parse','HEAD'], text=True, timeout=10).strip()
+          tree = subprocess.check_output(['git','rev-parse','HEAD^{tree}'], text=True, timeout=10).strip()
+          if len(files)==1 and not files[0].is_symlink() and files[0].stat().st_size<=256*1024:
+              row=json_read(files[0].read_bytes())
+              binding=row.get('binding') or {}
+              keys=('sourceCommit','sourceTree','runId','attempt')
+              if (tuple(row.get(k) for k in keys)==(head,tree,os.environ['GITHUB_RUN_ID'],'1')
+                  and row.get('complete') is True and row.get('kind')=='sequence-comparison' and row.get('schemaVersion')==1
+                  and binding.get('project')=='chromium-desktop' and binding.get('state')=='media-picker'):
+                  path,reason,differing=classify(Path.cwd(),row)
+                  if path and re.fullmatch(r'e2e/media/media-release\.spec\.ts-snapshots/sequence-media-picker(?:-env-[a-f0-9]{64})?-chromium-desktop-linux\.json',path):
+                      frames=[x['status'] for x in row.get('results',[])[:65]]
+                      allow={'matched','mismatch','comparison-error','invalid-reference-set',
+                             'missing-reference-set','invalid-reference','missing-reference'}
+                      report.update(selectedReference='exact' if '-env-' in path else 'default',
+                                    finding=reason,changedFields=differing,
+                                    frames=[x for x in frames if x in allow], referenceDigest=row.get('referenceManifestSha256') if re.fullmatch(r'[a-f0-9]{64}',row.get('referenceManifestSha256') or '') else None)
+                      if reason=='no-reference-error' and 'mismatch' in frames:
+                          report['finding']='native-pixel-mismatch'
+                      if re.fullmatch(r'[a-f0-9]{64}',binding.get('environmentHash','')):
+                          report['actualEnvironmentHash']=binding['environmentHash']
+          if report['finding']=='comparison-receipt-unavailable':
+              log=root/'focused.private'
+              text=log.read_text(errors='replace')[-100000:] if log.stat().st_size<=2*1024*1024 else ''
+              report['signals']=[a for a,b in (('frontend-webserver','Process from config.webServer'),
+                  ('frontend-readiness','waiting for config.webServer'),('timeout','TimeoutError'),
+                  ('browser-disconnected','Target page, context or browser has been closed'),
+                  ('runtime-fingerprint','runtime identity unavailable'),
+                  ('receiptless-reference-refusal','invalid-reference-set')) if b in text]
+          print(json.dumps(report,sort_keys=True))
+          (root/'safe-summary.json').write_text(json.dumps(report,sort_keys=True)+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
+              f.write('One scoped Media capture, not a release verdict: '+json.dumps(report,sort_keys=True)+'\n')
+          if not report['workerSandboxVerified'] or code is None:
+              raise SystemExit('Actual Media worker sandbox proof absent or the test terminated.')
+          if code==0 and (report['finding']!='no-reference-error' or report.get('selectedReference')!='exact' or report.get('actualEnvironmentHash')!='6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57' or len(report.get('frames',[]))!=2 or set(report.get('frames',[]))!={'matched'}):
+              raise SystemExit('Valid complete native comparison receipt absent.')
+          raise SystemExit(code)
+          PY
