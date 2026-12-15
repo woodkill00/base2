@@ -490,6 +490,11 @@ test('media library is accessible responsive and visually reviewed', async ({ pa
     if (message.type() === 'error') runtimeErrors.push(message.text());
   });
   page.on('requestfailed', (request) => runtimeErrors.push(request.url()));
+  // This visual fixture represents an online session even on a loopback-only runner.
+  // Upload pause/resume retains its separate offline behavior test.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+  });
   await page.goto('/media');
   if (testInfo.project.name === 'chromium-large-text') {
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
@@ -722,6 +727,8 @@ test('media library is accessible responsive and visually reviewed', async ({ pa
   await expect(shellHeader).toHaveCSS('position', 'sticky');
   const appNavigation = page.getByRole('navigation', { name: 'Public header' });
   await expect(appNavigation).toHaveCount(1);
+  expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+  await expect(page.locator('.media-notice').filter({ hasText: 'Offline. Active uploads' })).toHaveCount(0);
   // Preserve the hard comparison failure while collecting supplementary diagnostics.
   await scrollPageTo(page, 0);
   let comparisonFailure: unknown;
