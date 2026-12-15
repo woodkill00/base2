@@ -1,0 +1,294 @@
+name: Ubuntu 24.04 Chromium audit-only diagnosis
+on:
+  push:
+    branches: [diag/chromium-noble-audit-20261215-once]
+permissions: {}
+jobs:
+  browser-audit:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Verify kernel audit visibility before installing the browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/noble-browser-audit"
+          mkdir -m 700 "$dir"
+          cd "$dir"
+          echo 'phase=audit-prerequisite' > receipt.raw
+          if ! command -v auditctl >/dev/null; then
+            if ! sudo -n apt-get install -y --no-install-recommends auditd > audit-setup.raw 2>&1; then
+              echo '::error::Audit tooling could not be installed; browser was not started.'
+              exit 1
+            fi
+          fi
+          if ! sudo -n systemctl is-active --quiet auditd; then
+            if ! sudo -n systemctl start auditd >> audit-setup.raw 2>&1; then
+              echo '::error::Audit daemon unavailable; browser was not started.'
+              exit 1
+            fi
+          fi
+          sudo -n auditctl -s > audit-status.raw
+          if ! grep -Eq '^enabled[[:space:]]+1$' audit-status.raw; then
+            echo '::error::Kernel audit is unavailable or immutable; browser was not started.'
+            exit 1
+          fi
+          uid="$(id -u)"
+          test "$uid" -ne 0
+          idkey="b2noble_test_${GITHUB_RUN_ID}"
+          r=(-F arch=b64 -S unshare -F "uid=$uid" -F success=0 -k "$idkey")
+          added=0
+          clean() {
+            rc=$?; trap - EXIT
+            if ((added)) && ! sudo -n auditctl -d always,exit "${r[@]}" >>audit-setup.raw 2>&1; then
+              echo '::error::Audit test rule cleanup could not be verified.'
+              rc=1
+            fi
+            exit "$rc"
+          }
+          trap clean EXIT
+          sudo -n auditctl -a always,exit "${r[@]}" >> audit-setup.raw 2>&1
+          added=1
+          python3 - <<'PY'
+          import ctypes
+          c=ctypes.CDLL(None,use_errno=True)
+          assert c.unshare(ctypes.c_int(-1)) == -1
+          PY
+          for i in 1 2 3 4 5; do
+            if sudo -n ausearch -k "$idkey" --raw > audit-control.raw 2>/dev/null && grep -Fq "$idkey" audit-control.raw; then
+              echo 'audit-prerequisite: verified syscall audit write/read'
+              exit 0
+            fi
+            sleep 1
+          done
+          echo '::error::The known control denial was not present in audit. Browser was not started.'
+          exit 1
+      - name: Install only the pinned browser and inspect dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/noble-browser-audit"
+          cd "$dir"
+          stage() {
+            local name="$1"; shift
+            printf 'phase=%s\n' "$name" >> receipt.raw
+            if "$@" >>browser-setup.raw 2>&1; then
+              printf '%s: passed\n' "$name"
+            else
+              printf '::error::%s failed before browser startup.\n' "$name"
+              exit 1
+            fi
+          }
+          test "$(node -v)" = v24.20.0
+          printf '%s\n' '{"private":true,"dependencies":{"playwright-core":"1.58.2"}}' > package.json
+          stage playwright-core npm install --ignore-scripts --no-audit --no-fund --fetch-retries=0
+          node - <<'JS'
+          const p=require('./package-lock.json').packages['node_modules/playwright-core'];
+          if(p.version!=='1.58.2'||p.integrity!=='sha512-yZkEtftgwS8CsfYo7nm0KE8jsvm6i/PTgVtB8DL726wNf6H2IMsDuxCpJj59KDaxCtSnrWan2AeDqM7JBaultg==')
+            throw Error('Browser dependency did not match the Base2 lockfile');
+          JS
+          PLAYWRIGHT_BROWSERS_PATH="$dir/browsers" stage chromium-headless-only \
+            node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium
+          binary="$dir/browsers/chromium_headless_shell-1208/chrome-headless-shell-linux64/chrome-headless-shell"
+          test -x "$binary"
+          sha256sum "$binary" > binary.raw
+          "$binary" --version >>binary.raw 2>&1
+          ldd "$binary" >libs.raw
+          if grep -q 'not found' libs.raw; then
+            awk '$2 == "=>" && $3=="not" && $4=="found" && $1 ~ /^[A-Za-z0-9_.+-]+$/ {print "missing shared library:",$1}' libs.raw
+            exit 1
+          fi
+          echo 'Pinned Chromium executable and linked libraries verified. No Base2 checkout or build.'
+      - name: Run one stock browser probe and collect matching audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/noble-browser-audit"
+          cd "$dir"
+          cat > probe.cjs <<'JS'
+          const { chromium } = require('playwright-core');
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const http = require('node:http');
+          const field = (s, k) => s.split('\n').find(x=>x.startsWith(k+':'))?.split(':')[1]?.trim();
+          function status(pid) {
+            try {
+              const s=fs.readFileSync('/proc/'+pid+'/status','utf8');
+              return { ns: field(s,'NSpid')?.split(/\s+/).length||0,
+                seccomp:Number(field(s,'Seccomp')), filters:Number(field(s,'Seccomp_filters')) };
+            } catch { return null; }
+          }
+          (async()=>{
+            let stage='browser-launch', server, browser;
+            const fixture=http.createServer((_,res)=>res.end('synthetic-loopback-only'));
+            try {
+              assert.notEqual(process.getuid(),0);
+              server=await chromium.launchServer({chromiumSandbox:true,headless:true,host:'127.0.0.1',timeout:12000});
+              const proc=server.process();
+              assert.match(proc.spawnfile,/\/chromium_headless_shell-1208\/.*\/chrome-headless-shell$/);
+              assert(!proc.spawnargs.includes('--no-sandbox'));
+              browser=await chromium.connect(server.wsEndpoint(),{timeout:6000});
+              assert.equal(browser.version(),'145.0.7632.6');
+              stage='browser-loopback';
+              await new Promise((done,fail)=>{fixture.once('error',fail);fixture.listen(0,'127.0.0.1',done);});
+              const page=await browser.newPage();
+              await page.goto('http://127.0.0.1:'+fixture.address().port,{timeout:6000});
+              assert.equal(await page.locator('body').innerText(),'synthetic-loopback-only');
+              stage='actual-renderer-sandbox';
+              const session=await browser.newBrowserCDPSession();
+              const {processInfo}=await session.send('SystemInfo.getProcessInfo');
+              assert(processInfo.some(x=>x.type==='browser'&&x.id===proc.pid));
+              const browserState=status(proc.pid);
+              assert(browserState);
+              const renderer=processInfo.filter(x=>x.type==='renderer').map(x=>status(x.id))
+                .find(x=>x&&x.seccomp===2&&x.filters>browserState.filters&&x.ns>browserState.ns);
+              assert(renderer);
+              console.log(JSON.stringify({status:'sandbox-qualified',browser:'145.0.7632.6',
+                loopback:true, namespaceDepthIncreased:true, seccompFilterCountIncreased:true}));
+            } catch (error) {
+              const message=String(error?.message||'');
+              const category=[
+                ['no-usable-sandbox',/No usable sandbox/i],
+                ['namespace-permission',/Failed to move to new namespace|Operation not permitted/i],
+                ['browser-executable-or-libraries',/Executable doesn.t exist|error while loading shared libraries/i],
+                ['fixture-unreachable',/ERR_CONNECTION_REFUSED|ERR_ADDRESS_UNREACHABLE/i],
+                ['timeout',/timed out|Timeout/i],
+              ].find(x=>x[1].test(message))?.[0]||'proof-unavailable';
+              console.error(JSON.stringify({status:'blocked',stage,category}));
+              process.exitCode=1;
+            } finally {
+              if(browser)await browser.close();
+              if(server)await server.close();
+              if(fixture.listening)await new Promise(done=>fixture.close(()=>done()));
+            }
+          })();
+          JS
+          uid="$(id -u)"; gid="$(id -g)"
+          key="b2noble_${GITHUB_RUN_ID}"
+          r=(-F arch=b64 -S clone -S clone3 -S unshare -S setns -F "uid=$uid" -F success=0 -k "$key")
+          added=0
+          clean() {
+            rc=$?; trap - EXIT
+            if ((added)); then
+              if sudo -n auditctl -d always,exit "${r[@]}" >>audit-cleanup.raw 2>&1; then
+                echo 'audit cleanup: temporary rule removed'
+              else
+                echo '::error::Could not verify temporary audit rule removal.'
+                rc=1
+              fi
+            fi
+            exit "$rc"
+          }
+          trap clean EXIT
+          sudo -n auditctl -a always,exit "${r[@]}" > audit-rule.raw 2>&1
+          added=1
+          started="$(date -u '+%Y-%m-%d %H:%M:%S UTC')"
+          printf 'phase=stock-chromium-launch\nstart=%s\nrun=%s\nattempt=%s\n' \
+            "$started" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> receipt.raw
+          {
+            uname -srmo
+            printf 'ImageOS=%s ImageVersion=%s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+            cat /proc/self/attr/current
+            cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          } > runtime.raw 2>&1 || true
+          status=0
+          timeout 45 sudo -n /usr/bin/unshare --net -- /bin/bash -ec '
+            /usr/sbin/ip link set lo up
+            exec /usr/bin/setpriv --reuid "$1" --regid "$2" --init-groups --no-new-privs \
+              /usr/bin/env -i PATH="$3" HOME="$4" PLAYWRIGHT_BROWSERS_PATH="$5/browsers" DEBUG=pw:browser \
+              /bin/bash -ec '\''
+                test "$(id -u)" -ne 0
+                test "$(awk -F: "NR>2 {gsub(/ /,\"\",\$1); print \$1}" /proc/net/dev)" = lo
+                test -z "$(awk "NR>1 {print}" /proc/net/route)"
+                grep -E "^(Uid|Gid|NSpid|NoNewPrivs|Seccomp|Seccomp_filters):" /proc/self/status
+                cd "$1"
+                exec node probe.cjs
+              '\'' bash "$5"
+          ' bash "$uid" "$gid" "$PATH" "$HOME" "$dir" > chromium.raw 2>&1 || status=$?
+          printf 'native_exit=%s\n' "$status" >> receipt.raw
+          sudo -n ausearch -k "$key" --raw > syscall-audit.raw 2>/dev/null || true
+          sudo -n journalctl -k --since "$started" --no-pager -o cat 2>/dev/null \
+            | grep -Ei 'apparmor=|audit:.*(chrome|namespace)|audit.*type=1400' > kernel-audit.raw || true
+          stage="$(grep -E '^\{"status":"(blocked|sandbox-qualified)"' chromium.raw | tail -1 || true)"
+          if [[ -n "$stage" ]]; then
+            echo "$stage"
+            printf '%s\n' "$stage" >>"$GITHUB_STEP_SUMMARY"
+          else
+            echo 'No structured browser marker; private output retained if sealing succeeds.'
+          fi
+          verdict=not-confirmed
+          if grep -F 'apparmor="DENIED"' kernel-audit.raw | grep -Eq '(operation="userns_create".*comm="chrome-headless|comm="chrome-headless.*operation="userns_create")'; then
+            verdict=chromium-userns-denial-confirmed
+          fi
+          printf 'audit verdict=%s; syscall evidence lines=%s; native exit=%s\n' "$verdict" "$(wc -l <syscall-audit.raw)" "$status" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - name: Seal private diagnostic evidence
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/noble-browser-audit"
+          test -d "$dir" || { echo 'No diagnostic evidence was created'; exit 1; }
+          cd "$dir"
+          cat > recipient.pem <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEMzCCApugAwIBAgIUM2TdxKfFgS1jt4jEE3Ai/DXOQVkwDQYJKoZIhvcNAQEL
+          BQAwKTEnMCUGA1UEAwweQmFzZTItTm9ibGUtZGlhZ25vc3RpYy1yZWNlaXB0MB4X
+          DTI2MTIxNTE3MzI0OVoXDTI2MTIxNzE3MzI0OVowKTEnMCUGA1UEAwweQmFzZTIt
+          Tm9ibGUtZGlhZ25vc3RpYy1yZWNlaXB0MIIBojANBgkqhkiG9w0BAQEFAAOCAY8A
+          MIIBigKCAYEA2vtnHLgC5wvI92wGIYP7+Vtu6xEnoX3zBy76Tgy4/aWoYfIrkQeJ
+          K+mDQrb4v5ATu4DB4rvomUWLt0E4fS+O5VLSyyNP2kZ7eETatqrgUOfrEddtRbEi
+          Uyl5AHS4kUW1v31Ehb8FT53rSpFlUfAinfO7/kwhWaIDg1UyY004fCcwkHojEcuP
+          huXPBze3UX1w897dNXjucZY1pLesan6pJ8ZS11DjLY8ubRl3kCfclYFiyIYokE9w
+          Ipv6jCb0wwjfG2K/CRI9urWqYO13A8duuGmdiq0YnW7h7IsAPwrpchwI5nzFriri
+          uLUK6i5tj1OIjechCJDqsWy1zXRGusuTaUyuFIadnTA0VytgeGZBZbcQhIk+LLOe
+          LnUstYI6XQ/kDYKDkp6DS0dwZ0uwvkm2KgVBDcYCCu807R9oeCCT1HnodtbEJzDi
+          q+1YM6ljUcbL2znHSB8pNGQ3QsQnFP0wMHJePsazNat+4k5lflg7ia7szOG7m4uo
+          JIPTURxONPQ5AgMBAAGjUzBRMB0GA1UdDgQWBBQnE0FFB4unJNkou7WX2emEN6Er
+          2DAfBgNVHSMEGDAWgBQnE0FFB4unJNkou7WX2emEN6Er2DAPBgNVHRMBAf8EBTAD
+          AQH/MA0GCSqGSIb3DQEBCwUAA4IBgQDVqpe1D5sJnlo7VZf5Ur2rctQUltKXYzML
+          DwjPLfuGDKf3J7Y3n19qdiloKRkQdyEyBYUwAAllBC+oOLpyaUUTaVPX0PV0QGvx
+          eiVEblZ0QrfxRZLoMgekcmkvl1OA3xYqjRiRdG4yZhEgfmN7F4ZpNsMGJhsAj0dI
+          xMI7WFCwwHhj5KLJ4iw4k+dteUTHpFA3tgAO+l4vss69FmcFGQ6KwCzYz3jBTFky
+          JQEiC4dqt3FgT+1o/zD/5jpdI80hJogekbqhqKVZmzPygjO400iOCT6Nm1zi4nga
+          gi+MtKbs8UsAobFYgBu7ZheibLyTRUZDMBo7g7kC2CQ0sEQXBuwo83UFwC5KhTRb
+          I350ZL5up25IiD5fR2RcT5LggDmZxnaG06HGD4boZt9WapeR49mad6bJC0BfBdeo
+          whc0UqJwJC5BvW9S3qt9mFxkZQQjj+Y7ibUH5da+353H/VsoGc42eVDu2z5/ojLx
+          MaH0zS7KjXLeko2zRESyFWgPCjDF5UA=
+          -----END CERTIFICATE-----
+          CERT
+          files=()
+          for f in receipt.raw audit-setup.raw audit-status.raw audit-control.raw browser-setup.raw \
+                   binary.raw libs.raw audit-rule.raw runtime.raw chromium.raw syscall-audit.raw \
+                   kernel-audit.raw audit-cleanup.raw; do
+            [[ -f "$f" && ! -L "$f" ]] || continue
+            if (( $(stat -c %s "$f") > 8388608 )); then
+              tail -c 8388608 "$f" > "$f.tail"
+              printf 'bounded=%s; full stream exceeded 8 MiB\n' "$f" >> bounds.raw
+              files+=("$f.tail")
+            else
+              files+=("$f")
+            fi
+          done
+          if [[ -f bounds.raw ]]; then files+=(bounds.raw); fi
+          test "${#files[@]}" -gt 0
+          tar -czf - -- "${files[@]}" | openssl cms -encrypt -aes-256-gcm -binary \
+              -outform DER -out "$RUNNER_TEMP/base2-noble-audit.cms" recipient.pem
+          test -s "$RUNNER_TEMP/base2-noble-audit.cms"
+          echo 'Only an encrypted evidence bundle will be retained. No raw logs published.'
+      - name: Retain encrypted evidence regardless of native verdict
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: sealed-base2-chromium-audit
+          path: ${{ runner.temp }}/base2-noble-audit.cms
+          if-no-files-found: error
+          retention-days: 1
