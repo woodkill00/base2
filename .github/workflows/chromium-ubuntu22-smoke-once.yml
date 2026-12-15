@@ -1,0 +1,127 @@
+name: One browser-only sandbox qualification
+on:
+  push:
+    branches: [diag/chromium-ubuntu22-smoke-20261215-once]
+permissions: {}
+jobs:
+  sandbox-smoke:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.created
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Install only the pinned browser harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/base2-browser-only"
+          mkdir -m 700 -- "$dir"
+          cd "$dir"
+          printf '%s\n' '{"private":true,"dependencies":{"playwright-core":"1.58.2"}}' > package.json
+          setup() {
+            local stage="$1"; shift
+            if "$@" >"$dir/setup.private" 2>&1; then
+              printf '%s: passed\n' "$stage"
+            else
+              printf '::error::%s failed\n' "$stage"
+              exit 1
+            fi
+          }
+          test "$(node -v)" = v24.20.0
+          setup playwright-core npm install --ignore-scripts --no-audit --no-fund --fetch-retries=0
+          node - <<'JS'
+          const p = require('./package-lock.json').packages['node_modules/playwright-core'];
+          if (p.version !== '1.58.2' || p.integrity !== 'sha512-yZkEtftgwS8CsfYo7nm0KE8jsvm6i/PTgVtB8DL726wNf6H2IMsDuxCpJj59KDaxCtSnrWan2AeDqM7JBaultg==')
+            throw new Error('Playwright package did not match the Base2 lockfile');
+          JS
+          PLAYWRIGHT_BROWSERS_PATH="$dir/browsers" setup chromium-headless-only \
+            node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium
+          echo 'No Base2 checkout, dependencies, build, or test.'
+      - name: Verify actual renderer isolation and browser loopback
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/base2-browser-only"
+          cd "$dir"
+          cat > probe.cjs <<'JS'
+          const { chromium } = require('playwright-core');
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const http = require('node:http');
+          const field = (s, k) => s.split('\n').find(x=>x.startsWith(k+':'))?.split(':')[1]?.trim();
+          function status(pid) {
+            try {
+              const s=fs.readFileSync('/proc/'+pid+'/status','utf8');
+              return { ns: field(s,'NSpid')?.split(/\s+/).length||0,
+                seccomp:Number(field(s,'Seccomp')), filters:Number(field(s,'Seccomp_filters')) };
+            } catch { return null; }
+          }
+          (async()=>{
+            let stage='browser-launch', server, browser;
+            const fixture=http.createServer((_,res)=>res.end('synthetic-loopback-only'));
+            try {
+              assert.notEqual(process.getuid(),0);
+              server=await chromium.launchServer({chromiumSandbox:true,headless:true,host:'127.0.0.1',timeout:12000});
+              const proc=server.process();
+              assert.match(proc.spawnfile,/\/chromium_headless_shell-1208\/.*\/chrome-headless-shell$/);
+              assert(!proc.spawnargs.includes('--no-sandbox'));
+              browser=await chromium.connect(server.wsEndpoint(),{timeout:6000});
+              assert.equal(browser.version(),'145.0.7632.6');
+              stage='browser-loopback';
+              await new Promise((done,fail)=>{fixture.once('error',fail);fixture.listen(0,'127.0.0.1',done);});
+              const page=await browser.newPage();
+              await page.goto('http://127.0.0.1:'+fixture.address().port,{timeout:6000});
+              assert.equal(await page.locator('body').innerText(),'synthetic-loopback-only');
+              stage='actual-renderer-sandbox';
+              const session=await browser.newBrowserCDPSession();
+              const {processInfo}=await session.send('SystemInfo.getProcessInfo');
+              assert(processInfo.some(x=>x.type==='browser'&&x.id===proc.pid));
+              const browserState=status(proc.pid);
+              assert(browserState);
+              const renderer=processInfo.filter(x=>x.type==='renderer').map(x=>status(x.id))
+                .find(x=>x&&x.seccomp===2&&x.filters>browserState.filters&&x.ns>browserState.ns);
+              assert(renderer);
+              console.log(JSON.stringify({status:'sandbox-qualified',browser:'145.0.7632.6',
+                loopback:true, namespaceDepthIncreased:true, seccompFilterCountIncreased:true}));
+            } catch (error) {
+              const message=String(error?.message||'');
+              const category=[
+                ['no-usable-sandbox',/No usable sandbox/i],
+                ['namespace-permission',/Failed to move to new namespace|Operation not permitted/i],
+                ['browser-executable-or-libraries',/Executable doesn.t exist|error while loading shared libraries/i],
+                ['fixture-unreachable',/ERR_CONNECTION_REFUSED|ERR_ADDRESS_UNREACHABLE/i],
+                ['timeout',/timed out|Timeout/i],
+              ].find(x=>x[1].test(message))?.[0]||'proof-unavailable';
+              console.error(JSON.stringify({status:'blocked',stage,category}));
+              process.exitCode=1;
+            } finally {
+              if(browser)await browser.close();
+              if(server)await server.close();
+              if(fixture.listening)await new Promise(done=>fixture.close(()=>done()));
+            }
+          })();
+          JS
+          uid="$(id -u)"; gid="$(id -g)"
+          test "$uid" -ne 0
+          status=0
+          timeout 45 sudo -n /usr/bin/unshare --net -- /bin/bash -ec '
+            /usr/sbin/ip link set lo up
+            exec /usr/bin/setpriv --reuid "$1" --regid "$2" --init-groups --no-new-privs \
+              /usr/bin/env -i PATH="$3" HOME="$4" PLAYWRIGHT_BROWSERS_PATH="$5/browsers" \
+              /bin/bash -ec '\''
+                test "$(id -u)" -ne 0
+                test "$(awk -F: "NR>2 {gsub(/ /,\"\",\$1); print \$1}" /proc/net/dev)" = lo
+                test -z "$(awk "NR>1 {print}" /proc/net/route)"
+                echo "outer network admission: passed"
+                cd "$1"
+                exec node probe.cjs
+              '\'' bash "$5"
+          ' bash "$uid" "$gid" "$PATH" "$HOME" "$dir" || status=$?
+          if ((status != 0)); then
+            echo "::error::Runner-only check stopped (exit $status). No Base2 test ran."
+            exit "$status"
+          fi
