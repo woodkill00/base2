@@ -1,0 +1,288 @@
+name: PR 107 one sandboxed Media Picker capture
+on:
+  push:
+    branches: [diag/pr107-media-picker-ubuntu22-20261215-once]
+permissions:
+  contents: read
+jobs:
+  media-picker:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.created
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact public source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = cfd6829656bd519f0543d9d7ae34b723abba50f7
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/pr107-media-picker-ubuntu22-once.yml
+          git merge-base --is-ancestor 88aa0a061102d1f6e643ab2ba28a97b5d1f3ad56 HEAD
+          git merge-base --is-ancestor bbff1876b030bebe3f4083fe2e8ba61802e59f98 HEAD
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Prepare only the exact PR frontend and pinned Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          logs="$RUNNER_TEMP/base2-picker-prep"
+          mkdir -m 700 "$logs"
+          setup() {
+            local step="$1"; shift
+            if "$@" >"$logs/$step.private" 2>&1; then
+              printf '%s: passed\n' "$step"
+            else
+              printf '::error::%s failed before any frontend build\n' "$step"
+              grep -E '^npm error (code|errno) [A-Z0-9_-]+$' "$logs/$step.private" | head -5 || true
+              exit 1
+            fi
+          }
+          test "$(node -v)" = v24.20.0 && test "$(npm -v)" = 11.19.0
+          setup dependencies npm ci --prefix react-app --legacy-peer-deps --no-audit --no-fund
+          node -e 'const p=require("./react-app/package-lock.json").packages["node_modules/playwright-core"]; if(p.version!=="1.58.2"||require("./react-app/node_modules/playwright-core/package.json").version!==p.version)process.exit(1)'
+          setup chromium-shell npm --prefix react-app exec -- playwright install --with-deps --only-shell chromium
+          setup ubuntu-fonts sudo apt-get install --no-install-recommends -y fonts-ubuntu
+          setup font-cache fc-cache -f
+          dpkg-query -W fonts-ubuntu
+      - name: Run one desktop picker in the same verified sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$(mktemp -d "$RUNNER_TEMP/pr107-picker.XXXXXX")"
+          cd react-app
+          cat > base2-guarded-local-media.config.mjs <<'CONFIG'
+          import { defineConfig } from '@playwright/test';
+          import original from './playwright.media-release.config.mjs';
+          const projects=original.projects.filter(p=>p.name==='chromium-desktop');
+          if(projects.length!==1 || original.updateSnapshots!=='none' || !process.env.BASE2_MEDIA_WS)
+            throw Error('unqualified test configuration');
+          export default defineConfig({
+            ...original, projects, retries:0, workers:1, repeatEach:1, updateSnapshots:'none',
+            use:{...original.use,connectOptions:{wsEndpoint:process.env.BASE2_MEDIA_WS}},
+          });
+          CONFIG
+          cat >"$dir/guard.cjs" <<'GUARD'
+          const assert=require('node:assert/strict');
+          const {spawn,spawnSync}=require('node:child_process');
+          const fs=require('node:fs');
+          const http=require('node:http');
+          const {chromium}=require(process.env.PW_MODULE);
+          const dir=process.env.PR107_DIAG_DIR;
+          const proof=(key,value)=>console.log(JSON.stringify({key,value}));
+          function status(pid) {
+            try {
+              const s=fs.readFileSync('/proc/'+pid+'/status','utf8');
+              const a=k=>s.split('\n').find(x=>x.startsWith(k+':'))?.split(':')[1]?.trim();
+              return {ns:a('NSpid')?.split(/\s+/).length||0,seccomp:Number(a('Seccomp')),filters:Number(a('Seccomp_filters'))};
+            } catch {return null;}
+          }
+          async function evidence(session,proc,exclude) {
+            const rows=(await session.send('SystemInfo.getProcessInfo')).processInfo;
+            if(!rows.some(x=>x.type==='browser'&&x.id===proc.pid))return null;
+            const engine=status(proc.pid);
+            for(const row of rows.filter(x=>x.type==='renderer'&&!exclude.has(x.id))) {
+              const actual=status(row.id);
+              if(actual&&engine&&actual.seccomp===2&&actual.filters>engine.filters&&actual.ns>engine.ns)
+                return {engine,renderer:actual,exactBrowserProcess:true};
+            }
+            return null;
+          }
+          (async()=>{
+            const fixture=http.createServer((_,r)=>r.end('guarded-fixture'));
+            let phase='sandbox-launch',bs,browser,monitor,log;
+            try {
+              assert.notEqual(process.getuid(),0);
+              bs=await chromium.launchServer({headless:true,chromiumSandbox:true,host:'127.0.0.1',timeout:12000});
+              const proc=bs.process();
+              assert.match(proc.spawnfile,/\/chromium_headless_shell-1208\/.*\/chrome-headless-shell$/);
+              assert(!proc.spawnargs.includes('--no-sandbox'));
+              browser=await chromium.connect(bs.wsEndpoint(),{timeout:6000});
+              assert.equal(browser.version(),'145.0.7632.6');
+              const cdp=await browser.newBrowserCDPSession();
+              phase='sandbox-and-loopback';
+              await new Promise((yes,no)=>{fixture.once('error',no);fixture.listen(0,'127.0.0.1',yes);});
+              const page=await browser.newPage();
+              await page.goto('http://127.0.0.1:'+fixture.address().port,{timeout:6000});
+              assert.equal(await page.locator('body').innerText(),'guarded-fixture');
+              assert(await evidence(cdp,proc,new Set()),'sandbox renderer unavailable');
+              const before=new Set((await cdp.send('SystemInfo.getProcessInfo')).processInfo
+                                   .filter(x=>x.type==='renderer').map(x=>x.id));
+              await page.close();
+              proof('isolated-browser-preflight','passed');
+              phase='one-case-inventory';
+              const args=['node_modules/@playwright/test/cli.js','test','--config=base2-guarded-local-media.config.mjs',
+                '--grep','media picker is visually and keyboard contained in a real workflow$'];
+              const env={...process.env,BASE2_MEDIA_WS:bs.wsEndpoint()};
+              const listing=spawnSync(process.execPath,[...args,'--list'],{env,encoding:'utf8',timeout:15000,maxBuffer:128*1024});
+              fs.writeFileSync(dir+'/list.private',(listing.stdout||'')+(listing.stderr||''));
+              assert.equal(listing.status,0,'test listing failed');
+              assert.match(listing.stdout,/Total: 1 test in 1 file(?:\r?\n|$)/,'expected exactly one case');
+              phase='focused-picker';
+              log=fs.openSync(dir+'/focused.private','wx');
+              const native=spawn(process.execPath,[...args,'--output='+dir+'/artifacts'],
+                {env,stdio:['ignore',log,log]});
+              proof('one-native-case-started','desktop Media Picker; one frontend-only build, no release suite');
+              let real=null,busy=false;
+              monitor=setInterval(async()=>{
+                if(busy||real)return;
+                busy=true;
+                try {real=await evidence(cdp,proc,before);}catch{}finally{busy=false;}
+              },150);
+              const result=await new Promise((resolve,reject)=>{
+                native.once('error',reject);
+                native.once('exit',(exit,signal)=>resolve({exit,signal}));
+              });
+              clearInterval(monitor);
+              if(real)proof('actual-test-renderer-proof',real);
+              else proof('actual-test-renderer-proof','unavailable');
+              proof('native-result',result);
+              fs.writeFileSync(dir+'/result.json',JSON.stringify({result,actualTestRenderer:real,preflight:true}));
+            }catch(error){
+              const raw=String(error?.message||'');
+              const m=[['chromium-no-usable-sandbox',/No usable sandbox/i],['chromium-namespace-denied',/Operation not permitted|Failed to move to new namespace/i],['sandbox-renderer-unavailable',/sandbox renderer unavailable/],['list-failure',/test listing failed/],['unexpected-case-inventory',/exactly one case/]].find(x=>x[1].test(raw));
+              proof('guarded-run-blocked',{phase,category:m?.[0]||'unclassified',errorType:error?.name||'Error'});
+              process.exitCode=2;
+            }finally{
+              if(monitor)clearInterval(monitor);
+              if(typeof log==='number')fs.closeSync(log);
+              if(browser)await browser.close();
+              if(bs)await bs.close();
+              if(fixture.listening)await new Promise(yes=>fixture.close(()=>yes()));
+            }
+          })();
+          GUARD
+          guard_status=0
+          sudo -n /usr/bin/unshare --net -- /bin/bash -ec '
+            /usr/sbin/ip link set lo up
+            exec /usr/bin/setpriv --reuid "$1" --regid "$2" --init-groups --no-new-privs \
+              /usr/bin/env -i PATH="$3" HOME="$4" CI=1 NO_COLOR=1 GITHUB_ACTIONS=true \
+              GITHUB_RUN_ID="$5" GITHUB_RUN_ATTEMPT="$6" ImageOS="$7" ImageVersion="$8" \
+              PW_MODULE="$9/node_modules/playwright-core" PR107_DIAG_DIR="${10}" \
+              /bin/bash -ec '\''
+                test "$(id -u)" -ne 0
+                test "$(awk -F: "NR>2 {gsub(/ /,\"\",\$1); print \$1}" /proc/net/dev)" = lo
+                test -z "$(awk "NR>1 {print}" /proc/net/route)"
+                echo "outer network admission: passed"
+                cd "$1"
+                exec node "$2/guard.cjs"
+              '\'' bash "$9" "${10}"
+          ' bash "$(id -u)" "$(id -g)" "$PATH" "$HOME" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "${ImageOS:-}" "${ImageVersion:-}" "$PWD" "$dir" || guard_status=$?
+          if (( guard_status != 0 )); then
+            echo '::error::Guarded picker stopped; no retry.'
+            exit "$guard_status"
+          fi
+          cd ..
+          node - "$dir" <<'PIXEL'
+          const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
+          const assert=require('node:assert/strict');
+          const child=require('node:child_process');
+          const d=process.argv[2];
+          const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
+          const canonical=x=>Array.isArray(x)?'['+x.map(canonical).join(',')+']':
+            x&&typeof x==='object'?'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}':JSON.stringify(x);
+          try {
+            const run=JSON.parse(fs.readFileSync(path.join(d,'result.json')));
+            assert(run.actualTestRenderer);
+            const artifactRoot=path.join(d,'artifacts');
+            assert(fs.existsSync(artifactRoot));
+            const rows=fs.readdirSync(artifactRoot).map(n=>path.join(artifactRoot,n,'sequence-media-picker.json')).filter(p=>fs.existsSync(p));
+            assert.equal(rows.length,1);
+            assert(fs.statSync(rows[0]).size<=262144);
+            const r=JSON.parse(fs.readFileSync(rows[0]));
+            const tree=child.execFileSync('git',['rev-parse','HEAD^{tree}'],{encoding:'utf8',timeout:10000}).trim();
+            assert.equal(r.sourceCommit,process.env.GITHUB_SHA);
+            assert.equal(r.sourceTree,tree);
+            assert.equal(r.kind,'sequence-comparison');
+            assert.equal(r.schemaVersion,1);
+            assert.equal(r.runId,process.env.GITHUB_RUN_ID);
+            assert.equal(r.attempt,'1');
+            assert.equal(r.complete,true);
+            assert.equal(r.manifestError,'invalid-reference-set');
+            assert.equal(r.binding.project,'chromium-desktop');
+            assert.equal(r.binding.state,'media-picker');
+            const ref=r.referenceManifest;
+            assert.match(ref,/^e2e\/media\/media-release\.spec\.ts-snapshots\/sequence-media-picker(?:-env-[a-f0-9]{64})?-chromium-desktop-linux\.json$/);
+            const actualRef=path.join('react-app',ref);
+            const bytes=fs.readFileSync(actualRef);
+            assert.equal(sha(bytes),r.referenceManifestSha256);
+            assert.equal(sha(child.execFileSync('git',['show','HEAD:'+actualRef],{timeout:10000})),r.referenceManifestSha256);
+            const m=JSON.parse(bytes);
+            const difference=Object.keys({...r.binding,...m.binding}).filter(k=>canonical(r.binding[k])!==canonical(m.binding[k])).sort();
+            assert(difference.length>0&&difference.every(k=>k==='dependencyHash'||k==='environmentHash'));
+            assert(m.images.length>0&&m.images.length<=65);
+            assert.equal(r.results.length,m.images.length);
+            const cmp=require(path.resolve('react-app/node_modules/playwright-core/lib/server/utils/comparators.js')).getComparator('image/png');
+            const frames=m.images.map((entry,i)=>{
+              const actual=r.results[i].actual;
+              assert.match(entry.name,/^sequence-media-picker-(overview|\d{3})\.png$/);
+              assert.match(actual.file,/^sequence-media-picker-(overview|\d{3})-actual\.png$/);
+              const a=path.join(path.dirname(rows[0]),actual.file);
+              const e=path.join(path.dirname(actualRef),entry.name.replace(/\.png$/,'-chromium-desktop-linux.png'));
+              assert(fs.statSync(a).size<=28*1024*1024&&fs.statSync(e).size<=28*1024*1024);
+              const ab=fs.readFileSync(a),eb=fs.readFileSync(e);
+              assert.equal(sha(ab),actual.sha256);assert.equal(sha(eb),entry.sha256);
+              return {index:i,withinExistingTolerance:cmp(ab,eb,m.binding.pixelPolicy)===null};
+            });
+            const summary={type:'offline-pixel-diagnosis-not-native-acceptance',difference,frames};
+            console.log(JSON.stringify(summary));
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,'Read-only pixel diagnosis, not acceptance: '+JSON.stringify(summary)+'\n');
+          } catch {
+            console.log('Offline pixel diagnosis unavailable or not applicable; native result unchanged.');
+          }
+          PIXEL
+          PYTHONPATH="$PWD/.github/tools" python3 - "$dir" <<'PY'
+          import json, os, re, subprocess, sys
+          from pathlib import Path
+          from visual_evidence_summary import classify, json_read
+
+          root = Path(sys.argv[1])
+          run = json.loads((root/'result.json').read_text())
+          code = run['result']['exit']
+          report = {'nativeExit':code,'workerSandboxVerified':bool(run.get('actualTestRenderer')),
+                    'finding':'comparison-receipt-unavailable'}
+          files = list(root.glob('artifacts/*/sequence-media-picker.json'))
+          head = subprocess.check_output(['git','rev-parse','HEAD'], text=True, timeout=10).strip()
+          tree = subprocess.check_output(['git','rev-parse','HEAD^{tree}'], text=True, timeout=10).strip()
+          if len(files)==1 and files[0].stat().st_size<=256*1024:
+              row=json_read(files[0].read_bytes())
+              binding=row.get('binding') or {}
+              keys=('sourceCommit','sourceTree','runId','attempt')
+              if (tuple(row.get(k) for k in keys)==(head,tree,os.environ['GITHUB_RUN_ID'],'1')
+                  and row.get('kind')=='sequence-comparison' and row.get('schemaVersion')==1
+                  and binding.get('project')=='chromium-desktop' and binding.get('state')=='media-picker'):
+                  path,reason,differing=classify(Path.cwd(),row)
+                  if path and re.fullmatch(r'e2e/media/media-release\.spec\.ts-snapshots/sequence-media-picker(?:-env-[a-f0-9]{64})?-chromium-desktop-linux\.json',path):
+                      frames=[x['status'] for x in row.get('results',[])[:65]]
+                      allow={'matched','mismatch','comparison-error','invalid-reference-set',
+                             'missing-reference-set','invalid-reference','missing-reference'}
+                      report.update(selectedReference='exact' if '-env-' in path else 'default',
+                                    finding=reason,changedFields=differing,
+                                    frames=[x for x in frames if x in allow])
+                      if reason=='no-reference-error' and 'mismatch' in frames:
+                          report['finding']='native-pixel-mismatch'
+                      if re.fullmatch(r'[a-f0-9]{64}',binding.get('environmentHash','')):
+                          report['actualEnvironmentHash']=binding['environmentHash']
+          if report['finding']=='comparison-receipt-unavailable':
+              log=root/'focused.private'
+              text=log.read_text(errors='replace')[-100000:] if log.stat().st_size<=2*1024*1024 else ''
+              report['signals']=[a for a,b in (('frontend-webserver','Process from config.webServer'),
+                  ('frontend-readiness','waiting for config.webServer'),('timeout','TimeoutError'),
+                  ('browser-disconnected','Target page, context or browser has been closed'),
+                  ('runtime-fingerprint','runtime identity unavailable'),
+                  ('receiptless-reference-refusal','invalid-reference-set')) if b in text]
+          print(json.dumps(report,sort_keys=True))
+          (root/'safe-summary.json').write_text(json.dumps(report,sort_keys=True)+'\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf-8') as f:
+              f.write('One scoped Media capture, not a release verdict: '+json.dumps(report,sort_keys=True)+'\n')
+          if not report['workerSandboxVerified'] or code is None:
+              raise SystemExit('Actual Media worker sandbox proof absent or the test terminated.')
+          if code==0 and (report['finding']!='no-reference-error' or set(report.get('frames',[]))!={'matched'}):
+              raise SystemExit('Valid complete native comparison receipt absent.')
+          raise SystemExit(code)
+          PY
