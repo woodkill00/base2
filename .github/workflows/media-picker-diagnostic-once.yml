@@ -1,0 +1,211 @@
+name: Base2 one-use Media Picker diagnosis
+on:
+  push:
+    branches: [diag/media-picker-20261215-once]
+permissions:
+  contents: read
+jobs:
+  media-picker:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact public source and workflow-only diff
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git show -s --format=%P HEAD)" = cfd6829656bd519f0543d9d7ae34b723abba50f7
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/media-picker-diagnostic-once.yml
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Install frontend dependencies and pinned Chromium
+        run: |
+          set -euo pipefail
+          setup() {
+            local stage="$1"; shift
+            if "$@" >"$RUNNER_TEMP/base2-media-setup.private" 2>&1; then
+              echo "$stage: passed"
+            else
+              echo "::error::$stage failed before the application build"
+              exit 1
+            fi
+          }
+          test "$(node -v)" = v24.20.0 && test "$(npm -v)" = 11.19.0
+          setup dependency-install npm ci --prefix react-app --legacy-peer-deps
+          setup chromium-install npm --prefix react-app exec -- playwright install --with-deps chromium
+          setup reference-font-install sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          setup font-cache fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+      - name: Gate one desktop Media Picker test on sandbox and reference preflight
+        run: |
+          set -euo pipefail
+          umask 077
+          out="$(mktemp -d "$RUNNER_TEMP/media-once.XXXXXX")"
+          cd react-app
+          cat > base2-media-once.config.mjs <<'JS'
+          import { defineConfig } from '@playwright/test';
+          import original from './playwright.media-release.config.mjs';
+          const projects = original.projects.filter(x => x.name === 'chromium-desktop');
+          if (projects.length !== 1 || original.updateSnapshots !== 'none') throw Error('unexpected-base-config');
+          const preflight = process.env.BASE2_MEDIA_PREFLIGHT === '1';
+          export default defineConfig({
+            ...original, projects, workers: 1, retries: 0, repeatEach: 1,
+            updateSnapshots: 'none',
+            use: { ...original.use, launchOptions: { chromiumSandbox: true } },
+            ...(preflight ? { testMatch: 'base2-sandbox.probe.ts', webServer: undefined,
+                             globalSetup: undefined, timeout: 45000 } : {}),
+          });
+          JS
+          cat > e2e/media/base2-sandbox.probe.ts <<'TS'
+          import { test, expect } from '@playwright/test';
+          import { createServer } from 'node:http';
+          import { readFileSync, readdirSync } from 'node:fs';
+          import { resolve } from 'node:path';
+          import { sequenceDependencies, verifyReview } from '../sequence-reference';
+          test('worker sandbox, loopback and approved reference inventory', async ({ browser, page }) => {
+            expect(process.getuid()).not.toBe(0);
+            expect(browser.version()).toBe('145.0.7632.6');
+            const server = createServer((_req, res) => res.end('loopback-only-fixture'));
+            await new Promise<void>((done, fail) => {
+              server.once('error', fail);
+              server.listen(0, '127.0.0.1', done);
+            });
+            try {
+              const address = server.address();
+              if (!address || typeof address === 'string') throw Error('bad-loopback-address');
+              await page.goto('http://127.0.0.1:' + address.port);
+              expect(await page.locator('body').innerText()).toBe('loopback-only-fixture');
+              await page.goto('chrome://sandbox');
+              const status = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
+              expect(status).toMatch(/Layer 1 Sandbox\s+Namespace/i);
+              expect(status).toMatch(/Seccomp-BPF sandbox\s+Yes/i);
+              expect(status).toMatch(/adequately sandboxed/i);
+              console.log('SAFE_DIAG sandbox-and-loopback=passed');
+              const dir = resolve('e2e/media/media-release.spec.ts-snapshots');
+              const snapshots = readdirSync(dir).filter(
+                n => /^sequence-media-picker(?:-env-[a-f0-9]{64})?-chromium-desktop-linux\.json$/.test(n));
+              const dependencyHash = sequenceDependencies();
+              expect(dependencyHash).toBe('f88b758874207e116981b2d99d0b70ac9ed42766ce5bca1e18c0b234f3279d20');
+              let eligible = 0;
+              let stale = 0;
+              for (const filename of snapshots) {
+                const file = resolve(dir, filename);
+                const manifest = JSON.parse(readFileSync(file, 'utf8'));
+                expect(manifest.binding.state).toBe('media-picker');
+                expect(manifest.binding.project).toBe('chromium-desktop');
+                verifyReview(manifest, file);
+                if (manifest.binding.dependencyHash === dependencyHash) eligible++;
+                else stale++;
+              }
+              console.log('SAFE_DIAG candidate-inventory compatible=' + eligible + ' stale=' + stale);
+              expect(eligible).toBeGreaterThan(0);
+              // The actual selected exact/default manifest is established only by the native receipt.
+            } finally { await new Promise<void>(done => server.close(() => done())); }
+          });
+          TS
+          cat > "$out/run" <<'SH'
+          set -euo pipefail
+          cd "$1"
+          out="$2"
+          phase=network-admission
+          trap 'echo "::error::Media diagnostic stopped at $phase"' ERR
+          test "$(id -u)" -ne 0
+          test "$(awk -F: 'NR>2 {gsub(/ /,"",$1); print $1}' /proc/net/dev)" = lo
+          test -z "$(awk 'NR>1 {print}' /proc/net/route)"
+          phase=sandbox-and-static-reference
+          BASE2_MEDIA_PREFLIGHT=1 ./node_modules/.bin/playwright test --config=base2-media-once.config.mjs \
+             --output="$out/smoke" >"$out/smoke.log" 2>&1
+          grep -E 'SAFE_DIAG (sandbox-and-loopback=passed|candidate-inventory compatible=[0-9]+ stale=[0-9]+)$' "$out/smoke.log"
+          phase=one-case-selection
+          title='media picker is visually and keyboard contained in a real workflow$'
+          ./node_modules/.bin/playwright test --config=base2-media-once.config.mjs --list --grep "$title" >"$out/list.log" 2>&1
+          grep -Eq '^Total: 1 test in 1 file$' "$out/list.log"
+          echo 'Media Picker started: only chromium-desktop, no retries, read-only snapshots'
+          status=0
+          ./node_modules/.bin/playwright test --config=base2-media-once.config.mjs \
+             --output="$out/focused" --grep "$title" >"$out/focused.log" 2>&1 || status=$?
+          printf '%s\n' "$status" >"$out/exit"
+          SH
+          guard=0
+          sudo -n /usr/bin/unshare --net -- /bin/bash -ec '
+            /usr/sbin/ip link set lo up
+            exec /usr/bin/setpriv --reuid "$1" --regid "$2" --init-groups --no-new-privs \
+              /usr/bin/env -i PATH="$3" HOME="$4" CI=1 NO_COLOR=1 GITHUB_ACTIONS=true \
+              GITHUB_RUN_ID="$5" GITHUB_RUN_ATTEMPT="$6" ImageOS="$7" ImageVersion="$8" \
+              /bin/bash "$9" "${10}" "${11}"
+          ' bash "$(id -u)" "$(id -g)" "$PATH" "$HOME" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+            "${ImageOS:-}" "${ImageVersion:-}" "$out/run" "$PWD" "$out" >"$out/guard.log" 2>&1 || guard=$?
+          if (( guard != 0 )); then
+            grep -E '^(::error::Media diagnostic stopped at [a-z-]+|SAFE_DIAG [a-z-]+.*)$' "$out/guard.log" || true
+            python3 - "$out" <<'PY'
+          from pathlib import Path
+          import sys
+          root = Path(sys.argv[1])
+          stages = ('guard.log', 'smoke.log')
+          body = ''.join((root / n).read_text(errors='replace')[:200000]
+                         for n in stages if (root / n).is_file())
+          for marker, name in (
+              ('Operation not permitted', 'namespace-or-sandbox-permission'),
+              ('No usable sandbox', 'chromium-sandbox-unavailable'),
+              ('Failed to move to new namespace', 'chromium-namespace-unavailable'),
+              ('ERR_CONNECTION_REFUSED', 'loopback-unavailable'),
+              ('Layer 1 Sandbox', 'sandbox-indicator-or-assertion'),
+          ):
+              if marker in body:
+                  print('safe-diagnostic:', name)
+          PY
+            echo '::error::Focused test blocked by preflight; no retry.'
+            exit "$guard"
+          fi
+          grep -E '^(SAFE_DIAG.*|Media Picker started:.*)$' "$out/guard.log"
+          cd ..
+          PYTHONPATH="$PWD/.github/tools" python3 - "$out" <<'PY'
+          import json, os, re, subprocess, sys
+          from pathlib import Path
+          from visual_evidence_summary import classify, json_read
+          out = Path(sys.argv[1])
+          exit_code = int((out / 'exit').read_text())
+          report = {'nativeExit': exit_code, 'finding': 'comparison-receipt-unavailable'}
+          candidates = list((out / 'focused').glob('*/sequence-media-picker.json'))
+          git = lambda ref: subprocess.check_output(['git','rev-parse',ref], text=True, timeout=10).strip()
+          if len(candidates) == 1 and candidates[0].stat().st_size <= 256 * 1024:
+              row = json_read(candidates[0].read_bytes())
+              identity = tuple(row.get(k) for k in ('sourceCommit','sourceTree','runId','attempt'))
+              binding = row.get('binding') or {}
+              if (identity == (git('HEAD'), git('HEAD^{tree}'), os.environ['GITHUB_RUN_ID'], '1')
+                  and row.get('kind') == 'sequence-comparison' and row.get('schemaVersion') == 1
+                  and binding.get('project') == 'chromium-desktop' and binding.get('state') == 'media-picker'):
+                  ref, reason, fields = classify(Path.cwd(), row)
+                  if ref and re.fullmatch(r'e2e/media/media-release\.spec\.ts-snapshots/sequence-media-picker(?:-env-[a-f0-9]{64})?-chromium-desktop-linux\.json', ref):
+                      statuses = {'matched','mismatch','invalid-reference','missing-reference',
+                                  'invalid-reference-set','missing-reference-set','comparison-error'}
+                      frames = [r.get('status') for r in row.get('results',[])[:65]]
+                      report.update(reference='exact' if '-env-' in ref else 'default',
+                                    finding=reason, differingFields=fields,
+                                    frames=[x for x in frames if x in statuses])
+                      if reason == 'no-reference-error' and 'mismatch' in frames:
+                          report['finding'] = 'native-pixel-mismatch'
+          if report['finding'] == 'comparison-receipt-unavailable':
+              log = out / 'focused.log'
+              raw = log.read_text(errors='replace')[-65536:] if log.stat().st_size <= 2*1024*1024 else ''
+              report['signals'] = [label for label, marker in (
+                  ('frontend-build-or-preview-process', 'Process from config.webServer'),
+                  ('frontend-readiness-timeout', 'waiting for config.webServer'),
+                  ('chromium-launch', 'browserType.launch'),
+                  ('runtime-fingerprint-unavailable', 'runtime identity unavailable'),
+                  ('unattributed-reference-refusal', 'invalid-reference-set'),
+                  ('timeout', 'TimeoutError'),
+              ) if marker in raw]
+          print(json.dumps(report, sort_keys=True))
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as stream:
+              stream.write('Focused Media diagnosis, not a release verdict: ' +
+                           json.dumps(report, sort_keys=True) + '\n')
+          if not exit_code and (report['finding'] != 'no-reference-error'
+                               or set(report.get('frames',[])) != {'matched'}):
+              raise SystemExit('Missing valid native comparison evidence.')
+          raise SystemExit(exit_code)
+          PY
