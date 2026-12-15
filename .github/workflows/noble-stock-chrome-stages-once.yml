@@ -1,0 +1,127 @@
+name: Qualify stock Chrome sandbox on Ubuntu 24.04 (one shot)
+on:
+  push:
+    branches: [diag/noble-stock-chrome-stages-20261215-once]
+permissions: {}
+jobs:
+  browser:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Verify packaged Chrome, loopback and real renderer
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage=package
+          trap 'printf "::error::Stock Chrome qualification stopped at %s (exit %s). No application or Media suite started.\n" "$stage" "$?"' ERR
+          d="$(mktemp -d "$RUNNER_TEMP/base2-stock-chrome.XXXXXX")"
+          trap 'rm -rf -- "$d"' EXIT
+          stage=os-identity
+          . /etc/os-release
+          test "$ID" = ubuntu && test "$VERSION_ID" = 24.04 && test "$(uname -m)" = x86_64
+          stage=node-version
+          test "$(node -v)" = v24.20.0
+          stage=chrome-path
+          chrome=/opt/google/chrome/chrome
+          test -f "$chrome" && test "$(realpath "$chrome")" = "$chrome"
+          stage=chrome-file-ownership
+          for p in /opt/google /opt/google/chrome "$chrome"; do
+            test "$(stat -c %u "$p")" = 0; test ! -w "$p"
+          done
+          stage=chrome-package-owner
+          dpkg-query --search "$chrome" | grep -Ex "google-chrome-stable(:amd64)?: $chrome"
+          stage=chrome-package-integrity
+          dpkg -V google-chrome-stable >"$d/package-verification"
+          test ! -s "$d/package-verification"
+          stage=chrome-product-version
+          version="$(/usr/bin/google-chrome --product-version)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          stage=image-version
+          [[ "${ImageVersion:-}" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          stage=playwright
+          curl --proto '=https' -fsS --max-time 30 -o "$d/core.tgz" \
+            https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz
+          actual="$(openssl dgst -sha512 -binary "$d/core.tgz" | openssl base64 -A)"
+          test "$actual" = 'yZkEtftgwS8CsfYo7nm0KE8jsvm6i/PTgVtB8DL726wNf6H2IMsDuxCpJj59KDaxCtSnrWan2AeDqM7JBaultg=='
+          tar -xzf "$d/core.tgz" --no-same-owner -C "$d"
+          stage=probe
+          cat >"$d/probe.cjs" <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const http = require('node:http');
+          function status(pid) {
+            const fields = Object.fromEntries(fs.readFileSync('/proc/' + pid + '/status', 'utf8')
+              .split('\n').filter(l => l.includes(':')).map(l => [l.slice(0,l.indexOf(':')), l.slice(l.indexOf(':')+1).trim()]));
+            return {depth:fields.NSpid?.split(/\s+/).length || 0, filters:Number(fields.Seccomp_filters),
+              seccomp:Number(fields.Seccomp), euid:Number(fields.Uid?.split(/\s+/)[1])};
+          }
+          function confined(engine, child, uid) {
+            return uid > 0 && engine.euid === uid && child.euid === uid &&
+              child.seccomp === 2 && child.depth > engine.depth && child.filters > engine.filters;
+          }
+          async function probe([path, version, image, digest]) {
+            const {chromium} = require('./package');
+            assert.equal(require('./package/package.json').version, '1.58.2');
+            assert(process.getuid() > 0);
+            assert.deepEqual(fs.readFileSync('/proc/net/dev','utf8').trim().split('\n').slice(2).map(l=>l.split(':')[0].trim()), ['lo']);
+            assert.equal(fs.readFileSync('/proc/net/route','utf8').trim().split('\n').length,1);
+            const fixture = http.createServer((_, res) => res.end('<p>base2-stock-sandbox</p>'));
+            let stage = 'launch', server, browser, evidence;
+            try {
+              server = await chromium.launchServer({executablePath:path, headless:true,
+                chromiumSandbox:true, host:'127.0.0.1', timeout:12000});
+              const proc = server.process();
+              assert.equal(fs.realpathSync('/proc/' + proc.pid + '/exe'), path);
+              const argv = fs.readFileSync('/proc/' + proc.pid + '/cmdline','utf8').split('\0');
+              assert(!argv.some(arg => /^--(?:no-sandbox|disable-(?:seccomp-filter|namespace|setuid|gpu)-sandbox)(?:=|$)/.test(arg)));
+              browser = await chromium.connect(server.wsEndpoint(),{timeout:5000});
+              assert.equal(browser.version(),version);
+              stage = 'loopback';
+              await new Promise((yes,no) => {fixture.once('error',no); fixture.listen(0,'127.0.0.1',yes);});
+              const page = await browser.newPage();
+              await page.goto('http://127.0.0.1:' + fixture.address().port,{timeout:5000});
+              assert.equal(await page.locator('p').innerText({timeout:3000}),'base2-stock-sandbox');
+              stage = 'renderer';
+              const cdp = await browser.newBrowserCDPSession();
+              const rows = (await cdp.send('SystemInfo.getProcessInfo')).processInfo;
+              assert(rows.some(row => row.type === 'browser' && row.id === proc.pid));
+              const engine = status(proc.pid);
+              const child = rows.filter(row => row.type === 'renderer').map(row => {
+                try {return status(row.id);} catch {return null;}
+              }).find(child => child && confined(engine,child,process.getuid()));
+              assert(child, 'no independently verified sandboxed renderer');
+              evidence = {result:'sandbox-qualified',engine,child,version,image,sha256:digest,
+                kernel:require('node:os').release(), playwright:'1.58.2', node:process.version};
+            } catch (error) {
+              const msg = String(error?.message);
+              const reason = /No usable sandbox/i.test(msg) ? 'no-usable-sandbox' :
+                /Operation not permitted|Failed to move to new namespace/i.test(msg) ? 'browser-namespace-denied' :
+                error.code === 'ERR_ASSERTION' ? 'proof-failed' : 'browser-or-fixture-error';
+              console.error(JSON.stringify({result:'blocked',stage,reason}));
+              throw new Error('qualification blocked');
+            } finally {
+              try { if (browser) await browser.close(); }
+              finally {
+                try { if (server) await server.close(); }
+                finally { if (fixture.listening) await new Promise(ok=>fixture.close(ok)); }
+              }
+            }
+            console.log(JSON.stringify(evidence));
+          }
+          if (require.main === module)
+            probe(process.argv.slice(2)).catch(() => {process.exitCode = 1;});
+          module.exports = {confined};
+          NODE
+          digest="$(sha256sum "$chrome" | cut -d' ' -f1)"
+          printf 'Candidate: Ubuntu 24.04 image=%s kernel=%s Chrome=%s sha256=%s\n' \
+            "$ImageVersion" "$(uname -r)" "$version" "$digest"
+          sudo -n /usr/bin/unshare --net -- /bin/bash -ec '
+            /usr/sbin/ip link set lo up
+            exec /usr/bin/setpriv --reuid "$1" --regid "$2" --init-groups --no-new-privs \
+              /usr/bin/env -i PATH=/usr/bin:/bin HOME="$3" "$4" "$3/probe.cjs" "$5" "$6" "$7" "$8"
+          ' bash "$(id -u)" "$(id -g)" "$d" "$(command -v node)" "$chrome" "$version" "$ImageVersion" "$digest"
