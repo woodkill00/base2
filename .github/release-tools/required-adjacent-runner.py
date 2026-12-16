@@ -17,7 +17,7 @@ LAUNCHERS = {
     "firefox-webkit": ROOT / "required-adjacent-other-launcher",
 }
 SAFE_ENV = ("BASE2_REQUIRED_SOURCE_COMMIT", "BASE2_REQUIRED_SOURCE_TREE", "GITHUB_RUN_ID",
-            "GITHUB_RUN_ATTEMPT", "GITHUB_ACTIONS", "GITHUB_WORKSPACE", "RUNNER_TEMP",
+            "GITHUB_RUN_ATTEMPT", "GITHUB_ACTIONS", "GITHUB_WORKSPACE", "RUNNER_TEMP", "RUNNER_ENVIRONMENT",
             "ImageOS", "ImageVersion")
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
 
@@ -25,7 +25,7 @@ def child_environment(env, seconds):
     subset = {key: env[key] for key in SAFE_ENV if key in env}
     if not all(FULL_SHA.fullmatch(subset.get("BASE2_REQUIRED_SOURCE_"+s, "")) for s in ("COMMIT", "TREE")):
         raise ValueError("source-identity-missing")
-    if subset.get("GITHUB_ACTIONS") != "true" or not all(
+    if subset.get("RUNNER_ENVIRONMENT") != "github-hosted" or subset.get("GITHUB_ACTIONS") != "true" or not all(
         re.fullmatch(r"[1-9][0-9]{0,19}", subset.get(k, "")) for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT")
     ):
         raise ValueError("run-identity-missing")

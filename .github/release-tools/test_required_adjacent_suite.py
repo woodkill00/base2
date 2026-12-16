@@ -9,7 +9,7 @@ from scripts.python import run_complete_gate as gate
 HERE = Path(__file__).resolve().parent
 RUNNER = runpy.run_path(str(HERE / "required-adjacent-runner.py"))
 ENV = dict(BASE2_REQUIRED_SOURCE_COMMIT="a"*40, BASE2_REQUIRED_SOURCE_TREE="b"*40,
-           GITHUB_ACTIONS="true", GITHUB_RUN_ID="44", GITHUB_RUN_ATTEMPT="1",
+           GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted", GITHUB_RUN_ID="44", GITHUB_RUN_ATTEMPT="1",
            PW_TEST_CONNECT_WS_ENDPOINT="never-forward", GITHUB_TOKEN="never-forward")
 
 
@@ -38,6 +38,7 @@ class RequiredAdjacentTest(unittest.TestCase):
         started=[]
         reports=[]
         def invoke(lane,s,c,env):
+            self.assertEqual(env["RUNNER_ENVIRONMENT"],"github-hosted")
             self.assertNotIn("GITHUB_TOKEN",env)
             self.assertNotIn("PW_TEST_CONNECT_WS_ENDPOINT",env)
             started.append((lane,c))
@@ -45,6 +46,10 @@ class RequiredAdjacentTest(unittest.TestCase):
         code=RUNNER["execute"](suite,ENV,clock=lambda:next(times),invoke=invoke,emit=reports.append)
         self.assertNotIn("never-forward","".join(reports))
         return code,started,[json.loads(x.split(" ",1)[1]) for x in reports]
+
+    def test_refuses_self_hosted_instead_of_launching(self):
+        with self.assertRaisesRegex(ValueError,"run-identity-missing"):
+            RUNNER["child_environment"](dict(ENV,RUNNER_ENVIRONMENT="self-hosted"),120)
 
     def test_timeout_does_not_start_later_lane(self):
         status, children, rows=self.simulate("workspace",[0,0,150],[124])

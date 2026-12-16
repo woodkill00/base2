@@ -1,0 +1,80 @@
+name: Protected Chrome 159 bundle preflight
+on:
+  push:
+    branches: [diag/pr107-chrome159-stage-20261216-once]
+    paths: ['.github/workflows/pr107-chrome159-stage-once.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  protected-stage:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.created && github.event.before == '0000000000000000000000000000000000000000'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    environment: base2-media-reference-review
+    steps:
+      - name: Verify exact owner decision before tool installation
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_ENVIRONMENT" == github-hosted && "$ImageOS" == ubuntu24 ]]
+          IFS=' .' read -r started _ < /proc/uptime
+          [[ "$started" =~ ^[0-9]{1,10}$ ]]
+          printf 'BASE2_STAGE_DEADLINE=%s\n' "$((started+480))" >> "$GITHUB_ENV"
+          case "$ImageVersion/$(uname -r)" in
+            20261129.29.1/7.0.0-1018-aws|20261129.29.1/7.0.0-1020-azure) ;;
+            *) echo '::error::Unknown Ubuntu worker; no tools installed.'; exit 2 ;;
+          esac
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          rows=[r for r in json.load(sys.stdin) if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in r.get("environments",[]))]
+          if len(rows)!=1 or rows[0]["state"]!="approved" or rows[0]["user"]["id"]!=43331523 or rows[0]["user"]["type"]!="User":
+              sys.exit("Exact owner approval unavailable.")
+          '
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact checkout and guarded staging files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          git diff --exit-code 557d1143c008a201778dfebf5fb193f9cbe80f9a HEAD -- scripts/config/complete-gate-v1.json
+          printf '%s  %s\n' \
+            6bfc55d869986b9498a68b679c8abfc4388007dfdfaae2a26239c2ff9f2a7cbe .github/release-tools/stage-required-adjacent-tools \
+            efb3942bffbbb15d4f37fdcae48b1a35ff0acc4f2c33cde5c4e9054eb78b9330 .github/release-tools/verify-adjacent-protected-bundle.py \
+            2355b1a472cb1af21d35e2187e8caac3b0ec1c2497b9ec8280d5f5587b8398aa .github/release-tools/adjacent-core-stage.py \
+            05c2f5574fe61fc10d7005c4220673ece1775f3dc043de998ad8306dffb464b9 .github/adjacent-release/protected-tools.sha256 \
+            20c1cbb060259502c8573f094f382ede51684e923b140d81c26204c1289b5a7c .github/tools/bounded_stage.sh | sha256sum -c -
+      - name: Provision previously reviewed Chrome and Node bytes only
+        id: vendor
+        timeout-minutes: 4
+        uses: woodkill00/base2/.github/actions/provision-media-native@8dad17d77338911c1c951a401887facb2b141cb6
+        with:
+          github-token: ${{ github.token }}
+      - name: Install and check the exact adjacent bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash .github/tools/bounded_stage.sh protected-bundle 180 90 "$BASE2_STAGE_DEADLINE" -- \
+            bash .github/release-tools/stage-required-adjacent-tools "$GITHUB_SHA" 05c2f5574fe61fc10d7005c4220673ece1775f3dc043de998ad8306dffb464b9
+          sudo -n test -x /var/lib/base2-adjacent-tools/bin/required-adjacent-suite-launcher
+          sudo -n test -x /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-launcher
+          sudo -n test -x /var/lib/base2-adjacent-tools/bin/required-adjacent-other-launcher
+          echo 'Staging only: no application build, browser, reference verdict, merge or deploy.'
+      - name: Verify protected temporary tool cleanup
+        if: always() && steps.vendor.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools /var/lib/base2-media-approval; do
+            test ! -L "$path"
+            sudo -n rm -rf -- "$path"
+            sudo -n test ! -e "$path"
+          done
+          echo 'Protected tool cleanup verified.'
