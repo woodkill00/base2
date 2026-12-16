@@ -1,0 +1,76 @@
+#!/bin/bash
+# Execute only from trusted protected workflow code on the fresh CI worker.
+set -euo pipefail
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+umask 077
+target=/var/lib/base2-release-tools
+node_sha=2f2c0da162318f0de47665410c7c8c2ed3d36c8f3105de4bbc61176c70a7cbf2
+chrome_sha=5ab9d93f3a84a2b1d9b5f40ef0561a5f67a242c073988054654f97ba2fa98e9a
+phase=entry
+fail() { printf 'base2-media-install: %s: %s\n' "$phase" "$1" >&2; exit 2; }
+[[ $EUID == 0 && $# == 5 ]] || fail invalid-user-or-arguments
+[[ $1 == /* && $2 == /* && $3 == /* && $4 =~ ^[0-9a-f]{64}$ && $5 =~ ^[0-9a-f]{64}$ ]] || fail invalid-path-or-digest
+for dir in / /var /var/lib; do
+  [[ -d "$dir" && ! -L "$dir" ]] || fail "unsafe-tool-parent-type:$dir"
+  read -r owner mode < <(stat -c '%u %a' -- "$dir")
+  [[ "$owner" == 0 && $((8#$mode & 0022)) == 0 ]] || fail "unsafe-tool-parent-owner-or-mode:$dir:$owner:$mode"
+done
+[[ ! -e "$target" && ! -L "$target" ]] || fail target-already-exists
+# The launcher will provide a read-only /opt in its private mount namespace.
+# The host browser directories and AppArmor policy are not modified.
+phase=verify-protected-input-paths
+protected() {
+  local entry="$1" bits owner
+  [[ "$entry" == "$(realpath -e -- "$entry")" ]] || fail noncanonical-input
+  while :; do
+    read -r owner bits < <(stat -c '%u %a' -- "$entry")
+    [[ "$owner" == 0 && $((8#$bits & 0022)) == 0 ]] || fail input-or-ancestor-not-root-protected
+    [[ "$entry" == / ]] && return
+    entry=$(dirname -- "$entry")
+  done
+}
+for file in "$1/media-native-launcher" "$1/media-native-guard.cjs" "$2" "$3"; do
+  [[ -f "$file" && ! -L "$file" ]] || fail missing-or-nonregular-input
+  protected "$file"
+done
+phase=copy-approved-inputs
+work=$(mktemp -d /var/lib/.base2-media-stage.XXXXXXXX)
+cleanup() { code=$?; /usr/bin/rm -rf -- "$work"; if (( code )); then printf 'base2-media-install: failed in %s (exit %s)\n' "$phase" "$code" >&2; fi; }
+trap cleanup EXIT
+install -d -m 0755 "$work/ready/bin" "$work/ready/node"
+for file in "$1/media-native-launcher" "$1/media-native-guard.cjs" "$2" "$3"; do
+  [[ ! -L "$file" && -f "$file" ]] || fail missing-or-nonregular-input
+done
+install -m 0755 -- "$1/media-native-launcher" "$work/ready/bin/media-native-launcher"
+install -m 0644 -- "$1/media-native-guard.cjs" "$work/ready/bin/media-native-guard.cjs"
+install -m 0600 -- "$2" "$work/node.tar.xz"
+install -m 0444 -- "$3" "$work/ready/chrome.deb"
+phase=verify-approved-digests
+verify() {
+  local actual
+  actual=$(sha256sum -- "$2")
+  [[ ${actual%% *} == "$1" ]] || fail "$3-expected-$1-actual-${actual%% *}"
+}
+verify "$4" "$work/ready/bin/media-native-launcher" launcher
+verify "$5" "$work/ready/bin/media-native-guard.cjs" guard
+verify "$node_sha" "$work/node.tar.xz" node
+verify "$chrome_sha" "$work/ready/chrome.deb" chrome
+phase=verify-chrome-identity
+[[ $(stat -c %s "$work/ready/chrome.deb") == 151925020 &&
+   $(dpkg-deb -f "$work/ready/chrome.deb" Package) == google-chrome-stable &&
+   $(dpkg-deb -f "$work/ready/chrome.deb" Architecture) == amd64 &&
+   $(dpkg-deb -f "$work/ready/chrome.deb" Version) == 159.0.8154.58-1 ]] || fail chrome-identity-mismatch
+phase=unpack-verified-node
+tar -xJf "$work/node.tar.xz" --strip-components=1 --no-same-owner --no-same-permissions -C "$work/ready/node"
+chmod -R go-w -- "$work/ready"
+# Only the verified public Node tree is made readable/traversable by job users.
+chmod -R a+rX,go-w -- "$work/ready/node"
+# Node/npm runtime checks run as the isolated job user, not as root.
+test -x "$work/ready/node/bin/node" && test -e "$work/ready/node/bin/npm" || fail incomplete-node-package
+phase=publish-fixed-root-tools
+chmod 0755 "$work/ready"
+# No replacement of an earlier installation; -n can report success when it skips.
+mv -Tn -- "$work/ready" "$target"
+[[ ! -e "$work/ready" ]] || fail target-appeared-while-installing
+printf 'base2-media-install: verified; node=24.20.0 chrome=159.0.8154.58-1\n'

@@ -117,7 +117,9 @@ class MediaReportTests(unittest.TestCase):
         raw = (self.safe / "visual-failure-detail.json").read_text()
         for token in ("tenant-secret", "https://", "Authorization", str(self.root)):
             self.assertNotIn(token, raw + (summary.read_text() if markdown else "") + stdout.getvalue())
-        media, = [r for r in json.loads(raw)["checks"] if r["id"] == details.MEDIA]
+        report = json.loads(raw)
+        media, = [r for r in report["checks"] if r["id"] == details.MEDIA]
+        self.assertEqual(report["mediaReferenceEvidence"]["bindings"], media["mediaEvidence"]["referenceBindings"])
         self.assertEqual((media["status"], media["exitCode"]), ("failed", 7))
         self.assertIn("exit=7", stdout.getvalue())
         self.assertTrue(media["mediaEvidence"]["firstRejectionUnavailable"])
@@ -135,6 +137,36 @@ class MediaReportTests(unittest.TestCase):
         self.assertEqual((row["signal"], row["basis"], row["reference"]),
                          ("dependency-fingerprint-changed", "exact-environment", sha))
         self.assertIn("dependency-fingerprint-changed", (self.root / "summary.md").read_text())
+
+    def test_reference_binding_evidence_keeps_hashes_without_raw_binding(self):
+        expected_path = self.root / "react-app" / self.default
+        expected_path.parent.mkdir(parents=True)
+        expected = dict(self.binding, environmentHash="f" * 64, dependencyHash="d" * 64)
+        expected_path.write_text(json.dumps({"binding": expected}))
+        digest = hashlib.sha256(expected_path.read_bytes()).hexdigest()
+        frame = {"label": "003", "status": "invalid-reference-set",
+                 "actual": {"file": "tenant-secret", "sha256": "2" * 64}}
+        self.write(1, referenceManifest=self.default, referenceManifestSha256=digest, results=[frame])
+        evidence = self.report()["mediaEvidence"]
+        binding, = evidence["referenceBindings"]
+        self.assertEqual(binding["differingFields"], ["dependencyHash", "environmentHash"])
+        self.assertEqual(binding["referenceManifestSha256"], digest)
+        self.assertEqual(binding["environmentHash"], "b" * 64)
+        self.assertEqual(binding["frames"], [{"label": "003", "status": "invalid-reference-set", "actualSha256": "2" * 64}])
+        self.assertNotIn("tenant-secret", json.dumps(binding))
+        self.assertEqual(len(binding["actualBindingSha256"]), 64)
+
+    def test_reference_binding_rejects_duplicate_frames_and_modified_reference(self):
+        expected_path = self.root / "react-app" / self.default
+        expected_path.parent.mkdir(parents=True)
+        expected_path.write_text(json.dumps({"binding": dict(self.binding, environmentHash="f" * 64)}))
+        digest = hashlib.sha256(expected_path.read_bytes()).hexdigest()
+        frame = {"label": "003", "status": "invalid-reference-set", "actual": {"sha256": "2" * 64}}
+        self.write(1, referenceManifest=self.default, referenceManifestSha256=digest, results=[frame, frame])
+        self.write(2, referenceManifest=self.default, referenceManifestSha256="e" * 64, results=[frame])
+        evidence = self.report()["mediaEvidence"]
+        self.assertEqual(evidence["referenceBindings"], [])
+        self.assertEqual(evidence["referenceBindingsUnavailable"], 2)
 
     def test_unrelated_or_invalid_receipts_do_not_explain_log(self):
         self.write(1, attempt="1")

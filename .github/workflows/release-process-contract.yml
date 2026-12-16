@@ -114,6 +114,26 @@ jobs:
             exit 1
           fi
 
+      - name: Check visual change impact before dependency setup
+        id: visual-impact
+        env:
+          EXACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          ENFORCE_MEDIA_REFERENCES: ${{ vars.BASE2_ENFORCE_MEDIA_REFERENCE_PREFLIGHT }}
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_visual_fix_preflight.py
+          args=()
+          if [[ "$ENFORCE_MEDIA_REFERENCES" == "1" ]]; then
+            args+=(--require-current-media)
+          fi
+          python3 .github/tools/visual_fix_preflight.py --base "$EXACT_BASE" --head "$(git rev-parse HEAD)" "${args[@]}"
+
+      - name: Check Media staging source guard before dependency setup
+        id: media-source-guard
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/release-tools -p test_stage_protected_sources.py -v
+          bash -n .github/release-tools/media-native-launcher
+          bash -n .github/release-tools/install-media-native-tools
+
       - name: Set up Python
         id: python
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
@@ -215,6 +235,7 @@ jobs:
         env:
           SOURCE: ${{ steps.source.outcome }}
           ANCESTRY: ${{ steps.ancestry.outcome }}
+          VISUAL_IMPACT: ${{ steps.visual-impact.outcome }}
           PYTHON: ${{ steps.python.outcome }}
           NODE: ${{ steps.node.outcome }}
           DEPENDENCIES: ${{ steps.dependencies.outcome }}
@@ -228,7 +249,7 @@ jobs:
           mkdir -m 700 "$RUNNER_TEMP/complete-gate-evidence"
           summary="$RUNNER_TEMP/complete-gate-evidence/stages.md"
           printf '| Stage | Outcome |\n| --- | --- |\n' > "$summary"
-          for stage in SOURCE ANCESTRY PYTHON NODE DEPENDENCIES BROWSERS FONTS IMAGES CLEAN REPETITIONS GATE; do
+          for stage in SOURCE ANCESTRY VISUAL_IMPACT PYTHON NODE DEPENDENCIES BROWSERS FONTS IMAGES CLEAN REPETITIONS GATE; do
             printf '| %s | %s |\n' "$stage" "${!stage:-not-run}" >> "$summary"
           done
           printf '\nSetup failure or skipped gate is not a complete-gate pass. Whole-database restoration and media-security remain separate release obligations.\n' >> "$summary"
@@ -277,12 +298,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Project safe browser failure details for this gate attempt
+      - name: Project safe browser reference and failure evidence
         id: visual-failure-details
-        if: always() && !cancelled() && steps.package.outcome == 'success' && steps.gate.outcome == 'failure'
+        if: always() && !cancelled() && steps.package.outcome == 'success'
         run: PYTHONPATH="$GITHUB_WORKSPACE" python3 .github/tools/required_visual_failure_details.py
 
-      - name: Retain read-only browser failure categories
+      - name: Retain read-only browser reference and failure evidence
         if: always() && !cancelled() && steps.visual-failure-details.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:

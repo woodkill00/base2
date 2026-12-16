@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 from scripts.python.run_complete_gate import validate_gate_evidence
-from visual_evidence_summary import classify, json_read, SCOPE
+from visual_evidence_summary import binding_valid, classify, json_read, SCOPE
 
 CHECKS = ("feature-110-volcano", "feature-113-user-journeys",
           "media-library-visual-release", "workspace-visual-release")
@@ -79,6 +79,59 @@ def media_observation(row, reason):
                 reference=reference, stage=stage, signal=signal)
 
 
+def media_binding_evidence(root, row, fields):
+    """Keep replayable binding hashes and frame checksums, never images or raw UI data."""
+    name = row.get("referenceManifest")
+    match = MEDIA_PATH.fullmatch(name) if isinstance(name, str) else None
+    binding = row.get("binding")
+    error = row.get("manifestError")
+    digest = row.get("referenceManifestSha256")
+    results = row.get("results")
+    if (not match or row.get("schemaVersion") != 1 or row.get("complete") is not True
+            or not binding_valid(binding) or error not in (None, "invalid-reference-set")
+            or not isinstance(digest, str) or not HEX64.fullmatch(digest)
+            or not isinstance(results, list) or not 1 <= len(results) <= 64):
+        return None
+    state, alternate, project = match.groups()
+    if (binding["state"] != state or binding["project"] != project
+            or (alternate and alternate != binding["environmentHash"])):
+        return None
+    app = (root / "react-app").resolve()
+    ref = app / name
+    if ref.resolve() != ref:
+        return None
+    expected = json_read(verified_read(ref, digest, 512 * 1024))
+    other = expected.get("binding")
+    if not binding_valid(other):
+        return None
+    differences = sorted(key for key in binding if binding[key] != other[key])
+    if error is not None and list(fields) != differences:
+        return None
+    statuses = {"matched", "mismatch", "comparison-error", "invalid-reference-set",
+                "invalid-reference", "missing-reference", "missing-reference-set"}
+    frames = []
+    used = set()
+    for frame in results:
+        label = frame["label"]
+        status = frame["status"]
+        checksum = frame["actual"]["sha256"]
+        if (not isinstance(label, str) or not re.fullmatch(r"overview|[0-9]{3}", label)
+                or label in used or status not in statuses
+                or not isinstance(checksum, str) or not HEX64.fullmatch(checksum)):
+            return None
+        used.add(label)
+        frames.append({"label": label, "status": status, "actualSha256": checksum})
+    def sha(value):
+        content = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
+        return hashlib.sha256(content.encode("ascii")).hexdigest()
+    return {
+        "caseId": state, "project": project, "reference": name, "referenceManifestSha256": digest,
+        "environmentHash": binding["environmentHash"], "dependencyHash": binding["dependencyHash"],
+        "actualBindingSha256": sha(binding), "scheduleSha256": sha(binding["schedule"]),
+        "differingFields": differences, "frames": frames,
+    }
+
+
 def media_summary(report):
     for check in report["checks"]:
         if "mediaEvidence" not in check:
@@ -93,7 +146,7 @@ def media_summary(report):
             parts.extend(f"{k}={v or 'unavailable'}" for k, v in evidence["observations"][0].items())
         else:
             parts.append("reference=unavailable")
-        parts.extend(f"{k}={v}" for k, v in evidence.items() if k != "observations")
+        parts.extend(f"{k}={v}" for k, v in evidence.items() if k not in {"observations", "referenceBindings"})
         return " ".join(parts)
     return ""
 
@@ -142,6 +195,17 @@ def binding_details(root, source, tree, run, attempt, media):
                         except (KeyError, ValueError, AttributeError, TypeError):
                             media["invalidReceipts"] += 1
                             continue
+                        try:
+                            evidence = media_binding_evidence(root, row, fields)
+                        except (KeyError, ValueError, AttributeError, TypeError, OSError, RecursionError):
+                            evidence = None
+                        if evidence is not None:
+                            if len(media["referenceBindings"]) < 64:
+                                media["referenceBindings"].append(evidence)
+                            else:
+                                media["referenceBindingsTruncated"] = True
+                        else:
+                            media["referenceBindingsUnavailable"] += 1
                         if observation:
                             if len(media["observations"]) < 64:
                                 media["observations"].append(observation)
@@ -180,7 +244,8 @@ def project(root, directory):
     indexed = {x["id"]: x for x in private["checks"]}
     public = {x["id"]: x for x in summary["checks"]}
     media = dict(observations=[], invalidReceipts=0, receiptTruncated=False,
-                 firstRejectionUnavailable=True, logCaseHints=[])
+                 firstRejectionUnavailable=True, logCaseHints=[], referenceBindings=[],
+                 referenceBindingsTruncated=False, referenceBindingsUnavailable=0)
     checks = []
     for key in CHECKS:
         old, published = indexed[key], public[key]
@@ -203,6 +268,8 @@ def project(root, directory):
                 line["observation"] = "log-over-budget"
         checks.append(line)
     counts, mismatches, truncated = binding_details(root, source, tree, run, str(attempt), media)
+    media["referenceBindings"].sort(key=lambda r: (r["project"], r["caseId"], r["reference"]))
+    media["referenceBindingsTruncated"] |= truncated
     for line in checks:
         if line["id"] == MEDIA and line["status"] == "failed":
             media["observations"].sort(key=lambda r: (r["project"], r["caseId"], r["signal"]))
@@ -215,13 +282,21 @@ def project(root, directory):
             "githubRunId": run, "githubRunAttempt": attempt,
             "gateSummarySha256": hashlib.sha256(summary_raw).hexdigest(),
             "checks": checks, "receiptCounts": counts, "receiptScanTruncated": truncated,
-            "refusals": mismatches}
+            "refusals": mismatches, "mediaReferenceEvidence": {
+                "bindings": media["referenceBindings"],
+                "truncated": media["referenceBindingsTruncated"],
+                "unavailable": media["referenceBindingsUnavailable"],
+            }}
 
 
 def main():
     directory = Path(os.environ["RUNNER_TEMP"]) / "complete-gate-evidence"
     try:
         report = project(Path.cwd(), directory)
+        # Record safe identity even if creating or uploading the optional JSON fails.
+        for entry in report["mediaReferenceEvidence"]["bindings"]:
+            head = {key: value for key, value in entry.items() if key != "frames"}
+            print("media-reference-binding " + json.dumps(head, sort_keys=True, ensure_ascii=True), flush=True)
         with (directory / "visual-failure-detail.json").open("x", encoding="utf-8") as stream:
             json.dump(report, stream, indent=2, ensure_ascii=True)
         text = media_summary(report)

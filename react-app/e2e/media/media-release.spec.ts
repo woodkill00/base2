@@ -490,6 +490,11 @@ test('media library is accessible responsive and visually reviewed', async ({ pa
     if (message.type() === 'error') runtimeErrors.push(message.text());
   });
   page.on('requestfailed', (request) => runtimeErrors.push(request.url()));
+  // This visual fixture represents an online session even on a loopback-only runner.
+  // Upload pause/resume retains its separate offline behavior test.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+  });
   await page.goto('/media');
   if (testInfo.project.name === 'chromium-large-text') {
     await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
@@ -722,6 +727,8 @@ test('media library is accessible responsive and visually reviewed', async ({ pa
   await expect(shellHeader).toHaveCSS('position', 'sticky');
   const appNavigation = page.getByRole('navigation', { name: 'Public header' });
   await expect(appNavigation).toHaveCount(1);
+  expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+  await expect(page.locator('.media-notice').filter({ hasText: 'Offline. Active uploads' })).toHaveCount(0);
   // Preserve the hard comparison failure while collecting supplementary diagnostics.
   await scrollPageTo(page, 0);
   let comparisonFailure: unknown;
@@ -733,6 +740,30 @@ test('media library is accessible responsive and visually reviewed', async ({ pa
   }
   try {
     await expect(shellHeader).toHaveCSS('position', 'sticky');
+    if (testInfo.project.name === 'chromium-landscape-touch') {
+      // A legacy full-page Chromium screenshot can reset touch emulation.
+      // Restore the profile before measuring or capturing the touch scroll sequence.
+      const inputState = () =>
+        page.evaluate(() => ({
+          touches: navigator.maxTouchPoints,
+          coarse: matchMedia('(pointer: coarse)').matches,
+          reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        }));
+      const before = await inputState();
+      if (before.touches !== 1 || !before.coarse) {
+        const session = await page.context().newCDPSession(page);
+        await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+        // Keep the CDP session alive until this isolated test page closes.
+      }
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const after = await inputState();
+      console.log(JSON.stringify({ evidence: 'media-landscape-input-state', before, after }));
+      expect(after, 'Touch profile must survive into its scroll sequence').toEqual({
+        touches: 1,
+        coarse: true,
+        reducedMotion: true,
+      });
+    }
     await captureScrollportExtent(page, testInfo, 'media-library', 0.01);
     // Observe real viewports with the genuine sticky header and floating controls.
     // Intersection/hit-test data is diagnostic; overlap is not presumed a defect.
