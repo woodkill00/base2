@@ -1,5 +1,5 @@
-name: Collect exact Media evidence for the new frozen candidate
-run-name: 'PR 107 new candidate: focused Media evidence only (no deployment)'
+name: Verify approved Azure or capture fresh AWS Media evidence
+run-name: 'PR 107 Media: native Azure verification or fresh AWS evidence (no deployment)'
 'on':
   push:
     branches:
@@ -9,7 +9,7 @@ permissions:
   actions: read
 jobs:
   browser:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '56f20209850f14a224a65d68c03b0719ad3d4b1a'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'abf9f9494961e7dbe36bd0d96feabb306c1966c1'
     environment:
       name: base2-media-reference-review
       url: https://github.com/woodkill00/base2/tree/1e714fff79e61a054606425625bdf0d29b6304e5
@@ -38,19 +38,94 @@ jobs:
         kernel=$(uname -r)
         printf 'runnerImage=%s kernel=%s\n' "$ImageVersion" "$kernel"
         case "$ImageVersion/$kernel" in
-          20261129.29.1/7.0.0-1020-azure) lane=fresh_capture ;;
-          20261129.29.1/7.0.0-1018-aws) lane=fresh_capture ;;
+          20261129.29.1/7.0.0-1020-azure) lane=azure_verify ;;
+          20261129.29.1/7.0.0-1018-aws) lane=aws_capture ;;
           *) printf '::error::Runner image or kernel not covered by either reviewed lane. No dependency downloads, builds, or tests started.\n'; exit 2 ;;
         esac
         printf 'Selected Media lane: %s\n' "$lane"
         printf 'lane=%s\n' "$lane" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       with:
+        ref: 6299ac562ca5e1e346df5355f07c209c4b7cf14e
+        fetch-depth: 0
+        persist-credentials: false
+      name: Check out the exact approved Azure candidate
+      if: steps.route.outputs.lane == 'azure_verify'
+    - name: Stage pinned Media launcher and authentic review seal
+      id: protected
+      uses: woodkill00/base2/.github/actions/provision-media-native@2aee6e1347c618b90ba4d8184967830a5cc6c4ef
+      with:
+        github-token: ${{ github.token }}
+      if: steps.route.outputs.lane == 'azure_verify'
+    - name: Verify exact candidate, source binding, and the protected review before the build
+      shell: bash
+      run: |
+        set -euo pipefail
+        test "$(git rev-parse HEAD)" = 6299ac562ca5e1e346df5355f07c209c4b7cf14e
+        test "$(git rev-parse HEAD^{tree})" = ffad91c498927fd7cdf724a0c8d4ea9ac2848182
+        git diff --exit-code cfd6829656bd519f0543d9d7ae34b723abba50f7 HEAD -- react-app/src scripts/config/complete-gate-v1.json
+        python3 .github/tools/visual_fix_preflight.py --base 1e714fff79e61a054606425625bdf0d29b6304e5 --head "$(git rev-parse HEAD)" --require-suite media
+        PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
+        from scripts.tests.test_media_visual_review import test_media_visual_review_is_schema_valid_exact_and_source_bound
+        test_media_visual_review_is_schema_valid_exact_and_source_bound()
+        print('The native source-bound visual reference contract accepted the authenticated scoped records.')
+        PY
+      if: steps.route.outputs.lane == 'azure_verify'
+    - name: Verify the approved native Media verdict on Azure
+      id: native
+      shell: bash
+      run: |
+        set -euo pipefail
+        umask 077
+        d="$RUNNER_TEMP/base2-med-native-verify"
+        mkdir -m 700 "$d"
+        stage=font
+        trap 'rc=$?; printf "::error::Media verification stopped at %s (exit %s).\n" "$stage" "$rc"' ERR
+        sudo -n apt-get install -y --no-install-recommends fonts-ubuntu=0.869+git20240321-0ubuntu1 > "$d/fonts.log" 2>&1 || {
+          grep -m 5 '^E: ' "$d/fonts.log" || true
+          exit 1
+        }
+        dpkg-query -W fonts-ubuntu
+        export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+        stage=frontend-dependencies
+        npm_config_audit=false npm_config_fund=false python3 .github/tools/ci_frontend_dependencies.py --receipt "$d/frontend-npm.json"
+        stage=native-media
+        code=0
+        /var/lib/base2-release-tools/bin/media-native-launcher -- npm --prefix react-app run test:media-release > "$d/native.log" 2>&1 || code=$?
+        grep -E '^(\{"key":"(native-result|actual-test-renderer-proof|isolated-browser-preflight|guarded-run-blocked|native-forced-stop)"|media-native-launcher:)|[0-9]+ (passed|failed|skipped)' "$d/native.log" | head -22 || true
+        git diff --exit-code -- react-app/e2e/media/media-release.spec.ts-snapshots
+        exit "$code"
+      if: steps.route.outputs.lane == 'azure_verify'
+    - name: Retain safe Azure install receipt before cleanup
+      if: always() && steps.route.outputs.lane == 'azure_verify' && steps.native.outcome != 'skipped'
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      with:
+        name: base2-pr107-azure-frontend-install-receipt
+        path: ${{ runner.temp }}/base2-med-native-verify/frontend-npm.json
+        if-no-files-found: ignore
+        retention-days: 1
+    - name: Remove test-only installation and scratch
+      if: always() && steps.route.outputs.lane == 'azure_verify' && steps.protected.outcome != 'skipped'
+      shell: bash
+      run: |
+        set -euo pipefail
+        for p in /var/lib/base2-release-tools /var/lib/base2-media-approval; do
+          test ! -L "$p"
+          sudo -n rm -rf -- "$p"
+          test ! -e "$p"
+        done
+        d="$RUNNER_TEMP/base2-med-native-verify"
+        test ! -L "$d"
+        rm -rf -- "$d"
+        test ! -e "$d"
+        echo 'Hosted test cleanup verified.'
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      with:
         ref: 1e714fff79e61a054606425625bdf0d29b6304e5
         fetch-depth: 0
         persist-credentials: false
       name: Check out the exact frozen source for evidence only
-      if: steps.route.outputs.lane == 'fresh_capture'
+      if: steps.route.outputs.lane == 'aws_capture'
     - name: Stage exact protected tooling before any candidate program runs
       id: install
       shell: bash
@@ -123,7 +198,7 @@ jobs:
           exit 1
         }
         dpkg-query -W fonts-ubuntu
-      if: steps.route.outputs.lane == 'fresh_capture'
+      if: steps.route.outputs.lane == 'aws_capture'
     - name: Run the normal Media entry point with one sandboxed worker
       id: media
       shell: bash
@@ -154,9 +229,9 @@ jobs:
         sed -i "s|'[.]github/test-fixtures/pr107-approved-landscape-frame-003[.]png'|process.env.MEDIA_APPROVED_FRAME|" "$d/compare.cjs"
         MEDIA_APPROVED_FRAME="$d/approved-003.png" GITHUB_SHA="$(git rev-parse HEAD)" node "$d/compare.cjs" "$d" "$code"
         git diff --exit-code -- react-app/e2e/media/media-release.spec.ts-snapshots
-      if: steps.route.outputs.lane == 'fresh_capture'
+      if: steps.route.outputs.lane == 'aws_capture'
     - name: Retain only verified reference-binding metadata
-      if: always() && steps.route.outputs.lane == 'fresh_capture' && steps.media.outcome != 'skipped'
+      if: always() && steps.route.outputs.lane == 'aws_capture' && steps.media.outcome != 'skipped'
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
       with:
         name: base2-pr107-final-candidate-media-bindings
@@ -164,7 +239,7 @@ jobs:
         if-no-files-found: ignore
         retention-days: 1
     - name: Retain safe frontend install receipt separately
-      if: always() && steps.route.outputs.lane == 'fresh_capture' && steps.media.outcome != 'skipped'
+      if: always() && steps.route.outputs.lane == 'aws_capture' && steps.media.outcome != 'skipped'
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
       with:
         name: base2-pr107-frontend-install-receipt
@@ -172,7 +247,7 @@ jobs:
         if-no-files-found: ignore
         retention-days: 1
     - name: Clean test-only hosted tools and private captures
-      if: always() && steps.route.outputs.lane == 'fresh_capture' && steps.install.outputs.installed == 'true'
+      if: always() && steps.route.outputs.lane == 'aws_capture' && steps.install.outputs.installed == 'true'
       shell: bash
       run: |
         set -euo pipefail
@@ -185,7 +260,7 @@ jobs:
         test ! -e "$d"
         printf 'Private trial cleanup verified.\n'
     - name: Preserve native status; evidence is not approval
-      if: always() && steps.route.outputs.lane == 'fresh_capture' && steps.media.outcome != 'skipped'
+      if: always() && steps.route.outputs.lane == 'aws_capture' && steps.media.outcome != 'skipped'
       shell: bash
       env:
         NATIVE_EXIT: ${{ steps.media.outputs.native_exit }}
