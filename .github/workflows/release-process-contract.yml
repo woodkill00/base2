@@ -116,12 +116,21 @@ jobs:
           catalog=.github/media-reference-release/authorization.json
           if [[ -e "$catalog" || -L "$catalog" ]]; then
             printf 'ready=1\n' >> "$GITHUB_OUTPUT"
-          elif [[ -n "$(git diff --name-only --diff-filter=A "$EXACT_BASE" HEAD -- 'react-app/e2e/media/media-release.spec.ts-snapshots/sequence-*-env-*')" ]]; then
+            exit 0
+          fi
+          if [[ ! "$EXACT_BASE" =~ ^[0-9a-f]{40}$ ]]; then
+            printf '::error::Media runner preflight requires the exact release base. No dependencies or builds started.\n'
+            exit 2
+          fi
+          if ! added=$(git diff --name-only --diff-filter=A "$EXACT_BASE" HEAD -- 'react-app/e2e/media/media-release.spec.ts-snapshots/sequence-*-env-*'); then
+            printf '::error::Unable to verify scoped Media reference changes. No dependencies or builds started.\n'
+            exit 2
+          fi
+          if [[ -n "$added" ]]; then
             printf '::error::Added runner-specific Media records require a reviewed runner catalog. No dependencies or builds started.\n'
             exit 2
-          else
-            printf 'No scoped Media runner catalog changes. Existing native gates remain required.\n'
           fi
+          printf 'No scoped Media runner catalog changes. Existing native gates remain required.\n'
 
       - name: Verify Media worker eligibility and review before any downloads
         id: media-protected
