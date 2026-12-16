@@ -1,5 +1,5 @@
 name: Verify native Media with either approved runner profile
-run-name: 'PR 107 Media: native verification on either approved runner (no deployment)'
+run-name: 'PR 107 Media: native verification with sanitized approval proof (no deployment)'
 'on':
   push:
     branches:
@@ -9,10 +9,10 @@ permissions:
   actions: read
 jobs:
   browser:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '273da2a4cbb63e7000d2b997eae4661fcfb9ee28'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '7fa638fc4d1090018c0d64c69b0bccf1d4a0740b'
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/tree/095317684a6c109e538712ffdafe6362d13bc537
+      url: https://github.com/woodkill00/base2/tree/557d1143c008a201778dfebf5fb193f9cbe80f9a
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -46,14 +46,14 @@ jobs:
         printf 'lane=%s\n' "$lane" >> "$GITHUB_OUTPUT"
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       with:
-        ref: 095317684a6c109e538712ffdafe6362d13bc537
+        ref: 557d1143c008a201778dfebf5fb193f9cbe80f9a
         fetch-depth: 0
         persist-credentials: false
       name: Check out the exact approved dual-runner candidate
       if: steps.route.outputs.lane == 'native_verify'
     - name: Stage pinned Media launcher and verify both authentic review seals
       id: protected
-      uses: woodkill00/base2/.github/actions/provision-media-native@7443f7cb66eda7f1fec55fe44f114ea81ea63fb6
+      uses: woodkill00/base2/.github/actions/provision-media-native@8dad17d77338911c1c951a401887facb2b141cb6
       with:
         github-token: ${{ github.token }}
       if: steps.route.outputs.lane == 'native_verify'
@@ -61,8 +61,8 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
-        test "$(git rev-parse HEAD)" = 095317684a6c109e538712ffdafe6362d13bc537
-        test "$(git rev-parse HEAD^{tree})" = f9dee21be6019b544f984d7281b9f009959e1f26
+        test "$(git rev-parse HEAD)" = 557d1143c008a201778dfebf5fb193f9cbe80f9a
+        test "$(git rev-parse HEAD^{tree})" = 3c9c7e0f3b29b54ee1f069d1e3b98e45efd865a0
         git diff --exit-code cfd6829656bd519f0543d9d7ae34b723abba50f7 HEAD -- react-app/src scripts/config/complete-gate-v1.json
         python3 .github/tools/visual_fix_preflight.py --base 1e714fff79e61a054606425625bdf0d29b6304e5 --head "$(git rev-parse HEAD)" --require-suite media
         PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
@@ -93,6 +93,26 @@ jobs:
         code=0
         /var/lib/base2-release-tools/bin/media-native-launcher -- npm --prefix react-app run test:media-release > "$d/native.log" 2>&1 || code=$?
         grep -E '^(\{"key":"(native-result|actual-test-renderer-proof|isolated-browser-preflight|guarded-run-blocked|native-forced-stop)"|media-native-launcher:)|[0-9]+ (passed|failed|skipped)' "$d/native.log" | head -22 || true
+        if [[ "$code" != 0 ]]; then
+          PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$PWD/.github/tools" python3 - "$d" "$code" "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})" <<'PYTHON' || printf '::warning::Safe native failure receipt could not be saved; preserving original native exit %s.\n' "$code"
+        import json,os,sys
+        from pathlib import Path
+        from media_first_native_failure import LOG_BUDGET,project,publish_before_artifact
+        d=Path(sys.argv[1]); status=int(sys.argv[2])
+        with (d/"native.log").open("rb") as inp:
+            raw=inp.read(LOG_BUDGET+1)
+        report=project(f"=== attempt 1 exit {status} ===\n".encode()+raw,
+                       source=sys.argv[3],tree=sys.argv[4],run=os.environ["GITHUB_RUN_ID"],
+                       attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]))
+        report["wrapperExit"]=status
+        def persist():
+            with (d/"native-first-failure.json").open("x",encoding="ascii") as out:
+                json.dump(report,out,sort_keys=True,ensure_ascii=True)
+                out.write("\n")
+        publish_before_artifact(report,persist)
+        PYTHON
+          exit "$code"
+        fi
         git diff --exit-code -- react-app/e2e/media/media-release.spec.ts-snapshots
         if [[ "$code" = 0 ]]; then
           python3 - "$d/native.log" <<'PYTHON'
@@ -111,12 +131,15 @@ jobs:
         fi
         exit "$code"
       if: steps.route.outputs.lane == 'native_verify'
-    - name: Retain safe frontend install receipt before cleanup
+    - name: Retain safe native and frontend receipts before cleanup
       if: always() && steps.route.outputs.lane == 'native_verify' && steps.native.outcome != 'skipped'
+      continue-on-error: true
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
       with:
         name: base2-pr107-native-frontend-install-receipt
-        path: ${{ runner.temp }}/base2-med-native-verify/frontend-npm.json
+        path: |
+          ${{ runner.temp }}/base2-med-native-verify/frontend-npm.json
+          ${{ runner.temp }}/base2-med-native-verify/native-first-failure.json
         if-no-files-found: ignore
         retention-days: 1
     - name: Remove test-only installation and scratch
