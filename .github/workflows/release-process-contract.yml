@@ -207,7 +207,7 @@ jobs:
           test "$(npm --version)" = 11.19.0
           # Match the root lock install policy used by both security jobs.
           npm ci --legacy-peer-deps
-          npm ci --prefix react-app --legacy-peer-deps
+          python3 .github/tools/ci_frontend_dependencies.py --receipt "$RUNNER_TEMP/complete-gate-evidence/frontend-npm.json"
           npm ci --prefix e2e
 
       - name: Install each lockfile's browser revisions
@@ -330,6 +330,7 @@ jobs:
           path: |
             ${{ runner.temp }}/complete-gate-evidence/stages.md
             ${{ runner.temp }}/complete-gate-evidence/visual-preflight.json
+            ${{ runner.temp }}/complete-gate-evidence/frontend-npm.json
             ${{ runner.temp }}/complete-gate-evidence/gate-summary.json
           if-no-files-found: error
           retention-days: 7
