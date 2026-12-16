@@ -1,0 +1,333 @@
+name: "Base2 Chrome 159: protected contact retry proof"
+on:
+  push:
+    branches:
+      - base2-media-reference-approval
+    paths:
+      - .github/workflows/pr107-chrome-contact-retry-proof-once.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  adjacent:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '7c3ee12284106e20712393ccd7b9fcb63dcd8f87'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/tree/bd5fcac33de8bb1af2333d35feab72c619147a38
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      BASE2_EVIDENCE_SOURCE: bd5fcac33de8bb1af2333d35feab72c619147a38
+      BASE2_EVIDENCE_TREE: fc1490092c553a716cc439e3371d49320ce3caf0
+      BASE2_APPROVED_REFERENCE_BASE: cfd6829656bd519f0543d9d7ae34b723abba50f7
+    steps:
+      - name: Confirm exact owner decision and eligible worker before setup
+        id: owner_preflight
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          test "$ID" = ubuntu && test "$VERSION_ID" = 24.04 && test "$(uname -m)" = x86_64
+          test "$(id -u)" -ne 0
+          test "$GITHUB_REF" = refs/heads/base2-media-reference-approval
+          IFS=' .' read -r clock _ < /proc/uptime
+          [[ "$clock" =~ ^[0-9]{1,10}$ ]]
+          printf 'BASE2_ADJACENT_DEADLINE=%s\n' "$((clock+970))" >> "$GITHUB_ENV"
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          data=json.load(sys.stdin)
+          rows=[x for x in data if any(y.get("id")==30904031875 and y.get("name")=="base2-media-reference-review" for y in x.get("environments",[]))]
+          assert len(rows)==1 and rows[0]["state"]=="approved"
+          assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
+          '
+          printf 'runnerImage=%s kernel=%s\n' "$ImageVersion" "$(uname -r)"
+          case "$ImageVersion/$(uname -r)" in
+            20261129.29.1/7.0.0-1018-aws|20261129.29.1/7.0.0-1020-azure) ;;
+            *) echo '::error::Adjacent preflight refused an unmatched worker. No dependencies installed.'; exit 2 ;;
+          esac
+      - id: source_checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: bd5fcac33de8bb1af2333d35feab72c619147a38
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify frozen source and baseline before starting tools
+        id: source_verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE2_EVIDENCE_SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$BASE2_EVIDENCE_TREE"
+          test "$(git show -s --format=%P HEAD)" = 0869c4b7bfff3798e48afadd03b1a1de2355b800
+          diff -u <(printf '%s\n' react-app/e2e/journeys/public-journeys.spec.ts react-app/src/__tests__/public-experience-contract.test.jsx react-app/src/pages/public/ContactPage.jsx) <(git diff --name-only 0869c4b7bfff3798e48afadd03b1a1de2355b800 HEAD | LC_ALL=C sort)
+          git diff --exit-code "$BASE2_APPROVED_REFERENCE_BASE" HEAD --             react-app/e2e/journeys/public-journeys.spec.ts-snapshots             react-app/e2e/layout/volcano-preservation.spec.ts-snapshots             react-app/e2e/workspace/workspace-release.spec.ts-snapshots scripts/config/complete-gate-v1.json
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          python3 .github/tools/visual_fix_preflight.py --base "$BASE2_APPROVED_REFERENCE_BASE" --head "$(git rev-parse HEAD)"
+      - name: Provision the already verified toolchain bytes
+        id: media_tool_bytes
+        timeout-minutes: 4
+        uses: woodkill00/base2/.github/actions/provision-media-native@8dad17d77338911c1c951a401887facb2b141cb6
+        with:
+          github-token: ${{ github.token }}
+      - name: Verify and install the separate adjacent launcher only
+        id: adjacent_setup
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage=extract-verified-payload
+          trap 'rc=$?; printf "::error::Adjacent setup stopped: stage=%s exit=%s. No native visual suite ran.\n" "$stage" "$rc"' ERR
+          p="$RUNNER_TEMP/base2-adjacent-payload"
+          d="$RUNNER_TEMP/base2-adjacent-receipts"
+          install -m 0700 -d "$p" "$d"
+          git show "$GITHUB_SHA:.github/adjacent-review/contact-retry-proof-payload.sha256" > "$p/payload.sha256"
+          printf '%s  %s\n' e3f967d7d60302a2871ee376bbb73e58fc3cb33853ddeb63bcf71ac604c5ca61 "$p/payload.sha256" | sha256sum -c -
+          while read -r digest file; do
+            [[ "$digest" =~ ^[0-9a-f]{64}$ && "$file" =~ ^[.]github/(tools|release-tools)/[A-Za-z0-9._-]+$ ]]
+            install -m 0700 -d "$p/$(dirname "$file")"
+            git show "$GITHUB_SHA:$file" > "$p/$file"
+          done < "$p/payload.sha256"
+          (cd "$p"; sha256sum -c payload.sha256)
+          stage=locked-playwright-core-source
+          curl --proto '=https' -fsS --max-time 60 --max-filesize 33554432             https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz > "$p/playwright-core.tgz"
+          dest=/var/lib/base2-adjacent-tools
+          test ! -e "$dest" && test ! -L "$dest"
+          sudo -n mkdir -m 0755 -- "$dest"
+          printf 'created=1\n' >> "$GITHUB_OUTPUT"
+          sudo -n install -d -m 0755 -- "$dest/bin"
+          sudo -n install -m 0600 -- "$p/playwright-core.tgz" "$p/.github/release-tools/adjacent-core-stage.py" "$dest/"
+          stage=protected-digest-and-extract
+          printf '%s  %s\n' 2355b1a472cb1af21d35e2187e8caac3b0ec1c2497b9ec8280d5f5587b8398aa "$dest/adjacent-core-stage.py" | sudo -n sha256sum -c -
+          sudo -n python3 "$dest/adjacent-core-stage.py" "$dest/playwright-core.tgz" "$dest/playwright-core"
+          for file in adjacent-native-launcher adjacent-native-guard.cjs adjacent-native-plan.cjs; do
+            mode=0644
+            if [[ $file = adjacent-native-launcher ]]; then mode=0755; fi
+            sudo -n install -m "$mode" -- "$p/.github/release-tools/$file" "$dest/bin/$file"
+            digest=$(awk -v name=".github/release-tools/$file" '$2==name{print $1}' "$p/payload.sha256")
+            printf '%s  %s\n' "$digest" "$dest/bin/$file" | sudo -n sha256sum -c -
+          done
+          stage=locked-frontend-dependencies
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          node --version
+          npm --version
+          npm_config_audit=false npm_config_fund=false python3 .github/tools/ci_frontend_dependencies.py --receipt "$d/frontend-npm.json"
+          stage=required-browser-fonts
+          code=0
+          sudo -n apt-get install -y --no-install-recommends fonts-ubuntu=0.869+git20240321-0ubuntu1 > "$p/font.private" 2>&1 || code=$?
+          if (( code )); then
+            reason=font-install-error-unclassified
+            if grep -qi 'unable to locate package\|has no installation candidate' "$p/font.private"; then reason=font-package-unavailable
+            elif grep -qi 'could not resolve\|failed to fetch' "$p/font.private"; then reason=font-repository-unreachable
+            elif grep -qi 'permission denied\|could not open lock file' "$p/font.private"; then reason=font-package-manager-access
+            fi
+            printf '::error::Adjacent font setup: cause=%s exit=%s. No browser ran.\n' "$reason" "$code"
+            exit "$code"
+          fi
+          test "$(dpkg-query -W -f='${Version}' fonts-ubuntu)" = 0.869+git20240321-0ubuntu1
+      - name: Run only the affected browser scopes and retain first safe evidence
+        id: adjacent_visuals
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          p="$RUNNER_TEMP/base2-adjacent-payload"
+          d="$RUNNER_TEMP/base2-adjacent-receipts"
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          checkout="$PWD"
+          status=0
+          one() {
+            local suite=$1 engine=chromium code=0 dst log compare=0 suite_root native_log native_log_state
+            [[ $suite == journeys ]] || return 2
+            log="$p/$suite-$engine.private"
+            IFS=' .' read -r clock _ < /proc/uptime
+            # The outer launcher, including its kill grace, is the bound.
+            local cap=485
+            if (( clock + cap + 100 > BASE2_ADJACENT_DEADLINE )); then
+              echo "::error::Visual lane not started: suite=$suite engine=$engine reason=insufficient-time-with-cleanup-reserve"
+              printf '{"suite":"%s","engine":"%s","status":"not-run-budget"}\n' "$suite" "$engine" > "$d/$suite-$engine.json"
+              printf 'lane_state=not-run-budget\n' >> "$GITHUB_OUTPUT"
+              status=1
+              return 0
+            fi
+            printf 'lane_state=started\n' >> "$GITHUB_OUTPUT"
+            suite_root="$checkout/.artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$suite"
+            dst="$suite_root/case-files"
+            /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture "$suite" > "$log" 2>&1 || code=$?
+            grep -E '^\{"lane":"adjacent-chromium","suite":"journeys","key":"(isolated-browser-preflight|native-result|actual-test-renderer-proof|guarded-run-blocked|native-forced-stop)"' "$log" | head -8 || true
+            printf 'adjacent native: suite=%s engine=%s exit=%s\n' "$suite" "$engine" "$code"
+            printf 'wrapper_exit=%s\n' "$code" >> "$GITHUB_OUTPUT"
+            python3 - "$log" "$GITHUB_OUTPUT" <<'NATIVE_RECEIPT'
+          import json,re,sys
+          receipts=[]
+          sandbox=False
+          forced=False
+          try:
+              with open(sys.argv[1],encoding="utf-8",errors="replace") as f: raw=f.read(65537)
+              if len(raw)>65536: raise ValueError("guard log beyond bound")
+              for line in raw.splitlines():
+                  if not line.startswith('{"lane":"adjacent-chromium","suite":"journeys","key":'): continue
+                  obj=json.loads(line)
+                  key,obj=obj.get("key"),obj.get("value")
+                  if not isinstance(obj,dict): continue
+                  if key=="native-result": receipts.append(obj)
+                  elif key=="native-forced-stop": forced=True
+                  elif key=="actual-test-renderer-proof":
+                      renderer=obj.get("renderer") or {}
+                      sandbox=(obj.get("exactBrowserProcess") is True and
+                               type(renderer.get("uid")) is int and renderer["uid"]>0 and renderer.get("seccomp")==2)
+          except (OSError,ValueError,AttributeError):
+              receipts=[]
+              sandbox=False
+          result=receipts[0] if len(receipts)==1 else {}
+          code=result.get("exit")
+          signal=result.get("signal")
+          present=(type(code) is int and 0<=code<=255 and signal is None) or (
+                  code is None and isinstance(signal,str) and re.fullmatch(r"SIG[A-Z0-9]{1,12}",signal))
+          print("adjacent native receipt "+json.dumps({"present":bool(present),"sandbox":bool(sandbox),"forced":bool(forced),
+                "exit":code if present else None,"signal":signal if present else None},sort_keys=True),flush=True)
+          with open(sys.argv[2],"a",encoding="utf-8") as out:
+              out.write("native_proof="+("present" if present and sandbox and not forced else "incomplete")+"\n")
+          NATIVE_RECEIPT
+            # The guard sends browser output to private files, not to this step's log.
+            # The already-verified projector emits only fixed categories, counts and case locations.
+            typed="$d/$suite-$engine-structured.json"
+            if PYTHONDONTWRITEBYTECODE=1 python3 "$p/.github/tools/contact-journeys-report.py" "$checkout" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$code" > "$typed" &&
+               test -s "$typed" && test "$(wc -c < "$typed")" -lt 32768; then
+              printf 'adjacent structured-report %s\n' "$(cat -- "$typed")"
+              python3 - "$typed" "$GITHUB_OUTPUT" <<'REPORT_STATE'
+          import json,sys
+          with open(sys.argv[1],encoding="utf-8") as f: r=json.load(f)
+          state=r.get("completeness")
+          assert state in {"all-report-entries-projected","partial","unavailable"}
+          with open(sys.argv[2],"a",encoding="utf-8") as out: out.write("report_coverage="+state+"\n")
+          REPORT_STATE
+            else
+              printf '{"stage":"report","category":"projector-output-unavailable","completeness":"unavailable","wrapperExit":%s}\n' "$code" > "$typed"
+              printf 'adjacent structured-report %s\n' "$(cat -- "$typed")"
+              printf 'report_coverage=unavailable\n' >> "$GITHUB_OUTPUT"
+              status=1
+            fi
+            native_log="$suite_root/native.private.log"
+            native_log_state=present
+            if [[ -L "$native_log" ]]; then native_log_state=unsafe
+            elif [[ ! -f "$native_log" ]]; then native_log_state=missing
+            elif [[ ! -r "$native_log" ]]; then native_log_state=unreadable
+            elif [[ ! -s "$native_log" ]]; then native_log_state=empty
+            fi
+            printf 'adjacent evidence input: suite=%s nativeLog=%s\n' "$suite" "$native_log_state"
+            if [[ $native_log_state != present ]]; then
+              printf '{"suite":"%s","engineGroup":"chromium","wrapperExit":%s,"firstObservedCause":"native-log-%s","runtimeEvidence":[]}\n' "$suite" "$code" "$native_log_state" > "$d/$suite-$engine-host.json"
+              status=1
+            else
+            PYTHONPATH="$checkout/.github/tools" PYTHONDONTWRITEBYTECODE=1 \
+              python3 "$p/.github/tools/adjacent-host-proof.py" "$suite" "$engine" "$native_log" "$code" > "$d/$suite-$engine-host.json" ||
+              { echo "::notice::Runtime evidence summary unavailable for $suite/$engine; native result above retained."; status=1; }
+            fi
+            if [[ ! -d $dst || -L $dst ]]; then
+              printf 'comparison_exit=missing\n' >> "$GITHUB_OUTPUT"
+              printf '{"suite":"%s","engine":"%s","nativeExit":%s,"status":"capture-directory-missing"}\n'                 "$suite" "$engine" "$code" | tee "$d/$suite-$engine.json"
+              status=1
+              return 0
+            fi
+            node "$p/.github/tools/adjacent-sequence-evidence.cjs" "$suite" "$checkout" "$dst" "[$code]" "$engine" > "$d/$suite-$engine.json" || compare=$?
+            python3 - "$d/$suite-$engine.json" <<'PYTHON'
+          import json,sys
+          p=json.load(open(sys.argv[1]))
+          print(json.dumps({k:p[k] for k in ("suite","engine","status","reason","scopeCount","expectedScopes","frameCount","frameMatches","blockers") if k in p},sort_keys=True))
+          PYTHON
+            printf 'comparison_exit=%s\n' "$compare" >> "$GITHUB_OUTPUT"
+            if (( code || compare )); then status=1; fi
+          }
+          one journeys
+          git diff --exit-code -- react-app/e2e
+          exit "$status"
+      - name: Retain only bounded safe evidence before cleanup
+        id: evidence_upload
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-chrome159-contact-retry-safe
+          path: ${{ runner.temp }}/base2-adjacent-receipts/*.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Verify test-only protected tools and scratch cleanup
+        id: runner_cleanup
+        if: always() && steps.media_tool_bytes.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for p in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools /var/lib/base2-media-approval; do
+            test ! -L "$p"
+            sudo -n rm -rf -- "$p"
+            test ! -e "$p"
+          done
+          for p in "$RUNNER_TEMP/base2-adjacent-payload" "$RUNNER_TEMP/base2-adjacent-receipts"; do
+            test ! -L "$p"
+            rm -rf -- "$p"
+            test ! -e "$p"
+          done
+          if [[ -d "$GITHUB_WORKSPACE/.artifacts" ]]; then
+            test ! -L "$GITHUB_WORKSPACE/.artifacts"
+            for p in "$GITHUB_WORKSPACE/.artifacts/adjacent-native-chromium" "$GITHUB_WORKSPACE/.artifacts/adjacent-native-other" "$GITHUB_WORKSPACE/.artifacts/adjacent-browsers"; do
+              test ! -L "$p"
+              rm -rf -- "$p"
+              test ! -e "$p"
+            done
+          fi
+          echo 'Adjacent test-only tools, browser assets and private capture scratch cleanup verified.'
+
+      - name: Summarize every stage and flag incomplete error evidence
+        if: always()
+        shell: bash
+        env:
+          OWNER_RESULT: ${{ steps.owner_preflight.outcome }}
+          CHECKOUT_RESULT: ${{ steps.source_checkout.outcome }}
+          SOURCE_RESULT: ${{ steps.source_verification.outcome }}
+          TOOL_BYTES_RESULT: ${{ steps.media_tool_bytes.outcome }}
+          TOOL_SETUP_RESULT: ${{ steps.adjacent_setup.outcome }}
+          VISUAL_RESULT: ${{ steps.adjacent_visuals.outcome }}
+          LANE_STATE: ${{ steps.adjacent_visuals.outputs.lane_state }}
+          WRAPPER_EXIT: ${{ steps.adjacent_visuals.outputs.wrapper_exit }}
+          REPORT_COVERAGE: ${{ steps.adjacent_visuals.outputs.report_coverage }}
+          COMPARISON_EXIT: ${{ steps.adjacent_visuals.outputs.comparison_exit }}
+          NATIVE_PROOF: ${{ steps.adjacent_visuals.outputs.native_proof }}
+          UPLOAD_RESULT: ${{ steps.evidence_upload.outcome }}
+          CLEANUP_RESULT: ${{ steps.runner_cleanup.outcome }}
+        run: |
+          set -euo pipefail
+          python3 - <<'SUMMARY'
+          import json,os,re,sys
+          names={"owner_preflight":"OWNER_RESULT","checkout":"CHECKOUT_RESULT",
+                 "source_verification":"SOURCE_RESULT","tool_bytes":"TOOL_BYTES_RESULT",
+                 "tool_setup":"TOOL_SETUP_RESULT","visual_step":"VISUAL_RESULT",
+                 "artifact_upload":"UPLOAD_RESULT","cleanup":"CLEANUP_RESULT"}
+          stages={name: os.getenv(k,"") for name,k in names.items()}
+          stages={k:(v if v in {"success","failure","skipped","cancelled"} else "missing") for k,v in stages.items()}
+          lane=os.getenv("LANE_STATE","")
+          lane=lane if lane in {"started","not-run-budget"} else "not-observed"
+          report=os.getenv("REPORT_COVERAGE","")
+          report=report if report in {"all-report-entries-projected","partial","unavailable"} else "missing"
+          def code(key):
+              v=os.getenv(key,"")
+              return int(v) if re.fullmatch(r"[0-9]{1,3}",v) and int(v)<=255 else None
+          wrapper=code("WRAPPER_EXIT")
+          comparison=code("COMPARISON_EXIT")
+          evidence={
+              "schemaVersion":1,"kind":"journeys-ci-stage-coverage","stages":stages,
+              "lane":lane,"wrapperExit":wrapper,"comparisonExit":comparison,
+              "reportCoverage":report,"nativeProofComplete":os.getenv("NATIVE_PROOF")=="present",
+              "failures":[k for k,v in stages.items() if v in {"failure","cancelled","missing"}],
+              "skipped":[k for k,v in stages.items() if v=="skipped"],
+              "complete":(lane=="started" and wrapper is not None and comparison is not None and
+                  report=="all-report-entries-projected" and os.getenv("NATIVE_PROOF")=="present" and
+                  all(v=="success" for k,v in stages.items() if k!="visual_step") and
+                  stages["visual_step"] in {"success","failure"}),
+          }
+          print("adjacent stage coverage "+json.dumps(evidence,sort_keys=True),flush=True)
+          if not evidence["complete"]:
+              print("::error::Journeys error evidence is incomplete; see stage coverage and structured receipt.")
+              sys.exit(2)
+          SUMMARY
