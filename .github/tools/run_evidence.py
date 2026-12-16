@@ -156,6 +156,68 @@ def unavailable(step, code):
         pass
 
 
+# Native Playwright failure headers identify the first reported failed case. Never
+# publish case titles, paths, assertion details, frame names, or raw output.
+ANSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
+NATIVE = re.compile(
+    rb"^\s*[1-9][0-9]{0,3}\) \[(chromium(?:-[a-z0-9-]+)?|webkit(?:-[a-z0-9-]+)?|firefox(?:-[a-z0-9-]+)?)\] "
+    rb"[^\r\n]{1,350}?\.spec\.[cm]?[jt]s:([1-9][0-9]{0,5}):[0-9]{1,4} "
+    rb"\xe2\x80\xba",
+)
+WORKSPACE_SIGNALS = (
+    (rb"invalid-reference-set|missing-reference-set|sequence-reference-environment-mismatch|needs an independently approved reference", "sequence-binding"),
+    (rb"sequence comparison budget exceeded|invalid sequence environment evidence|reference mutated|font alias changed", "sequence-diagnostic"),
+    (rb"snapshot mismatch|screenshot mismatch|Expected an image|different pixels", "image-comparison"),
+)
+
+class NativeEvidence:
+    def __init__(self, workspace=False):
+        self.workspace = workspace
+        self.tail = b""
+        self.case = None
+        self.cause = None
+        self.closed = False
+
+    def feed(self, chunk):
+        lines = (self.tail + chunk).split(b"\n")
+        self.tail = lines.pop()[-2048:]
+        for line in lines:
+            line = ANSI.sub(b"", line[:8192])
+            match = NATIVE.match(line)
+            if match:
+                if self.case is not None:
+                    self.closed = True
+                else:
+                    # A source line and browser family are sufficient to locate the
+                    # case on the exact revision without leaking dynamic titles.
+                    browser, loc = match.groups()
+                    self.case = {"browser": browser.split(b"-")[0].decode(), "line": int(loc)}
+                continue
+            if self.case is None or self.closed or (self.cause and self.cause != "image-comparison"):
+                continue
+            if re.search(rb"TimeoutError:|Test timeout of [0-9]+ms exceeded", line):
+                self.cause = "native-timeout"
+            else:
+                for pattern, label in WORKSPACE_SIGNALS:
+                    if self.cause is None and re.search(pattern, line, re.I):
+                        self.cause = label
+                        break
+                # In Workspace an image assertion alone is not proof about
+                # a still or sequence. Name still only on a direct native call.
+                if self.workspace and re.search(rb"toHaveScreenshot", line) and self.cause in (None, "image-comparison"):
+                    self.cause = "still-image-assertion"
+
+    def publish(self, step, code, reason, native_exit):
+        self.feed(b"\n")
+        row = {"step": step, "returnCode": code, "nativeExit": native_exit, "case": self.case,
+               "cause": reason or self.cause or "unclassified"}
+        # This allowlisted console record survives failed receipt writes/uploads.
+        try:
+            print("base2-first-native " + json.dumps(row,separators=(",",":")),flush=True)
+        except OSError:
+            pass
+
+
 def execute(folder, step, command, timeout, lane):
     if not command or not 1 <= step <= MAX_STEPS or not 1 <= timeout <= 21600:
         raise ValueError
@@ -174,6 +236,7 @@ def execute(folder, step, command, timeout, lane):
     previous = {s:signal.signal(s,cancel) for s in (signal.SIGTERM,signal.SIGINT)}
     proc = None
     output = bytearray()
+    native = NativeEvidence(workspace=lane == "frontend" and LABELS["frontend"][step-1:step] == ("workspace",)) if lane in {"frontend", "visual"} else None
     marker_tail = b""
     first_visual = None
     truncated = False
@@ -203,6 +266,8 @@ def execute(folder, step, command, timeout, lane):
                     chunk = os.read(proc.stdout.fileno(), 65536)
                     if not chunk:
                         sel.unregister(proc.stdout)
+                    if native is not None:
+                        native.feed(chunk)
                     if lane in ("frontend","visual") and not first_visual:
                         window = marker_tail + chunk
                         match = VISUAL_PATTERN.search(window)
@@ -243,6 +308,8 @@ def execute(folder, step, command, timeout, lane):
     elif code < 0:
         code = 128 - code
     status = reason or {0:"success",124:"timed_out",130:"cancelled",143:"cancelled"}.get(code,"failure")
+    if native is not None and code:
+        native.publish(step, code, reason, proc.returncode)
     if not writable:
         unavailable(step,code)
         return code

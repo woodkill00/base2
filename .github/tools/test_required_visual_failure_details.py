@@ -227,5 +227,28 @@ class MediaReportTests(unittest.TestCase):
         self.assertIn("reference=unavailable", summary)
 
 
+
+
+class AdjacentFirstAttemptTest(unittest.TestCase):
+    def test_bound_first_attempt_is_not_replaced_by_later_log(self):
+        from required_visual_failure_details import adjacent_first_attempt
+        header = ("1) [chromium-desktop] /e2e/workspace/workspace-release.spec.ts:91:2 "
+                  + chr(0x203a) + " private title\n").encode()
+        args = dict(source="a"*40, tree="b"*40, run="17", attempt=1)
+        read = lambda raw: adjacent_first_attempt(raw, "workspace-visual-release", **args)
+        first = b"=== attempt 1 exit 1 ===\n"
+        later = b"=== attempt 2 exit 1 ===\n"
+        row = read(first + header + b"invalid-reference-set\n" + later + header + b"toHaveScreenshot\n")
+        self.assertEqual((row["cause"],row["wrapperExit"],row["case"]["line"]),("sequence-binding",1,91))
+        self.assertEqual((row["sourceCommit"],row["runAttempt"]),("a"*40,1))
+        self.assertNotIn("private title", str(row))
+        self.assertNotIn("nativeExit", row)
+        self.assertEqual(read(first + header + b"all 196 frames matched\ntoHaveScreenshot\n")["cause"],
+                         "still-image-assertion")
+        self.assertEqual(read(first + b"all 196 frames matched\n" + later + header + b"toHaveScreenshot\n")["cause"],
+                         "first-native-cause-unavailable")
+        self.assertEqual(read(b"=== attempt 1 timeout after 10 seconds ===\n")["cause"],"dispatcher-timeout")
+        self.assertEqual(read(None)["cause"],"first-native-cause-unavailable")
+
 if __name__ == "__main__":
     unittest.main()

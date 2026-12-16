@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+refuse() { printf 'adjacent-other launcher: preflight-refused\n' >&2; exit 2; }
+[[ $# = 2 && $1 = --require && ( $2 = journeys || $2 = workspace ) ]] || refuse
+[[ ${GITHUB_ACTIONS:-} = true && $(id -u) -ne 0 ]] || refuse
+[[ ${BASE2_REQUIRED_SOURCE_COMMIT:-} =~ ^[a-f0-9]{40}$ &&
+   ${BASE2_REQUIRED_SOURCE_TREE:-} =~ ^[a-f0-9]{40}$ &&
+   ${GITHUB_RUN_ID:-} =~ ^[1-9][0-9]{0,19}$ &&
+   ${GITHUB_RUN_ATTEMPT:-} =~ ^[1-9][0-9]{0,5}$ &&
+   ${BASE2_REQUIRED_BUDGET_SECONDS:-} =~ ^[1-9][0-9]{1,2}$ ]] || refuse
+limit=$BASE2_REQUIRED_BUDGET_SECONDS
+if [[ $2 = journeys ]]; then bound=360; else bound=420; fi
+(( limit >= 45 && limit <= bound )) || refuse
+[[ -z ${PW_TEST_CONNECT_WS_ENDPOINT+x} ]] || refuse
+case "${ImageOS:-}/${ImageVersion:-}/$(uname -r)" in
+  ubuntu24/20261129.29.1/7.0.0-1018-aws|ubuntu24/20261129.29.1/7.0.0-1020-azure) ;;
+  *) refuse ;;
+esac
+workspace=$(/usr/bin/realpath -e -- "${GITHUB_WORKSPACE:?}")
+scratch=$(/usr/bin/realpath -e -- "${RUNNER_TEMP:?}")
+[[ $workspace = /home/runner/work/* && $scratch = /home/runner/work/_temp &&
+   $workspace != *$'\n'* && $scratch != *$'\n'* ]] || refuse
+for path in /var/lib/base2-adjacent-tools /var/lib/base2-adjacent-tools/bin \
+  /var/lib/base2-adjacent-tools/bin/required-adjacent-other-guard.py \
+  /var/lib/base2-adjacent-tools/bin/required_other_engine_inventory.py \
+  /var/lib/base2-adjacent-tools/bin/run_evidence.py \
+  /var/lib/base2-adjacent-tools/browsers; do
+  [[ ! -L "$path" && -e "$path" && $(/usr/bin/stat -c '%u' -- "$path") = 0 ]] || refuse
+  mode=$(/usr/bin/stat -c '%a' -- "$path")
+  (( (8#$mode & 022) == 0 )) || refuse
+done
+# Same stock OS and loopback-only namespace. The privileged section is a
+# fixed command; the tracked Playwright suite starts only after user/group drop
+# and with an empty initial environment. No Chrome connection is available.
+exec sudo -n /usr/bin/timeout --kill-after=4s "$((limit-5))s" /usr/bin/unshare --net -- /bin/bash -ec '
+  /usr/sbin/ip link set lo up
+  exec /usr/bin/setpriv --reuid "$1" --regid "$2" --clear-groups --no-new-privs /usr/bin/env -i \
+    PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin LANG=C.UTF-8 CI=1 \
+    HOME="$3" TMPDIR="$4" GITHUB_WORKSPACE="$5" GITHUB_ACTIONS=true \
+    GITHUB_RUN_ID="$6" GITHUB_RUN_ATTEMPT="$7" ImageOS="$8" ImageVersion="$9" \
+    BASE2_REQUIRED_SOURCE_COMMIT="${10}" BASE2_REQUIRED_SOURCE_TREE="${11}" \
+    BASE2_REQUIRED_BUDGET_SECONDS="${12}" PLAYWRIGHT_BROWSERS_PATH=/var/lib/base2-adjacent-tools/browsers \
+    /usr/bin/python3 -B /var/lib/base2-adjacent-tools/bin/required-adjacent-other-guard.py "${13}"
+' bash "$(id -u)" "$(id -g)" /home/runner "$scratch" "$workspace" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" \
+  "$ImageOS" "$ImageVersion" "$BASE2_REQUIRED_SOURCE_COMMIT" "$BASE2_REQUIRED_SOURCE_TREE" "$limit" "$2"

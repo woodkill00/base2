@@ -83,6 +83,33 @@ class PreflightTest(unittest.TestCase):
         self.assertIn("media: 2 of 35 scopes have stale source fingerprints",failures)
         self.assertIn("operations: missing or incomplete reference inventory",failures)
 
+    def test_same_count_does_not_hide_an_approved_scope_replacement(self):
+        deps, _ = self.fingerprint(self.first)
+        snap = SUITE_PATHS["workspace"]
+        name = snap + "/sequence-fixture.json"
+        binding = dict(project="chromium-desktop", state="old-view", dependencyHash=deps)
+        self.write(name, json.dumps(dict(binding=binding)))
+        baseline = self.commit()
+        self.write(name, json.dumps(dict(binding={**binding, "state": "new-view"})))
+        result = report(self.root, baseline, self.commit())
+        self.assertEqual(result["suites"][snap]["scopes"], 1)
+        self.assertFalse(result["staleScopes"])
+        self.assertEqual(result["missingApprovedScopes"], [snap + "/chromium-desktop/old-view"])
+        self.assertIn("workspace: 1 approved reference scopes are missing",
+                      requested_blockers(result, ["workspace"]))
+        self.assertEqual(requested_blockers(result, []), [])
+
+    def test_adding_compatible_profile_keeps_approved_scope(self):
+        deps, _ = self.fingerprint(self.first)
+        snap = SUITE_PATHS["public-journeys"]
+        binding = dict(project="webkit", state="fixture", dependencyHash=deps)
+        self.write(snap + "/sequence-old.json", json.dumps(dict(binding=binding)))
+        baseline = self.commit()
+        self.write(snap + "/sequence-new.json", json.dumps(dict(binding=binding)))
+        result = report(self.root, baseline, self.commit())
+        self.assertFalse(result["missingApprovedScopes"])
+        self.assertEqual(requested_blockers(result, ["public-journeys"]), [])
+
     def test_plan_separates_required_native_and_archive_only(self):
         r=targeted_plan(["media","operations","live-approved-volcano-home"],
                         {"media-library-visual-release","media-library-contract","media-library-plan",

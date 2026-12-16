@@ -181,11 +181,15 @@ def report(root, base, head):
             category = ("newScopesWithoutReference" if scope not in old_grouped else
                         "newlyStale" if any(old_grouped[scope]) else "alreadyStale")
             by_suite[suite][category] += 1
+    missing_scopes = sorted(set(old_grouped) - set(grouped))
+    for suite, _, _ in missing_scopes:
+        by_suite[suite]["missingApprovedScopes"] = by_suite[suite].get("missingApprovedScopes", 0) + 1
     lanes = impacts(changed,deps != prior_deps)
     return dict(kind="visual-fix-preflight",base=base,head=head,dependencyHash=deps,
                 inputs=files,priorDependencyHash=prior_deps,dependencyChanged=(deps != prior_deps),
                 affectedLanes=lanes,checksToRequalify=targeted_plan(lanes,gate_ids),suites=dict(by_suite),
-                staleScopes=stale,lockedGateChanged=LOCKED_GATE in changed,
+                staleScopes=stale,missingApprovedScopes=["/".join(key) for key in missing_scopes],
+                lockedGateChanged=LOCKED_GATE in changed,
                 runtime="not-observed",nativeVerdict="not-run")
 
 
@@ -194,7 +198,9 @@ def requested_blockers(receipt, requested):
     for suite in sorted(set(requested)):
         path = SUITE_PATHS[suite]
         info = receipt["suites"].get(path)
-        if not info or not info["scopes"] or (suite == "media" and info["scopes"] != 35):
+        if info and info.get("missingApprovedScopes", 0):
+            blockers.append(f"{suite}: {info['missingApprovedScopes']} approved reference scopes are missing")
+        elif not info or not info["scopes"] or (suite == "media" and info["scopes"] != 35):
             blockers.append(f"{suite}: missing or incomplete reference inventory")
         elif info["stale"]:
             blockers.append(f"{suite}: {info['stale']} of {info['scopes']} scopes have stale source fingerprints")

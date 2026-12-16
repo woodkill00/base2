@@ -10,6 +10,7 @@ import sys
 
 from scripts.python.run_complete_gate import validate_gate_evidence
 from visual_evidence_summary import binding_valid, classify, json_read, SCOPE
+from run_evidence import NativeEvidence
 from media_first_native_failure import project as first_media_failure, publish_before_artifact
 
 CHECKS = ("feature-110-volcano", "feature-113-user-journeys",
@@ -227,6 +228,64 @@ def binding_details(root, source, tree, run, attempt, media):
     return dict(counts), list(mismatches.values()), False
 
 
+# Only the first attempt's dispatcher envelope is observed here. The dispatcher
+# reports a wrapper exit, not a separately attested browser child status.
+FIRST_GATE_ATTEMPT = re.compile(rb"^=== attempt 1 (?:exit (-?[0-9]{1,3})|(timeout) after [0-9]+ seconds|(process launch failed)) ===$")
+LATER_GATE_ATTEMPT = re.compile(rb"^=== attempt (?:[2-9]|[1-9][0-9]+) ")
+
+def adjacent_first_attempt(raw, check, *, source, tree, run, attempt):
+    if check not in CHECKS or check == MEDIA:
+        raise ValueError("unsupported adjacent check")
+    row = dict(check=check, sourceCommit=source, sourceTree=tree, runId=run,
+               runAttempt=attempt, checkAttempt=1, wrapperExit=None, case=None,
+               cause="first-native-cause-unavailable")
+    if not isinstance(raw, bytes) or not 0 < len(raw) <= LIMIT:
+        return row
+    lines = iter(raw.splitlines())
+    first = FIRST_GATE_ATTEMPT.fullmatch(next(lines, b""))
+    if not first:
+        return row
+    code, timed, launch = first.groups()
+    if code is not None:
+        row["wrapperExit"] = int(code)
+        if row["wrapperExit"] == 0:
+            return row
+    if timed or launch:
+        row["cause"] = "dispatcher-timeout" if timed else "dispatcher-launch-failed"
+        return row
+    suites = {"feature-110-volcano":"volcano", "feature-113-user-journeys":"journeys",
+              "workspace-visual-release":"workspace"}
+    trusted_causes = {"native-result-missing","native-case-skipped","native-timeout","sequence-binding",
+                      "browser-launch","fixture-connection-refused","still-image-assertion",
+                      "native-assertion","native-cause-unavailable"}
+    protected_observed = None
+    classifier = NativeEvidence(workspace=check == "workspace-visual-release")
+    for line in lines:
+        if LATER_GATE_ATTEMPT.match(line):
+            break
+        if protected_observed is None and len(line)<=2048 and line.startswith(b'{"lane":"required-adjacent-chromium",'):
+            try:
+                record = json.loads(line)
+                value = record.get("value")
+                if (set(record)=={"lane","suite","key","value"} and record["suite"]==suites[check]
+                    and record["key"]=="first-native-failure" and isinstance(value,dict)
+                    and set(value)=={"caseId","project","cause"}
+                    and re.fullmatch(r"[a-f0-9]{20}-[a-f0-9]{20}",value["caseId"])
+                    and re.fullmatch(r"chromium(?:-[a-z0-9-]{1,40})?",value["project"])
+                    and value["cause"] in trusted_causes):
+                    protected_observed = value
+            except (ValueError,TypeError):
+                pass
+        classifier.feed(line[:8192] + b"\n")
+    if protected_observed is not None:
+        row["case"] = {"id":protected_observed["caseId"],"browser":protected_observed["project"]}
+        row["cause"] = protected_observed["cause"]
+        return row
+    row["case"] = classifier.case
+    if classifier.cause:
+        row["cause"] = classifier.cause
+    return row
+
 def project(root, directory):
     summary_raw = verified_read(directory / "gate-summary.json", None, LIMIT)
     summary = json_read(summary_raw)
@@ -269,6 +328,13 @@ def project(root, directory):
                         line["markers"]["pixel-difference"] = len(pixels)
             else:
                 line["observation"] = "log-over-budget"
+            if key != MEDIA:
+                line["firstObservedFailure"] = adjacent_first_attempt(
+                    raw if old["artifactSize"] <= LIMIT else None, key,
+                    source=source, tree=tree, run=run, attempt=attempt)
+        if key != MEDIA and old["status"] == "failed" and "firstObservedFailure" not in line:
+            line["firstObservedFailure"] = adjacent_first_attempt(
+                None, key, source=source, tree=tree, run=run, attempt=attempt)
         checks.append(line)
     counts, mismatches, truncated = binding_details(root, source, tree, run, str(attempt), media)
     media["referenceBindings"].sort(key=lambda r: (r["project"], r["caseId"], r["reference"]))
@@ -305,6 +371,9 @@ def main():
             print("media-reference-binding " + json.dumps(head, sort_keys=True, ensure_ascii=True), flush=True)
         first_failure = next((row.get("mediaEvidence", {}).get("firstNativeFailure")
                               for row in report["checks"] if row["id"] == MEDIA), None)
+        for entry in report["checks"]:
+            if failure := entry.get("firstObservedFailure"):
+                print("adjacent-first-failure " + json.dumps(failure, sort_keys=True, ensure_ascii=True), flush=True)
         def persist():
             with (directory / "visual-failure-detail.json").open("x", encoding="utf-8") as stream:
                 json.dump(report, stream, indent=2, ensure_ascii=True)

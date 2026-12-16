@@ -39,6 +39,7 @@ jobs:
         run: |
           python3 -m unittest discover -s .github/tools -p test_visual_evidence_summary.py
           PYTHONPATH="$GITHUB_WORKSPACE" python3 -m unittest discover -s .github/tools -p test_required_visual_failure_details.py
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_first_native_evidence.py
       - name: Verify Grype finding replay contracts
         run: python3 -m unittest discover -s .github/tools -p test_grype_followup.py -v
       - name: Verify real subprocess timeout retains safe Workspace progress

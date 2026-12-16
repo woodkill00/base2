@@ -23,6 +23,17 @@ MEDIA_VISUAL_REQUIRED_ENV = "BASE2_MEDIA_NATIVE_RUNNER_REQUIRED"
 MEDIA_VISUAL_LAUNCHER = Path("/var/lib/base2-release-tools/bin/media-native-launcher")
 
 
+ADJACENT_VISUAL_REQUIRED_ENV = "BASE2_ADJACENT_VISUAL_RUNNER_REQUIRED"
+ADJACENT_VISUAL_LAUNCHER = Path("/var/lib/base2-adjacent-tools/bin/required-adjacent-suite-launcher")
+ADJACENT_VISUAL_ROUTES = {
+    "feature-113-user-journeys": ("journeys", ("npm", "--prefix", "react-app", "exec", "--", "playwright", "test",
+                                                "--config=react-app/playwright.journeys.config.mjs")),
+    "feature-110-volcano": ("volcano", ("npm", "--prefix", "react-app", "exec", "--", "playwright", "test",
+                                         "--config=react-app/playwright.volcano.config.mjs")),
+    "workspace-visual-release": ("workspace", ("npm", "--prefix", "react-app", "run", "test:workspace-release")),
+}
+
+
 def _approved_media_launcher(path: Path) -> bool:
     """Require a fixed root-owned, protected path; never invoke sudo here."""
     try:
@@ -56,6 +67,23 @@ def _media_visual_launch_command(check_id: str, command: list[str], mode: str) -
     if not hasattr(os, "geteuid") or os.geteuid() == 0:
         raise OSError("media-native-launcher-requires-unprivileged-caller")
     return [str(MEDIA_VISUAL_LAUNCHER), "--", *command]
+
+
+def _adjacent_visual_launch_command(check_id: str, command: list[str], mode: str) -> list[str]:
+    """Route only immutable adjacent visual entries, without exposing a shared WS endpoint."""
+    route = ADJACENT_VISUAL_ROUTES.get(check_id)
+    if route is None or mode == "":
+        return command
+    if mode != "1":
+        raise OSError("adjacent-native-launcher-mode-invalid")
+    suite, manifest_command = route
+    if tuple(command) != manifest_command:
+        raise OSError("adjacent-native-launcher-unexpected-command")
+    if not _approved_media_launcher(ADJACENT_VISUAL_LAUNCHER):
+        raise OSError("adjacent-native-launcher-unavailable-or-untrusted")
+    if not hasattr(os, "geteuid") or os.geteuid() == 0:
+        raise OSError("adjacent-native-launcher-requires-unprivileged-caller")
+    return [str(ADJACENT_VISUAL_LAUNCHER), "--require", suite]
 
 
 # Fixed categories only; never publish a subprocess's error text or paths.
@@ -487,6 +515,7 @@ def _run_gate(
     # Never let an inherited browser endpoint affect any release gate check.
     environment.pop("PW_TEST_CONNECT_WS_ENDPOINT", None)
     media_native_mode = environment.pop(MEDIA_VISUAL_REQUIRED_ENV, "")
+    adjacent_native_mode = environment.pop(ADJACENT_VISUAL_REQUIRED_ENV, "")
     environment["PYTHONHASHSEED"] = "0"
     environment["PYTHONMALLOC"] = "malloc"
     started = now()
@@ -542,6 +571,7 @@ def _run_gate(
                         try:
                             try:
                                 launch_command = _media_visual_launch_command(check_id, command, media_native_mode)
+                                launch_command = _adjacent_visual_launch_command(check_id, launch_command, adjacent_native_mode)
                             except OSError as exc:
                                 # The helper emits only fixed non-sensitive reason tokens.
                                 launch_error = True
