@@ -32,6 +32,77 @@ def canonical_sha(row):
                                      ensure_ascii=True, allow_nan=False).encode()).hexdigest()
 
 
+
+PROFILE = re.compile(r"[a-z0-9][a-z0-9._+-]{0,127}")
+SEAL_KEYS = {"authorization", "bundleText"}
+ENVELOPE_KEYS = {"schemaVersion", "activeProfile", "reviews"}
+SEAL_MAX_BYTES = 1024 * 1024
+ENVELOPE_MAX_PROFILES = 4
+ENVELOPE_MAX_BYTES = ENVELOPE_MAX_PROFILES * SEAL_MAX_BYTES + 4096
+
+
+def strict_pairs(pairs):
+    result = dict(pairs)
+    need(len(result) == len(pairs), "media-review-receipt-duplicate-key")
+    return result
+
+
+def review_seals(receipt: dict) -> list[dict]:
+    """Validate the protected envelope, not the choice made by the browser."""
+    need(isinstance(receipt, dict), "media-review-receipt-shape")
+    if set(receipt) == SEAL_KEYS:
+        return [receipt]
+    need(set(receipt) == ENVELOPE_KEYS
+         and type(receipt["schemaVersion"]) is int and receipt["schemaVersion"] == 2,
+         "media-review-receipt-shape")
+    active, rows = receipt["activeProfile"], receipt["reviews"]
+    need(isinstance(active, str) and PROFILE.fullmatch(active)
+         and isinstance(rows, list) and 2 <= len(rows) <= ENVELOPE_MAX_PROFILES,
+         "media-review-profile-inventory")
+    profiles = set()
+    seals = []
+    for row in rows:
+        need(isinstance(row, dict) and set(row) == {"profile", "seal"}
+             and isinstance(row["profile"], str) and PROFILE.fullmatch(row["profile"])
+             and isinstance(row["seal"], dict) and set(row["seal"]) == SEAL_KEYS,
+             "media-review-profile-shape")
+        need(row["profile"] not in profiles, "media-review-duplicate-profile")
+        profiles.add(row["profile"])
+        seals.append(row["seal"])
+    need(active in profiles, "media-review-active-profile-missing")
+    return seals
+
+
+def reviewed_profile_files(root: Path, receipt: dict) -> set[str]:
+    """Union independently validated static paths; never select a runtime reference."""
+    seals = review_seals(receipt)
+    if len(seals) == 1:
+        return reviewed_files(root, seals[0])
+    used_paths = set()
+    common_source = None
+    approvals, heads, captures, bundles = set(), set(), set(), set()
+    for seal in seals:
+        identity, _ = review_identity(seal)
+        auth = seal["authorization"]
+        source = (identity["sourceCommit"], identity["sourceTree"])
+        need(common_source is None or source == common_source, "media-review-cross-profile-source")
+        common_source = source
+        approval, head, bundle = auth["approvalRunId"], auth["approvalHeadSha"], auth["bundleSha256"]
+        capture = (identity["runId"], identity["attempt"])
+        need(approval not in approvals and head not in heads
+             and capture not in captures and bundle not in bundles,
+             "media-review-duplicate-profile-evidence")
+        approvals.add(approval)
+        heads.add(head)
+        captures.add(capture)
+        bundles.add(bundle)
+        paths = reviewed_files(root, seal)
+        need(FIXTURE in paths and not ((paths & used_paths) - {FIXTURE}),
+             "media-review-cross-profile-path-collision")
+        used_paths.update(paths)
+    return used_paths
+
+
 def protected_receipt():
     if not TRUSTED_RECEIPT.exists() and not TRUSTED_RECEIPT.is_symlink():
         return None
@@ -40,13 +111,21 @@ def protected_receipt():
         expected_type = stat.S_ISREG if path == TRUSTED_RECEIPT else stat.S_ISDIR
         need(expected_type(st.st_mode) and st.st_uid == 0 and not st.st_mode & 0o022,
              "media-review-receipt-untrusted")
-    need(0 < TRUSTED_RECEIPT.stat().st_size <= 1024 * 1024, "media-review-receipt-size")
-    return json.loads(TRUSTED_RECEIPT.read_bytes())
+    size = TRUSTED_RECEIPT.stat().st_size
+    need(0 < size <= ENVELOPE_MAX_BYTES, "media-review-receipt-size")
+    data = json.loads(TRUSTED_RECEIPT.read_bytes(), object_pairs_hook=strict_pairs)
+    if isinstance(data, dict) and set(data) == SEAL_KEYS:
+        need(size <= SEAL_MAX_BYTES, "media-review-receipt-size")
+    review_seals(data)
+    return data
 
 
 def review_identity(seal: dict):
     auth = seal["authorization"]
+    need(isinstance(auth, dict) and isinstance(seal["bundleText"], str),
+         "media-review-receipt-shape")
     raw = seal["bundleText"].encode("utf-8")
+    need(0 < len(raw) <= SEAL_MAX_BYTES, "media-review-receipt-size")
     need(auth.get("purpose") == "media-reference-metadata-only"
          and auth.get("reviewerId") == 43331523 and auth.get("approvalEnvironmentId") == 30904031875
          and auth.get("approvalAttempt") == 1
@@ -54,7 +133,7 @@ def review_identity(seal: dict):
          and HEX40.fullmatch(auth["approvalHeadSha"])
          and hashlib.sha256(raw).hexdigest() == auth.get("bundleSha256"),
          "media-review-authority-mismatch")
-    bundle = json.loads(raw)
+    bundle = json.loads(raw, object_pairs_hook=strict_pairs)
     identity = bundle["source"]
     need(identity == dict(sourceCommit=auth["candidateCommit"], sourceTree=auth["candidateTree"],
                           runId=str(auth["evidenceRunId"]), attempt=str(auth["evidenceAttempt"]))

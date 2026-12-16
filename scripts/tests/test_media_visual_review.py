@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 
 from scripts.python.media_reference_paths import expected_media_frame_name
-from scripts.python.media_review_release_receipt import protected_receipt, reviewed_files
+from scripts.python.media_review_release_receipt import protected_receipt, reviewed_profile_files
 
 ROOT = Path(__file__).resolve().parents[2]
 FEATURE = ROOT / "specs/105-universal-media-library"
@@ -156,7 +156,7 @@ def test_media_visual_review_is_schema_valid_exact_and_source_bound():
     changed_paths = set(filter(None, changed.split("\0")))
     seal = protected_receipt()
     if seal is not None:
-        approved_paths = reviewed_files(ROOT, seal)
+        approved_paths = reviewed_profile_files(ROOT, seal)
         assert approved_paths <= changed_paths, "incomplete or stale Media proposal files"
         changed_paths -= approved_paths
     verify_sequence_metadata_changes(review["sourceCommit"], changed_paths)

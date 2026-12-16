@@ -218,14 +218,15 @@ def main():
         reason = safe if re.fullmatch(r"visual-[a-z-]{1,90}",safe) else type(exc).__name__
         print(json.dumps(dict(kind="visual-fix-preflight", status="incomplete", failure=reason)))
         return 2
-    # Hashes, repo-relative fixture names and fixed status only. No raw images.
-    print(json.dumps(receipt,sort_keys=True,ensure_ascii=True))
-    if receipt["lockedGateChanged"]:
-        return 2
     selected = [*args.require_suite, *(["media"] if args.require_current_media else [])]
     blockers = requested_blockers(receipt,selected)
+    if receipt["lockedGateChanged"]:
+        blockers.insert(0, "required release gate inventory changed")
+    receipt.update(status="blocked" if blockers else "ready-for-next-stage",
+                   enforcedSuites=sorted(set(selected)), blockers=blockers)
+    print(json.dumps(receipt,sort_keys=True,ensure_ascii=True),flush=True)
     for item in blockers:
-        print(f"::error::Visual reference preflight blocked {item}; no build started.")
+        print(f"::error::Visual reference preflight blocked {item}; no build started.", file=sys.stderr)
     if blockers:
         return 2
     return 0
