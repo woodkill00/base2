@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -55,6 +57,8 @@ def main():
         raise ReviewRejected("invalid-exact-source")
     request, request_blob = contents("request", review_head)
     bundle, _ = contents("bundle", review_head)
+    if hashlib.sha256(bundle).hexdigest() != os.environ["BASE2_EXPECTED_BUNDLE"]:
+        raise ReviewRejected("selected-runner-bundle-digest-mismatch")
     run = api(f"actions/runs/{run_id}")
     decisions = api(f"actions/runs/{run_id}/approvals")
     source = api(f"git/commits/{candidate}")
@@ -66,6 +70,24 @@ def main():
     approval = authorize(bundle=bundle,expected_candidate=expected,request_bytes=request,request_git_blob=request_blob,
                          run=run,decisions=decisions,source_commit=source,expected_run_id=run_id,
                          expected_review_head=review_head,expected_workflow_id=workflow_id)
+    evidence_job = parse_int("BASE2_EVIDENCE_JOB")
+    evidence_head = os.environ["BASE2_EVIDENCE_HEAD"]
+    if not HEX.fullmatch(evidence_head):
+        raise ReviewRejected("invalid-evidence-head")
+    path = Path(__file__).with_name("verify-worker-evidence.py")
+    spec = importlib.util.spec_from_file_location("worker_evidence",path)
+    verification = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verification)
+    capture = api(f"actions/runs/{expected['evidenceRunId']}")
+    job = api(f"actions/jobs/{evidence_job}")
+    logs = subprocess.run(["gh","api",f"repos/{REPO}/actions/jobs/{evidence_job}/logs"],
+                          check=True, capture_output=True, timeout=25).stdout
+    if not verification.prove(run=capture,job=job,logs=logs,repo=REPO,
+                               evidence_run=expected["evidenceRunId"],evidence_attempt=expected["evidenceAttempt"],
+                               evidence_head=evidence_head,evidence_job=evidence_job,candidate=candidate,
+                               image=os.environ["BASE2_OBSERVED_RUNNER_IMAGE"],
+                               kernel=os.environ["BASE2_OBSERVED_RUNNER_KERNEL"]):
+        raise ReviewRejected("selected-runner-is-not-the-reviewed-capture-worker")
     data = (json.dumps(dict(authorization=approval,bundleText=bundle.decode("utf-8")),
                        ensure_ascii=True,sort_keys=True) + "\n").encode()
     if len(data) > 1024 * 1024:
