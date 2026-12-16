@@ -1,0 +1,107 @@
+name: Verify approved Media references with the normal native check
+run-name: 'PR 107 candidate 92ea1ed: native Media only (no deployment)'
+on:
+  push:
+    branches: [base2-media-reference-approval]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  media:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '753af204b0bbc1b006c304c2efcd36410041eaee'
+    runs-on: ubuntu-24.04
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/tree/92ea1eded2487543d09e048f7a6fc1c7ef6939d3/.github/media-reference-release
+    timeout-minutes: 12
+    steps:
+      - name: Confirm owner authorization and qualified runner before downloading
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          selected=[r for r in json.load(sys.stdin) if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in r.get("environments",[]))]
+          assert len(selected)==1 and selected[0]["state"]=="approved"
+          assert selected[0]["user"]["id"]==43331523 and selected[0]["user"]["type"]=="User"
+          '
+          printf 'Qualified runner expected: image=20261129.29.1 kernel=7.0.0-1020-azure\n'
+          printf 'Observed runner: image=%s kernel=%s\n' "$ImageVersion" "$(uname -r)"
+          if [[ "$ImageVersion" != 20261129.29.1 || "$(uname -r)" != 7.0.0-1020-azure ]]; then
+            printf '::error::Runner fingerprint not covered by the approved Media references. No packages, build, or tests started.\n'
+            exit 2
+          fi
+      - name: Stage pinned Media launcher and authentic review seal
+        id: protected
+        uses: woodkill00/base2/.github/actions/provision-media-native@c7684b7266c68b94e8610c1195113a1c09cce8c2
+        with:
+          review-run: '49717352930'
+          review-workflow: '456025209'
+          review-head: 753af204b0bbc1b006c304c2efcd36410041eaee
+          reviewed-candidate: e65116f5ddf7d402d64af08649629a9f7dbb3b69
+          reviewed-tree: fa8207d1168944cf1a45ece0cad69230092b6aca
+          media-evidence-run: '49715633239'
+          media-evidence-attempt: '1'
+          github-token: ${{ github.token }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 92ea1eded2487543d09e048f7a6fc1c7ef6939d3
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact candidate, source binding, and the protected review before the build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 92ea1eded2487543d09e048f7a6fc1c7ef6939d3
+          test "$(git rev-parse HEAD^{tree})" = 6eb4731300d90882f68443b50efe518cd69366a4
+          git diff --exit-code cfd6829656bd519f0543d9d7ae34b723abba50f7 HEAD -- react-app/src scripts/config/complete-gate-v1.json
+          python3 .github/tools/visual_fix_preflight.py --base e65116f5ddf7d402d64af08649629a9f7dbb3b69 --head "$(git rev-parse HEAD)" --require-suite media
+          PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
+          from scripts.tests.test_media_visual_review import test_media_visual_review_is_schema_valid_exact_and_source_bound
+          test_media_visual_review_is_schema_valid_exact_and_source_bound()
+          print('The native source-bound visual reference contract accepted the authenticated scoped records.')
+          PY
+      - name: Run the original Media command without Docker or FFmpeg
+        id: native
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/base2-med-native-verify"
+          mkdir -m 700 "$d"
+          stage=font
+          trap 'rc=$?; printf "::error::Media verification stopped at %s (exit %s).\n" "$stage" "$rc"' ERR
+          sudo -n apt-get install -y --no-install-recommends fonts-ubuntu=0.869+git20240321-0ubuntu1 > "$d/fonts.log" 2>&1 || {
+            grep -m 5 '^E: ' "$d/fonts.log" || true
+            exit 1
+          }
+          dpkg-query -W fonts-ubuntu
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          stage=frontend-dependencies
+          npm ci --prefix react-app --legacy-peer-deps --no-audit --no-fund > "$d/npm.log" 2>&1 || {
+            grep -E -m 5 '^npm error (code|errno) [A-Z0-9_-]+$' "$d/npm.log" || true
+            exit 1
+          }
+          stage=native-media
+          code=0
+          /var/lib/base2-release-tools/bin/media-native-launcher -- npm --prefix react-app run test:media-release > "$d/native.log" 2>&1 || code=$?
+          grep -E '^(\{"key":"(native-result|actual-test-renderer-proof|isolated-browser-preflight|guarded-run-blocked|native-forced-stop)"|media-native-launcher:)|[0-9]+ (passed|failed|skipped)' "$d/native.log" | head -22 || true
+          git diff --exit-code -- react-app/e2e/media/media-release.spec.ts-snapshots
+          test "$code" = 0
+      - name: Remove test-only installation and scratch
+        if: always() && steps.protected.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for p in /var/lib/base2-release-tools /var/lib/base2-media-approval; do
+            test ! -L "$p"
+            sudo -n rm -rf -- "$p"
+            test ! -e "$p"
+          done
+          d="$RUNNER_TEMP/base2-med-native-verify"
+          test ! -L "$d"
+          rm -rf -- "$d"
+          test ! -e "$d"
+          echo 'Hosted test cleanup verified.'
