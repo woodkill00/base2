@@ -1,0 +1,8 @@
+name: Provision the Base2 Media release browser
+description: Install checksum-pinned Media tools before checking out a release candidate
+runs:
+  using: composite
+  steps:
+    - name: Stage the reviewed Media launcher
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/provision.sh"
