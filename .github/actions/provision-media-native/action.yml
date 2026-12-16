@@ -11,22 +11,10 @@ runs:
       id: runner-eligibility
       shell: bash
       run: PYTHONDONTWRITEBYTECODE=1 python3 "$GITHUB_ACTION_PATH/select-runner.py"
-    - name: Verify and seal the exact review for the chosen runner
+    - name: Verify every approved runner profile and seal the actual runner
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
-        BASE2_REVIEW_RUN: ${{ steps.runner-eligibility.outputs.approval_run }}
-        BASE2_REVIEW_WORKFLOW_ID: ${{ steps.runner-eligibility.outputs.approval_workflow }}
-        BASE2_REVIEW_HEAD: ${{ steps.runner-eligibility.outputs.approval_head }}
-        BASE2_REVIEWED_CANDIDATE: ${{ steps.runner-eligibility.outputs.candidate_commit }}
-        BASE2_REVIEWED_TREE: ${{ steps.runner-eligibility.outputs.candidate_tree }}
-        BASE2_MEDIA_EVIDENCE_RUN: ${{ steps.runner-eligibility.outputs.evidence_run }}
-        BASE2_MEDIA_EVIDENCE_ATTEMPT: ${{ steps.runner-eligibility.outputs.evidence_attempt }}
-        BASE2_EVIDENCE_JOB: ${{ steps.runner-eligibility.outputs.evidence_job }}
-        BASE2_EVIDENCE_HEAD: ${{ steps.runner-eligibility.outputs.evidence_head }}
-        BASE2_OBSERVED_RUNNER_IMAGE: ${{ steps.runner-eligibility.outputs.runner_image }}
-        BASE2_OBSERVED_RUNNER_KERNEL: ${{ steps.runner-eligibility.outputs.runner_kernel }}
-        BASE2_EXPECTED_BUNDLE: ${{ steps.runner-eligibility.outputs.bundle_sha }}
       run: PYTHONDONTWRITEBYTECODE=1 python3 "$GITHUB_ACTION_PATH/seal-review.py"
     - name: Stage the reviewed Media launcher
       shell: bash

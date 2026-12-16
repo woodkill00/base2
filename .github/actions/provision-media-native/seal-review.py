@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -40,40 +41,30 @@ def contents(key, commit):
     return payload, info["sha"]
 
 
-def parse_int(name):
-    v = os.environ[name]
-    if not re.fullmatch(r"[1-9][0-9]{0,18}", v):
-        raise ReviewRejected("invalid-" + name.lower())
-    return int(v)
-
-
-def main():
-    run_id = parse_int("BASE2_REVIEW_RUN")
-    workflow_id = parse_int("BASE2_REVIEW_WORKFLOW_ID")
-    review_head = os.environ["BASE2_REVIEW_HEAD"]
-    candidate = os.environ["BASE2_REVIEWED_CANDIDATE"]
-    tree = os.environ["BASE2_REVIEWED_TREE"]
-    if not all(HEX.fullmatch(v) for v in (review_head,candidate,tree)):
-        raise ReviewRejected("invalid-exact-source")
+def read_profile(worker, registration):
+    run_id = registration["approvalRunId"]
+    workflow_id = registration["approvalWorkflowId"]
+    review_head = registration["approvalHeadSha"]
+    candidate = registration["candidateCommit"]
+    tree = registration["candidateTree"]
     request, request_blob = contents("request", review_head)
     bundle, _ = contents("bundle", review_head)
-    if hashlib.sha256(bundle).hexdigest() != os.environ["BASE2_EXPECTED_BUNDLE"]:
-        raise ReviewRejected("selected-runner-bundle-digest-mismatch")
+    if hashlib.sha256(bundle).hexdigest() != registration["bundleSha256"]:
+        raise ReviewRejected("runner-bundle-digest-mismatch")
     run = api(f"actions/runs/{run_id}")
     decisions = api(f"actions/runs/{run_id}/approvals")
     source = api(f"git/commits/{candidate}")
     metadata = api(f"actions/workflows/{workflow_id}")
     if metadata.get("id") != workflow_id or metadata.get("path") != REVIEW_WORKFLOW:
         raise ReviewRejected("unexpected-registered-review-workflow")
-    expected = dict(candidateCommit=candidate,candidateTree=tree,evidenceRunId=parse_int("BASE2_MEDIA_EVIDENCE_RUN"),
-                    evidenceAttempt=parse_int("BASE2_MEDIA_EVIDENCE_ATTEMPT"))
+    expected = dict(candidateCommit=candidate, candidateTree=tree,
+                    evidenceRunId=registration["evidenceRunId"],
+                    evidenceAttempt=registration["evidenceAttempt"])
     approval = authorize(bundle=bundle,expected_candidate=expected,request_bytes=request,request_git_blob=request_blob,
                          run=run,decisions=decisions,source_commit=source,expected_run_id=run_id,
                          expected_review_head=review_head,expected_workflow_id=workflow_id)
-    evidence_job = parse_int("BASE2_EVIDENCE_JOB")
-    evidence_head = os.environ["BASE2_EVIDENCE_HEAD"]
-    if not HEX.fullmatch(evidence_head):
-        raise ReviewRejected("invalid-evidence-head")
+    evidence_job = registration["evidenceJobId"]
+    evidence_head = registration["evidenceHeadSha"]
     path = Path(__file__).with_name("verify-worker-evidence.py")
     spec = importlib.util.spec_from_file_location("worker_evidence",path)
     verification = importlib.util.module_from_spec(spec)
@@ -85,12 +76,58 @@ def main():
     if not verification.prove(run=capture,job=job,logs=logs,repo=REPO,
                                evidence_run=expected["evidenceRunId"],evidence_attempt=expected["evidenceAttempt"],
                                evidence_head=evidence_head,evidence_job=evidence_job,candidate=candidate,
-                               image=os.environ["BASE2_OBSERVED_RUNNER_IMAGE"],
-                               kernel=os.environ["BASE2_OBSERVED_RUNNER_KERNEL"]):
-        raise ReviewRejected("selected-runner-is-not-the-reviewed-capture-worker")
-    data = (json.dumps(dict(authorization=approval,bundleText=bundle.decode("utf-8")),
-                       ensure_ascii=True,sort_keys=True) + "\n").encode()
-    if len(data) > 1024 * 1024:
+                               image=worker["image"],kernel=worker["kernel"]):
+        raise ReviewRejected("profile-runner-does-not-match-reviewed-capture-worker")
+    return dict(authorization=approval,bundleText=bundle.decode("utf-8"))
+
+
+def build_receipt(catalog, actual, selector, verify=read_profile):
+    try:
+        selected, _ = selector["inspect"](catalog, actual)
+    except ValueError as exc:
+        raise ReviewRejected(str(exc)) from exc
+    if selected is None:
+        raise ReviewRejected("runner-fingerprint-not-reviewed")
+    profiles = catalog["profiles"]
+    if not 1 <= len(profiles) <= 4:
+        raise ReviewRejected("runner-catalog-outside-seal-limit")
+    source_keys = {(x["authorization"]["candidateCommit"], x["authorization"]["candidateTree"]) for x in profiles}
+    if len(source_keys) != 1:
+        raise ReviewRejected("runner-catalog-source-mismatch")
+    for key in ("approvalRunId", "approvalHeadSha", "evidenceRunId", "evidenceJobId", "bundleSha256"):
+        if len({x["authorization"][key] for x in profiles}) != len(profiles):
+            raise ReviewRejected("runner-catalog-reuses-" + key)
+    items = []
+    active = None
+    for entry in sorted(profiles,key=lambda x: selector["fingerprint"](x["worker"])):
+        worker = entry["worker"]
+        identity = "runner-" + hashlib.sha256(json.dumps(worker,sort_keys=True,separators=(",",":")).encode()).hexdigest()[:24]
+        try:
+            seal = verify(worker, entry["authorization"])
+        except ReviewRejected as exc:
+            raise ReviewRejected(f"{identity}: {exc}") from exc
+        if worker == actual:
+            if active is not None:
+                raise ReviewRejected("ambiguous-active-runner")
+            active = identity
+        items.append(dict(profile=identity,seal=seal))
+    if active is None:
+        raise ReviewRejected("missing-active-runner")
+    if len(items) == 1:
+        return items[0]["seal"]
+    return dict(schemaVersion=2,activeProfile=active,reviews=items)
+
+
+def main():
+    selector = runpy.run_path(str(Path(__file__).with_name("select-runner.py")))
+    try:
+        catalog = selector["read_catalog"](Path(os.environ["GITHUB_WORKSPACE"]))
+        observed = selector["observe"]()
+    except ValueError as exc:
+        raise ReviewRejected(str(exc)) from exc
+    receipt = build_receipt(catalog, observed, selector)
+    data = (json.dumps(receipt, ensure_ascii=True,sort_keys=True) + "\n").encode()
+    if len(data) > 4 * 1024 * 1024:
         raise ReviewRejected("sealed-receipt-too-large")
     # The pinned composite runs before any candidate checkout. Hand the trusted
     # bytes over stdin so sudo never opens a user-controlled filesystem input.
@@ -100,7 +137,7 @@ def main():
              'cat > "$target"; chmod 0444 "$target"')
     subprocess.run(["/usr/bin/sudo","-n","/bin/bash","-c",shell],input=data,check=True,
                    env={**os.environ,**NO_TOKEN},timeout=8)
-    print("Media reference authorization verified: exact GitHub decision and source-bound bundle.")
+    print("Media reference authorization verified: exact GitHub decisions and source-bound bundles.")
 
 
 if __name__ == "__main__":
