@@ -1,0 +1,82 @@
+name: Review exact Media reference metadata
+run-name: 'Review Media metadata only (no deploy): ${{ github.event.head_commit.message }}'
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths:
+      - '.github/media-reference-review/intent.json'
+      - '.github/media-reference-review/bundle.json'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  describe:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    outputs:
+      bundle_sha: ${{ steps.request.outputs.bundle_sha }}
+      subject: ${{ steps.request.outputs.subject }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Display exactly what the owner is being asked to approve
+        id: request
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re
+          base=pathlib.Path('.github/media-reference-review')
+          def load(name,limit):
+              p=base/name
+              assert p.is_file() and not p.is_symlink() and 0<p.stat().st_size<=limit
+              return p.read_bytes()
+          req=json.loads(load('intent.json',4096))
+          assert set(req)=={'purpose','candidateCommit','candidateTree','evidenceRunId','evidenceAttempt','bundleSha256'}
+          assert req['purpose']=='media-reference-metadata-only'
+          assert re.fullmatch(r'[a-f0-9]{40}',req['candidateCommit']) and re.fullmatch(r'[a-f0-9]{40}',req['candidateTree'])
+          assert type(req['evidenceRunId']) is int and req['evidenceRunId']>0 and req['evidenceAttempt']==1
+          source=dict(sourceCommit=req['candidateCommit'],sourceTree=req['candidateTree'],runId=str(req['evidenceRunId']),attempt='1')
+          payload=load('bundle.json',1024*1024)
+          actual=hashlib.sha256(payload).hexdigest()
+          assert req['bundleSha256']==actual
+          bundle=json.loads(payload)
+          assert bundle['kind']=='unsigned-media-review-bundle' and bundle['approvalRequired'] is True
+          assert bundle['source']==source and bundle['scopeCount']==len(bundle['records'])==35
+          assert bundle['frameCount']==sum(len(x['images']) for x in bundle['records'])==141
+          altered=[(r['project'],r['state'],r['changedFrames']) for r in bundle['records'] if r['changedFrames']]
+          assert altered==[('chromium-landscape-touch','media-library',['003'])]
+          print("Candidate commit",source['sourceCommit'],"tree",source['sourceTree'])
+          print("Native evidence",source['runId'],"attempt",source['attempt'])
+          print("Metadata bundle SHA-256",actual,"scopes=35 frames=141 reviewed-pixel-replacements=1")
+          print("This review does not merge, deploy, or pass the native release check.")
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              print(f"bundle_sha={actual}\nsubject={source['sourceCommit']}",file=out)
+          PY
+  record:
+    needs: [describe]
+    runs-on: ubuntu-24.04
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/tree/${{ github.sha }}/.github/media-reference-review
+    steps:
+      - name: Record verified owner approval for this metadata digest only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ needs.describe.outputs.bundle_sha }}
+          SUBJECT: ${{ needs.describe.outputs.subject }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = woodkill00/base2
+          test "$GITHUB_REF" = refs/heads/base2-media-reference-approval
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,os,re,sys
+          assert re.fullmatch(r"[a-f0-9]{64}",os.environ["BUNDLE"])
+          assert re.fullmatch(r"[a-f0-9]{40}",os.environ["SUBJECT"])
+          rows=[r for r in json.load(sys.stdin) if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in r.get("environments",[]))]
+          assert len(rows)==1 and rows[0]["state"]=="approved"
+          assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
+          print("Verified metadata-only authorization",os.environ["BUNDLE"],"for",os.environ["SUBJECT"])
+          '
