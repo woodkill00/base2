@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install from a reviewed protected-base revision; never from PR checkout.
 set -euo pipefail
-home=/opt/base2-release-tools
+home=/var/lib/base2-release-tools
 expected_sha=5ab9d93f3a84a2b1d9b5f40ef0561a5f67a242c073988054654f97ba2fa98e9a
 fail() { printf 'media-native-launcher: %s\n' "$1" >&2; exit 2; }
 if [[ ${1:-} != --internal ]]; then
@@ -25,12 +25,13 @@ printf '%s  %s\n' "$expected_sha" "$d/chrome.deb" | /usr/bin/sha256sum --check -
 /usr/bin/chmod 0711 "$d"
 /usr/bin/install -m 0700 -d -o "$SUDO_UID" -g "$SUDO_GID" "$d/home"
 if /usr/bin/timeout --kill-after=5s 280s /usr/bin/unshare --mount --net --propagation private -- /bin/bash -ec '
-  test -d /opt/google && test ! -L /opt/google
-  /usr/bin/mount --bind "$1/pkg/opt/google" /opt/google
-  /usr/bin/mount -o remount,bind,ro,nosuid,nodev /opt/google
+  test -d /opt && test ! -L /opt
+  test -d "$1/pkg/opt/google/chrome" && test ! -L "$1/pkg/opt"
+  /usr/bin/mount --bind "$1/pkg/opt" /opt
+  /usr/bin/mount -o remount,bind,ro,nosuid,nodev /opt
   /usr/sbin/ip link set lo up
   exec /usr/bin/setpriv --reuid "$2" --regid "$3" --clear-groups --no-new-privs \
-    /usr/bin/env -i PATH="/opt/base2-release-tools/node/bin:/usr/bin:/bin" HOME="$1/home" TMPDIR="$1/home" \
+    /usr/bin/env -i PATH="/var/lib/base2-release-tools/node/bin:/usr/bin:/bin" HOME="$1/home" TMPDIR="$1/home" \
       CI=1 NO_COLOR=1 HUSKY=0 GITHUB_ACTIONS=true GITHUB_RUN_ID="$5" GITHUB_RUN_ATTEMPT="$6" ImageOS="$7" ImageVersion="$8" \
       /bin/bash -ec '\''
         [[ $EUID != 0 && "$(node --version)" == v24.20.0 && "$(npm --version)" == 11.19.0 ]]
@@ -40,7 +41,7 @@ if /usr/bin/timeout --kill-after=5s 280s /usr/bin/unshare --mount --net --propag
           [[ ! -L $p && ! -w $p && "$(stat -c %u "$p")" == 0 ]]
         done
         cd -- "$1"
-        exec node /opt/base2-release-tools/bin/media-native-guard.cjs
+        exec node /var/lib/base2-release-tools/bin/media-native-guard.cjs
       '\'' bash "$4"
 ' bash "$d" "$SUDO_UID" "$SUDO_GID" "$2" "$3" "$4" "$5" "$6"; then
   exit 0

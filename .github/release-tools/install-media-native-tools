@@ -4,18 +4,21 @@ set -euo pipefail
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 umask 077
-target=/opt/base2-release-tools
+target=/var/lib/base2-release-tools
 node_sha=2f2c0da162318f0de47665410c7c8c2ed3d36c8f3105de4bbc61176c70a7cbf2
 chrome_sha=5ab9d93f3a84a2b1d9b5f40ef0561a5f67a242c073988054654f97ba2fa98e9a
 phase=entry
 fail() { printf 'base2-media-install: %s: %s\n' "$phase" "$1" >&2; exit 2; }
 [[ $EUID == 0 && $# == 5 ]] || fail invalid-user-or-arguments
 [[ $1 == /* && $2 == /* && $3 == /* && $4 =~ ^[0-9a-f]{64}$ && $5 =~ ^[0-9a-f]{64}$ ]] || fail invalid-path-or-digest
-[[ -d /opt && ! -L /opt && "$(stat -c %u /opt)" == 0 && $((8#$(stat -c %a /opt) & 0022)) == 0 ]] || fail unsafe-opt
+for dir in / /var /var/lib; do
+  [[ -d "$dir" && ! -L "$dir" ]] || fail "unsafe-tool-parent-type:$dir"
+  read -r owner mode < <(stat -c '%u %a' -- "$dir")
+  [[ "$owner" == 0 && $((8#$mode & 0022)) == 0 ]] || fail "unsafe-tool-parent-owner-or-mode:$dir:$owner:$mode"
+done
 [[ ! -e "$target" && ! -L "$target" ]] || fail target-already-exists
-# The stock worker already provides the mount target. Never modify the host
-# browser installation or AppArmor policy to make a check pass.
-[[ -d /opt/google && ! -L /opt/google && "$(stat -c %u /opt/google)" == 0 ]] || fail unsafe-google-mountpoint
+# The launcher will provide a read-only /opt in its private mount namespace.
+# The host browser directories and AppArmor policy are not modified.
 phase=verify-protected-input-paths
 protected() {
   local entry="$1" bits owner
@@ -32,7 +35,7 @@ for file in "$1/media-native-launcher" "$1/media-native-guard.cjs" "$2" "$3"; do
   protected "$file"
 done
 phase=copy-approved-inputs
-work=$(mktemp -d /opt/.base2-media-stage.XXXXXXXX)
+work=$(mktemp -d /var/lib/.base2-media-stage.XXXXXXXX)
 cleanup() { code=$?; /usr/bin/rm -rf -- "$work"; if (( code )); then printf 'base2-media-install: failed in %s (exit %s)\n' "$phase" "$code" >&2; fi; }
 trap cleanup EXIT
 install -d -m 0755 "$work/ready/bin" "$work/ready/node"
