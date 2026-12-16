@@ -31,6 +31,21 @@ SUITE_PATHS = {
 }
 SHARED_CONSUMERS = {"media", "operations", "workspace", "volcano-layout",
                     "public-journeys", "live-approved-volcano-home"}
+CHECK_PLAN = {
+    "media": {"requiredNative": ("media-library-visual-release",),
+              "requiredContracts": ("media-library-contract", "media-library-plan")},
+    "workspace": {"requiredNative": ("workspace-visual-release",),
+                  "requiredContracts": ("workspace-visual-contract",)},
+    "volcano-layout": {"requiredNative": ("feature-110-volcano",),
+                       "requiredContracts": ("feature-110-reference",)},
+    "public-journeys": {"requiredNative": ("feature-113-user-journeys",),
+                        "requiredContracts": ()},
+    "operations": {"requiredNative": (), "requiredContracts": ("operations-visual-contract",),
+                   "separateNative": "operations visual matrix"},
+    "live-approved-volcano-home": {"requiredNative": (), "requiredContracts": (),
+                                  "separateNative": "separately authorized live preview"},
+    "release-verdict": {"requiredNative": (), "requiredContracts": ("visual-baseline-contract",)}
+}
 
 
 def git(root, *args, **kwargs):
@@ -133,6 +148,18 @@ def impacts(changed, fingerprint_changed=False):
     return sorted(explicit)
 
 
+def targeted_plan(lanes, gate_ids):
+    result = {}
+    for lane in lanes:
+        if lane not in CHECK_PLAN:
+            continue
+        rule = CHECK_PLAN[lane]
+        declared = tuple(rule.get("requiredNative",())) + tuple(rule.get("requiredContracts",()))
+        result[lane] = dict(rule, missingGateInventory=[check for check in declared if check not in gate_ids],
+                            observedVerdict="not-run")
+    return result
+
+
 def report(root, base, head):
     paths = git(root,"ls-tree","-r","--name-only","-z",head,"react-app/e2e","e2e").decode().split("\0")
     prior_paths = git(root,"ls-tree","-r","--name-only","-z",base,"react-app/e2e","e2e").decode().split("\0")
@@ -142,6 +169,8 @@ def report(root, base, head):
         prior_deps, _ = dependency_hash(root,base,blob)
         grouped = compatible_records(paths,blob,head,deps)
         old_grouped = compatible_records(prior_paths,blob,base,prior_deps)
+        inventory = json.loads(blob.read(f"{head}:{LOCKED_GATE}",1024*1024))
+        gate_ids = {check["id"] for check in inventory["checks"]}
     stale = ["/".join(key) for key, profiles in sorted(grouped.items()) if not any(profiles)]
     by_suite = defaultdict(lambda: {"scopes":0,"stale":0,"newlyStale":0,"alreadyStale":0,"newScopesWithoutReference":0})
     for scope, profiles in grouped.items():
@@ -152,9 +181,10 @@ def report(root, base, head):
             category = ("newScopesWithoutReference" if scope not in old_grouped else
                         "newlyStale" if any(old_grouped[scope]) else "alreadyStale")
             by_suite[suite][category] += 1
+    lanes = impacts(changed,deps != prior_deps)
     return dict(kind="visual-fix-preflight",base=base,head=head,dependencyHash=deps,
                 inputs=files,priorDependencyHash=prior_deps,dependencyChanged=(deps != prior_deps),
-                affectedLanes=impacts(changed,deps != prior_deps),suites=dict(by_suite),
+                affectedLanes=lanes,checksToRequalify=targeted_plan(lanes,gate_ids),suites=dict(by_suite),
                 staleScopes=stale,lockedGateChanged=LOCKED_GATE in changed,
                 runtime="not-observed",nativeVerdict="not-run")
 

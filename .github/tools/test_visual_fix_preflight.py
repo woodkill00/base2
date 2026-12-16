@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from visual_fix_preflight import Blobs, SUITE_PATHS, dependency_hash, report, requested_blockers
+from visual_fix_preflight import Blobs, SUITE_PATHS, dependency_hash, report, requested_blockers, targeted_plan
 
 class PreflightTest(unittest.TestCase):
     def setUp(self):
@@ -18,6 +18,7 @@ class PreflightTest(unittest.TestCase):
         self.write("react-app/src/example.ts", "example bytes")
         self.write("scripts/changed.py", "script inputs")
         self.write(".github/tools/report.py", "excluded diagnostics")
+        self.write("scripts/config/complete-gate-v1.json", '{"checks":[]}')
         self.first = self.commit()
 
     def git(self,*args):
@@ -40,9 +41,9 @@ class PreflightTest(unittest.TestCase):
     def test_native_paths_and_excluded_receipts(self):
         initial, count = self.fingerprint(self.first)
         expect = "\n".join(f"{p}:{hashlib.sha256(t.encode()).hexdigest()}" for p,t in
-                           [("../scripts/changed.py","script inputs"),("src/example.ts","example bytes")])
+                           [("../scripts/changed.py","script inputs"),("../scripts/config/complete-gate-v1.json",'{"checks":[]}'),("src/example.ts","example bytes")])
         self.assertEqual(initial,hashlib.sha256(expect.encode()).hexdigest())
-        self.assertEqual(count,2)
+        self.assertEqual(count,3)
         self.write("react-app/e2e/media/media-release.spec.ts-snapshots/sequence-ref.json","{}")
         self.write(".github/tools/report.py","different")
         self.assertEqual(self.fingerprint(self.commit()),(initial,count))
@@ -82,8 +83,18 @@ class PreflightTest(unittest.TestCase):
         self.assertIn("media: 2 of 35 scopes have stale source fingerprints",failures)
         self.assertIn("operations: missing or incomplete reference inventory",failures)
 
+    def test_plan_separates_required_native_and_archive_only(self):
+        r=targeted_plan(["media","operations","live-approved-volcano-home"],
+                        {"media-library-visual-release","media-library-contract","media-library-plan",
+                         "operations-visual-contract"})
+        self.assertEqual(r["media"]["requiredNative"],("media-library-visual-release",))
+        self.assertEqual(r["operations"]["requiredNative"],())
+        self.assertIn("separately authorized",r["live-approved-volcano-home"]["separateNative"])
+        self.assertTrue(all(v["observedVerdict"]=="not-run" for v in r.values()))
+        self.assertTrue(all(not v["missingGateInventory"] for v in r.values()))
+
     def test_locked_gate_edits_are_separate_failures(self):
-        self.write("scripts/config/complete-gate-v1.json","{}")
+        self.write("scripts/config/complete-gate-v1.json",'{"checks":[{"id":"new"}]}')
         self.assertTrue(report(self.root,self.first,self.commit())["lockedGateChanged"])
 
 if __name__ == "__main__":
