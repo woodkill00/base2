@@ -1,0 +1,98 @@
+name: "Base2: review only the tested contact reference metadata"
+on:
+  push:
+    branches:
+      - base2-media-reference-approval
+    paths:
+      - .github/workflows/pr107-review-contact-binding-once.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd8b1870c2caa1bf73612a8a73b2a583151590675'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/49896819384
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Verify exact owner approval of this metadata review
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$GITHUB_REPOSITORY" = woodkill00/base2
+          test "$GITHUB_REF" = refs/heads/base2-media-reference-approval
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,os,re,sys
+          review=os.environ["GITHUB_RUN_ID"]
+          assert re.fullmatch(r"[1-9][0-9]{0,19}",review) and review!="49896819384"
+          rows=json.load(sys.stdin)
+          matching=[r for r in rows if any(x["id"]==30904031875 and x["name"]=="base2-media-reference-review" for x in r["environments"])]
+          assert len(matching)==1 and matching[0]["state"]=="approved"
+          assert matching[0]["user"]["id"]==43331523 and matching[0]["user"]["type"]=="User"
+          print(json.dumps(dict(decision="approved",ownerId=43331523,environmentId=30904031875,reviewRun=review,sourceRun="49896819384")),flush=True)
+          ' > "$RUNNER_TEMP/contact-owner-review.json"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: bd5fcac33de8bb1af2333d35feab72c619147a38
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify the prior diagnostic and preserve the approved PNGs
+        id: contact_metadata
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/contact-binding-review"
+          install -d -m 0700 "$d" "$d/safe"
+          git show "$GITHUB_SHA:.github/tools/contact-binding-review.cjs" > "$d/contact-binding-review.cjs"
+          printf '%s  %s\n' f426cce6d050d7967b6d8a65ab7ffd8b7719b0614c4b2291b1f71e1af25c8dc8 "$d/contact-binding-review.cjs" | sha256sum -c -
+          gh api repos/woodkill00/base2/actions/runs/49896819384 > "$d/run.json"
+          gh api repos/woodkill00/base2/actions/jobs/153772325118 > "$d/job.json"
+          gh api repos/woodkill00/base2/actions/artifacts/17046303495 > "$d/artifact.json"
+          gh api -X GET repos/woodkill00/base2/actions/artifacts/17046303495/zip > "$d/input.zip"
+          printf '%s  %s\n' 64e2b5782d80a9fd28dd227304e6ff60aaf241846b7e3572ae36232ca83ce1a7 "$d/input.zip" | sha256sum -c -
+          python3 - "$d" <<'PYTHON'
+          import json,pathlib,sys,zipfile
+          d=pathlib.Path(sys.argv[1])
+          read=lambda n:json.loads((d/n).read_bytes())
+          r,j,a=[read(n) for n in ("run.json","job.json","artifact.json")]
+          assert (r["id"],r["workflow_id"],r["head_sha"],r["run_attempt"],r["status"],r["conclusion"])==(49896819384,457046362,"d8b1870c2caa1bf73612a8a73b2a583151590675",1,"completed","failure")
+          assert (j["id"],j["run_id"],j["conclusion"])==(153772325118,49896819384,"failure")
+          steps={s["name"]:s["conclusion"] for s in j["steps"]}
+          for n in ("Confirm exact owner decision and eligible worker before setup","Verify frozen source and baseline before starting tools","Retain only bounded safe evidence before cleanup","Verify test-only protected tools and scratch cleanup","Summarize every stage and flag incomplete error evidence"):
+              assert steps[n]=="success"
+          assert a["id"]==17046303495 and a["expired"] is False and a["name"]=="base2-chrome159-contact-retry-safe"
+          assert a["workflow_run"]["id"]==49896819384 and a["digest"]=="sha256:64e2b5782d80a9fd28dd227304e6ff60aaf241846b7e3572ae36232ca83ce1a7"
+          with zipfile.ZipFile(d/"input.zip") as z:
+              choices=[i for i in z.infolist() if i.filename=="journeys-chromium.json"]
+              assert len(choices)==1 and 0<choices[0].file_size<100000
+              (d/"journeys.json").write_bytes(z.read(choices[0]))
+          PYTHON
+          node "$d/contact-binding-review.cjs" "$PWD" "$d/journeys.json" "$d/safe" "$GITHUB_RUN_ID" "$RUNNER_TEMP/contact-owner-review.json"
+          git diff --exit-code
+      - name: Retain the exact one-scope metadata approval only
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-contact-binding-metadata-approval
+          path: ${{ runner.temp }}/contact-binding-review/safe/*.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify scratch cleanup
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/contact-binding-review"
+          test ! -L "$d"
+          rm -rf -- "$d"
+          rm -f -- "$RUNNER_TEMP/contact-owner-review.json"
+          test ! -e "$d" && test ! -e "$RUNNER_TEMP/contact-owner-review.json"
+          echo "Contact metadata review scratch cleanup verified. No browser, reference image change, merge, or deployment."
