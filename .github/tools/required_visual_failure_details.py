@@ -10,6 +10,7 @@ import sys
 
 from scripts.python.run_complete_gate import validate_gate_evidence
 from visual_evidence_summary import binding_valid, classify, json_read, SCOPE
+from media_first_native_failure import project as first_media_failure, publish_before_artifact
 
 CHECKS = ("feature-110-volcano", "feature-113-user-journeys",
           "media-library-visual-release", "workspace-visual-release")
@@ -146,7 +147,7 @@ def media_summary(report):
             parts.extend(f"{k}={v or 'unavailable'}" for k, v in evidence["observations"][0].items())
         else:
             parts.append("reference=unavailable")
-        parts.extend(f"{k}={v}" for k, v in evidence.items() if k not in {"observations", "referenceBindings"})
+        parts.extend(f"{k}={v}" for k, v in evidence.items() if k not in {"observations", "referenceBindings", "firstNativeFailure"})
         return " ".join(parts)
     return ""
 
@@ -260,6 +261,8 @@ def project(root, directory):
                     private_path.parent / old["artifact"], old["artifactSha256"], LIMIT)
                 line["markers"] = marker_counts(raw)
                 if key == MEDIA:
+                    media["firstNativeFailure"] = first_media_failure(
+                        raw, source=source, tree=tree, run=run, attempt=attempt)
                     media["logCaseHints"] = sorted(set(CASE_HINT.findall(raw.decode("utf8", "replace"))))
                     pixels = re.findall(rb"\b[0-9]+ pixels \(ratio [0-9.]+ of all image pixels\) are different", raw)
                     if pixels:
@@ -277,6 +280,9 @@ def project(root, directory):
             media["logOverBudget"] = line.get("observation") == "log-over-budget"
             media["logUnavailable"] = "markers" not in line
             media["failureReceiptUnavailable"] = not media["observations"]
+            if "firstNativeFailure" not in media:
+                media["firstNativeFailure"] = first_media_failure(
+                    None, source=source, tree=tree, run=run, attempt=attempt)
             line["mediaEvidence"] = media
     return {"schemaVersion": 1, "headCommit": source, "sourceTree": tree,
             "githubRunId": run, "githubRunAttempt": attempt,
@@ -297,8 +303,12 @@ def main():
         for entry in report["mediaReferenceEvidence"]["bindings"]:
             head = {key: value for key, value in entry.items() if key != "frames"}
             print("media-reference-binding " + json.dumps(head, sort_keys=True, ensure_ascii=True), flush=True)
-        with (directory / "visual-failure-detail.json").open("x", encoding="utf-8") as stream:
-            json.dump(report, stream, indent=2, ensure_ascii=True)
+        first_failure = next((row.get("mediaEvidence", {}).get("firstNativeFailure")
+                              for row in report["checks"] if row["id"] == MEDIA), None)
+        def persist():
+            with (directory / "visual-failure-detail.json").open("x", encoding="utf-8") as stream:
+                json.dump(report, stream, indent=2, ensure_ascii=True)
+        publish_before_artifact(first_failure, persist)
         text = media_summary(report)
         if text:
             print(text)
