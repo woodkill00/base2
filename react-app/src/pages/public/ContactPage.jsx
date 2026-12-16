@@ -29,8 +29,11 @@ const ContactPage = ({ manifest = siteManifest }) => {
     try {
       await siteContentAPI.submitForm('contact', Object.fromEntries(data.entries()), requestKey);
       setStatus('received');
-    } catch (_) {
-      setStatus(navigator.onLine === false ? 'offline' : 'error');
+    } catch (error) {
+      const httpStatus = error?.status;
+      // A server response takes precedence over the browser's network hint.
+      const rejectedByService = Number.isInteger(httpStatus) && httpStatus >= 400 && httpStatus <= 599;
+      setStatus(!rejectedByService && navigator.onLine === false ? 'offline' : 'error');
     }
   };
 
