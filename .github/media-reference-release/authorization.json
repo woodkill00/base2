@@ -1,1 +1,26 @@
-{"approvalRunId":49717352930,"approvalWorkflowId":456025209,"approvalHeadSha":"753af204b0bbc1b006c304c2efcd36410041eaee","candidateCommit":"e65116f5ddf7d402d64af08649629a9f7dbb3b69","candidateTree":"fa8207d1168944cf1a45ece0cad69230092b6aca","evidenceRunId":49715633239,"evidenceAttempt":1,"bundleSha256":"7cb296bca4c7af330d50f677a13a41378c8e24449ece58461e0fa9ab442c93b8"}
+{
+  "profiles": [
+    {
+      "authorization": {
+        "approvalHeadSha": "753af204b0bbc1b006c304c2efcd36410041eaee",
+        "approvalRunId": 49717352930,
+        "approvalWorkflowId": 456025209,
+        "bundleSha256": "7cb296bca4c7af330d50f677a13a41378c8e24449ece58461e0fa9ab442c93b8",
+        "candidateCommit": "e65116f5ddf7d402d64af08649629a9f7dbb3b69",
+        "candidateTree": "fa8207d1168944cf1a45ece0cad69230092b6aca",
+        "evidenceAttempt": 1,
+        "evidenceHeadSha": "cad54facf3990de9b6d0206c11d6d0dfad119ae9",
+        "evidenceJobId": 153146530996,
+        "evidenceRunId": 49715633239
+      },
+      "worker": {
+        "architecture": "x86_64",
+        "image": "20261129.29.1",
+        "kernel": "7.0.0-1020-azure",
+        "os": "ubuntu",
+        "osVersion": "24.04"
+      }
+    }
+  ],
+  "schemaVersion": 1
+}

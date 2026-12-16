@@ -81,3 +81,19 @@ or convert a failing native check into a pass.
 5. Run the required release verdict once against the final reviewed candidate.
    Do not count preflight, a diagnostic comparison, or a skipped case as green.
    Review the post-merge verdict on main separately.
+
+### Runner eligibility is an early release check
+- The Ubuntu workflow label is not the qualified environment. Compare the
+  assigned worker's OS release, architecture, runner image, and kernel before
+  installing packages or building. The protected action prints observed and
+  expected identities and stops with **tests not started** if there is no
+  unique reviewed profile.
+- Any new runner-specific Media references require a catalog entry that selects
+  their exact approval and its original source-bound capture. The protected
+  workflow revalidates the capture job's runner and sandbox evidence before
+  downloads; relabeling an Azure approval as AWS cannot qualify an AWS worker.
+  The native runtime fingerprint and screenshot gates still run independently.
+- An unknown worker is an infrastructure blocker, not a visual regression.
+  Do not retry until an eligible runner can be selected, or until the alternate
+  runner has its own source-bound evidence and reviewed references. Add that
+  observed profile alongside the existing one, never as a catch-all.
