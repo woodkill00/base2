@@ -1,0 +1,176 @@
+name: Capture exact PR 107 native candidate Media evidence
+run-name: 'Capture PR 107 candidate e65116f Media only (no deployment)'
+on:
+  push:
+    branches: [base2-media-reference-approval]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd7d06483c3d225c2d016b880df1389b267e40470'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/49625653958/job/152832597902
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Verify exact owner approval before checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = woodkill00/base2
+          test "$GITHUB_REF" = refs/heads/base2-media-reference-approval
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" |
+            python3 -c '
+          import json,sys
+          rows=json.load(sys.stdin)
+          approved=[r for r in rows if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in r.get("environments",[]))]
+          assert len(approved)==1, "Expected exactly one recorded decision for the named test environment"
+          r=approved[0]
+          assert r.get("state")=="approved" and r.get("user",{}).get("id")==43331523 and r["user"].get("type")=="User", "Owner approval was not verified"
+          print("Owner approval recorded by GitHub for this exact run and environment.")
+          '
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: e65116f5ddf7d402d64af08649629a9f7dbb3b69
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Stage exact protected tooling before any candidate program runs
+        id: install
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage=platform
+          trap 'rc=$?; printf "::error::Media setup failed: stage=%s line=%s exit=%s\n" "$stage" "$LINENO" "$rc"' ERR
+          . /etc/os-release
+          test "$ID" = ubuntu && test "$VERSION_ID" = 24.04 && test "$(uname -m)" = x86_64
+          test "$(id -u)" -ne 0
+          printf 'runnerImage=%s kernel=%s\n' "$ImageVersion" "$(uname -r)"
+          stage=exact-source
+          test "$(git rev-parse HEAD)" = e65116f5ddf7d402d64af08649629a9f7dbb3b69
+          test "$(git rev-parse HEAD^{tree})" = fa8207d1168944cf1a45ece0cad69230092b6aca
+          test "$(git show -s --format=%P HEAD)" = cfd6829656bd519f0543d9d7ae34b723abba50f7
+          git diff --exit-code HEAD^ HEAD -- react-app/src react-app/e2e/media/media-release.spec.ts-snapshots scripts/config/complete-gate-v1.json
+          python3 .github/tools/visual_fix_preflight.py --base cfd6829656bd519f0543d9d7ae34b723abba50f7 --head "$(git rev-parse HEAD)"
+          test "$(sha256sum react-app/e2e/media/media-release.spec.ts | cut -d ' ' -f 1)" = fb033ffbcbb62b2b38d96920c96ff3be0cc60f82bc8d105de5801bf4c55d227c
+          stage=stock-browser-policy
+          test "$(cat /sys/module/apparmor/parameters/enabled)" = Y
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          sudo -n grep -E '^chrome \([a-z]+\)$' /sys/kernel/security/apparmor/profiles
+          test -d /opt && test ! -L /opt
+          stat -c 'host tool parent %n owner=%u mode=%a' /opt /var /var/lib
+          stage=exact-tooling-digests
+          launcher=b3c66c44bb93ebc57920161d54e057db1566da7a95433ef92d2295ad102d997e
+          guard=a7cf7adad9696599fa18fa5934a056acbb932f31a9403fcae6d6c26ed03b1664
+          installer=26bd1425c3aa2ef2c52817ebfd700b3c51d2df4cdc8faebbbc7507b66d7fd091
+          selector=e34d0fbfbedd26ede79b7f4e5d0662d0b55115e2ad11c239910c5b813c281701
+          d=$(mktemp -d "$RUNNER_TEMP/base2-media-qualify.XXXXXXXX")
+          root=''
+          cleanup() {
+            local rc=$? bad=0
+            if [[ "$root" == /var/lib/.base2-media-qualification.* && ! -L "$root" ]]; then
+              sudo -n rm -rf -- "$root" || bad=1
+              test ! -e "$root" || bad=1
+            fi
+            [[ "$d" == "$RUNNER_TEMP"/base2-media-qualify.* && ! -L "$d" ]] && rm -rf -- "$d" || bad=1
+            printf 'setup cleanup exit=%s\n' "$bad"
+            if (( rc == 0 && bad != 0 )); then exit 2; fi
+          }
+          trap cleanup EXIT
+          printf '%s  %s\n' "$installer" .github/release-tools/install-media-native-tools "$selector" .github/release-tools/stage_protected_sources.py | sha256sum -c -
+          # Test-only ref is approved by the owner for this exact run; the executable
+          # digests here are independently pinned from the isolated reviewed candidate.
+          # This is not authorization to stage tools from a production PR checkout.
+          python3 .github/release-tools/stage_protected_sources.py --repo "$PWD" --base-sha "$(git rev-parse HEAD)" --output "$d/source"
+          printf '%s  %s\n' "$launcher" "$d/source/media-native-launcher" "$guard" "$d/source/media-native-guard.cjs" | sha256sum -c -
+          stage=download-exact-chrome
+          code=$(curl --proto '=https' --fail --silent --show-error --max-time 60 --max-filesize 151925020 -o "$d/chrome.deb" -w '%{http_code}' 'https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.58-1_amd64.deb')
+          printf 'Chrome download: HTTP %s\n' "$code"
+          test "$code" = 200
+          stage=download-exact-node
+          code=$(curl --proto '=https' --fail --silent --show-error --max-time 60 --max-filesize 75000000 -o "$d/node.tar.xz" -w '%{http_code}' 'https://nodejs.org/dist/v24.20.0/node-v24.20.0-linux-x64.tar.xz')
+          printf 'Node download: HTTP %s\n' "$code"
+          test "$code" = 200
+          stage=protect-and-install-reviewed-bytes
+          root=$(sudo -n mktemp -d /var/lib/.base2-media-qualification.XXXXXXXX)
+          sudo -n install -m 0600 -- "$d/source/media-native-launcher" "$d/source/media-native-guard.cjs" "$d/chrome.deb" "$d/node.tar.xz" .github/release-tools/install-media-native-tools "$root/"
+          printf '%s  %s\n' "$installer" "$root/install-media-native-tools" | sudo -n sha256sum -c -
+          sudo -n bash "$root/install-media-native-tools" "$root" "$root/node.tar.xz" "$root/chrome.deb" "$launcher" "$guard"
+          printf "installed=true\n" >> "$GITHUB_OUTPUT"
+          stage=validate-node-and-install-pinned-font
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          test "$(node --version)" = v24.20.0 && test "$(npm --version)" = 11.19.0
+          printf '%s\n' /var/lib/base2-release-tools/node/bin >> "$GITHUB_PATH"
+          sudo -n apt-get install -y --no-install-recommends fonts-ubuntu=0.869+git20240321-0ubuntu1 > "$d/fonts.private" 2>&1 || {
+            grep -m 5 '^E: ' "$d/fonts.private" || true
+            exit 1
+          }
+          dpkg-query -W fonts-ubuntu
+      - name: Run the normal Media entry point with one sandboxed worker
+        id: media
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage=frontend-dependencies
+          trap 'rc=$?; printf "::error::Media stopped: stage=%s line=%s exit=%s\n" "$stage" "$LINENO" "$rc"' ERR
+          d="$RUNNER_TEMP/base2-protected-media-evidence"
+          mkdir -m 700 "$d"
+          if ! npm ci --prefix react-app --legacy-peer-deps --no-audit --no-fund > "$d/npm.private.log" 2>&1; then
+            grep -E -m 5 '^npm error (code|errno) [A-Z0-9_-]+$' "$d/npm.private.log" || true
+            exit 1
+          fi
+          node -e 'const v=require("./react-app/package-lock.json").packages["node_modules/playwright-core"].version; if(v!=="1.58.2"||require("./react-app/node_modules/playwright-core/package.json").version!==v)process.exit(1)'
+          stage=normal-media-entrypoint
+          code=0
+          /var/lib/base2-release-tools/bin/media-native-launcher -- npm --prefix react-app run test:media-release > "$d/media.private.log" 2>&1 || code=$?
+          printf 'Native Media launcher exit=%s\n' "$code"
+          grep -E '^(\{"key":"(native-result|actual-test-renderer-proof|isolated-browser-preflight|guarded-run-blocked|native-forced-stop)"|media-native-launcher:)' "$d/media.private.log" | head -20 || true
+          printf 'native_exit=%s\n' "$code" >> "$GITHUB_OUTPUT"
+          stage=collect-source-bound-evidence
+          export MEDIA_SOURCE_TREE="$(git rev-parse HEAD^{tree})"
+          proof=d7d06483c3d225c2d016b880df1389b267e40470
+          git show "$proof:.github/test-fixtures/pr107-protected-media-bindings.py" > "$d/bindings.py"
+          git show "$proof:.github/test-fixtures/pr107-protected-media-compare.cjs" > "$d/compare.cjs"
+          git show "$proof:.github/test-fixtures/pr107-approved-landscape-frame-003.png" > "$d/approved-003.png"
+          printf '%s  %s\n' 6dd7215c6e70ec05fe73e796ba1f89fc3a3a647474e8811c9448fdab5f7089b7 "$d/bindings.py" 91c1108caa32cd1cb95da039a9bd419a9f45d9c01c2219c7115aee4063eff956 "$d/compare.cjs" 78bc1e4fa7986e5957511b686e69a5f6026a33cbae1fe6d98fdf7a8d83580191 "$d/approved-003.png" | sha256sum -c -
+          GITHUB_SHA="$(git rev-parse HEAD)" PYTHONPATH="$PWD:$PWD/.github/tools" python3 "$d/bindings.py" "$d/bindings.json"
+          stage=compare-exact-reviewed-frames
+          sed -i "s|'[.]github/test-fixtures/pr107-approved-landscape-frame-003[.]png'|process.env.MEDIA_APPROVED_FRAME|" "$d/compare.cjs"
+          MEDIA_APPROVED_FRAME="$d/approved-003.png" GITHUB_SHA="$(git rev-parse HEAD)" node "$d/compare.cjs" "$d" "$code"
+          git diff --exit-code -- react-app/e2e/media/media-release.spec.ts-snapshots
+      - name: Retain only verified reference-binding metadata
+        if: always() && steps.media.outcome != 'skipped'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-pr107-final-candidate-media-bindings
+          path: ${{ runner.temp }}/base2-protected-media-evidence/bindings.json
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Clean test-only hosted tools and private captures
+        if: always() && steps.install.outputs.installed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -L /var/lib/base2-release-tools
+          sudo -n rm -rf -- /var/lib/base2-release-tools
+          test ! -e /var/lib/base2-release-tools
+          d="$RUNNER_TEMP/base2-protected-media-evidence"
+          test ! -L "$d"
+          rm -rf -- "$d"
+          test ! -e "$d"
+          printf 'Private trial cleanup verified.\n'
+      - name: Preserve the exact native verdict
+        if: always() && steps.media.outcome != 'skipped'
+        shell: bash
+        env:
+          NATIVE_EXIT: ${{ steps.media.outputs.native_exit }}
+        run: |
+          test "$NATIVE_EXIT" = 0 || {
+            printf '::error::Native Media did not pass (exit=%s). Diagnostic reference evidence does not change the verdict.\n' "${NATIVE_EXIT:-unavailable}"
+            exit 1
+          }
