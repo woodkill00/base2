@@ -23,6 +23,7 @@ on:
       - '.github/workflows/release-process-contract.yml'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: release-process-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -105,6 +106,44 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
 
+      - name: Read the data-only Media authorization pointer before candidate scripts
+        id: media-approval
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, pathlib, re
+          f=pathlib.Path('.github/media-reference-release/authorization.json')
+          if not f.exists() and not f.is_symlink():
+              print("No approved Media runner pointer configured. The native Media gate is still required.")
+              raise SystemExit(0)
+          assert f.is_file() and not f.is_symlink() and 0 < f.stat().st_size < 4096
+          data=json.loads(f.read_bytes())
+          git_keys=('approvalHeadSha','candidateCommit','candidateTree')
+          num_keys=('approvalRunId','approvalWorkflowId','evidenceRunId','evidenceAttempt')
+          assert set(data)==set((*git_keys,*num_keys,'bundleSha256'))
+          assert all(re.fullmatch(r'[a-f0-9]{40}',data[key]) for key in git_keys)
+          assert all(type(data[key]) is int and 0<data[key]<2**63 for key in num_keys)
+          assert re.fullmatch(r'[a-f0-9]{64}',data['bundleSha256'])
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              print('ready=1',file=out)
+              for key in (*git_keys,*num_keys,'bundleSha256'):
+                  print(f'{key}={data[key]}',file=out)
+          PYTHON
+
+      - name: Provision verified Media tooling and seal the exact owner decision
+        id: media-protected
+        if: steps.media-approval.outputs.ready == '1'
+        uses: woodkill00/base2/.github/actions/provision-media-native@c7684b7266c68b94e8610c1195113a1c09cce8c2
+        with:
+          review-run: ${{ steps.media-approval.outputs.approvalRunId }}
+          review-workflow: ${{ steps.media-approval.outputs.approvalWorkflowId }}
+          review-head: ${{ steps.media-approval.outputs.approvalHeadSha }}
+          reviewed-candidate: ${{ steps.media-approval.outputs.candidateCommit }}
+          reviewed-tree: ${{ steps.media-approval.outputs.candidateTree }}
+          media-evidence-run: ${{ steps.media-approval.outputs.evidenceRunId }}
+          media-evidence-attempt: ${{ steps.media-approval.outputs.evidenceAttempt }}
+          github-token: ${{ github.token }}
+
       - name: Check exact integration ancestry before setup
         id: ancestry
         run: |
@@ -118,7 +157,7 @@ jobs:
         id: visual-impact
         env:
           EXACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          ENFORCE_MEDIA_REFERENCES: ${{ vars.BASE2_ENFORCE_MEDIA_REFERENCE_PREFLIGHT }}
+          ENFORCE_MEDIA_REFERENCES: ${{ steps.media-protected.outcome == 'success' && '1' || vars.BASE2_ENFORCE_MEDIA_REFERENCE_PREFLIGHT }}
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_visual_fix_preflight.py
           args=()
@@ -227,6 +266,7 @@ jobs:
         env:
           BASE2_COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+          BASE2_MEDIA_NATIVE_RUNNER_REQUIRED: ${{ steps.media-protected.outcome == 'success' && '1' || '' }}
         shell: bash .github/tools/required_complete_gate_history.sh {0}
         run: bash scripts/bash/complete-gate.sh
 
@@ -234,6 +274,7 @@ jobs:
         if: always()
         env:
           SOURCE: ${{ steps.source.outcome }}
+          MEDIA_PROTECTED: ${{ steps.media-protected.outcome }}
           ANCESTRY: ${{ steps.ancestry.outcome }}
           VISUAL_IMPACT: ${{ steps.visual-impact.outcome }}
           PYTHON: ${{ steps.python.outcome }}
@@ -249,7 +290,7 @@ jobs:
           mkdir -m 700 "$RUNNER_TEMP/complete-gate-evidence"
           summary="$RUNNER_TEMP/complete-gate-evidence/stages.md"
           printf '| Stage | Outcome |\n| --- | --- |\n' > "$summary"
-          for stage in SOURCE ANCESTRY VISUAL_IMPACT PYTHON NODE DEPENDENCIES BROWSERS FONTS IMAGES CLEAN REPETITIONS GATE; do
+          for stage in SOURCE MEDIA_PROTECTED ANCESTRY VISUAL_IMPACT PYTHON NODE DEPENDENCIES BROWSERS FONTS IMAGES CLEAN REPETITIONS GATE; do
             printf '| %s | %s |\n' "$stage" "${!stage:-not-run}" >> "$summary"
           done
           printf '\nSetup failure or skipped gate is not a complete-gate pass. Whole-database restoration and media-security remain separate release obligations.\n' >> "$summary"
