@@ -33,3 +33,9 @@ Thank you for contributing!
 
 - CI must pass (lint, tests, coverage)
 - Keep PRs focused and reasonably small
+
+## Visual and CI review
+
+For fixture, runner, screenshot reference, or workflow changes, use the
+[visual and CI pull-request checklist](docs/visual-and-ci-pr-checklist.md).
+Record the exact evidence and any remaining blockers in the PR.

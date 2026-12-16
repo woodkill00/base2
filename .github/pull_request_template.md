@@ -11,6 +11,14 @@
 - [ ] Integration/E2E as applicable
 - [ ] OpenAPI contract unchanged or updated
 
+## CI and evidence (for fixture, runner, reference, or workflow changes)
+
+- [ ] Followed the [visual and CI PR checklist](docs/visual-and-ci-pr-checklist.md).
+- Likely failures and where their first evidence is retained:
+- Independently owned changes and the combined focused check:
+- Exact commit/run, required results, and anything not yet verified:
+- Approved reference changes (if any); confirm unaffected images and tolerances are unchanged:
+
 ## Screenshots
 
 (Add any relevant screenshots)
