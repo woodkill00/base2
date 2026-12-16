@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {execFileSync} = require('node:child_process');
+const {validJourneyBinding} = require('../release-tools/adjacent-native-plan.cjs');
 
 const SUITES = {
   journeys: ['e2e/journeys/public-journeys.spec.ts-snapshots', 3, /^journey-contact-received$/, .001],
@@ -43,6 +44,7 @@ function compareRow({suite, id, receipt, filename, readActual, readCommitted, co
   const binding=receipt.binding;
   requireRow(binding&&SAFE.test(binding.project)&&validState.test(binding.state)
     &&HEX.test(binding.dependencyHash)&&HEX.test(binding.environmentHash), 'unexpected-scope');
+  if(suite==='journeys') requireRow(validJourneyBinding(binding),'wrong-journey-binding');
   const {project,state}=binding;
   requireRow(filename==='sequence-'+state+'.json','unexpected-scope');
   const legacy='sequence-'+state+'-'+project+'-linux.json';
@@ -93,6 +95,7 @@ function baselineScopes(checkout, approvedBase, suite, engine) {
     const manifest=JSON.parse(committed(checkout,approvedBase,rel,LIMIT));
     const b=manifest.binding;
     requireRow(b&&SAFE.test(b.project)&&stateMatches.test(b.state),'invalid-approved-scope');
+    if(suite==='journeys') requireRow(validJourneyBinding(b),'wrong-journey-binding');
     requireRow(rel===snap+'/sequence-'+b.state+'-'+b.project+'-linux.json','invalid-approved-scope');
     const scope=b.project+'/'+b.state;
     requireRow(!all.has(scope),'invalid-approved-scope');
@@ -136,7 +139,7 @@ function collect({suite,id,output,checkout,exits,compare,approvedBase,engine="al
         requireRow(!seen.has(scope),'duplicate-scope');
         seen.add(scope); rows.push(row);
       } catch(e){
-        const safe=/^(?:missing-or-wrong-attempt|unexpected-scope|wrong-reference-manifest|reference-digest-mismatch|non-metadata-binding-drift|unexpected-approved-pixel-policy|incomplete-frame-inventory|unexpected-engine-or-scope|wrong-frame-identity|frame-digest-or-budget|duplicate-scope)$/.test(e?.message??'');
+        const safe=/^(?:missing-or-wrong-attempt|unexpected-scope|wrong-journey-binding|wrong-reference-manifest|reference-digest-mismatch|non-metadata-binding-drift|unexpected-approved-pixel-policy|incomplete-frame-inventory|unexpected-engine-or-scope|wrong-frame-identity|frame-digest-or-budget|duplicate-scope)$/.test(e?.message??'');
         rejects.add(safe?e.message:'receipt-or-reference-unavailable');
       }
       requireRow(rows.length<=80,'scope-limit');
@@ -163,7 +166,7 @@ if (require.main===module) {
     console.log(JSON.stringify(result));
     if(result.blockers.length) process.exitCode=2;
   } catch(e){
-    const known=/^(?:invalid-run-identity|checkout-identity-mismatch|approved-baseline-not-unchanged-ancestor|invalid-native-exit|directory-depth-limit|capture-inventory-limit|scope-limit|symlink-in-capture|invalid-approved-scope|invalid-approved-scope-count)$/;
+    const known=/^(?:invalid-run-identity|checkout-identity-mismatch|approved-baseline-not-unchanged-ancestor|invalid-native-exit|directory-depth-limit|capture-inventory-limit|scope-limit|symlink-in-capture|invalid-approved-scope|invalid-approved-scope-count|wrong-journey-binding)$/;
     console.log(JSON.stringify({kind:'base2-adjacent-evidence',status:'incomplete',reason:known.test(e?.message)?e.message:'evidence-reader-unavailable'}));
     process.exitCode=2;
   }

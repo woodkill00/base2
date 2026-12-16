@@ -6,6 +6,8 @@ function fixture(suite='workspace',state='workspace-schema'){
   const id={source:'a'.repeat(40),tree:'b'.repeat(40),run:'123',attempt:'1'};
   const binding={project:'chromium',state,dependencyHash:'c'.repeat(64),environmentHash:'d'.repeat(64),
       fixtureVersion:9,pixelPolicy:{threshold:.2,maxDiffPixelRatio:ratio}};
+  if(suite==='journeys') Object.assign(binding,{test:'contact missing service fails visibly and retry sends exactly once',
+    route:'/contact',target:'content-scrollport',schedule:[{viewport:[390,900,1]}]});
   const prefixName='sequence-'+state, stem=prefixName+'-overview', pixel=Buffer.from('legitimate sample hash');
   let manifest;
   const receipt={kind:'sequence-comparison',schemaVersion:1,complete:true,sourceCommit:id.source,
@@ -53,4 +55,18 @@ test('admission refuses unapproved relaxed thresholds',()=>{
   const {opts,setManifest}=fixture();
   opts.receipt.binding.pixelPolicy.maxDiffPixelRatio=.1;setManifest();
   assert.throws(()=>compareRow(opts),/unexpected-approved-pixel-policy/);
+});
+
+test('Journeys capture must bind the approved leaf, route, engine and every 390x900x1 frame',()=>{
+  for(const change of [
+    {test:'light preference, enlarged text and keyboard contact submission'},
+    {project:'chromium-landscape-touch'}, {route:'/search'}, {target:'dialog'},
+    {schedule:[]}, {schedule:[{viewport:[1440,900,1]}]},
+    {schedule:[{viewport:[390,900,1]},{viewport:[390,900,3]}]},
+  ]){
+    const {opts}=fixture('journeys','journey-contact-received');
+    Object.assign(opts.receipt.binding,change);
+    opts.readCommitted=()=>{throw new Error('should reject before reading reference');};
+    assert.throws(()=>compareRow(opts),/wrong-journey-binding/);
+  }
 });

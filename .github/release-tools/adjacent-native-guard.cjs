@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {spawn,spawnSync}=require('node:child_process');
 const path=require('node:path');
-const {planFor,command,childEnvironment}=require('./adjacent-native-plan.cjs');
+const {planFor,command,childEnvironment,verifyJourneyListing}=require('./adjacent-native-plan.cjs');
 const fs=require('node:fs');
 const http=require('node:http');
 const proof=(key,value)=>console.log(JSON.stringify({lane:'adjacent-chromium',suite:
@@ -62,9 +62,14 @@ if (require.main === module) (async()=>{
     const list=spawnSync(process.execPath,command(suite,true,destination),{
       cwd:project,env:childEnvironment(process.env,null,destination),encoding:'utf8',
       timeout:45000,maxBuffer:4*1024*1024});
-    if (list.error || list.status!==0 ||
-        !new RegExp('^Total: '+plan.count+' tests? in 1 file\\r?$','m').test(list.stdout||''))
+    if (list.error || list.status!==0) throw Error('unexpected-adjacent-inventory');
+    if(suite==='journeys'){
+      let valid=false;
+      try {valid=verifyJourneyListing(JSON.parse(list.stdout),'chromium');} catch {}
+      if(!valid) throw Error('unexpected-adjacent-inventory');
+    } else if(!new RegExp('^Total: '+plan.count+' tests? in 1 file\\r?$','m').test(list.stdout||'')) {
       throw Error('unexpected-adjacent-inventory');
+    }
     phase='sandbox-launch';
     const protectedPW='/var/lib/base2-adjacent-tools/playwright-core';
     for(let below=protectedPW;;below=path.dirname(below)){

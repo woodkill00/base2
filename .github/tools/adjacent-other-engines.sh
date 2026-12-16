@@ -1,11 +1,15 @@
 #!/usr/bin/bash
 set -euo pipefail
 [[ $(id -u) != 0 && $# == 2 ]] || { echo 'invalid adjacent non-Chromium invocation'; exit 2; }
+reporter=list
 case "$1" in
   journeys)
     config=playwright.journeys.config.mjs
     spec=e2e/journeys/public-journeys.spec.ts
-    pattern='light preference, enlarged text and keyboard contact submission'
+    protected_plan="$(dirname -- "$(realpath -- "$0")")/../release-tools/adjacent-native-plan.cjs"
+    pattern=$(node -e 'process.stdout.write(require(process.argv[1]).planFor("journeys").filter)' "$protected_plan")
+    reporter=json
+    unset PLAYWRIGHT_JSON_OUTPUT_FILE PLAYWRIGHT_JSON_OUTPUT_DIR PLAYWRIGHT_JSON_OUTPUT_NAME
     expected=2
     projects=(--project=firefox --project=webkit)
     ;;
@@ -24,10 +28,24 @@ esac
 unset PW_TEST_CONNECT_WS_ENDPOINT PW_TEST_CONNECT_WS_HEADERS
 export npm_config_offline=true
 set +e
-list=$(node node_modules/@playwright/test/cli.js test --list --reporter=list --config "$config" "$spec" --grep "$pattern" "${projects[@]}" 2>&1)
+list=$(node node_modules/@playwright/test/cli.js test --list --reporter="$reporter" --update-snapshots=none --config "$config" "$spec" --grep "$pattern" "${projects[@]}" 2>&1)
 listed=$?
 set -e
-if [[ $listed != 0 ]] || ! grep -qx "Total: $expected tests in 1 file" <<< "$list"; then
+inventory_ok=false
+if [[ $listed == 0 && $1 == journeys ]]; then
+  if printf '%s' "$list" | node -e '
+    const fs=require("node:fs");
+    try {
+      const input=fs.readFileSync(0,"utf8");
+      const verifier=require(process.argv[1]);
+      if(Buffer.byteLength(input)>4*1024*1024 || !verifier.verifyJourneyListing(JSON.parse(input),"other"))
+        process.exitCode=2;
+    } catch {process.exitCode=2;}
+  ' "$protected_plan"; then inventory_ok=true; fi
+elif [[ $listed == 0 ]] && grep -qx "Total: $expected tests in 1 file" <<< "$list"; then
+  inventory_ok=true
+fi
+if [[ $inventory_ok != true ]]; then
   printf 'non-Chromium inventory mismatch: %s expected=%s list-exit=%s\n' "$1" "$expected" "$listed"
   exit 2
 fi
