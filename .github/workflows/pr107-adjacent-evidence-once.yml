@@ -1,0 +1,210 @@
+name: PR 107 focused adjacent visual evidence
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: ['.github/workflows/pr107-adjacent-evidence-once.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  adjacent:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '66c9a14242747687adba537a84a2ea2bd3e9b142'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/tree/557d1143c008a201778dfebf5fb193f9cbe80f9a
+    runs-on: ubuntu-24.04
+    timeout-minutes: 36
+    env:
+      BASE2_EVIDENCE_SOURCE: 557d1143c008a201778dfebf5fb193f9cbe80f9a
+      BASE2_EVIDENCE_TREE: 3c9c7e0f3b29b54ee1f069d1e3b98e45efd865a0
+      BASE2_APPROVED_REFERENCE_BASE: cfd6829656bd519f0543d9d7ae34b723abba50f7
+    steps:
+      - name: Confirm exact owner decision and eligible worker before setup
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          test "$ID" = ubuntu && test "$VERSION_ID" = 24.04 && test "$(uname -m)" = x86_64
+          test "$(id -u)" -ne 0
+          test "$GITHUB_REF" = refs/heads/base2-media-reference-approval
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          data=json.load(sys.stdin)
+          rows=[x for x in data if any(y.get("id")==30904031875 and y.get("name")=="base2-media-reference-review" for y in x.get("environments",[]))]
+          assert len(rows)==1 and rows[0]["state"]=="approved"
+          assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
+          '
+          printf 'runnerImage=%s kernel=%s\n' "$ImageVersion" "$(uname -r)"
+          case "$ImageVersion/$(uname -r)" in
+            20261129.29.1/7.0.0-1018-aws|20261129.29.1/7.0.0-1020-azure) ;;
+            *) echo '::error::Adjacent preflight refused an unmatched worker. No dependencies installed.'; exit 2 ;;
+          esac
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 557d1143c008a201778dfebf5fb193f9cbe80f9a
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify frozen source and baseline before starting tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE2_EVIDENCE_SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$BASE2_EVIDENCE_TREE"
+          git diff --exit-code "$BASE2_APPROVED_REFERENCE_BASE" HEAD --             react-app/e2e/journeys/public-journeys.spec.ts-snapshots             react-app/e2e/layout/volcano-preservation.spec.ts-snapshots             react-app/e2e/workspace/workspace-release.spec.ts-snapshots scripts/config/complete-gate-v1.json
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          python3 .github/tools/visual_fix_preflight.py --base "$BASE2_APPROVED_REFERENCE_BASE" --head "$(git rev-parse HEAD)" --require-current-media
+      - name: Provision the already verified toolchain bytes
+        id: media_tool_bytes
+        uses: woodkill00/base2/.github/actions/provision-media-native@8dad17d77338911c1c951a401887facb2b141cb6
+        with:
+          github-token: ${{ github.token }}
+      - name: Verify and install the separate adjacent launcher only
+        id: adjacent_setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage=extract-verified-payload
+          trap 'rc=$?; printf "::error::Adjacent setup stopped: stage=%s exit=%s. No native visual suite ran.\n" "$stage" "$rc"' ERR
+          p="$RUNNER_TEMP/base2-adjacent-payload"
+          d="$RUNNER_TEMP/base2-adjacent-receipts"
+          install -m 0700 -d "$p" "$d"
+          git show "$GITHUB_SHA:.github/adjacent-review/payload.sha256" > "$p/payload.sha256"
+          printf '%s  %s\n' d975e80dac1f8df8a10df0ff77ffc48e6339e21a222340d55b90d6adcb9ff9f9 "$p/payload.sha256" | sha256sum -c -
+          while read -r digest file; do
+            [[ "$digest" =~ ^[0-9a-f]{64}$ && "$file" =~ ^[.]github/(tools|release-tools)/[A-Za-z0-9._-]+$ ]]
+            install -m 0700 -d "$p/$(dirname "$file")"
+            git show "$GITHUB_SHA:$file" > "$p/$file"
+          done < "$p/payload.sha256"
+          (cd "$p"; sha256sum -c payload.sha256)
+          stage=locked-playwright-core-source
+          curl --proto '=https' -fsS --max-time 60 --max-filesize 33554432             https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz > "$p/playwright-core.tgz"
+          dest=/var/lib/base2-adjacent-tools
+          test ! -e "$dest" && test ! -L "$dest"
+          sudo -n mkdir -m 0755 -- "$dest"
+          printf 'created=1\n' >> "$GITHUB_OUTPUT"
+          sudo -n install -d -m 0755 -- "$dest/bin"
+          sudo -n install -m 0600 -- "$p/playwright-core.tgz" "$p/.github/release-tools/adjacent-core-stage.py" "$dest/"
+          stage=protected-digest-and-extract
+          printf '%s  %s\n' 2355b1a472cb1af21d35e2187e8caac3b0ec1c2497b9ec8280d5f5587b8398aa "$dest/adjacent-core-stage.py" | sudo -n sha256sum -c -
+          sudo -n python3 "$dest/adjacent-core-stage.py" "$dest/playwright-core.tgz" "$dest/playwright-core"
+          for file in adjacent-native-launcher adjacent-native-guard.cjs adjacent-native-plan.cjs; do
+            mode=0644
+            if [[ $file = adjacent-native-launcher ]]; then mode=0755; fi
+            sudo -n install -m "$mode" -- "$p/.github/release-tools/$file" "$dest/bin/$file"
+            digest=$(awk -v name=".github/release-tools/$file" '$2==name{print $1}' "$p/payload.sha256")
+            printf '%s  %s\n' "$digest" "$dest/bin/$file" | sudo -n sha256sum -c -
+          done
+          stage=locked-frontend-dependencies
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          node --version
+          npm --version
+          npm_config_audit=false npm_config_fund=false python3 .github/tools/ci_frontend_dependencies.py --receipt "$d/frontend-npm.json"
+          stage=required-browser-fonts
+          code=0
+          sudo -n apt-get install -y --no-install-recommends fonts-ubuntu=0.869+git20240321-0ubuntu1 > "$p/font.private" 2>&1 || code=$?
+          if (( code )); then
+            reason=font-install-error-unclassified
+            if grep -qi 'unable to locate package\|has no installation candidate' "$p/font.private"; then reason=font-package-unavailable
+            elif grep -qi 'could not resolve\|failed to fetch' "$p/font.private"; then reason=font-repository-unreachable
+            elif grep -qi 'permission denied\|could not open lock file' "$p/font.private"; then reason=font-package-manager-access
+            fi
+            printf '::error::Adjacent font setup: cause=%s exit=%s. No browser ran.\n' "$reason" "$code"
+            exit "$code"
+          fi
+          test "$(dpkg-query -W -f='${Version}' fonts-ubuntu)" = 0.869+git20240321-0ubuntu1
+          stage=separate-firefox-webkit-dependencies
+          code=0
+          PLAYWRIGHT_BROWSERS_PATH="$GITHUB_WORKSPACE/.artifacts/adjacent-browsers" /var/lib/base2-release-tools/node/bin/node             react-app/node_modules/@playwright/test/cli.js install --with-deps firefox webkit > "$p/engines.private" 2>&1 || code=$?
+          if (( code )); then
+            reason=browser-install-error-unclassified
+            if grep -qi 'download failure\|failed to download\|download failed\|timed out' "$p/engines.private"; then reason=pinned-browser-download-failed
+            elif grep -qi 'missing dependencies\|unable to locate package\|installation candidate' "$p/engines.private"; then reason=browser-system-dependency-unavailable
+            elif grep -qi 'permission denied\|could not open lock file' "$p/engines.private"; then reason=browser-system-package-access
+            fi
+            printf '::error::Adjacent Firefox and WebKit setup: cause=%s exit=%s. No browser ran.\n' "$reason" "$code"
+            exit "$code"
+          fi
+      - name: Run only the affected browser scopes and retain first safe evidence
+        id: adjacent_visuals
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          p="$RUNNER_TEMP/base2-adjacent-payload"
+          d="$RUNNER_TEMP/base2-adjacent-receipts"
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          checkout="$PWD"
+          status=0
+          one() {
+            local suite=$1 engine=$2 code=0 dst log compare=0
+            log="$p/$suite-$engine.private"
+            if [[ $engine = chromium ]]; then
+              dst="$checkout/.artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$suite/case-files"
+              /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture "$suite" > "$log" 2>&1 || code=$?
+              grep -E '^\{"lane":"adjacent-chromium","suite":"(journeys|volcano|workspace)","key":"(isolated-browser-preflight|native-result|actual-test-renderer-proof|guarded-run-blocked|native-forced-stop)"' "$log" | head -8 || true
+            else
+              dst="$checkout/.artifacts/adjacent-native-other/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$suite/case-files"
+              install -d -m 0700 "$(dirname "$dst")"
+              sudo -n /usr/bin/timeout --kill-after=5s 470s /usr/bin/unshare --net -- /bin/bash -ec '
+                /usr/sbin/ip link set lo up
+                exec /usr/bin/setpriv --reuid "$1" --regid "$2" --clear-groups --no-new-privs /usr/bin/env -i                   PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin HOME="$3" TMPDIR="$3" CI=1                   GITHUB_ACTIONS=true GITHUB_RUN_ID="$4" GITHUB_RUN_ATTEMPT="$5" ImageOS="$6" ImageVersion="$7"                   PLAYWRIGHT_BROWSERS_PATH="$8/.artifacts/adjacent-browsers"                   /bin/bash -ec "cd -- \"\$1/react-app\"; exec /bin/bash \"\$2\" \"\$3\" \"\$4\""                   bash "$8" "$9" "${10}" "${11}"
+              ' bash "$(id -u)" "$(id -g)" "$p" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$ImageOS" "$ImageVersion"                   "$checkout" "$p/.github/tools/adjacent-other-engines.sh" "$suite" "$dst" > "$log" 2>&1 || code=$?
+              grep -E '^non-Chromium (exact inventory|inventory mismatch): (journeys|workspace) (count|expected)=' "$log" | head -2 || true
+            fi
+            printf 'adjacent native: suite=%s engine=%s exit=%s\n' "$suite" "$engine" "$code"
+            if [[ ! -d $dst || -L $dst ]]; then
+              printf '{"suite":"%s","engine":"%s","nativeExit":%s,"status":"capture-directory-missing"}\n'                 "$suite" "$engine" "$code" | tee "$d/$suite-$engine.json"
+              status=1
+              return 0
+            fi
+            node "$p/.github/tools/adjacent-sequence-evidence.cjs" "$suite" "$checkout" "$dst" "[$code]" "$engine" > "$d/$suite-$engine.json" || compare=$?
+            python3 - "$d/$suite-$engine.json" <<'PYTHON'
+          import json,sys
+          p=json.load(open(sys.argv[1]))
+          print(json.dumps({k:p[k] for k in ("suite","engine","status","reason","scopeCount","expectedScopes","frameCount","frameMatches","blockers") if k in p},sort_keys=True))
+          PYTHON
+            if (( code || compare )); then status=1; fi
+          }
+          one journeys chromium
+          one volcano chromium
+          one workspace chromium
+          one journeys other
+          one workspace other
+          git diff --exit-code -- react-app/e2e
+          exit "$status"
+      - name: Retain only bounded safe evidence before cleanup
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-adjacent-safe-evidence
+          path: ${{ runner.temp }}/base2-adjacent-receipts/*.json
+          if-no-files-found: ignore
+          retention-days: 1
+      - name: Verify test-only protected tools and scratch cleanup
+        if: always() && steps.media_tool_bytes.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for p in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools /var/lib/base2-media-approval; do
+            test ! -L "$p"
+            sudo -n rm -rf -- "$p"
+            test ! -e "$p"
+          done
+          for p in "$RUNNER_TEMP/base2-adjacent-payload" "$RUNNER_TEMP/base2-adjacent-receipts"; do
+            test ! -L "$p"
+            rm -rf -- "$p"
+            test ! -e "$p"
+          done
+          if [[ -d "$GITHUB_WORKSPACE/.artifacts" ]]; then
+            test ! -L "$GITHUB_WORKSPACE/.artifacts"
+            for p in "$GITHUB_WORKSPACE/.artifacts/adjacent-native-chromium" "$GITHUB_WORKSPACE/.artifacts/adjacent-native-other" "$GITHUB_WORKSPACE/.artifacts/adjacent-browsers"; do
+              test ! -L "$p"
+              rm -rf -- "$p"
+              test ! -e "$p"
+            done
+          fi
+          echo 'Adjacent test-only tools, browser assets and private capture scratch cleanup verified.'
