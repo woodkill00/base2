@@ -136,7 +136,7 @@ jobs:
       - name: Verify Media worker eligibility and review before any downloads
         id: media-protected
         if: steps.media-approval.outputs.ready == '1'
-        uses: woodkill00/base2/.github/actions/provision-media-native@b90f11a0ba6d14a521fda8cc0af9384d08f7443c
+        uses: woodkill00/base2/.github/actions/provision-media-native@5887b80af5f1c84e7e4bcbbf8dd062a1a2fa8d4c
         with:
           github-token: ${{ github.token }}
 
@@ -266,6 +266,7 @@ jobs:
           BASE2_COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
           BASE2_MEDIA_NATIVE_RUNNER_REQUIRED: ${{ steps.media-protected.outcome == 'success' && '1' || '' }}
+          BASE2_ADJACENT_VISUAL_RUNNER_REQUIRED: ${{ steps.media-protected.outcome == 'success' && '1' || '' }}
         shell: bash .github/tools/required_complete_gate_history.sh {0}
         run: bash scripts/bash/complete-gate.sh
 
