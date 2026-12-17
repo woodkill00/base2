@@ -1,0 +1,113 @@
+name: "Base2 PR 107: review shared-setup AWS Media metadata only"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-aws-shared-metadata-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'a5426375fec60dbd5ee699b22e886fc6240de73c'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/50159251490
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Check out the exact captured source without dependencies
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 1c7ac0c624a56943db5f27324bc9be5e7e2088ed
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify protected approval and exact AWS capture; replay saved metadata
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          d="$(mktemp -d "$RUNNER_TEMP/base2-aws-shared-review.XXXXXXXX")"
+          stage=owner-decision
+          trap 'rc=$?; printf "::error::AWS metadata review stopped: stage=%s exit=%s\n" "$stage" "$rc"' ERR
+          trap 'if [[ "$d" == "$RUNNER_TEMP"/base2-aws-shared-review.* && ! -L "$d" ]]; then rm -rf -- "$d"; fi' EXIT
+          repo=repos/woodkill00/base2
+          capture=50159251490
+          job=154688856998
+          head=a5426375fec60dbd5ee699b22e886fc6240de73c
+          source=1c7ac0c624a56943db5f27324bc9be5e7e2088ed
+          tree=99fa491ea81e633e170a39934b7981a6e0b74039
+          dep=7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f
+          archive=12add0a459fce24b65451cfe0f5560187c6482462d3d06ee3a173c748119cb1a
+          reviewed=191e8737dc4941a2f8203c64eb3c142c9368662c92b05bd5d818aa532f60f9bc
+          test "$(git rev-parse HEAD)" = "$source"
+          test "$(git rev-parse HEAD^{tree})" = "$tree"
+          gh api "$repo/actions/runs/$GITHUB_RUN_ID/approvals" > "$d/owner.json"
+          gh api "$repo/actions/runs/$capture/approvals" > "$d/capture-owner.json"
+          stage=capture-run-identity
+          gh api "$repo/actions/runs/$capture" > "$d/run.json"
+          gh api "$repo/actions/runs/$capture/attempts/1/jobs" > "$d/jobs.json"
+          gh api "$repo/actions/runs/$capture/artifacts" > "$d/artifacts.json"
+          stage=capture-sanitized-job-log
+          if ! GH_DEBUG= GH_FORCE_TTY= NO_COLOR=1 timeout 45s gh run view --repo woodkill00/base2 --job "$job" --log > "$d/capture.private" 2> "$d/capture-error.private"; then
+            echo '::error::Could not fetch the sanitized job log; no metadata was approved.'
+            exit 2
+          fi
+          stage=capture-log-proof
+          python3 - "$d" "$head" "$archive" <<'PY'
+          import json,pathlib,re,sys
+          d=pathlib.Path(sys.argv[1]); head,digest=sys.argv[2:]
+          def read(n):return json.loads((d/n).read_bytes())
+          for n in ('owner.json','capture-owner.json'):
+              rows=[x for x in read(n) if any(y.get('name')=='base2-media-reference-review' and y.get('id')==30904031875 for y in x.get('environments',[]))]
+              assert len(rows)==1 and rows[0]['state']=='approved' and rows[0]['user']['id']==43331523 and rows[0]['user']['type']=='User'
+          run=read('run.json')
+          assert (run['id'],run['workflow_id'],run['head_sha'],run['run_attempt'],run['event'],run['status'],run['conclusion'])==(50159251490,458483995,head,1,'push','completed','failure')
+          jobs=read('jobs.json')['jobs']
+          assert len(jobs)==2
+          admission,j=([x for x in jobs if x['id']==k][0] for k in (154677396165,154688856998))
+          assert admission['conclusion']=='success' and j['conclusion']=='failure'
+          steps={x['name']:x['conclusion'] for x in j['steps']}
+          for s in ('Route only useful work on the actual worker',
+                    'Check out the exact frozen source for evidence only',
+                    'Run the normal Media entry point with one sandboxed worker',
+                    'Retain safe still and sequence evidence separately',
+                    'Clean isolated trial tools and private captures'):
+              assert steps[s]=='success'
+          assert steps['Preserve native status; evidence is not approval']=='failure'
+          records=read('artifacts.json')['artifacts']
+          assert len(records)==1 and records[0]['id']==17167920550 and records[0]['digest']=='sha256:'+digest
+          p=d/'capture.private'; assert 0 < p.stat().st_size <= 2*1024*1024
+          lines=[]
+          for s in p.read_text().splitlines():
+              if not s: continue
+              parts=s.split(chr(9),2)
+              assert len(parts)==3 and parts[0]=='Azure approved native Media or independent AWS evidence'
+              if re.match(r'^2026-[0-9-]+T[0-9:.]+Z ',parts[2]) and chr(27) not in parts[2]:
+                  lines.append(parts[2].partition(' ')[2])
+          for marker in ('runnerImage=20261129.29.1 kernel=7.0.0-1018-aws',
+                         'Selected evidence lane: fresh_capture','Native Media launcher exit=1',
+                         'Private trial cleanup verified.'):
+              assert lines.count(marker)==1
+          native=[json.loads(s.split(' ',1)[1]) for s in lines if s.startswith('media-first-native-failure ')]
+          assert len(native)==1 and (native[0]['cause'],native[0]['browserProject'],native[0]['caseId'],native[0]['nativeExit'])==('runner-reference-mismatch','chromium-compact','media-detail',1)
+          renderer=[json.loads(s)['value'] for s in lines if s.startswith('{"key":"actual-test-renderer-proof",')]
+          assert len(renderer)==1 and renderer[0]['exactBrowserProcess'] is True
+          e,r=renderer[0]['engine'],renderer[0]['renderer']
+          assert r['uid']==e['uid']>0 and r['ns']>e['ns'] and r['seccomp']==2 and r['filters']>e['filters']
+          proof=[json.loads(s)['value'] for s in lines if s.startswith('{"key":"isolated-browser-preflight",')]
+          assert proof==[dict(result='passed',chrome='159.0.8154.58',image='20261129.29.1',kernel='7.0.0-1018-aws')]
+          PY
+          stage=pin-workflow-and-bundle-bytes
+          git show "$head:.github/workflows/pr107-media-dual-shared-proof-once.yml" > "$d/capture.yml"
+          git show "$GITHUB_SHA:.github/aws-shared-media-review/build_unsigned_media.py" > "$d/assembler.py"
+          git show "$GITHUB_SHA:.github/aws-shared-media-review/unsigned.json" > "$d/expected.json"
+          gh api "$repo/actions/artifacts/17167920550/zip" > "$d/capture.zip"
+          printf '%s  %s\n' 8d84de1a5324e7ddce7fec1da47b888247f94dc84dfd3ebb96cbf4e2c5ad0393 "$d/capture.yml" b946aac7dc7c4a8c292a7eebab620f662c74c9f357eb897bba51b823921b48ab "$d/assembler.py" "$reviewed" "$d/expected.json" "$archive" "$d/capture.zip" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/aws-shared-media-review/sequence-media-library-003-env-0deb25b49b199656e445ff35084bc0cde3020d2367345666d61f4bebf7a16275-chromium-landscape-touch-linux.png" > "$d/approved-alias.png"
+          stage=replay-source-bound-metadata
+          GH_TOKEN= PYTHONPATH="$GITHUB_WORKSPACE" PYTHONDONTWRITEBYTECODE=1 python3 "$d/assembler.py" "$d/capture.zip" "$archive" "$source" "$tree" "$capture" "$dep" "$d/generated.json" "$d/approved-alias.png"
+          cmp -- "$d/expected.json" "$d/generated.json"
+          test -z "$(git status --porcelain)"
+          printf 'protected-aws-shared-media-metadata-review approved bundle=%s source=%s tree=%s capture=%s scopes=35 frames=141 stills=24 run=%s\n' "$reviewed" "$source" "$tree" "$capture" "$GITHUB_RUN_ID"
