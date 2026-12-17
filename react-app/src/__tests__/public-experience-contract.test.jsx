@@ -80,6 +80,27 @@ describe('manifest public experience contract', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable/i);
   });
 
+  it.each([
+    ['/about', 'getPage', 503, /please try again later/i],
+    ['/journal', 'listContent', 503, /unavailable/i],
+    ['/about', 'getPage', null, /offline/i],
+    ['/journal', 'listContent', null, /offline/i],
+  ])('handles %s failure from %s (HTTP %s) with an offline browser hint', async (path, method, status, text) => {
+    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      siteContentAPI[method].mockRejectedValueOnce(
+        Object.assign(new Error('private transport details'), { status })
+      );
+      renderRoute(path);
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(text);
+      if (status !== null) expect(alert).not.toHaveTextContent(/offline/i);
+      expect(alert).not.toHaveTextContent(/private transport details/i);
+    } finally {
+      online.mockRestore();
+    }
+  });
+
   it('submits the contact form once and presents a receipt', async () => {
     const user = userEvent.setup();
     siteContentAPI.submitForm.mockResolvedValue({
