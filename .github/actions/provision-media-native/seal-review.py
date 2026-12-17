@@ -215,7 +215,45 @@ def read_current_azure_shared_profile(worker, registration):
     return dict(authorization=auth,bundleText=bundle.decode("utf8"))
 
 
+def read_current_aws_shared_profile(worker, registration):
+    import verify_aws_shared as aws
+    run = registration["approvalRunId"]
+    if worker != aws.WORKER or registration != aws.expected_registration(run):
+        raise ReviewRejected("current-aws-shared-registration-mismatch")
+    def logged(stage, job, label):
+        raw = command(stage, ["gh","run","view","--repo",REPO,"--job",str(job),"--log"],
+                      timeout=40,env={**os.environ,"GH_DEBUG":"","GH_FORCE_TTY":"","NO_COLOR":"1"})
+        return normalize_sanitized_job_log(raw,label)
+    reviewbytes, _ = immutable_batch_content(aws.APP_PATH,aws.APP_HEAD,aws.APP_SHA)
+    capturebytes, _ = immutable_batch_content(aws.CAPTURE_PATH,aws.CAPTURE_HEAD,aws.CAPTURE_SHA)
+    bundle, _ = immutable_batch_content(aws.BUNDLE_PATH,aws.APP_HEAD,aws.BUNDLE_SHA)
+    reviewjobs = api("aws-shared-approval-jobs-fetch",f"actions/runs/{run}/attempts/1/jobs").get("jobs",[])
+    if len(reviewjobs) != 1:
+        raise ReviewRejected("unexpected-current-aws-shared-review-job-count")
+    job = reviewjobs[0]
+    try:
+        aws.verify(worker=worker,registration=registration,review=api("aws-shared-approval-run-fetch",f"actions/runs/{run}"),
+            reviewjob=job,workflow=api("aws-shared-approval-workflow-fetch",f"actions/workflows/{aws.APP_WORKFLOW}"),
+            reviewers=api("aws-shared-review-owner-fetch",f"actions/runs/{run}/approvals"),
+            reviewlog=logged("aws-shared-approval-log-fetch",job["id"],"review"),
+            source=api("aws-shared-source-fetch",f"git/commits/{aws.SRC}"),
+            capture=api("aws-shared-capture-run-fetch",f"actions/runs/{aws.CAPTURE}"),
+            capturejob=api("aws-shared-capture-job-fetch",f"actions/jobs/{aws.CAPTURE_JOB}"),
+            captureowners=api("aws-shared-capture-owner-fetch",f"actions/runs/{aws.CAPTURE}/approvals"),
+            capturelog=logged("aws-shared-capture-log-fetch",aws.CAPTURE_JOB,aws.CAPTURE_NAME),
+            reviewbytes=reviewbytes,capturebytes=capturebytes,bundle=bundle)
+    except (ValueError,KeyError,TypeError,AttributeError,UnicodeError) as exc:
+        reason = str(exc)
+        category = reason if re.fullmatch(r"[a-z0-9-]{1,64}",reason) else type(exc).__name__
+        raise ReviewRejected("exact-current-aws-shared-proof-rejected: "+category) from exc
+    auth = dict(registration,purpose="media-reference-metadata-only",approvalAttempt=1,
+                approvalEnvironmentId=30904031875,reviewerId=43331523)
+    return dict(authorization=auth,bundleText=bundle.decode("utf8"))
+
+
 def read_profile(worker, registration):
+    if registration["approvalRunId"] == 50164747166:
+        return read_current_aws_shared_profile(worker, registration)
     if registration["approvalRunId"] == 50155598422:
         return read_current_azure_shared_profile(worker, registration)
     import verify_aws_current as aws
