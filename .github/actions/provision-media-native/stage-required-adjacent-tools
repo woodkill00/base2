@@ -34,7 +34,7 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT
-[[ $# = 2 && "$1" =~ ^[a-f0-9]{40}$ && "$2" =~ ^[a-f0-9]{64}$ && $EUID != 0 ]]
+[[ $# = 3 && "$3" = compact-chromium-only && "$1" =~ ^[a-f0-9]{40}$ && "$2" =~ ^[a-f0-9]{64}$ && $EUID != 0 ]]
 [[ ${GITHUB_ACTIONS:-} = true && ${RUNNER_ENVIRONMENT:-} = github-hosted && ${RUNNER_TEMP:-} = /home/runner/work/_temp ]]
 commit=$1
 manifest_digest=$2
@@ -81,48 +81,8 @@ while read -r digest file; do
   sudo -n install -m "$mode" -- "$tmp/$file" "$partial/bin/$name"
   printf '%s  %s\n' "$digest" "$partial/bin/$name" | sudo -n sha256sum -c --status -
 done < "$tmp/$m"
-stage=install-pinned-firefox-webkit
+stage=seal-chromium-only-protected-tools
 sudo -n chmod -R a+rX,go-w -- "$partial/playwright-core"
-# Use the immutable Playwright package already verified above. Fetch as the
-# unprivileged hosted job user, before any candidate code runs.
-install -d -m 0700 "$tmp/browser-home" "$tmp/browsers"
-engine_rc=0
-/usr/bin/timeout --kill-after=5s 180s /usr/bin/env -i \
-    HOME="$tmp/browser-home" PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin \
-    CI=1 PLAYWRIGHT_BROWSERS_PATH="$tmp/browsers" \
-    /var/lib/base2-release-tools/node/bin/node "$partial/playwright-core/cli.js" \
-    install firefox webkit > "$tmp/engines.private.log" 2>&1 || engine_rc=$?
-if (( engine_rc )); then
-  reason=browser-install-unclassified
-  if grep -Eqi 'download fail|failed to download|timed out|ETIMEDOUT|ENOTFOUND|ECONN' "$tmp/engines.private.log"; then
-    reason=pinned-browser-download-failed
-  elif grep -Eqi 'missing dependencies|shared librar' "$tmp/engines.private.log"; then
-    reason=browser-system-dependency-unavailable
-  elif (( engine_rc == 124 )); then
-    reason=pinned-browser-install-timed-out
-  fi
-  printf '::error::Protected Firefox/WebKit setup: cause=%s exit=%s; no browser ran.\n' "$reason" "$engine_rc"
-  exit 2
-fi
-stage=verify-and-seal-other-browser-revisions
-for engine in firefox webkit; do
-  revision="$(/var/lib/base2-release-tools/node/bin/node -e '
-    const r=require(process.argv[1]).browsers.find(b=>b.name===process.argv[2]);
-    if(!r||!/^\d+$/.test(r.revision)||Object.hasOwn(r.revisionOverrides??{},"ubuntu24.04-x64"))process.exit(2);
-    process.stdout.write(r.revision);
-  ' "$partial/playwright-core/browsers.json" "$engine")"
-  test -f "$tmp/browsers/${engine}-$revision/INSTALLATION_COMPLETE"
-  test ! -L "$tmp/browsers/${engine}-$revision"
-done
-# The destination is new, root-owned, and populated only from the pinned
-# downloader. Do not copy its installation links, which contain scratch paths.
-sudo -n install -d -m 0755 -- "$partial/browsers"
-for staged in "$tmp"/browsers/firefox-* "$tmp"/browsers/webkit-* "$tmp"/browsers/ffmpeg-*; do
-  [[ -e "$staged" ]] || continue
-  [[ -d "$staged" && ! -L "$staged" && -f "$staged/INSTALLATION_COMPLETE" ]]
-  sudo -n cp -RP --no-preserve=ownership -- "$staged" "$partial/browsers/"
-done
-sudo -n chmod -R a+rX,go-w,u-s,g-s -- "$partial/browsers"
 stage=atomic-publish-protected-path
 sudo -n mv -nT -- "$partial" "$root"
 sudo -n test ! -e "$partial"
