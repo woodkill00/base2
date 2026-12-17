@@ -1,0 +1,206 @@
+name: 'Base2 PR 107: one compact Workspace browser case'
+'on':
+  push:
+    branches:
+    - base2-media-reference-approval
+    paths:
+    - .github/workflows/pr107-compact-workspace-native-once.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admission:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '9b64f03587b28341bc0f2e9ed79e65153bd04f19'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/pull/107
+    steps:
+    - name: Verify owner approval for one scoped evidence job
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+        import json,sys
+        rows=[r for r in json.load(sys.stdin) if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in r.get("environments",[]))]
+        assert len(rows)==1 and rows[0]["state"]=="approved" and rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
+        print("Protected owner admission verified for the one focused native job.")
+        '
+  media:
+    needs: admission
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '9b64f03587b28341bc0f2e9ed79e65153bd04f19'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    name: Compact Workspace records and schema (diagnostic only)
+    env:
+      EXPECTED_SOURCE: 7f6f063ce4ad628b652dff5560a1d55cf3b36e37
+      EXPECTED_TREE: 550974765e695c1dfde82fd49609498baed0f30e
+      EXACT_BASE: 2f5b2264712157728b94b77cedf2329296f7c18d
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+    - name: Route only useful work on the actual worker
+      id: route
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        . /etc/os-release
+        test "$ID" = ubuntu && test "$VERSION_ID" = 24.04 && test "$(uname -m)" = x86_64
+        test "$GITHUB_REPOSITORY" = woodkill00/base2
+        test "$GITHUB_REF" = refs/heads/base2-media-reference-approval
+        test "$GITHUB_RUN_ATTEMPT" = 1
+        test "$RUNNER_ENVIRONMENT" = github-hosted
+        test "$ImageOS" = ubuntu24
+        gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+        import json,sys
+        rows=json.load(sys.stdin)
+        matched=[r for r in rows if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in r.get("environments",[]))]
+        assert len(matched)==1 and matched[0]["state"]=="approved"
+        assert matched[0]["user"]["type"]=="User" and matched[0]["user"]["id"]==43331523
+        '
+        kernel=$(uname -r)
+        printf 'runnerImage=%s kernel=%s\n' "$ImageVersion" "$kernel"
+        case "$ImageVersion/$kernel" in
+          20261129.29.1/7.0.0-1020-azure) lane=azure_workspace; check=workspace-visual-release ;;
+
+          *) printf '::error::Runner image or kernel not covered by the approved compact Workspace runtime. No dependency downloads, builds, or tests started.\n'; exit 2 ;;
+        esac
+        printf 'Selected evidence lane: %s\n' "$lane"
+        printf 'lane=%s\n' "$lane" >> "$GITHUB_OUTPUT"
+        printf 'CHECK_ID=%s\nEXPECTED_KERNEL=%s\n' "$check" "$kernel" >> "$GITHUB_ENV"
+    - name: Check out exact candidate and history
+      id: checkout
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      with:
+        ref: 7f6f063ce4ad628b652dff5560a1d55cf3b36e37
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Verify source, manifest, and all four reference catalogs
+      id: source
+      shell: bash
+      run: |
+        set -euo pipefail
+        test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
+        test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+        test "$(git rev-parse --is-shallow-repository)" = false
+        git merge-base --is-ancestor "$EXACT_BASE" "$EXPECTED_SOURCE"
+        git diff --exit-code "$EXACT_BASE" "$EXPECTED_SOURCE" -- scripts/config/complete-gate-v1.json
+        test -z "$(git status --porcelain)"
+        python3 .github/tools/visual_fix_preflight.py --base "$EXACT_BASE" --head "$EXPECTED_SOURCE" --require-current-media --require-suite public-journeys --require-suite volcano-layout --require-suite workspace
+        python3 .github/tools/visual_runner_coverage.py --head "$EXPECTED_SOURCE"
+    - name: Verify both genuine Media approvals and stage protected browser tools
+      id: protect
+      uses: woodkill00/base2/.github/actions/provision-media-native@c98bc6236fc49530c8ce62c1f2632e932889f18d
+      with:
+        github-token: ${{ github.token }}
+    - name: Prepare exact frontend lock and reference fonts
+      id: dependencies
+      shell: bash
+      run: |
+        set -euo pipefail
+        umask 077
+        d="$RUNNER_TEMP/base2-native-visual-rehearsal"
+        mkdir -m 700 "$d"
+        export PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin
+        test "$(node --version)" = v24.20.0
+        test "$(npm --version)" = 11.19.0
+        npm_config_audit=false npm_config_fund=false python3 .github/tools/ci_frontend_dependencies.py --receipt "$d/frontend.json"
+        node -e 'if(require("./react-app/node_modules/playwright-core/package.json").version!=="1.58.2")process.exit(2)'
+        npm ci --prefix e2e --no-audit --no-fund > "$d/e2e.private" 2>&1 || { echo "::error::Locked e2e dependencies failed before browser."; exit 2; }
+        npm --prefix react-app exec -- playwright install-deps chromium firefox webkit > "$d/frontend-os.private" 2>&1 || { echo "::error::Frontend browser system dependencies failed before browser."; exit 2; }
+        npm --prefix e2e exec -- playwright install-deps chromium > "$d/e2e-os.private" 2>&1 || { echo "::error::E2E Chromium system dependencies failed before browser."; exit 2; }
+        if ! sudo -n apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1 > "$d/fonts.private" 2>&1; then
+          reason=font-install-unclassified
+          if grep -Eqi 'unable to locate package|has no installation candidate' "$d/fonts.private"; then reason=font-package-unavailable
+          elif grep -Eqi 'could not resolve|failed to fetch' "$d/fonts.private"; then reason=font-repository-unreachable
+          fi
+          printf '::error::Reference font setup stopped: %s. No test started.\n' "$reason"
+          exit 2
+        fi
+        fc-cache -f
+        test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+        test -z "$(git status --porcelain)"
+    - name: Run exactly one protected Chromium compact case and record both bindings
+      id: native
+      shell: bash
+      run: |
+        set -euo pipefail
+        export PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin
+        export BASE2_REQUIRED_SOURCE_COMMIT="$EXPECTED_SOURCE" BASE2_REQUIRED_SOURCE_TREE="$EXPECTED_TREE"
+        export BASE2_REQUIRED_BUDGET_SECONDS=180
+        d="$RUNNER_TEMP/base2-native-visual-rehearsal"
+        rc=0
+        timeout --kill-after=8s 195s /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-launcher --require workspace-compact-diagnostic > "$d/native.private" 2>&1 || rc=$?
+        python3 - "$d/native.private" "$rc" <<'PYLOG'
+        import json,re,sys
+        allowed={'workspace-font-fingerprint','required-inventory','isolated-browser-preflight','actual-test-renderer-proof','first-native-failure','native-result','required-native-inventory','native-forced-stop','guarded-run-blocked'}
+        rows={}
+        with open(sys.argv[1],'rb') as f:
+         for i,l in enumerate(f):
+          if i>39999:break
+          if len(l)>4096:continue
+          try:r=json.loads(l); v=r.get('value'); key=r.get('key')
+          except (ValueError,AttributeError):continue
+          if r.get('suite')!='workspace-compact-diagnostic' or key not in allowed or not isinstance(v,dict):continue
+          if key=='actual-test-renderer-proof':
+           rows[key]={'proved':v.get('exactBrowserProcess') is True and v.get('renderer',{}).get('seccomp')==2}
+          elif key=='workspace-font-fingerprint':
+           rows[key]={k:v[k] for k in ('expected','observed','match') if k in v}
+          elif key=='required-inventory':
+           rows[key]={'cases':v.get('cases'),'inventorySha256':v.get('inventorySha256')}
+          elif key=='isolated-browser-preflight':
+           rows[key]={'passed':v.get('result')=='passed'}
+          else:
+           rows[key]={k:x for k,x in v.items() if x is None or type(x) in (int,bool)
+             or (k in {'cause','phase','project','caseId','result','status','category','signal','reason'} and type(x) is str and re.fullmatch('[a-zA-Z0-9-]{1,80}',x))}
+        print(json.dumps(dict(kind='compact-workspace-launcher-result',exit=int(sys.argv[2]),observed=rows),sort_keys=True))
+        PYLOG
+        python3 -B .github/tools/collect-workspace-binding.py "$EXPECTED_SOURCE" "$EXPECTED_TREE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$d/binding.safe.json" || { echo "::error::Workspace structured binding evidence collection failed."; if [[ "$rc" == 0 ]]; then rc=2; fi; }
+        cat "$d/binding.safe.json"
+        if [[ "$rc" == 0 ]]; then
+          python3 - "$d/binding.safe.json" <<'EVIDENCE'
+        import json,sys
+        r=json.load(open(sys.argv[1]))['states']
+        assert len(r)==2 and all(x.get('receipt')=='present' and x.get('complete') is True
+         and x.get('selected')=='exact' and x.get('manifestError') is None
+         and x.get('differingApprovedFields')==[] and x.get('statusCounts')=={'matched':n}
+         for x,n in zip(r,(9,13))), 'required compact Workspace receipt incomplete'
+        EVIDENCE
+        fi
+        exit "$rc"
+    - name: Verify protected tools and private scratch cleanup
+      shell: bash
+      run: |
+        set -euo pipefail
+        d="$RUNNER_TEMP/base2-native-visual-rehearsal"
+        test "$RUNNER_TEMP" = /home/runner/work/_temp
+        test ! -L "$d"
+        rm -rf -- "$d"
+        test ! -e "$d"
+        if [[ "${{ steps.protect.outcome }}" == success || "${{ steps.protect.outcome }}" == failure ]]; then
+          for p in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools /var/lib/base2-media-approval; do
+            sudo -n test ! -L "$p"
+            sudo -n rm -rf -- "$p"
+            sudo -n test ! -e "$p"
+          done
+          if sudo -n find /var/tmp -maxdepth 1 \( -name 'base2-media-native.*' -o -name 'base2-adjacent-required.*' \) -print -quit | grep -q .; then
+            echo '::error::Protected browser scratch remains after cleanup.'
+            exit 2
+          fi
+        fi
+        test "$GITHUB_WORKSPACE" = /home/runner/work/base2/base2
+        [[ $GITHUB_RUN_ID =~ ^[1-9][0-9]{0,19}$ && $GITHUB_RUN_ATTEMPT = 1 ]]
+        base="$GITHUB_WORKSPACE/.artifacts/adjacent-required-chromium"
+        test ! -L "$GITHUB_WORKSPACE/.artifacts"
+        test ! -L "$base"
+        if [[ -e "$base" ]]; then
+          test ! -L "$base/$GITHUB_RUN_ID-1"
+          rm -rf -- "$base/$GITHUB_RUN_ID-1"
+          test ! -e "$base/$GITHUB_RUN_ID-1"
+        fi
+        echo 'Rehearsal private scratch and protected-tool cleanup verified.'
+      if: always() && steps.route.outcome == 'success'
