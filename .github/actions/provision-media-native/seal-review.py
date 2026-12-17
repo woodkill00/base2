@@ -122,12 +122,36 @@ def read_profile(worker, registration):
                         ["gh","run","view","--repo",REPO,"--job",str(evidence_job),"--log"],
                         timeout=35, max_size=2*1024*1024,
                         env={**os.environ,"GH_DEBUG":"","GH_FORCE_TTY":"","NO_COLOR":"1"})
-    logs = normalize_sanitized_job_log(sanitized, expected_job="browser")
-    if not verification.prove(run=capture,job=job,logs=logs,repo=REPO,
-                               evidence_run=expected["evidenceRunId"],evidence_attempt=expected["evidenceAttempt"],
-                               evidence_head=evidence_head,evidence_job=evidence_job,candidate=candidate,
-                               image=worker["image"],kernel=worker["kernel"]):
-        raise ReviewRejected("profile-runner-does-not-match-reviewed-capture-worker")
+    if expected["evidenceRunId"] == 49944789186:
+        requal_path = Path(__file__).with_name("verify-requalification-evidence.py")
+        requal_spec = importlib.util.spec_from_file_location("requalification_evidence", requal_path)
+        requal = importlib.util.module_from_spec(requal_spec)
+        requal_spec.loader.exec_module(requal)
+        registered = api("requalification-workflow-file-fetch", f"contents/{requal.WORKFLOW}?ref={requal.WORKFLOW_HEAD}")
+        encoded = registered.get("content", "")
+        if (registered.get("encoding") != "base64" or not isinstance(encoded, str)
+                or len(encoded) > 100000):
+            raise ReviewRejected("requalification-workflow-file-invalid")
+        try:
+            workflow_bytes = base64.b64decode("".join(encoded.splitlines()), validate=True)
+        except ValueError as exc:
+            raise ReviewRejected("requalification-workflow-file-invalid") from exc
+        artifact = api("requalification-artifact-fetch", f"actions/artifacts/{requal.ARTIFACT}")
+        approval_decisions = api("requalification-owner-decision-fetch", f"actions/runs/{requal.RUN}/approvals")
+        logs = normalize_sanitized_job_log(sanitized, expected_job="media")
+        if not requal.prove(run=capture,job=job,logs=logs,repo=REPO,
+                            evidence_run=expected["evidenceRunId"],evidence_attempt=expected["evidenceAttempt"],
+                            evidence_head=evidence_head,evidence_job=evidence_job,candidate=candidate,
+                            candidate_tree=tree,image=worker["image"],kernel=worker["kernel"],bundle=bundle,
+                            workflow_bytes=workflow_bytes,artifact=artifact,approval_decisions=approval_decisions):
+            raise ReviewRejected("requalification-evidence-refused")
+    else:
+        logs = normalize_sanitized_job_log(sanitized, expected_job="browser")
+        if not verification.prove(run=capture,job=job,logs=logs,repo=REPO,
+                                   evidence_run=expected["evidenceRunId"],evidence_attempt=expected["evidenceAttempt"],
+                                   evidence_head=evidence_head,evidence_job=evidence_job,candidate=candidate,
+                                   image=worker["image"],kernel=worker["kernel"]):
+            raise ReviewRejected("profile-runner-does-not-match-reviewed-capture-worker")
     return dict(authorization=approval,bundleText=bundle.decode("utf-8"))
 
 
