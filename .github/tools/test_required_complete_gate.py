@@ -57,6 +57,11 @@ def test_new_workflow_has_eligible_unfiltered_verdict_and_keeps_native_execution
         assert native[key] == required[key]
     assert required["gate"]["run"] == native["gate"]["run"] == "bash scripts/bash/complete-gate.sh"
     assert list(required).index("ancestry") < list(required).index("dependencies")
+    assert list(required).index("media-approval") < list(required).index("visual-impact")
+    assert list(required).index("visual-impact") < list(required).index("media-protected")
+    assert list(required).index("media-protected") < list(required).index("dependencies")
+    assert "visual_runner_coverage.py --head" in required["media-approval"]["run"]
+    assert "steps.media-approval.outputs.ready" in required["visual-impact"]["env"]["ENFORCE_MEDIA_REFERENCES"]
 
 
 @pytest.mark.parametrize("failure", [

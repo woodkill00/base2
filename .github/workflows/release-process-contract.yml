@@ -117,7 +117,7 @@ jobs:
           catalog=.github/media-reference-release/authorization.json
           if [[ -e "$catalog" || -L "$catalog" ]]; then
             PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_visual_runner_coverage.py
-            PYTHONDONTWRITEBYTECODE=1 python3 .github/tools/visual_runner_coverage.py
+            PYTHONDONTWRITEBYTECODE=1 python3 .github/tools/visual_runner_coverage.py --head "$(git rev-parse HEAD)"
             printf 'ready=1\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -135,13 +135,6 @@ jobs:
           fi
           printf 'No scoped Media runner catalog changes. Existing native gates remain required.\n'
 
-      - name: Verify Media worker eligibility and review before any downloads
-        id: media-protected
-        if: steps.media-approval.outputs.ready == '1'
-        uses: woodkill00/base2/.github/actions/provision-media-native@5cfa7952c2f4fa13f494562b52a32fde59637eb5
-        with:
-          github-token: ${{ github.token }}
-
       - name: Check exact integration ancestry before setup
         id: ancestry
         run: |
@@ -155,7 +148,7 @@ jobs:
         id: visual-impact
         env:
           EXACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          ENFORCE_MEDIA_REFERENCES: ${{ steps.media-protected.outcome == 'success' && '1' || vars.BASE2_ENFORCE_MEDIA_REFERENCE_PREFLIGHT }}
+          ENFORCE_MEDIA_REFERENCES: ${{ steps.media-approval.outputs.ready == '1' && '1' || vars.BASE2_ENFORCE_MEDIA_REFERENCE_PREFLIGHT }}
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_visual_fix_preflight.py
           set -euo pipefail
@@ -173,6 +166,13 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/release-tools -p test_stage_protected_sources.py -v
           bash -n .github/release-tools/media-native-launcher
           bash -n .github/release-tools/install-media-native-tools
+
+      - name: Verify Media worker eligibility and review before any downloads
+        id: media-protected
+        if: steps.media-approval.outputs.ready == '1'
+        uses: woodkill00/base2/.github/actions/provision-media-native@5cfa7952c2f4fa13f494562b52a32fde59637eb5
+        with:
+          github-token: ${{ github.token }}
 
       - name: Set up Python
         id: python

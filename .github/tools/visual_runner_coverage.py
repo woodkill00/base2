@@ -1,7 +1,9 @@
 """Preflight for stock Ubuntu 24.04 release jobs, before consuming a worker."""
+import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 
 EXPECTED = {"7.0.0-1020-azure", "7.0.0-1018-aws"}
 SOURCE_KEYS = ("candidateCommit", "candidateTree")
@@ -44,12 +46,45 @@ def coverage(catalog):
         return "runner-evidence-reused"
     return None
 
+def handoff(catalog, root, head):
+    """Check reuse against the exact source inputs, before protected installation."""
+    reason = coverage(catalog)
+    if reason:
+        return reason
+    if not isinstance(head,str) or not SHA.fullmatch(head):
+        return "invalid-release-head"
+    def git(*args):
+        return subprocess.check_output(["git",*args],cwd=root,text=True,timeout=12,
+                                       stderr=subprocess.DEVNULL).strip()
+    try:
+        review=catalog["profiles"][0]["authorization"]
+        source,tree=(review[k] for k in SOURCE_KEYS)
+        if git("rev-parse","HEAD")!=head or git("rev-parse","--is-shallow-repository")!="false":
+            return "release-history-incomplete"
+        if git("rev-parse",f"{source}^{{tree}}")!=tree:
+            return "review-source-tree-mismatch"
+        git("merge-base","--is-ancestor",source,head)
+    except (OSError,subprocess.SubprocessError):
+        return "review-source-is-not-available-ancestor"
+    try:
+        from visual_fix_preflight import Blobs,dependency_hash
+        with Blobs(root) as blobs:
+            if dependency_hash(root,source,blobs)[0]!=dependency_hash(root,head,blobs)[0]:
+                return "review-visual-inputs-changed"
+    except (OSError,ValueError,subprocess.SubprocessError,KeyError):
+        return "review-visual-inputs-unavailable"
+    return None
+
+
 if __name__ == "__main__":
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--head",required=True)
+    args=cli.parse_args()
     try:
         p=Path(".github/media-reference-release/authorization.json")
         if p.is_symlink() or not 0 < p.stat().st_size <= 32768:
             raise ValueError()
-        result=coverage(json.loads(p.read_bytes()))
+        result=handoff(json.loads(p.read_bytes()),Path.cwd(),args.head)
     except (OSError, ValueError):
         result="invalid-or-missing-catalog"
     if result:

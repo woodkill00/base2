@@ -81,3 +81,23 @@ or convert a failing native check into a pass.
 5. Run the required release verdict once against the final reviewed candidate.
    Do not count preflight, a diagnostic comparison, or a skipped case as green.
    Review the post-merge verdict on main separately.
+
+## Carry protected review evidence forward
+
+- Before publishing or starting a release run on the stock Ubuntu label, run
+  `python3 .github/tools/visual_runner_coverage.py --head "$(git rev-parse HEAD)"`.
+  A reviewed catalog needs separate AWS and Azure receipts for the same source.
+  Keep the exact source/tree and protected review/run IDs; do not reapprove known
+  evidence only because the job name or wrapper changed.
+- The next candidate can reuse the protected review only if the reviewed source
+  is an ancestor and the tracked visual input hash still matches. Still and
+  sequence inventories must pass separately. A stale source, changed blob,
+  missing runner or missing first-cause record must have a named outcome.
+- For a missing runner or scope, capture only the missing evidence, on a job
+  that performs useful work on either known worker. Do not queue the full gate
+  to discover the assigned cloud. Qualify new worker images separately.
+- The required release job repeats the cheap source and reference checks before
+  downloads, then verifies the protected approvals and actual worker, runs the
+  unchanged native suites, and retains the safe result before cleanup. Run the
+  full gate once on the final exact PR candidate; re-run only after an identified
+  change or an independently confirmed transient failure.
