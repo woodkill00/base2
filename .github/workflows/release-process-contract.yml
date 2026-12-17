@@ -116,6 +116,8 @@ jobs:
           set -euo pipefail
           catalog=.github/media-reference-release/authorization.json
           if [[ -e "$catalog" || -L "$catalog" ]]; then
+            PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_visual_runner_coverage.py
+            PYTHONDONTWRITEBYTECODE=1 python3 .github/tools/visual_runner_coverage.py
             printf 'ready=1\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
