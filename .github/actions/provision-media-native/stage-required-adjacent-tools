@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Approved disposable GitHub runner only. Candidate digest is pinned by the workflow.
+set -euo pipefail
+umask 077
+stage=entry
+trusted_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+root=/var/lib/base2-adjacent-tools
+partial=
+tmp=
+cleanup() {
+  rc=$?
+  trap - EXIT
+  failed=0
+  if [[ -n "$partial" ]]; then
+    if [[ "$partial" =~ ^/var/lib/\.base2-adjacent-stage\.[A-Za-z0-9]+$ && ! -L "$partial" ]]; then
+      sudo -n rm -rf -- "$partial" || failed=1
+      sudo -n test ! -e "$partial" || failed=1
+    else
+      failed=1
+    fi
+  fi
+  if [[ -n "$tmp" ]]; then
+    if [[ "$tmp" == "${RUNNER_TEMP}"/base2-adjacent-release.* && ! -L "$tmp" ]]; then
+      rm -rf -- "$tmp" || failed=1
+      test ! -e "$tmp" || failed=1
+    else
+      failed=1
+    fi
+  fi
+  if (( rc )); then
+    printf '::error::Protected staging refused: stage=%s exit=%s cleanup=%s; no browser began.\n' "$stage" "$rc" "$failed"
+  fi
+  if (( failed )); then exit 2; fi
+  exit "$rc"
+}
+trap cleanup EXIT
+[[ $# = 2 && "$1" =~ ^[a-f0-9]{40}$ && "$2" =~ ^[a-f0-9]{64}$ && $EUID != 0 ]]
+[[ ${GITHUB_ACTIONS:-} = true && ${RUNNER_ENVIRONMENT:-} = github-hosted && ${RUNNER_TEMP:-} = /home/runner/work/_temp ]]
+commit=$1
+manifest_digest=$2
+stage=exact-source
+[[ "$(git rev-parse HEAD)" = "$commit" ]]
+[[ "$(git rev-parse --is-shallow-repository)" = false ]]
+stage=eligible-host
+case "${ImageOS:-}/${ImageVersion:-}/$(uname -r)" in
+ ubuntu24/20261129.29.1/7.0.0-1018-aws|ubuntu24/20261129.29.1/7.0.0-1020-azure) ;;
+ *) exit 2 ;;
+esac
+[[ "$(cat /sys/module/apparmor/parameters/enabled)" = Y && "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1 ]]
+stage=protected-package-check
+sudo -n test ! -e "$root"
+sudo -n test ! -L "$root"
+sudo -n test -f /var/lib/base2-release-tools/chrome.deb
+[[ "$(/var/lib/base2-release-tools/node/bin/node --version)" = v24.20.0 ]]
+printf '%s  %s\n' 5ab9d93f3a84a2b1d9b5f40ef0561a5f67a242c073988054654f97ba2fa98e9a /var/lib/base2-release-tools/chrome.deb | sudo -n sha256sum -c --status -
+stage=extract-sealed-bundle
+tmp=$(mktemp -d "$RUNNER_TEMP/base2-adjacent-release.XXXXXXXX")
+m=.github/adjacent-release/protected-tools.sha256
+install -d -m 0700 "$tmp/.github/adjacent-release"
+git show "$commit:$m" > "$tmp/$m"
+printf '%s  %s\n' "$manifest_digest" "$tmp/$m" | sha256sum -c --status -
+while read -r digest file; do
+  [[ "$digest" =~ ^[a-f0-9]{64}$ && "$file" =~ ^[.]github/(tools|release-tools)/[a-zA-Z0-9._-]+$ ]]
+  install -d -m 0700 "$tmp/$(dirname "$file")"
+  git show "$commit:$file" > "$tmp/$file"
+done < "$tmp/$m"
+python3 -B "$trusted_dir/verify-adjacent-protected-bundle.py" "$tmp" "$manifest_digest"
+stage=pinned-playwright-archive
+curl --proto '=https' -fsS --max-time 55 --max-filesize 33554432 https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz > "$tmp/playwright-core.tgz"
+stage=install-sealed-protected-files
+partial=$(sudo -n mktemp -d /var/lib/.base2-adjacent-stage.XXXXXXXX)
+sudo -n chmod 0755 "$partial"
+sudo -n install -d -m 0755 "$partial/bin"
+sudo -n install -m 0600 "$tmp/playwright-core.tgz" "$trusted_dir/adjacent-core-stage.py" "$partial/"
+printf '%s  %s\n' 2355b1a472cb1af21d35e2187e8caac3b0ec1c2497b9ec8280d5f5587b8398aa "$partial/adjacent-core-stage.py" | sudo -n sha256sum -c --status -
+sudo -n python3 "$partial/adjacent-core-stage.py" "$partial/playwright-core.tgz" "$partial/playwright-core"
+while read -r digest file; do
+  mode=0644
+  case "$file" in *-launcher) mode=0755;; esac
+  name=${file##*/}
+  sudo -n install -m "$mode" -- "$tmp/$file" "$partial/bin/$name"
+  printf '%s  %s\n' "$digest" "$partial/bin/$name" | sudo -n sha256sum -c --status -
+done < "$tmp/$m"
+stage=atomic-publish-protected-path
+sudo -n mv -nT -- "$partial" "$root"
+sudo -n test ! -e "$partial"
+sudo -n test -d "$root/bin"
+partial=
+printf 'Protected adjacent staging passed; application, browser and deploy were not launched.\n'

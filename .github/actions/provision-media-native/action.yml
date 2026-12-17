@@ -19,3 +19,8 @@ runs:
     - name: Stage the reviewed Media launcher
       shell: bash
       run: bash "$GITHUB_ACTION_PATH/provision.sh"
+    - name: Stage the protected adjacent launchers
+      shell: bash
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/stage-required-adjacent-tools" "$(git rev-parse HEAD)" "05c2f5574fe61fc10d7005c4220673ece1775f3dc043de998ad8306dffb464b9"
