@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "dependencyHash": "7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f",
+    "environmentHash": "4107264156fa6b77f9f294c1fa9ec20440b4919f7fb84fd16ed686bbc41bf25b",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0,
+      "threshold": 0.2
+    },
+    "project": "chromium",
+    "route": "/portfolio",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 739.7108594532001,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 554.7831445899001,
+        "offset": 0,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 0,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1294.7108594532,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 772,
+        "offset": 555,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 555,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1511.7108594532,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 772,
+        "offset": 772,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 772,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "named-route-2aa5c997e4995f694a54",
+    "target": "content-scrollport",
+    "test": "Volcano guest route /portfolio at 390px"
+  },
+  "images": [
+    {
+      "name": "sequence-named-route-2aa5c997e4995f694a54-overview.png",
+      "sha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23"
+    },
+    {
+      "name": "sequence-named-route-2aa5c997e4995f694a54-000.png",
+      "sha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23"
+    },
+    {
+      "name": "sequence-named-route-2aa5c997e4995f694a54-001.png",
+      "sha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592"
+    },
+    {
+      "name": "sequence-named-route-2aa5c997e4995f694a54-002.png",
+      "sha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18"
+    }
+  ],
+  "review": {
+    "sourceCommit": "1c7ac0c624a56943db5f27324bc9be5e7e2088ed",
+    "sourceTree": "99fa491ea81e633e170a39934b7981a6e0b74039",
+    "recordSha256": "cf62750d79fd4e8fcb403c9dfa9636d7746ef4053b2590c82c2fded4fed8b75e"
+  }
+}

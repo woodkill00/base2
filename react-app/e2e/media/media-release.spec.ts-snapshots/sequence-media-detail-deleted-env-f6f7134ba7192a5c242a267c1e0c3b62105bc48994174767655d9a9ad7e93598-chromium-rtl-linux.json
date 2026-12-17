@@ -1,1 +1,84 @@
-{"binding":{"dependencyHash":"3e08b93224ba510e2efbdfb383c100132631a57631626139572ba2b7d756f260","environmentHash":"f6f7134ba7192a5c242a267c1e0c3b62105bc48994174767655d9a9ad7e93598","fixtureVersion":"synthetic-v1","geometryVersion":1,"pixelPolicy":{"maxDiffPixelRatio":0.01,"threshold":0.2},"project":"chromium-rtl","route":"/media","routeStateHash":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","schedule":[{"end":864,"extent":1245,"height":862,"inset":0,"max":383,"next":383,"offset":0,"rect":[172,18,936,864],"scale":1,"start":0,"viewport":[1280,900,1]},{"end":1245,"extent":1245,"height":862,"inset":0,"max":383,"next":383,"offset":383,"rect":[172,18,936,864],"scale":1,"start":383,"viewport":[1280,900,1]}],"state":"media-detail-deleted","target":"dialog","test":"media detail preserves safe preview usage and consequence context"},"images":[{"name":"sequence-media-detail-deleted-overview.png","sha256":"057570e04f5099512c6566816ae33dfea6fb53ee3380f47d8760611a2e74c7d7"},{"name":"sequence-media-detail-deleted-000.png","sha256":"057570e04f5099512c6566816ae33dfea6fb53ee3380f47d8760611a2e74c7d7"},{"name":"sequence-media-detail-deleted-001.png","sha256":"e1c3fde19f86e00a9e67d34bc2a39a575fdcd82b549b7877124be0bb00c7cbcb"}],"review":{"recordSha256":"7d6420b936f1b169f9059276d86afeeac4bb91a14a3dd82e3e84a0023435f447","sourceCommit":"e1bed66d2259bdd50cb4290ed113d51ad1d297fe","sourceTree":"531631918af03c0d8304cd74d71ddcba4320f1d5"},"schemaVersion":1}
+{
+  "schemaVersion": 1,
+  "binding": {
+    "dependencyHash": "7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f",
+    "environmentHash": "f6f7134ba7192a5c242a267c1e0c3b62105bc48994174767655d9a9ad7e93598",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-rtl",
+    "route": "/media",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 864,
+        "extent": 1245,
+        "height": 862,
+        "inset": 0,
+        "max": 383,
+        "next": 383,
+        "offset": 0,
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "scale": 1,
+        "start": 0,
+        "viewport": [
+          1280,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1245,
+        "extent": 1245,
+        "height": 862,
+        "inset": 0,
+        "max": 383,
+        "next": 383,
+        "offset": 383,
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "scale": 1,
+        "start": 383,
+        "viewport": [
+          1280,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "media-detail-deleted",
+    "target": "dialog",
+    "test": "media detail preserves safe preview usage and consequence context"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-deleted-overview.png",
+      "sha256": "057570e04f5099512c6566816ae33dfea6fb53ee3380f47d8760611a2e74c7d7"
+    },
+    {
+      "name": "sequence-media-detail-deleted-000.png",
+      "sha256": "057570e04f5099512c6566816ae33dfea6fb53ee3380f47d8760611a2e74c7d7"
+    },
+    {
+      "name": "sequence-media-detail-deleted-001.png",
+      "sha256": "e1c3fde19f86e00a9e67d34bc2a39a575fdcd82b549b7877124be0bb00c7cbcb"
+    }
+  ],
+  "review": {
+    "sourceCommit": "1c7ac0c624a56943db5f27324bc9be5e7e2088ed",
+    "sourceTree": "99fa491ea81e633e170a39934b7981a6e0b74039",
+    "recordSha256": "e64f02a943872d5ed19e59be3e967dc2e7c98504d2ee9f063b9cb0df49601b60"
+  }
+}

@@ -1,1 +1,84 @@
-{"binding":{"dependencyHash":"3e08b93224ba510e2efbdfb383c100132631a57631626139572ba2b7d756f260","environmentHash":"d8dc21d83bc8160d8607efaaf89a9708aa4b172a0c4b82c2d2d97d1d755773fb","fixtureVersion":"synthetic-v1","geometryVersion":1,"pixelPolicy":{"maxDiffPixelRatio":0.01,"threshold":0.2},"project":"chromium-compact","route":"/media","routeStateHash":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","schedule":[{"end":539,"extent":667,"height":537,"inset":0,"max":130,"next":130,"offset":0,"rect":[10.796875,14.40625,298.40625,539.1875],"scale":1.000347866419295,"start":0,"viewport":[320,568,1]},{"end":667,"extent":667,"height":537,"inset":0,"max":130,"next":130,"offset":130,"rect":[10.796875,14.40625,298.40625,539.1875],"scale":1.000347866419295,"start":130,"viewport":[320,568,1]}],"state":"media-picker","target":"dialog","test":"media picker is visually and keyboard contained in a real workflow"},"images":[{"name":"sequence-media-picker-overview.png","sha256":"e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82"},{"name":"sequence-media-picker-000.png","sha256":"e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82"},{"name":"sequence-media-picker-001.png","sha256":"d2a6ecc6afa7ca957d3c4bd8d8a8ff8f8660d605e7917b421da252ec7a4809f7"}],"review":{"recordSha256":"167f729c28dd2829d8adf56496739812620fcc1bcecf14672c490ecc171834e4","sourceCommit":"e1bed66d2259bdd50cb4290ed113d51ad1d297fe","sourceTree":"531631918af03c0d8304cd74d71ddcba4320f1d5"},"schemaVersion":1}
+{
+  "schemaVersion": 1,
+  "binding": {
+    "dependencyHash": "7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f",
+    "environmentHash": "d8dc21d83bc8160d8607efaaf89a9708aa4b172a0c4b82c2d2d97d1d755773fb",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-compact",
+    "route": "/media",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 539,
+        "extent": 667,
+        "height": 537,
+        "inset": 0,
+        "max": 130,
+        "next": 130,
+        "offset": 0,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          539.1875
+        ],
+        "scale": 1.000347866419295,
+        "start": 0,
+        "viewport": [
+          320,
+          568,
+          1
+        ]
+      },
+      {
+        "end": 667,
+        "extent": 667,
+        "height": 537,
+        "inset": 0,
+        "max": 130,
+        "next": 130,
+        "offset": 130,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          539.1875
+        ],
+        "scale": 1.000347866419295,
+        "start": 130,
+        "viewport": [
+          320,
+          568,
+          1
+        ]
+      }
+    ],
+    "state": "media-picker",
+    "target": "dialog",
+    "test": "media picker is visually and keyboard contained in a real workflow"
+  },
+  "images": [
+    {
+      "name": "sequence-media-picker-overview.png",
+      "sha256": "e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82"
+    },
+    {
+      "name": "sequence-media-picker-000.png",
+      "sha256": "e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82"
+    },
+    {
+      "name": "sequence-media-picker-001.png",
+      "sha256": "d2a6ecc6afa7ca957d3c4bd8d8a8ff8f8660d605e7917b421da252ec7a4809f7"
+    }
+  ],
+  "review": {
+    "sourceCommit": "1c7ac0c624a56943db5f27324bc9be5e7e2088ed",
+    "sourceTree": "99fa491ea81e633e170a39934b7981a6e0b74039",
+    "recordSha256": "7cd47194b9da0b82b7c5f3166381b7d2e9f2717e6aed3d8df5dfc3786114a934"
+  }
+}

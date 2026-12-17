@@ -1,1 +1,84 @@
-{"binding":{"dependencyHash":"3e08b93224ba510e2efbdfb383c100132631a57631626139572ba2b7d756f260","environmentHash":"850b6e2c343d030ec1a78492175476fa5481b2601e029de36e52cead5d3069bf","fixtureVersion":"synthetic-v1","geometryVersion":1,"pixelPolicy":{"maxDiffPixelRatio":0.01,"threshold":0.2},"project":"chromium-high-contrast","route":"/media","routeStateHash":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","schedule":[{"end":864,"extent":1245,"height":862,"inset":0,"max":383,"next":383,"offset":0,"rect":[172,18,936,864],"scale":1,"start":0,"viewport":[1280,900,1]},{"end":1245,"extent":1245,"height":862,"inset":0,"max":383,"next":383,"offset":383,"rect":[172,18,936,864],"scale":1,"start":383,"viewport":[1280,900,1]}],"state":"media-detail-deleted","target":"dialog","test":"media detail preserves safe preview usage and consequence context"},"images":[{"name":"sequence-media-detail-deleted-overview.png","sha256":"005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3"},{"name":"sequence-media-detail-deleted-000.png","sha256":"005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3"},{"name":"sequence-media-detail-deleted-001.png","sha256":"690e8fd0fdf868457a0c634b98879c6aafbe9f0076b49e1d31c5d9d6d90cd8e7"}],"review":{"recordSha256":"ce196fb30571491591f9e8779dfe376e83c3895694f452b80ef536d8eb1c2148","sourceCommit":"e1bed66d2259bdd50cb4290ed113d51ad1d297fe","sourceTree":"531631918af03c0d8304cd74d71ddcba4320f1d5"},"schemaVersion":1}
+{
+  "schemaVersion": 1,
+  "binding": {
+    "dependencyHash": "7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f",
+    "environmentHash": "850b6e2c343d030ec1a78492175476fa5481b2601e029de36e52cead5d3069bf",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-high-contrast",
+    "route": "/media",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 864,
+        "extent": 1245,
+        "height": 862,
+        "inset": 0,
+        "max": 383,
+        "next": 383,
+        "offset": 0,
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "scale": 1,
+        "start": 0,
+        "viewport": [
+          1280,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1245,
+        "extent": 1245,
+        "height": 862,
+        "inset": 0,
+        "max": 383,
+        "next": 383,
+        "offset": 383,
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "scale": 1,
+        "start": 383,
+        "viewport": [
+          1280,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "media-detail-deleted",
+    "target": "dialog",
+    "test": "media detail preserves safe preview usage and consequence context"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-deleted-overview.png",
+      "sha256": "005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3"
+    },
+    {
+      "name": "sequence-media-detail-deleted-000.png",
+      "sha256": "005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3"
+    },
+    {
+      "name": "sequence-media-detail-deleted-001.png",
+      "sha256": "690e8fd0fdf868457a0c634b98879c6aafbe9f0076b49e1d31c5d9d6d90cd8e7"
+    }
+  ],
+  "review": {
+    "sourceCommit": "1c7ac0c624a56943db5f27324bc9be5e7e2088ed",
+    "sourceTree": "99fa491ea81e633e170a39934b7981a6e0b74039",
+    "recordSha256": "9c6128c2f4d0931a0c7abb946ce907fd7758e15fdf7a59c20ee53f29618a220f"
+  }
+}

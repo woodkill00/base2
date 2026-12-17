@@ -1,1 +1,84 @@
-{"binding":{"dependencyHash":"3e08b93224ba510e2efbdfb383c100132631a57631626139572ba2b7d756f260","environmentHash":"d8dc21d83bc8160d8607efaaf89a9708aa4b172a0c4b82c2d2d97d1d755773fb","fixtureVersion":"synthetic-v1","geometryVersion":1,"pixelPolicy":{"maxDiffPixelRatio":0.01,"threshold":0.2},"project":"chromium-400-zoom","route":"/media","routeStateHash":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","schedule":[{"end":690.9999999999999,"extent":1192,"height":689,"inset":0,"max":503,"next":503,"offset":0,"rect":[10.796875,14.40625,298.40625,691.1875],"scale":1.0002713458755428,"start":0,"viewport":[320,720,1]},{"end":1192,"extent":1192,"height":689,"inset":0,"max":503,"next":503,"offset":503,"rect":[10.796875,14.40625,298.40625,691.1875],"scale":1.0002713458755428,"start":503,"viewport":[320,720,1]}],"state":"media-detail-pending","target":"dialog","test":"media detail preserves safe preview usage and consequence context"},"images":[{"name":"sequence-media-detail-pending-overview.png","sha256":"31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"},{"name":"sequence-media-detail-pending-000.png","sha256":"31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"},{"name":"sequence-media-detail-pending-001.png","sha256":"71f8078285b9ae484b9da30f947f918f17a2585dd5225b25edc1cc285fe11dd4"}],"review":{"recordSha256":"e7e941fdf2002e7c4c5376e12d4ff83e87d987b7dbf2cc883509d5657c482c25","sourceCommit":"e1bed66d2259bdd50cb4290ed113d51ad1d297fe","sourceTree":"531631918af03c0d8304cd74d71ddcba4320f1d5"},"schemaVersion":1}
+{
+  "schemaVersion": 1,
+  "binding": {
+    "dependencyHash": "7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f",
+    "environmentHash": "d8dc21d83bc8160d8607efaaf89a9708aa4b172a0c4b82c2d2d97d1d755773fb",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-400-zoom",
+    "route": "/media",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 690.9999999999999,
+        "extent": 1192,
+        "height": 689,
+        "inset": 0,
+        "max": 503,
+        "next": 503,
+        "offset": 0,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          691.1875
+        ],
+        "scale": 1.0002713458755428,
+        "start": 0,
+        "viewport": [
+          320,
+          720,
+          1
+        ]
+      },
+      {
+        "end": 1192,
+        "extent": 1192,
+        "height": 689,
+        "inset": 0,
+        "max": 503,
+        "next": 503,
+        "offset": 503,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          691.1875
+        ],
+        "scale": 1.0002713458755428,
+        "start": 503,
+        "viewport": [
+          320,
+          720,
+          1
+        ]
+      }
+    ],
+    "state": "media-detail-pending",
+    "target": "dialog",
+    "test": "media detail preserves safe preview usage and consequence context"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-pending-overview.png",
+      "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"
+    },
+    {
+      "name": "sequence-media-detail-pending-000.png",
+      "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"
+    },
+    {
+      "name": "sequence-media-detail-pending-001.png",
+      "sha256": "71f8078285b9ae484b9da30f947f918f17a2585dd5225b25edc1cc285fe11dd4"
+    }
+  ],
+  "review": {
+    "sourceCommit": "1c7ac0c624a56943db5f27324bc9be5e7e2088ed",
+    "sourceTree": "99fa491ea81e633e170a39934b7981a6e0b74039",
+    "recordSha256": "bbb9f85a06ab7d516184885639f33dc074b7f1e5e77b044dfc56242edccc3428"
+  }
+}
