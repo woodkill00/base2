@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const {spawn,spawnSync}=require('node:child_process');
 const path=require('node:path');
-const {planFor,command,validateInventory,childEnvironment,nativeCompletion}=require('./required-adjacent-chromium-plan.cjs');
+const {planFor,command,validateInventory,childEnvironment,nativeCompletion,partialNativeFailure}=require('./required-adjacent-chromium-plan.cjs');
 const os=require('node:os');
 const fs=require('node:fs');
 const http=require('node:http');
@@ -93,7 +93,8 @@ if (require.main === module) (async()=>{
     if(list.stderr) fs.writeFileSync(path.join(destination,'list.stderr.private.log'),list.stderr,{flag:'wx',mode:0o600});
     if(list.error?.code==='ETIMEDOUT'){interrupt(124);throw Error('required-deadline-exhausted');}
     if(list.error||list.status!==0) throw Error('unexpected-adjacent-inventory');
-    const listedDigest=validateInventory(JSON.parse(list.stdout),suite,true);
+    const listing=JSON.parse(list.stdout);
+    const listedDigest=validateInventory(listing,suite,true);
     verifySource();
     proof('required-inventory',{sourceCommit:expectedHead,sourceTree:expectedTree,
       runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
@@ -167,9 +168,10 @@ if (require.main === module) (async()=>{
         if(!info.isFile()||info.size<1||info.size>8*1024*1024)
           throw Error('incomplete-required-chromium-reporter');
         const report=JSON.parse(fs.readFileSync(reportPath,'utf8'));
+        const failure=partialNativeFailure(report,suite,listing);
+        if(failure) proof('first-native-failure',failure);
         const verdict=nativeCompletion(report,suite);
         complete=verdict.complete;
-        if(verdict.firstReportedFailure) proof('first-native-failure',verdict.firstReportedFailure);
         proof('required-native-inventory',{cases:plan.count,inventorySha256:verdict.verified,complete,
           expected:report.stats.expected,unexpected:report.stats.unexpected,flaky:report.stats.flaky,
           skipped:report.stats.skipped});

@@ -100,21 +100,56 @@ function nativeCompletion(document,suite){
   const passed=x=>x.test.expectedStatus==='passed'&&x.test.status==='expected'&&
     Array.isArray(x.test.results)&&x.test.results.length===1&&x.test.results[0].status==='passed';
   const first=cases.find(x=>!passed(x));
-  let failure=null;
-  if(first){
-    const result=first.test.results?.[0];
-    const messages=Array.isArray(result?.errors)?result.errors.slice(0,8).map(e=>String(e?.message||'').slice(0,8192)).join(' '):'';
-    const cause=!result?'native-result-missing':
-      result.status==='skipped'?'native-case-skipped':
-      result.status==='timedOut'?'native-timeout':
-      /invalid-reference-set|missing-reference-set|sequence-reference-environment-mismatch|needs an independently approved reference/i.test(messages)?'sequence-binding':
-      /browserType\.launch|browserType\.connect/i.test(messages)?'browser-launch':
-      /ERR_CONNECTION_REFUSED|ECONNREFUSED/.test(messages)?'fixture-connection-refused':
-      /toHaveScreenshot/.test(messages)?'still-image-assertion':
-      /expect\(received\)|Error: expect\(/.test(messages)?'native-assertion':'native-cause-unavailable';
-    failure={caseId:first.id,project:first.project,cause};
-  }
   return {verified,complete:!first&&document.errors.length===0&&document.stats.expected===p.count&&
-    document.stats.unexpected===0&&document.stats.flaky===0&&document.stats.skipped===0,firstReportedFailure:failure};
+    document.stats.unexpected===0&&document.stats.flaky===0&&document.stats.skipped===0};
 }
-module.exports={planFor,command,receiptInventory,validateInventory,childEnvironment,nativeCompletion};
+function failureCategory(errors,fallback){
+  const messages=Array.isArray(errors)?errors.slice(0,8).map(e=>
+    typeof e?.message==='string'?e.message.slice(0,8192):'').join(' '):'';
+  return /invalid-reference-set|missing-reference-set|sequence-reference-environment-mismatch|needs an independently approved reference/i.test(messages)?'sequence-binding':
+    /browserType\.launch|browserType\.connect/i.test(messages)?'browser-launch':
+    /ERR_CONNECTION_REFUSED|ECONNREFUSED/.test(messages)?'fixture-connection-refused':
+    /toHaveScreenshot/.test(messages)?'still-image-assertion':
+    /expect\(received\)|Error: expect\(/.test(messages)?'native-assertion':fallback;
+}
+// A partial report can explain a red run, but can never make it pass.
+function partialNativeFailure(document,suite,listing){
+  validateInventory(listing,suite,true);
+  const known=new Set(), observed=new Set();
+  let nodes=0, actionable=null, fallback=null;
+  function walk(rows,collect,depth=0){
+    if(!Array.isArray(rows)||depth>10) return;
+    for(const row of rows){
+      if(++nodes>4096) return;
+      for(const item of (Array.isArray(row?.specs)?row.specs.slice(0,256):[])){
+        if(!/^[a-f0-9]{20}-[a-f0-9]{20}$/.test(item?.id)) continue;
+        for(const test of (Array.isArray(item.tests)?item.tests.slice(0,16):[]))
+          collect(test,item.id);
+      }
+      walk(row?.suites,collect,depth+1);
+    }
+  }
+  walk(listing.suites,(test,id)=>known.add(test.projectName+'/'+id));
+  nodes=0;
+  walk(document?.suites,(test,id)=>{
+    const project=test?.projectName, key=project+'/'+id;
+    if(!known.has(key)||test.projectId!==project||observed.has(key)) return;
+    observed.add(key);
+    const attempts=Array.isArray(test.results)?test.results.slice(0,16):[];
+    for(const r of attempts){
+      if(!['failed','timedOut','interrupted'].includes(r?.status)) continue;
+      const cause=r.status==='timedOut'?'native-timeout':
+        failureCategory(r.errors,r.status==='interrupted'?'native-case-interrupted':'native-cause-unavailable');
+      const ms=typeof r.startTime==='string'&&r.startTime.length<=40?Date.parse(r.startTime):NaN;
+      const t=Number.isFinite(ms)?ms:Number.MAX_SAFE_INTEGER;
+      if(!actionable||t<actionable.t) actionable={value:{caseId:id,project,cause},t};
+    }
+    if(!fallback && (!attempts.length||attempts.every(r=>r?.status==='skipped')))
+      fallback={caseId:id,project,cause:attempts.length?'native-case-skipped':'native-result-missing'};
+  });
+  if(actionable)return actionable.value;
+  if(Array.isArray(document?.errors)&&document.errors.length)
+    return {caseId:null,project:null,cause:failureCategory(document.errors,'native-global-error')};
+  return fallback;
+}
+module.exports={planFor,command,receiptInventory,validateInventory,childEnvironment,nativeCompletion,partialNativeFailure};

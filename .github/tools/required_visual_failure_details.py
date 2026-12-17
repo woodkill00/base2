@@ -258,7 +258,8 @@ def adjacent_first_attempt(raw, check, *, source, tree, run, attempt):
               "workspace-visual-release":"workspace"}
     trusted_causes = {"native-result-missing","native-case-skipped","native-timeout","sequence-binding",
                       "browser-launch","fixture-connection-refused","still-image-assertion",
-                      "native-assertion","native-cause-unavailable"}
+                      "native-assertion","native-cause-unavailable","native-case-interrupted",
+                      "native-global-error"}
     protected_observed = None
     classifier = NativeEvidence(workspace=check == "workspace-visual-release")
     for line in lines:
@@ -271,15 +272,17 @@ def adjacent_first_attempt(raw, check, *, source, tree, run, attempt):
                 if (set(record)=={"lane","suite","key","value"} and record["suite"]==suites[check]
                     and record["key"]=="first-native-failure" and isinstance(value,dict)
                     and set(value)=={"caseId","project","cause"}
-                    and re.fullmatch(r"[a-f0-9]{20}-[a-f0-9]{20}",value["caseId"])
-                    and re.fullmatch(r"chromium(?:-[a-z0-9-]{1,40})?",value["project"])
+                    and ((value["caseId"] is None and value["project"] is None)
+                         or (re.fullmatch(r"[a-f0-9]{20}-[a-f0-9]{20}",value["caseId"])
+                             and re.fullmatch(r"chromium(?:-[a-z0-9-]{1,40})?",value["project"])))
                     and value["cause"] in trusted_causes):
                     protected_observed = value
             except (ValueError,TypeError):
                 pass
         classifier.feed(line[:8192] + b"\n")
     if protected_observed is not None:
-        row["case"] = {"id":protected_observed["caseId"],"browser":protected_observed["project"]}
+        if protected_observed["caseId"] is not None:
+            row["case"] = {"id":protected_observed["caseId"],"browser":protected_observed["project"]}
         row["cause"] = protected_observed["cause"]
         return row
     row["case"] = classifier.case
