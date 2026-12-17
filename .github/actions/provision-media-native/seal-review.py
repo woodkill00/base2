@@ -143,7 +143,46 @@ def read_batch_profile(worker, registration):
     return dict(authorization=authority, bundleText=media.decode("utf-8"))
 
 
+def read_current_aws_profile(worker, registration):
+    import verify_aws_current as aws
+    run = registration["approvalRunId"]
+    if worker != aws.WORKER or registration != aws.expected_registration(run):
+        raise ReviewRejected("current-aws-registration-mismatch")
+    def logged(stage, job, label):
+        raw = command(stage, ["gh","run","view","--repo",REPO,"--job",str(job),"--log"],
+                      timeout=40,env={**os.environ,"GH_DEBUG":"","GH_FORCE_TTY":"","NO_COLOR":"1"})
+        return normalize_sanitized_job_log(raw,label)
+    reviewbytes, _ = immutable_batch_content(aws.APP_PATH,aws.APP_HEAD,aws.APP_SHA)
+    capturebytes, _ = immutable_batch_content(aws.CAPTURE_PATH,aws.CAPTURE_HEAD,aws.CAPTURE_SHA)
+    bundle, _ = immutable_batch_content(aws.BUNDLE_PATH,aws.APP_HEAD,aws.BUNDLE_SHA)
+    reviewjobs = api("aws-approval-jobs-fetch",f"actions/runs/{run}/attempts/1/jobs").get("jobs",[])
+    if len(reviewjobs) != 1:
+        raise ReviewRejected("unexpected-current-aws-review-job-count")
+    job = reviewjobs[0]
+    try:
+        aws.verify(worker=worker,registration=registration,review=api("aws-approval-run-fetch",f"actions/runs/{run}"),
+            reviewjob=job,workflow=api("aws-approval-workflow-fetch",f"actions/workflows/{aws.APP_WORKFLOW}"),
+            reviewers=api("aws-review-owner-fetch",f"actions/runs/{run}/approvals"),
+            reviewlog=logged("aws-approval-log-fetch",job["id"],"review"),
+            source=api("aws-source-fetch",f"git/commits/{aws.SRC}"),
+            capture=api("aws-capture-run-fetch",f"actions/runs/{aws.CAPTURE}"),
+            capturejob=api("aws-capture-job-fetch",f"actions/jobs/{aws.CAPTURE_JOB}"),
+            captureowners=api("aws-capture-owner-fetch",f"actions/runs/{aws.CAPTURE}/approvals"),
+            capturelog=logged("aws-capture-log-fetch",aws.CAPTURE_JOB,aws.CAPTURE_NAME),
+            reviewbytes=reviewbytes,capturebytes=capturebytes,bundle=bundle)
+    except (ValueError,KeyError,TypeError,AttributeError,UnicodeError) as exc:
+        reason = str(exc)
+        category = reason if re.fullmatch(r"[a-z0-9-]{1,64}",reason) else type(exc).__name__
+        raise ReviewRejected("exact-current-aws-proof-rejected: "+category) from exc
+    auth = dict(registration,purpose="media-reference-metadata-only",approvalAttempt=1,
+                approvalEnvironmentId=30904031875,reviewerId=43331523)
+    return dict(authorization=auth,bundleText=bundle.decode("utf8"))
+
+
 def read_profile(worker, registration):
+    import verify_aws_current as aws
+    if registration["approvalHeadSha"] == aws.APP_HEAD:
+        return read_current_aws_profile(worker, registration)
     if registration["approvalRunId"] == 49994295058:
         return read_batch_profile(worker, registration)
     run_id = registration["approvalRunId"]
