@@ -19,6 +19,15 @@ def steps(path, job):
     return {s["id"]: s for s in yaml.safe_load(path.read_text())["jobs"][job]["steps"] if "id" in s}
 
 
+def test_required_history_exports_only_verified_browser_source_identity():
+    entry = (ROOT / ".github/tools/required_complete_gate_history.sh").read_text()
+    binding = 'BASE2_REQUIRED_SOURCE_COMMIT="$head" BASE2_REQUIRED_SOURCE_TREE="$tree"'
+    assert entry.count(binding) == 1
+    assert entry.index('tree="$(git rev-parse HEAD^{tree})"') < entry.index(binding)
+    assert entry.index(binding) < entry.index('bash --noprofile --norc')
+    assert entry.index('git merge-base --is-ancestor "$base" "$head"') < entry.index(binding)
+
+
 def test_new_workflow_has_eligible_unfiltered_verdict_and_keeps_native_execution():
     value = yaml.safe_load(WORKFLOW.read_text())
     events = value.get(True, value.get("on"))
