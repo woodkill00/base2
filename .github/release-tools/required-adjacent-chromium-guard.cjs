@@ -6,7 +6,7 @@ const os=require('node:os');
 const fs=require('node:fs');
 const http=require('node:http');
 const proof=(key,value)=>console.log(JSON.stringify({lane:'required-adjacent-chromium',suite:
-  ['journeys','volcano','workspace'].includes(process.argv[2]) ? process.argv[2] : null,key,value}));
+  ['journeys','volcano','workspace','workspace-compact-diagnostic'].includes(process.argv[2]) ? process.argv[2] : null,key,value}));
 function status(pid) {
   try {
     const s=fs.readFileSync('/proc/'+pid+'/status','utf8');
@@ -99,6 +99,21 @@ if (require.main === module) (async()=>{
     proof('required-inventory',{sourceCommit:expectedHead,sourceTree:expectedTree,
       runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
       cases:plan.count,inventorySha256:listedDigest});
+    if(suite==='workspace-compact-diagnostic'){
+      phase='workspace-font-fingerprint';
+      requireBudget(35000);
+      const loader=require(path.join(project,'node_modules/playwright/lib/transform/transform.js'));
+      const sequence=await loader.requireOrImport(path.join(project,'e2e/sequence-reference.ts'));
+      const originalPrint=console.log;
+      let runtime;
+      try {console.log=()=>{}; runtime=sequence.sequenceRuntime('159.0.8154.58');}
+      finally {console.log=originalPrint;}
+      const expected='412380f8c3c4e1c6534e03ae8d96752b8cbbae3dc899f8a0c37ab5a093265c44';
+      const observed=/^[a-f0-9]{64}$/.test(runtime?.fontsHash)?runtime.fontsHash:null;
+      proof('workspace-font-fingerprint',{expected,observed,match:observed===expected,browserObserved:false});
+      if(observed!==expected) throw Error('workspace-font-fingerprint-mismatch');
+      verifySource();
+    }
     requireBudget(20000);
     phase='sandbox-launch';
     const protectedPW='/var/lib/base2-adjacent-tools/playwright-core';
