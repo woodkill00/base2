@@ -10,7 +10,7 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f3fc4046946a61bbca57b5b3f8dc029a0e206273'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '72661b687a221750b36068030029c8175a4355af'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
@@ -31,13 +31,13 @@ jobs:
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f3fc4046946a61bbca57b5b3f8dc029a0e206273'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '72661b687a221750b36068030029c8175a4355af'
     runs-on: ubuntu-24.04
     timeout-minutes: 24
     name: Focused native check (AWS Media or Azure Workspace)
     env:
-      EXPECTED_SOURCE: d047e51f3aea5475aa17168e63952d1c36836722
-      EXPECTED_TREE: b873c5b5cef2b7c1625372225c59dad686d5aa29
+      EXPECTED_SOURCE: 4f45e72a324b8e668eccb320d1076ae9795c74a0
+      EXPECTED_TREE: 02a522cfd1b2f7a191c37a089bc4f21d4ac7dca4
       EXACT_BASE: 2f5b2264712157728b94b77cedf2329296f7c18d
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
@@ -76,7 +76,7 @@ jobs:
       id: checkout
       uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       with:
-        ref: d047e51f3aea5475aa17168e63952d1c36836722
+        ref: 4f45e72a324b8e668eccb320d1076ae9795c74a0
         fetch-depth: 0
         persist-credentials: false
     - name: Verify source, manifest, and all four reference catalogs
@@ -94,7 +94,7 @@ jobs:
         python3 .github/tools/visual_runner_coverage.py --head "$EXPECTED_SOURCE"
     - name: Verify both genuine Media approvals and stage protected browser tools
       id: protect
-      uses: woodkill00/base2/.github/actions/provision-media-native@9e03520af8e74b711616afeb1f2db118db61a60b
+      uses: woodkill00/base2/.github/actions/provision-media-native@33c73111092adf86096ee37fac169631f31574fe
       with:
         github-token: ${{ github.token }}
     - name: Prepare exact frontend lock and reference fonts
