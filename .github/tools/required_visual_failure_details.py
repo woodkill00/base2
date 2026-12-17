@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
 import sys
 
@@ -286,6 +287,46 @@ def adjacent_first_attempt(raw, check, *, source, tree, run, attempt):
         row["cause"] = classifier.cause
     return row
 
+def retain_adjacent_child_failure(row, root, *, run, attempt):
+    """Fallback for an incomplete reporter: classify the true native child log."""
+    if row.get("case") is not None or row.get("cause") != "first-native-cause-unavailable":
+        return row
+    if (str(row.get("runId")) != str(run) or str(row.get("runAttempt")) != str(attempt)
+            or not re.fullmatch(r"[1-9][0-9]{0,19}", str(run))
+            or not re.fullmatch(r"[1-9][0-9]{0,5}", str(attempt))):
+        return row
+    suite = {"workspace-visual-release": "workspace", "feature-110-volcano": "volcano",
+             "feature-113-user-journeys": "journeys"}.get(row.get("check"))
+    if not suite:
+        return row
+    parts = (".artifacts", "adjacent-required-chromium", f"{run}-{attempt}", suite)
+    try:
+        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            for part in parts:
+                new = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                os.close(fd)
+                fd = new
+            child = os.open("native.private.log", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+            with os.fdopen(child, "rb") as stream:
+                meta = os.fstat(stream.fileno())
+                if (not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.geteuid()
+                        or meta.st_mode & 0o077 or meta.st_size > LIMIT):
+                    return {**row, "childEvidence": "unsafe-or-over-budget"}
+                raw = stream.read(LIMIT + 1)
+        finally:
+            os.close(fd)
+    except OSError:
+        return {**row, "childEvidence": "unavailable"}
+    if not raw or len(raw)>LIMIT:
+        return {**row, "childEvidence": "empty-or-over-budget"}
+    parsed = NativeEvidence(workspace=suite == "workspace")
+    for line in raw.splitlines():
+        parsed.feed(line[:8192] + b"\n")
+    return {**row, "case": parsed.case, "cause": parsed.cause or row["cause"],
+            "childEvidence": "source-bound-native-log"}
+
+
 def project(root, directory):
     summary_raw = verified_read(directory / "gate-summary.json", None, LIMIT)
     summary = json_read(summary_raw)
@@ -335,6 +376,9 @@ def project(root, directory):
         if key != MEDIA and old["status"] == "failed" and "firstObservedFailure" not in line:
             line["firstObservedFailure"] = adjacent_first_attempt(
                 None, key, source=source, tree=tree, run=run, attempt=attempt)
+        if key != MEDIA and "firstObservedFailure" in line:
+            line["firstObservedFailure"] = retain_adjacent_child_failure(
+                line["firstObservedFailure"], root, run=run, attempt=attempt)
         checks.append(line)
     counts, mismatches, truncated = binding_details(root, source, tree, run, str(attempt), media)
     media["referenceBindings"].sort(key=lambda r: (r["project"], r["caseId"], r["reference"]))
