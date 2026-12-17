@@ -1,4 +1,4 @@
-name: "Base2 Chrome 159: compare historical Contact and Signup form rendering"
+name: "Base2 Chrome 159: capture private Contact and Signup review pairs"
 on:
   push:
     branches:
@@ -10,7 +10,7 @@ permissions:
   actions: read
 jobs:
   adjacent:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f5b9118bd319062d6c2b11ccb371e6be8f7e23a1'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '1ed337c26f2631da5bcc870d60726b16f30b4b96'
     environment:
       name: base2-media-reference-review
       url: https://github.com/woodkill00/base2/tree/1c7ac0c624a56943db5f27324bc9be5e7e2088ed
@@ -208,31 +208,14 @@ jobs:
             exit "$code"
           fi
           test "$(dpkg-query -W -f='${Version}' fonts-ubuntu)" = 0.869+git20240321-0ubuntu1
-      - name: Switch to the exact historical form control after protected setup
+      - name: Stage the verified safe reporter before the two-case test
         shell: bash
         run: |
-          set -Eeuo pipefail
-          stage=verified-historical-source
-          trap 'rc=$?; printf "::error::Form control checkout failed: stage=%s line=%s exit=%s\n" "$stage" "$LINENO" "$rc"' ERR
-          control=07099535379c30bf691b133ef237c7ae9eddf3d0
-          tree=cfaa50793468fc35a3c6112891c9410cb5cf6569
-          test "$(git rev-parse HEAD)" = "$BASE2_EVIDENCE_SOURCE"
-          test "$(git rev-parse HEAD^{tree})" = "$BASE2_EVIDENCE_TREE"
-          test "$(git rev-parse "$control^{tree}")" = "$tree"
-          git merge-base --is-ancestor "$control" HEAD
-          stage=trusted-reporter
+          set -euo pipefail
           trusted="$RUNNER_TEMP/base2-adjacent-payload/trusted-python"
           install -m 0700 -d "$trusted"
           git show HEAD:.github/tools/run_evidence.py > "$trusted/run_evidence.py"
           printf '%s  %s\n' 663390fe28af4be8e20ba1c18d965856736361100a6700ff4c25007dfa826c5f "$trusted/run_evidence.py" | sha256sum -c -
-          stage=detached-checkout
-          git -c advice.detachedHead=false checkout --detach "$control"
-          test "$(git rev-parse HEAD HEAD^{tree})" = "$(printf '%s\n%s' "$control" "$tree")"
-          stage=clean-historical-tree
-          test -z "$(git status --porcelain=v1 --untracked-files=all)"
-          stage=publish-historical-test-identity
-          printf 'BASE2_EVIDENCE_SOURCE=%s\nBASE2_EVIDENCE_TREE=%s\nBASE2_APPROVED_REFERENCE_BASE=%s\n' "$control" "$tree" "$control" >> "$GITHUB_ENV"
-          printf 'Historical form control checked out: %s\n' "$control"
       - name: Run only the affected browser scopes and retain first safe evidence
         id: adjacent_visuals
         shell: bash
@@ -281,11 +264,59 @@ jobs:
           one volcano chromium
           git diff --exit-code -- react-app/e2e
           exit "$status"
+      - name: Encrypt only the two exact form review pairs
+        id: private_form_review
+        if: always() && !cancelled() && steps.adjacent_visuals.outcome == 'failure'
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          stage=verified-native-renderer
+          trap 'rc=$?; printf "::error::Private form capture packaging failed: stage=%s exit=%s\n" "$stage" "$rc"' ERR
+          p="$RUNNER_TEMP/base2-adjacent-payload"
+          d="$RUNNER_TEMP/base2-adjacent-receipts"
+          capture="$GITHUB_WORKSPACE/.artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/volcano/case-files"
+          test -s "$p/volcano-chromium.private"
+          python3 - "$p/volcano-chromium.private" <<'PROOF'
+          import json,sys
+          with open(sys.argv[1]) as f:
+           rows=[json.loads(l)['value'] for l in f if l.startswith('{"lane":"adjacent-chromium","suite":"volcano","key":"actual-test-renderer-proof"')]
+          assert len(rows)==1
+          r=rows[0]; e=r['engine']; b=r['renderer']
+          assert r['exactBrowserProcess'] is True and e['uid']==b['uid'] and b['uid']>0 and b['ns']>e['ns'] and b['seccomp']==2 and b['filters']>0
+          PROOF
+          stage=immutable-review-inputs
+          git show "$GITHUB_SHA:.github/adjacent-review/pack-forms.py" > "$p/pack-forms.py"
+          printf '%s  %s\n' e3bdc9ea43ecf78290659e5a23f934348d643e98a9b10e3a1133c3a53a2bc682 "$p/pack-forms.py" | sha256sum -c -
+          git show "$GITHUB_SHA:.github/adjacent-review/review-inventory.json" > "$p/review-inventory.json"
+          printf '%s  %s\n' 81bab7f660436bce1ed63b93ce166b21585396d2b0f69bfca05a61967d6613c0 "$p/review-inventory.json" | sha256sum -c -
+          git show "$GITHUB_SHA:.github/adjacent-review/review-recipient.pem" > "$p/review-recipient.pem"
+          printf '%s  %s\n' 4967a5e7a26de70ef60e4c216b7a3a45ab14a60dfb1d33296fe8d4426967ce0f "$p/review-recipient.pem" | sha256sum -c -
+          stage=exact-four-image-inventory
+          python3 "$p/pack-forms.py" "$GITHUB_WORKSPACE" "$capture" "$d/volcano-chromium.json" "$p/review-inventory.json" "$p/form-review.tar" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          stage=encrypt-owner-review
+          test "$(openssl x509 -in "$p/review-recipient.pem" -outform DER | sha256sum | cut -d ' ' -f1)" = 350a764322269025a7ee5a62ad92408be336d3825b1277ec14f3373bb710baa3
+          openssl x509 -in "$p/review-recipient.pem" -checkend 300 -noout
+          cms="$RUNNER_TEMP/base2-pr107-private-form-review.cms"
+          test ! -e "$cms" && test ! -L "$cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$p/form-review.tar" -outform DER -out "$cms" "$p/review-recipient.pem"
+          openssl cms -cmsout -inform DER -in "$cms" -noout
+          sha256sum "$cms"
+          rm -f -- "$p/form-review.tar"
+          test ! -e "$p/form-review.tar"
+      - name: Retain encrypted owner review for one day
+        if: always() && !cancelled() && steps.private_form_review.outcome == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-pr107-private-form-review
+          path: ${{ runner.temp }}/base2-pr107-private-form-review.cms
+          if-no-files-found: error
+          retention-days: 1
       - name: Retain only bounded safe evidence before cleanup
         if: always() && steps.adjacent_setup.outcome != 'skipped'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: base2-pr107-volcano-form-control-safe
+          name: base2-pr107-form-review-safe
           path: ${{ runner.temp }}/base2-adjacent-receipts/*.json
           if-no-files-found: error
           retention-days: 1
@@ -312,4 +343,7 @@ jobs:
               test ! -e "$p"
             done
           fi
+          test ! -L "$RUNNER_TEMP/base2-pr107-private-form-review.cms"
+          rm -f -- "$RUNNER_TEMP/base2-pr107-private-form-review.cms"
+          test ! -e "$RUNNER_TEMP/base2-pr107-private-form-review.cms"
           echo 'Adjacent test-only tools, browser assets and private capture scratch cleanup verified.'
