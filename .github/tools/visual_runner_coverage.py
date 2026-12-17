@@ -42,7 +42,9 @@ def coverage(catalog):
     a,b=by_kernel.values()
     if a[0]!=b[0]:
         return "different-reviewed-source"
-    if a[1]==b[1] or a[1][6]==b[1][6]:
+    # Keep these dimensions identical to the protected action's seal rules.
+    distinct=("approvalRunId","approvalHeadSha","bundleSha256","evidenceRunId","evidenceJobId")
+    if any(a[1][REVIEW_KEYS.index(key)]==b[1][REVIEW_KEYS.index(key)] for key in distinct):
         return "runner-evidence-reused"
     return None
 
