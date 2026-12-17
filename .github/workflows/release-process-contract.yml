@@ -170,7 +170,7 @@ jobs:
       - name: Verify Media worker eligibility and review before any downloads
         id: media-protected
         if: steps.media-approval.outputs.ready == '1'
-        uses: woodkill00/base2/.github/actions/provision-media-native@9e03520af8e74b711616afeb1f2db118db61a60b
+        uses: woodkill00/base2/.github/actions/provision-media-native@33c73111092adf86096ee37fac169631f31574fe
         with:
           github-token: ${{ github.token }}
 
