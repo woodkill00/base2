@@ -1,0 +1,312 @@
+name: 'Base2 PR 107: provider-specific native visual verification'
+'on':
+  push:
+    branches:
+    - base2-media-reference-approval
+    paths:
+    - .github/workflows/pr107-azure-media-aws-workspace-corrected-once.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admission:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'c39c288d3cf1b9f2e6f39929de4d9bcb0dc9c230'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/50180358922
+    steps:
+    - name: Verify owner approval for one scoped evidence job
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: 'set -euo pipefail
+
+        gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c ''
+
+        import json,sys
+
+        rows=[r for r in json.load(sys.stdin) if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review"
+        for e in r.get("environments",[]))]
+
+        assert len(rows)==1 and rows[0]["state"]=="approved" and rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
+
+        print("Protected owner admission verified for the Media-only route.")
+
+        ''
+
+        '
+  media:
+    needs: admission
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'c39c288d3cf1b9f2e6f39929de4d9bcb0dc9c230'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    name: Azure native Media or AWS compact Workspace evidence
+    env:
+      EXPECTED_SOURCE: cc61dd57a028880759386369697224c8983cf448
+      EXPECTED_TREE: 146a2264c1c67cbb72fe91cc11a8ba777cfd40e2
+      EXACT_BASE: 2f5b2264712157728b94b77cedf2329296f7c18d
+      CHECK_ID: media-library-visual-release
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+    - name: Route the native check on the approved worker
+      id: route
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: "set -euo pipefail\n. /etc/os-release\ntest \"$ID\" = ubuntu && test \"$VERSION_ID\" = 24.04 && test\
+        \ \"$(uname -m)\" = x86_64\ntest \"$GITHUB_REPOSITORY\" = woodkill00/base2\ntest \"$GITHUB_REF\" = refs/heads/base2-media-reference-approval\n\
+        test \"$GITHUB_RUN_ATTEMPT\" = 1\ntest \"$RUNNER_ENVIRONMENT\" = github-hosted\ntest \"$ImageOS\" = ubuntu24\n\
+        gh api \"repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals\" | python3 -c '\nimport json,sys\n\
+        rows=json.load(sys.stdin)\nmatched=[r for r in rows if any(e.get(\"id\")==30904031875 and e.get(\"name\"\
+        )==\"base2-media-reference-review\" for e in r.get(\"environments\",[]))]\nassert len(matched)==1 and matched[0][\"\
+        state\"]==\"approved\"\nassert matched[0][\"user\"][\"type\"]==\"User\" and matched[0][\"user\"][\"id\"\
+        ]==43331523\n'\nkernel=$(uname -r)\nprintf 'runnerImage=%s kernel=%s\\n' \"$ImageVersion\" \"$kernel\"\n\
+        case \"$ImageVersion/$kernel\" in\n  20261129.29.1/7.0.0-1020-azure) lane=azure_media ;;\n  20261129.29.1/7.0.0-1018-aws)\
+        \ lane=aws_workspace ;;\n  *) printf '::error::Runner image or kernel not covered by either reviewed lane.\
+        \ No dependency downloads, builds, or tests started.\\n'; exit 2 ;;\nesac\nprintf 'Selected evidence lane:\
+        \ %s\\n' \"$lane\"\nprintf 'lane=%s\\n' \"$lane\" >> \"$GITHUB_OUTPUT\"\n\nprintf 'EXPECTED_KERNEL=%s\\\
+        nCHECK_ID=media-library-visual-release\\n' \"$kernel\" >> \"$GITHUB_ENV\"\n"
+    - name: Check out exact candidate and history
+      id: checkout
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      with:
+        ref: cc61dd57a028880759386369697224c8983cf448
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Verify source, manifest, and all four reference catalogs
+      id: source
+      shell: bash
+      run: 'set -euo pipefail
+
+        test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
+
+        test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+
+        test "$(git rev-parse --is-shallow-repository)" = false
+
+        git merge-base --is-ancestor "$EXACT_BASE" "$EXPECTED_SOURCE"
+
+        git diff --exit-code "$EXACT_BASE" "$EXPECTED_SOURCE" -- scripts/config/complete-gate-v1.json
+
+        test -z "$(git status --porcelain)"
+
+        python3 .github/tools/visual_fix_preflight.py --base "$EXACT_BASE" --head "$EXPECTED_SOURCE" --require-current-media
+        --require-suite public-journeys --require-suite volcano-layout --require-suite workspace
+
+        python3 .github/tools/visual_runner_coverage.py --head "$EXPECTED_SOURCE"
+
+        '
+    - name: Verify both genuine approvals and provision pinned sandbox runtime
+      id: protect
+      uses: woodkill00/base2/.github/actions/provision-media-native@6640c71c06bcf74a6577c5db8a4be2312c09159a
+      with:
+        github-token: ${{ github.token }}
+        compact-workspace: ${{ steps.route.outputs.lane == 'aws_workspace' && 'true' || 'false' }}
+    - name: Prepare exact frontend lock and reference fonts
+      id: dependencies
+      shell: bash
+      run: "set -euo pipefail\numask 077\nd=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\nmkdir -m 700 \"$d\"\n\
+        export PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\ntest \"$(node --version)\" = v24.20.0\n\
+        test \"$(npm --version)\" = 11.19.0\nnpm_config_audit=false npm_config_fund=false python3 .github/tools/ci_frontend_dependencies.py\
+        \ --receipt \"$d/frontend.json\"\nnode -e 'if(require(\"./react-app/node_modules/playwright-core/package.json\"\
+        ).version!==\"1.58.2\")process.exit(2)'\nnpm ci --prefix e2e --no-audit --no-fund > \"$d/e2e.private\" 2>&1\
+        \ || { echo \"::error::Locked e2e dependencies failed before browser.\"; exit 2; }\nnpm --prefix react-app\
+        \ exec -- playwright install-deps chromium firefox webkit > \"$d/frontend-os.private\" 2>&1 || { echo \"\
+        ::error::Frontend browser system dependencies failed before browser.\"; exit 2; }\nnpm --prefix e2e exec\
+        \ -- playwright install-deps chromium > \"$d/e2e-os.private\" 2>&1 || { echo \"::error::E2E Chromium system\
+        \ dependencies failed before browser.\"; exit 2; }\nif ! sudo -n apt-get install --no-install-recommends\
+        \ -y fonts-ubuntu=0.869+git20240321-0ubuntu1 > \"$d/fonts.private\" 2>&1; then\n  reason=font-install-unclassified\n\
+        \  if grep -Eqi 'unable to locate package|has no installation candidate' \"$d/fonts.private\"; then reason=font-package-unavailable\n\
+        \  elif grep -Eqi 'could not resolve|failed to fetch' \"$d/fonts.private\"; then reason=font-repository-unreachable\n\
+        \  fi\n  printf '::error::Reference font setup stopped: %s. No test started.\\n' \"$reason\"\n  exit 2\n\
+        fi\nfc-cache -f\ntest \"$(fc-match -f '%{family}' Ubuntu)\" = Ubuntu\ntest -z \"$(git status --porcelain)\"\
+        \n"
+    - name: Run only the selected required browser check with typed failure capture
+      id: native
+      shell: bash
+      run: "set -euo pipefail\nexport PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\nexport BASE2_REQUIRED_SOURCE_COMMIT=\"\
+        $EXPECTED_SOURCE\" BASE2_REQUIRED_SOURCE_TREE=\"$EXPECTED_TREE\"\npython3 - <<'PY'\nimport json,os,pathlib,re,subprocess,sys,time\n\
+        from scripts.python.run_complete_gate import _adjacent_visual_launch_command,_media_visual_launch_command\n\
+        os.umask(0o077)\nd=pathlib.Path(os.environ[\"RUNNER_TEMP\"])/\"base2-native-visual-rehearsal\"\nkey=os.environ[\"\
+        CHECK_ID\"]\nlimits={\"media-library-visual-release\":300,\"feature-113-user-journeys\":360,\"feature-110-volcano\"\
+        :300,\"workspace-visual-release\":420}\nitems=json.loads(pathlib.Path(\"scripts/config/complete-gate-v1.json\"\
+        ).read_text())[\"checks\"]\nrows=[row for row in items if row[\"id\"]==key]\nassert len(rows)==1 and rows[0][\"\
+        required\"] is True and rows[0][\"timeoutSeconds\"]==limits[key]\ncmd=rows[0][\"command\"]\nreason=None\n\
+        code=None\nstarted=time.monotonic()\nwith (d/\"native.private\").open(\"xb\") as log:\n    try:\n      \
+        \  launch=_adjacent_visual_launch_command(key,_media_visual_launch_command(key,cmd,\"1\"),\"1\")\n     \
+        \   assert launch!=cmd\n        result=subprocess.run(launch,check=False,stdout=log,stderr=subprocess.STDOUT,timeout=limits[key])\n\
+        \        code=result.returncode\n        if code: reason=\"native-test-rejected\" if code>0 else \"native-process-signal\"\
+        \n    except subprocess.TimeoutExpired:\n        reason=\"release-budget-exhausted\"\n    except OSError:\n\
+        \        reason=\"protected-launch-refused\"\nmarkers={\"sequence-reference-environment-mismatch\":\"runner-reference-binding\"\
+        ,\"invalid-reference-set\":\"reference-binding\",\n         \"missing-reference-set\":\"reference-missing\"\
+        ,\"different pixels\":\"visual-comparison\",\"TimeoutError\":\"test-timeout\",\n         \"browserType.launch\"\
+        :\"browser-launch\",\"ERR_CONNECTION_REFUSED\":\"loopback-unreachable\"}\nseen=[]; sandbox=False; inventory=None;\
+        \ browser=None; native_exit=None; native_signal=None; forced_stop=None\nwith (d/\"native.private\").open(\"\
+        rb\") as log:\n    for n,line in enumerate(log,1):\n        if n>40000: break\n        if line.startswith(b\"\
+        {\") and len(line)<=8192:\n            try: entry=json.loads(line)\n            except ValueError: entry={}\n\
+        \            v=entry.get(\"value\")\n            if isinstance(v,dict):\n                if entry.get(\"\
+        key\")==\"isolated-browser-preflight\" and v.get(\"chrome\")==\"159.0.8154.58\" and v.get(\"kernel\")==os.environ[\"\
+        EXPECTED_KERNEL\"] and v.get(\"result\")==\"passed\":\n                    browser=v[\"chrome\"]\n     \
+        \           if entry.get(\"key\")==\"actual-test-renderer-proof\":\n                    e,r=v.get(\"engine\"\
+        ,{}),v.get(\"renderer\",{})\n                    if isinstance(e,dict) and isinstance(r,dict) and all(type(x)\
+        \ is int for x in (e.get(\"uid\"),r.get(\"uid\"),e.get(\"ns\"),r.get(\"ns\"),e.get(\"filters\"),r.get(\"\
+        filters\"))):\n                        sandbox=sandbox or (v.get(\"exactBrowserProcess\") is True and e[\"\
+        uid\"]==r[\"uid\"]>0 and r[\"ns\"]>e[\"ns\"] and r.get(\"seccomp\")==2 and r[\"filters\"]>e[\"filters\"\
+        ])\n                if entry.get(\"key\")==\"native-result\" and type(v.get(\"exit\")) is int and 0<=v[\"\
+        exit\"]<=255:\n                    native_exit=v[\"exit\"]\n                if entry.get(\"key\")==\"native-result\"\
+        \ and v.get(\"signal\") in (\"SIGKILL\",\"SIGTERM\",\"SIGABRT\",\"SIGSEGV\"):\n                    native_signal=v[\"\
+        signal\"]\n                if entry.get(\"key\")==\"native-forced-stop\" and type(v.get(\"exitCode\")) is\
+        \ int and 0<=v[\"exitCode\"]<=255:\n                    forced_stop=v[\"exitCode\"]\n                if\
+        \ entry.get(\"key\")==\"required-native-inventory\" and type(v.get(\"cases\")) is int:\n               \
+        \     inventory={\"cases\":v[\"cases\"],\"complete\":v.get(\"complete\") is True}\n        for raw,tag in\
+        \ markers.items():\n            if raw.encode() in line and tag not in {r[\"reason\"] for r in seen}:\n\
+        \                seen.append({\"line\":n,\"reason\":tag})\nexpected_cases={\"feature-113-user-journeys\"\
+        :40,\"feature-110-volcano\":102,\"workspace-visual-release\":50}\nif not reason and (not sandbox or not\
+        \ browser):\n    reason=\"sandbox-proof-unavailable\"\nif not reason and key in expected_cases and inventory!={\"\
+        cases\":expected_cases[key],\"complete\":True}:\n    reason=\"native-inventory-incomplete\"\nif not reason\
+        \ and key==\"media-library-visual-release\" and native_exit!=0:\n    reason=\"media-child-verdict-missing\"\
+        \nfirst=None\nif reason and key==\"media-library-visual-release\":\n    sys.path.insert(0,str(pathlib.Path(\"\
+        .github/tools\").resolve()))\n    from media_first_native_failure import project,LOG_BUDGET\n    with (d/\"\
+        native.private\").open(\"rb\") as log:\n        raw=log.read(LOG_BUDGET+1)\n    prefix=(f\"=== attempt 1\
+        \ exit {code} ===\" if code is not None else\n            f\"=== attempt 1 timeout after {limits[key]} seconds\
+        \ ===\" if reason==\"release-budget-exhausted\" else\n            \"=== attempt 1 process launch failed\
+        \ ===\").encode()+b\"\\n\"\n    first=project(prefix+raw if len(raw)<=LOG_BUDGET else b\"\",\n         \
+        \ source=os.environ[\"EXPECTED_SOURCE\"],tree=os.environ[\"EXPECTED_TREE\"],\n          run=os.environ[\"\
+        GITHUB_RUN_ID\"],attempt=os.environ[\"GITHUB_RUN_ATTEMPT\"])\n    print(\"visual-first-native \"+json.dumps(first,sort_keys=True),flush=True)\n\
+        if reason is not None and key in expected_cases:\n    sys.path.insert(0,str(pathlib.Path(\".github/tools\"\
+        ).resolve()))\n    from required_visual_failure_details import adjacent_first_attempt,retain_adjacent_child_failure\n\
+        \    if code is None:\n        header=(f\"=== attempt 1 timeout after {limits[key]} seconds ===\" if reason==\"\
+        release-budget-exhausted\"\n                else \"=== attempt 1 process launch failed ===\")\n    else:\n\
+        \        header=f\"=== attempt 1 exit {code} ===\"\n    with (d/\"native.private\").open(\"rb\") as log:\n\
+        \        raw=log.read(2*1024*1024+1)\n    first=adjacent_first_attempt(header.encode()+b\"\\n\"+raw,key,\n\
+        \        source=os.environ[\"EXPECTED_SOURCE\"],tree=os.environ[\"EXPECTED_TREE\"],\n        run=os.environ[\"\
+        GITHUB_RUN_ID\"],attempt=os.environ[\"GITHUB_RUN_ATTEMPT\"])\n    first=retain_adjacent_child_failure(first,pathlib.Path.cwd(),run=os.environ[\"\
+        GITHUB_RUN_ID\"],attempt=os.environ[\"GITHUB_RUN_ATTEMPT\"])\n    print(\"visual-first-native \"+json.dumps(first,sort_keys=True),flush=True)\n\
+        identity=subprocess.check_output([\"git\",\"rev-parse\",\"HEAD\",\"HEAD^{tree}\"],text=True).splitlines()\n\
+        if identity!=[os.environ[\"EXPECTED_SOURCE\"],os.environ[\"EXPECTED_TREE\"]] or subprocess.check_output([\"\
+        git\",\"status\",\"--porcelain\"]):\n    reason=\"source-drift\"\nruntime_keys={'browserVersion','platform','architecture','kernel','node','runnerImage','runnerVersion','fontsHash'}\n\
+        runtime_fixed={'browserVersion':'159.0.8154.58','platform':'linux','architecture':'x64',\n             \
+        \  'kernel':os.environ['EXPECTED_KERNEL'],'node':'v24.20.0','runnerImage':'ubuntu24',\n               'runnerVersion':'20261129.29.1'}\n\
+        from hashlib import sha256\nruntime_hashes=set()\nenvironment_hashes=set()\nmarker_count=0\nwith (d/'native.private').open('rb')\
+        \ as fh:\n    maxbytes=4*1024*1024\n    for line in fh.read(maxbytes+1)[:maxbytes].splitlines():\n     \
+        \   marker=b'sequence-environment-evidence '\n        idx=line.find(marker)\n        if idx<0 or len(line)>8192:continue\n\
+        \        try:\n            rec=json.loads(line[idx+len(marker):])\n            ser=rec['serializedPreimage']\n\
+        \            if rec['schemaVersion']!=1 or not isinstance(ser,str) or len(ser.encode())>4096:continue\n\
+        \            actual=sha256(ser.encode()).hexdigest()\n            if rec['environmentHash']!=actual:continue\n\
+        \            runtime=json.loads(ser)['runtime']\n            if not isinstance(runtime,dict) or set(runtime)!=runtime_keys\
+        \ or any(runtime[k]!=v for k,v in runtime_fixed.items()):continue\n            font=runtime.get('fontsHash')\n\
+        \            if not isinstance(font,str) or not re.fullmatch('[a-f0-9]{64}',font):continue\n           \
+        \ marker_count+=1\n            runtime_hashes.add(font);environment_hashes.add(actual)\n        except (ValueError,KeyError,TypeError,AttributeError):continue\n\
+        runtime_receipt={'setup':'locked-shared-release-system-dependencies-and-ubuntu-fonts',\n               \
+        \  'runtime':runtime_fixed if len(runtime_hashes)==1 else None,\n                 'fontHashes':sorted(runtime_hashes)[:8],\n\
+        \                 'environmentHashCount':len(environment_hashes),\n                 'verifiedMarkers':marker_count}\n\
+        print('media-release-runtime '+json.dumps(runtime_receipt,sort_keys=True),flush=True)\nif not reason and\
+        \ (len(runtime_hashes)!=1 or not environment_hashes):\n    reason='media-release-runtime-missing-or-inconsistent'\n\
+        receipt={\"check\":key,\"source\":os.environ[\"EXPECTED_SOURCE\"],\"tree\":os.environ[\"EXPECTED_TREE\"\
+        ],\n         \"timeoutSeconds\":limits[key],\"elapsedSeconds\":round(time.monotonic()-started,2),\"exit\"\
+        :code,\n         \"status\":\"passed\" if not reason and code==0 else \"failed\",\"failure\":reason,\n \
+        \        \"observedCategories\":seen,\"firstNativeFailure\":first,\"chrome\":browser,\"sandboxProven\":sandbox,\"\
+        chromiumInventory\":inventory,\"nativeChildExit\":native_exit,\"nativeChildSignal\":native_signal,\"forcedStop\"\
+        :forced_stop,\n         \"nativeOutputPublished\":False,\"releaseSetupRuntime\":runtime_receipt}\nprint(\"\
+        release-shaped-visual \"+json.dumps(receipt,sort_keys=True),flush=True)\n(d/\"native-safe.json\").write_text(json.dumps(receipt)+\"\
+        \\n\")\nsys.exit(0 if receipt[\"status\"]==\"passed\" else 1)\nPY\n"
+      if: steps.route.outputs.lane == 'azure_media'
+    - name: Capture one AWS compact Workspace case and independently compare 22 frames
+      id: workspace
+      shell: bash
+      run: "set -euo pipefail\nexport PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\nexport BASE2_REQUIRED_SOURCE_COMMIT=\"\
+        $EXPECTED_SOURCE\" BASE2_REQUIRED_SOURCE_TREE=\"$EXPECTED_TREE\"\nexport BASE2_REQUIRED_BUDGET_SECONDS=180\n\
+        d=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\nrc=0\ntimeout --kill-after=8s 195s /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-launcher\
+        \ --require workspace-compact-diagnostic > \"$d/native.private\" 2>&1 || rc=$?\npython3 - \"$d/native.private\"\
+        \ \"$rc\" <<'PYLOG' | tee \"$d/workspace-launcher.safe.json\"\nimport json,re,sys\nallowed={'workspace-font-fingerprint','required-inventory','isolated-browser-preflight','actual-test-renderer-proof','first-native-failure','native-result','required-native-inventory','native-forced-stop','guarded-run-blocked'}\n\
+        rows={}\nwith open(sys.argv[1],'rb') as f:\n for i,l in enumerate(f):\n  if i>39999:break\n  if len(l)>4096:continue\n\
+        \  try:r=json.loads(l); v=r.get('value'); key=r.get('key')\n  except (ValueError,AttributeError):continue\n\
+        \  if r.get('suite')!='workspace-compact-diagnostic' or key not in allowed or not isinstance(v,dict):continue\n\
+        \  if key=='actual-test-renderer-proof':\n   e,r=v.get('engine',{}),v.get('renderer',{})\n   rows[key]={'proved':v.get('exactBrowserProcess')\
+        \ is True and r.get('seccomp')==2 and type(r.get('uid')) is int and r['uid']==e.get('uid') and r['uid']>0\
+        \ and r.get('ns',0)>e.get('ns',0) and r.get('filters',0)>e.get('filters',0)}\n  elif key=='workspace-font-fingerprint':\n\
+        \   rows[key]={k:v[k] for k in ('expected','observed','match') if k in v}\n  elif key=='required-inventory':\n\
+        \   rows[key]={'cases':v.get('cases'),'inventorySha256':v.get('inventorySha256')}\n  elif key=='isolated-browser-preflight':\n\
+        \   rows[key]={'passed':v.get('result')=='passed'}\n  else:\n   rows[key]={k:x for k,x in v.items() if x\
+        \ is None or type(x) in (int,bool)\n     or (k in {'cause','phase','project','caseId','result','status','category','signal','reason'}\
+        \ and type(x) is str and re.fullmatch('[a-zA-Z0-9-]{1,80}',x))}\nprint(json.dumps(dict(kind='compact-workspace-launcher-result',exit=int(sys.argv[2]),observed=rows),sort_keys=True))\n\
+        PYLOG\ncode=0\ncases=\"$GITHUB_WORKSPACE/.artifacts/adjacent-required-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/workspace-compact-diagnostic/case-files\"\
+        \nnode .github/tools/compare-compact-workspace-aws.cjs \"$GITHUB_WORKSPACE/react-app\" \"$cases\" \"$EXPECTED_SOURCE\"\
+        \ \"$EXPECTED_TREE\" \"$GITHUB_RUN_ID\" \"$GITHUB_RUN_ATTEMPT\" \"$rc\" > \"$d/workspace-pixels.safe.json\"\
+        \ || code=$?\ncat \"$d/workspace-pixels.safe.json\"\npython3 - \"$d\" \"$code\" <<'EVIDENCE'\nimport json,pathlib,sys\n\
+        p=pathlib.Path(sys.argv[1]); r=json.loads((p/'workspace-launcher.safe.json').read_bytes())['observed']\n\
+        assert r.get('actual-test-renderer-proof',{}).get('proved') is True,'sandbox-not-proven'\nassert r.get('required-inventory',{}).get('cases')==1,'wrong-compact-test-count'\n\
+        assert r.get('required-inventory',{}).get('inventorySha256')=='fafd843ebf77ee65d34cc2b46bc8e81032a91b4fd2ccba2caf8565feca965da9','wrong-compact-test-id'\n\
+        assert sys.argv[2]=='0','incomplete-or-mismatched-aws-workspace-pixels'\nEVIDENCE\nexit \"$rc\"\n"
+      if: steps.route.outputs.lane == 'aws_workspace'
+    - name: Retain stage verdict even if a setup step stopped
+      shell: bash
+      env:
+        WORKER: ${{ steps.route.outcome }}
+        CHECKOUT: ${{ steps.checkout.outcome }}
+        SOURCE: ${{ steps.source.outcome }}
+        PROTECT: ${{ steps.protect.outcome }}
+        DEPENDENCIES: ${{ steps.dependencies.outcome }}
+        NATIVE: ${{ steps.native.outcome != 'skipped' && steps.native.outcome || steps.workspace.outcome }}
+      run: 'set -euo pipefail
+
+        umask 077
+
+        d="$RUNNER_TEMP/base2-native-visual-rehearsal"
+
+        test ! -L "$d"
+
+        mkdir -p -m 700 "$d"
+
+        python3 - "$d/stages-safe.json" <<''PY''
+
+        import json,os,pathlib,sys
+
+        rows=[(k,os.environ.get(k,"")) for k in ("WORKER","CHECKOUT","SOURCE","PROTECT","DEPENDENCIES","NATIVE")]
+
+        result={"stages":dict(rows),"firstIncompleteStage":next((k for k,v in rows if v!="success"),None),"check":os.environ["CHECK_ID"]}
+
+        assert all(v in {"success","failure","cancelled","skipped",""} for _,v in rows)
+
+        data=json.dumps(result,sort_keys=True)
+
+        print(data,flush=True)
+
+        pathlib.Path(sys.argv[1]).write_text(data+"\n")
+
+        PY
+
+        '
+      if: (always() && steps.route.outcome == 'success')
+    - name: Retain only typed JSON
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      with:
+        name: base2-pr107-next-native-safe
+        path: '${{ runner.temp }}/base2-native-visual-rehearsal/stages-safe.json
+
+          ${{ runner.temp }}/base2-native-visual-rehearsal/native-safe.json
+
+          ${{ runner.temp }}/base2-native-visual-rehearsal/workspace-launcher.safe.json
+
+          ${{ runner.temp }}/base2-native-visual-rehearsal/workspace-pixels.safe.json
+
+          '
+        if-no-files-found: error
+        retention-days: 7
+      if: (always() && steps.route.outcome == 'success')
+    - name: Verify protected tools and private scratch cleanup
+      shell: bash
+      run: "set -euo pipefail\nd=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\ntest \"$RUNNER_TEMP\" = /home/runner/work/_temp\n\
+        test ! -L \"$d\"\nrm -rf -- \"$d\"\ntest ! -e \"$d\"\nif [[ \"${{ steps.protect.outcome }}\" == success\
+        \ || \"${{ steps.protect.outcome }}\" == failure ]]; then\n  for p in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools\
+        \ /var/lib/base2-media-approval; do\n    sudo -n test ! -L \"$p\"\n    sudo -n rm -rf -- \"$p\"\n    sudo\
+        \ -n test ! -e \"$p\"\n  done\n  if sudo -n find /var/tmp -maxdepth 1 \\( -name 'base2-media-native.*' -o\
+        \ -name 'base2-adjacent-required.*' \\) -print -quit | grep -q .; then\n    echo '::error::Protected browser\
+        \ scratch remains after cleanup.'\n    exit 2\n  fi\nfi\ntest \"$GITHUB_WORKSPACE\" = /home/runner/work/base2/base2\n\
+        [[ $GITHUB_RUN_ID =~ ^[1-9][0-9]{0,19}$ && $GITHUB_RUN_ATTEMPT = 1 ]]\nbase=\"$GITHUB_WORKSPACE/.artifacts/adjacent-required-chromium\"\
+        \ntest ! -L \"$GITHUB_WORKSPACE/.artifacts\"\ntest ! -L \"$base\"\nif [[ -e \"$base\" ]]; then\n  test !\
+        \ -L \"$base/$GITHUB_RUN_ID-1\"\n  rm -rf -- \"$base/$GITHUB_RUN_ID-1\"\n  test ! -e \"$base/$GITHUB_RUN_ID-1\"\
+        \nfi\necho 'Rehearsal private scratch and protected-tool cleanup verified.'\n"
+      if: (always() && steps.route.outcome == 'success')
