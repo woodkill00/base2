@@ -80,10 +80,7 @@ function compareRow({suite, id, receipt, filename, readActual, readCommitted, co
     const actual=readActual(frame.actual.file,PNG);
     size+=actual.length+ref.length;
     requireRow(size<=128*1024*1024&&sha(ref)===approved.sha256&&sha(actual)===frame.actual.sha256,'frame-digest-or-budget');
-    const difference=compare(actual,ref,policy);
-    const item={label,approvedSha256:approved.sha256,actualSha256:frame.actual.sha256,match:!difference};
-    if(suite==='volcano' && difference && typeof compare.describe==='function') item.geometry=compare.describe(actual,ref,difference);
-    row.frames.push(item);
+    row.frames.push({label,approvedSha256:approved.sha256,actualSha256:frame.actual.sha256,match:!compare(actual,ref,policy)});
   }
   return row;
 }
@@ -121,11 +118,6 @@ function collect({suite,id,output,checkout,exits,compare,approvedBase,engine="al
   } catch { throw new Error('approved-baseline-not-unchanged-ancestor'); }
   requireRow(Array.isArray(exits)&&exits.length>=1&&exits.length<=3&&exits.every(x=>Number.isInteger(x)&&x>=0&&x<=255),'invalid-native-exit');
   const expected=baselineScopes(checkout,approvedBase,suite,engine);
-  if (suite==='volcano') {
-    const target=new Set(["chromium/named-route-f07688a6603ccb2cfb12", "chromium/named-route-4aca76737b8f900cafe4"]);
-    requireRow([...target].every(scope=>expected.has(scope)), 'invalid-approved-scope-count');
-    for(const scope of expected) if(!target.has(scope)) expected.delete(scope);
-  }
   requireRow(expected.size>0,"invalid-approved-scope-count");
   let entries=0;
   const rows=[], seen=new Set(), rejects=new Set();
@@ -145,7 +137,18 @@ function collect({suite,id,output,checkout,exits,compare,approvedBase,engine="al
         const scope=row.project+'/'+row.state;
         requireRow(expected.has(scope),'unexpected-engine-or-scope');
         requireRow(!seen.has(scope),'duplicate-scope');
-        seen.add(scope); rows.push(row);
+        seen.add(scope); if(suite==='volcano'){
+          const policy=JSON.parse(fs.readFileSync(process.env.BASE2_EXACT_FORM_PINS));
+          requireRow(policy.source===id.source&&policy.tree===id.tree,'wrong-form-proposal-source');
+          const formState={Contact:'named-route-f07688a6603ccb2cfb12',Signup:'named-route-4aca76737b8f900cafe4'};
+          const pin=policy.capturePairs.find(p=>formState[p.case]===row.state);
+          if(pin) for(const frame of row.frames){
+            if((frame.label==='overview'||frame.label==='000')&&!frame.match&&
+               frame.approvedSha256===pin.approvedSha256&&frame.actualSha256===pin.observedSha256)
+              frame.ownerApprovedExactReplacementMatch=true;
+          }
+        }
+        rows.push(row);
       } catch(e){
         const safe=/^(?:missing-or-wrong-attempt|unexpected-scope|wrong-journey-binding|wrong-reference-manifest|reference-digest-mismatch|non-metadata-binding-drift|unexpected-approved-pixel-policy|incomplete-frame-inventory|unexpected-engine-or-scope|wrong-frame-identity|frame-digest-or-budget|duplicate-scope)$/.test(e?.message??'');
         rejects.add(safe?e.message:'receipt-or-reference-unavailable');
@@ -167,23 +170,6 @@ if (require.main===module) {
     const [suite,app,output,exits,engine='all']=process.argv.slice(2);
     const checkout=fs.realpathSync(app), root=fs.realpathSync(output);
     const compare=require(path.join(checkout,'react-app/node_modules/playwright-core/lib/server/utils/comparators.js')).getComparator('image/png');
-    const {PNG: PngReader}=require(path.join(checkout,'react-app/node_modules/pngjs'));
-    compare.describe=(actual,reference,difference)=>{
-      const dims=b=>({width:b.readUInt32BE(16),height:b.readUInt32BE(20)});
-      const a=dims(actual),r=dims(reference);
-      const out={actual:a,reference:r,bounds:null,changedPixels:null};
-      if(a.width!==r.width||a.height!==r.height||a.width*a.height>2400000||!Buffer.isBuffer(difference.diff))return out;
-      const img=PngReader.sync.read(difference.diff);
-      if(img.width!==a.width||img.height!==a.height)return out;
-      let left=img.width,top=img.height,right=-1,bottom=-1,count=0;
-      for(let y=0;y<img.height;y++)for(let x=0;x<img.width;x++){
-        const i=(y*img.width+x)*4;
-        if(img.data[i]>220&&img.data[i+1]<40&&img.data[i+2]<40&&img.data[i+3]===255){
-          count++;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
-        }
-      }
-      out.changedPixels=count;out.bounds=count?{left,top,right,bottom}:null;return out;
-    };
     const result=collect({suite,checkout,output:root,exits:JSON.parse(exits),compare,engine,
       approvedBase:process.env.BASE2_APPROVED_REFERENCE_BASE,
       id:{source:process.env.BASE2_EVIDENCE_SOURCE,tree:process.env.BASE2_EVIDENCE_TREE,

@@ -50,14 +50,22 @@ for(const sub of fs.readdirSync(root).sort()){
     const n=x.label; assert(/^(overview|[0-9]{3})$/.test(n)&&!seenFrames.has(n));seenFrames.add(n);
     const e=m.images.find(y=>y.name==='sequence-'+state+'-'+n+'.png');assert(e);
     const originalPath=path.join(app,snap,e.name.replace(/\.png$/,'-'+p+'-linux.png'));
-    const ref=checked(originalPath);assert.equal(sha(ref),e.sha256);
+    let ref=checked(originalPath);
     const filename=x.actual?.file;
     assert(filename==='sequence-'+state+'-'+n+'-actual.png');
     const actual=checked(path.join(folder,filename));assert.equal(sha(actual),x.actual.sha256);
     let prior=ref;
     if(p==='chromium-landscape-touch'&&state==='media-library'&&n==='003'){
-      assert.equal(e.sha256,'f41ab4b26180e4779da41e8b9222c8e166d95641942d5c808e1985fb7c6e2545');prior=approved;used++;
-    }
+      const old='f41ab4b26180e4779da41e8b9222c8e166d95641942d5c808e1985fb7c6e2545';
+      assert.equal(sha(ref),old);
+      if(e.sha256!==old){
+        assert.equal(e.sha256,sha(approved));
+        assert(/^[a-f0-9]{64}$/.test(b.environmentHash)&&name==='sequence-'+state+'-env-'+b.environmentHash+'-'+p+'-linux.json');
+        ref=checked(path.join(app,snap,e.name.replace(/\.png$/,'-env-'+b.environmentHash+'-'+p+'-linux.png')));
+        assert.equal(sha(ref),sha(approved));
+      }
+      prior=approved;used++;
+    }else assert.equal(sha(ref),e.sha256);
     const error=cmp(actual,prior,a.pixelPolicy)?.errorMessage;
     row.total++;
     if(error)row.failed.push({frame:n,error:'pixel-or-dimension-mismatch'});else row.passed++;
