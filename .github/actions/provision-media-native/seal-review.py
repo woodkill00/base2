@@ -88,7 +88,64 @@ def normalize_sanitized_job_log(raw: bytes, expected_job: str) -> bytes:
     return b"\n".join(lines) + b"\n"
 
 
+def immutable_batch_content(path, commit, digest):
+    info = api("batch-review-content-fetch", f"contents/{path}?ref={commit}")
+    if (info.get("type"), info.get("path"), info.get("encoding")) != ("file", path, "base64") or not HEX.fullmatch(info.get("sha", "")):
+        raise ReviewRejected("invalid-batch-review-content")
+    try:
+        raw = base64.b64decode("".join(info["content"].split()), validate=True)
+    except (ValueError, TypeError, KeyError) as exc:
+        raise ReviewRejected("invalid-batch-review-content") from exc
+    blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw, usedforsecurity=False).hexdigest()
+    if blob != info["sha"] or not (0 < len(raw) <= 1024 * 1024) or hashlib.sha256(raw).hexdigest() != digest:
+        raise ReviewRejected("batch-review-content-digest-mismatch")
+    return raw, blob
+
+
+def read_batch_profile(worker, registration):
+    import verify_azure_batch as batch
+    expected = dict(approvalRunId=batch.APP, approvalHeadSha=batch.APP_HEAD, approvalWorkflowId=457548699,
+                    bundleSha256=batch.MEDIA, candidateCommit=batch.SRC, candidateTree=batch.TREE,
+                    evidenceAttempt=1, evidenceHeadSha=batch.RUN_HEAD, evidenceJobId=154095450811,
+                    evidenceRunId=batch.RUN)
+    if worker != batch.WORKER or registration != expected:
+        raise ReviewRejected("azure-batched-registration-mismatch")
+    approval_bytes, _ = immutable_batch_content(batch.APP_WORKFLOW, batch.APP_HEAD,
+        "3cfa2b986a1fb73b941cb73906e7b58194a6eaa54944b8bbbb8966b5a3cfb332")
+    capture_bytes, _ = immutable_batch_content(batch.CAPTURE_WORKFLOW, batch.RUN_HEAD,
+        "54cd2aaa105ff72a4d0c35b21f8fc252f7ee883bf21c2771f22c8a31e4d6ab80")
+    proposal, blob = immutable_batch_content(".github/adjacent-review/batch-metadata-unsigned.json", batch.APP_HEAD, batch.PROPOSAL)
+    media = Path(__file__).with_name("azure-batch-media-projection.json").read_bytes()
+    def log(stage, job):
+        return command(stage, ["gh","run","view","--repo",REPO,"--job",str(job),"--log"],
+                    timeout=35,max_size=2*1024*1024,
+                    env={**os.environ,"GH_DEBUG":"","GH_FORCE_TTY":"","NO_COLOR":"1"})
+    try:
+        review_jobs=api("batch-approval-jobs-fetch", f"actions/runs/{batch.APP}/attempts/1/jobs")
+        jobs=review_jobs.get("jobs", [])
+        if len(jobs)!=1:
+            raise ReviewRejected("unexpected-batch-approval-job-inventory")
+        batch.verify(worker=worker,review=api("batch-approval-run-fetch",f"actions/runs/{batch.APP}"),reviewjob=jobs[0],
+                     workflow=api("batch-review-workflow-fetch","actions/workflows/457548699"),
+                     decisions=api("batch-owner-decision-fetch",f"actions/runs/{batch.APP}/approvals"),
+                     reviewlog=log("batch-approval-log-fetch",154105120184),
+                     source=api("batch-source-fetch",f"git/commits/{batch.SRC}"),
+                     capture=api("batch-evidence-run-fetch",f"actions/runs/{batch.RUN}"),
+                     capturejob=api("batch-evidence-job-fetch","actions/jobs/154095450811"),
+                     captureowners=api("batch-capture-owner-fetch",f"actions/runs/{batch.RUN}/approvals"),
+                     capturelog=log("batch-capture-log-fetch",154095450811),reviewbytes=approval_bytes,
+                     capturebytes=capture_bytes,proposal=proposal,media=media)
+    except (ValueError,KeyError,TypeError,AttributeError) as exc:
+        raise ReviewRejected("exact-azure-batch-proof-rejected") from exc
+    authority = dict(registration, purpose="media-reference-metadata-only", approvalAttempt=1,
+                     approvalEnvironmentId=30904031875, reviewerId=43331523,
+                     sourceBatchBundleSha256=batch.PROPOSAL, sourceBatchBlob=blob)
+    return dict(authorization=authority, bundleText=media.decode("utf-8"))
+
+
 def read_profile(worker, registration):
+    if registration["approvalRunId"] == 49994295058:
+        return read_batch_profile(worker, registration)
     run_id = registration["approvalRunId"]
     workflow_id = registration["approvalWorkflowId"]
     review_head = registration["approvalHeadSha"]
