@@ -1,0 +1,26 @@
+{
+  "profiles": [
+    {
+      "authorization": {
+        "approvalHeadSha": "f54cbc67df19e4c860b025b94bcc51881f8b53bb",
+        "approvalRunId": 49994295058,
+        "approvalWorkflowId": 457548699,
+        "bundleSha256": "821aa6b9e5654840e5647f06d0378e8f7f5b2a94f0919f33b92b6cadc7edc418",
+        "candidateCommit": "1c7ac0c624a56943db5f27324bc9be5e7e2088ed",
+        "candidateTree": "99fa491ea81e633e170a39934b7981a6e0b74039",
+        "evidenceAttempt": 1,
+        "evidenceHeadSha": "0b18de86cceb9cc95b382bfd25d2d29f0242adac",
+        "evidenceJobId": 154095450811,
+        "evidenceRunId": 49990697266
+      },
+      "worker": {
+        "architecture": "x86_64",
+        "image": "20261129.29.1",
+        "kernel": "7.0.0-1020-azure",
+        "os": "ubuntu",
+        "osVersion": "24.04"
+      }
+    }
+  ],
+  "schemaVersion": 1
+}
