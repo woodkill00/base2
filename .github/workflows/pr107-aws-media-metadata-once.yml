@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   review:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '48642491a3282b69841e98d8d190ba0c443af602'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '62cd0b8406b510cbbdca63dfa9fbb6dabde4c8e4'
     environment:
       name: base2-media-reference-review
       url: https://github.com/woodkill00/base2/actions/runs/50005191532
@@ -49,7 +49,12 @@ jobs:
           gh api "$repo/actions/runs/$capture" > "$d/run.json"
           gh api "$repo/actions/runs/$capture/attempts/1/jobs" > "$d/jobs.json"
           gh api "$repo/actions/runs/$capture/artifacts" > "$d/artifacts.json"
-          gh api "$repo/actions/jobs/$job/logs" > "$d/capture.private"
+          stage=capture-sanitized-job-log
+          if ! GH_DEBUG= GH_FORCE_TTY= NO_COLOR=1 timeout 45s gh run view --repo woodkill00/base2 --job "$job" --log > "$d/capture.private" 2> "$d/capture-error.private"; then
+            echo '::error::Could not fetch the sanitized job log; no metadata was approved.'
+            exit 2
+          fi
+          stage=capture-log-proof
           python3 - "$d" "$head" "$archive" <<'PY'
           import json,pathlib,re,sys
           d=pathlib.Path(sys.argv[1]); head,digest=sys.argv[2:]
@@ -74,11 +79,17 @@ jobs:
           records=read('artifacts.json')['artifacts']
           assert len(records)==1 and records[0]['id']==17094495075 and records[0]['digest']=='sha256:'+digest
           p=d/'capture.private'; assert 0 < p.stat().st_size <= 2*1024*1024
-          lines=[s.partition(' ')[2] for s in p.read_text().splitlines()
-                 if re.match(r'^2026-[0-9-]+T[0-9:.]+Z ',s) and chr(27) not in s]
-          assert 'runnerImage=20261129.29.1 kernel=7.0.0-1018-aws' in lines
-          assert 'Selected evidence lane: fresh_capture' in lines
-          assert 'Native Media launcher exit=1' in lines and 'Private trial cleanup verified.' in lines
+          lines=[]
+          for s in p.read_text().splitlines():
+              if not s: continue
+              parts=s.split(chr(9),2)
+              assert len(parts)==3 and parts[0]=='Missing evidence (AWS Media or Azure Workspace)'
+              if re.match(r'^2026-[0-9-]+T[0-9:.]+Z ',parts[2]) and chr(27) not in parts[2]:
+                  lines.append(parts[2].partition(' ')[2])
+          for marker in ('runnerImage=20261129.29.1 kernel=7.0.0-1018-aws',
+                         'Selected evidence lane: fresh_capture','Native Media launcher exit=1',
+                         'Private trial cleanup verified.'):
+              assert lines.count(marker)==1
           proof=[json.loads(s)['value'] for s in lines if s.startswith('{"key":"isolated-browser-preflight",')]
           assert proof==[dict(result='passed',chrome='159.0.8154.58',image='20261129.29.1',kernel='7.0.0-1018-aws')]
           PY
