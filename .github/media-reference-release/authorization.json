@@ -20,6 +20,27 @@
         "os": "ubuntu",
         "osVersion": "24.04"
       }
+    },
+    {
+      "authorization": {
+        "approvalHeadSha": "f3fc4046946a61bbca57b5b3f8dc029a0e206273",
+        "approvalRunId": 50016205858,
+        "approvalWorkflowId": 457625860,
+        "bundleSha256": "93fa1885b49e1a65f260858ed51bdf17c0270d509e858aa6b2413c5c74dee076",
+        "candidateCommit": "1c7ac0c624a56943db5f27324bc9be5e7e2088ed",
+        "candidateTree": "99fa491ea81e633e170a39934b7981a6e0b74039",
+        "evidenceAttempt": 1,
+        "evidenceHeadSha": "48642491a3282b69841e98d8d190ba0c443af602",
+        "evidenceJobId": 154141345526,
+        "evidenceRunId": 50005191532
+      },
+      "worker": {
+        "architecture": "x86_64",
+        "image": "20261129.29.1",
+        "kernel": "7.0.0-1018-aws",
+        "os": "ubuntu",
+        "osVersion": "24.04"
+      }
     }
   ],
   "schemaVersion": 1

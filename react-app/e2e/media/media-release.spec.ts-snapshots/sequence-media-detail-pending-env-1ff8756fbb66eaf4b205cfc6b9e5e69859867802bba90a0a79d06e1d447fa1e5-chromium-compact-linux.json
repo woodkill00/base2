@@ -1,0 +1,110 @@
+{
+  "binding": {
+    "dependencyHash": "7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f",
+    "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-compact",
+    "route": "/media",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 539,
+        "extent": 1192,
+        "height": 537,
+        "inset": 0,
+        "max": 655,
+        "next": 404.25,
+        "offset": 0,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          539.1875
+        ],
+        "scale": 1.000347866419295,
+        "start": 0,
+        "viewport": [
+          320,
+          568,
+          1
+        ]
+      },
+      {
+        "end": 943,
+        "extent": 1192,
+        "height": 537,
+        "inset": 0,
+        "max": 655,
+        "next": 655,
+        "offset": 404,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          539.1875
+        ],
+        "scale": 1.000347866419295,
+        "start": 404,
+        "viewport": [
+          320,
+          568,
+          1
+        ]
+      },
+      {
+        "end": 1192,
+        "extent": 1192,
+        "height": 537,
+        "inset": 0,
+        "max": 655,
+        "next": 655,
+        "offset": 655,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          539.1875
+        ],
+        "scale": 1.000347866419295,
+        "start": 655,
+        "viewport": [
+          320,
+          568,
+          1
+        ]
+      }
+    ],
+    "state": "media-detail-pending",
+    "target": "dialog",
+    "test": "media detail preserves safe preview usage and consequence context"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-pending-overview.png",
+      "sha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c"
+    },
+    {
+      "name": "sequence-media-detail-pending-000.png",
+      "sha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c"
+    },
+    {
+      "name": "sequence-media-detail-pending-001.png",
+      "sha256": "455cd4c2e096d6f4fe86d2c356e85872ed72c971cc1c5aaaa4a0eb17508d4f17"
+    },
+    {
+      "name": "sequence-media-detail-pending-002.png",
+      "sha256": "8ac50d16fc01ffc76c1175ac5e42d0a7340f9cb3b41c85ec7a274e1253bef004"
+    }
+  ],
+  "review": {
+    "recordSha256": "05f21d0cf2cbdc3ac48d572ce2b521e5b748f35b35ef2bbcd16d147b3345f658",
+    "sourceCommit": "1c7ac0c624a56943db5f27324bc9be5e7e2088ed",
+    "sourceTree": "99fa491ea81e633e170a39934b7981a6e0b74039"
+  },
+  "schemaVersion": 1
+}

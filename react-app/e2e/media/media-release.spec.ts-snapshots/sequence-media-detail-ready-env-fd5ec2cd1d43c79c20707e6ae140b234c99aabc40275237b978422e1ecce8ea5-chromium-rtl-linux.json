@@ -1,0 +1,84 @@
+{
+  "binding": {
+    "dependencyHash": "7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f",
+    "environmentHash": "fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-rtl",
+    "route": "/media",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 864,
+        "extent": 1214,
+        "height": 862,
+        "inset": 0,
+        "max": 352,
+        "next": 352,
+        "offset": 0,
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "scale": 1,
+        "start": 0,
+        "viewport": [
+          1280,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1214,
+        "extent": 1214,
+        "height": 862,
+        "inset": 0,
+        "max": 352,
+        "next": 352,
+        "offset": 352,
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "scale": 1,
+        "start": 352,
+        "viewport": [
+          1280,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "media-detail-ready",
+    "target": "dialog",
+    "test": "media detail preserves safe preview usage and consequence context"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-ready-overview.png",
+      "sha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60"
+    },
+    {
+      "name": "sequence-media-detail-ready-000.png",
+      "sha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60"
+    },
+    {
+      "name": "sequence-media-detail-ready-001.png",
+      "sha256": "c73ff7fa68c45ca23422ffefc9d81b5d59c8ad3b0e3f3d6756a3ffc7cb4622a3"
+    }
+  ],
+  "review": {
+    "recordSha256": "fe2c08242f2265355c16671c4e321e7b5e5eb6c3b9958311f2cc6d765018f29b",
+    "sourceCommit": "1c7ac0c624a56943db5f27324bc9be5e7e2088ed",
+    "sourceTree": "99fa491ea81e633e170a39934b7981a6e0b74039"
+  },
+  "schemaVersion": 1
+}
