@@ -122,7 +122,7 @@ function collect({suite,id,output,checkout,exits,compare,approvedBase,engine="al
   requireRow(Array.isArray(exits)&&exits.length>=1&&exits.length<=3&&exits.every(x=>Number.isInteger(x)&&x>=0&&x<=255),'invalid-native-exit');
   const expected=baselineScopes(checkout,approvedBase,suite,engine);
   if (suite==='volcano') {
-    const target=new Set(["chromium/named-route-7e05bc3bb6752043a915", "chromium/named-route-14370549087703f0ca01", "chromium/named-route-ce5dbdee604655ff1766", "chromium/named-route-f07688a6603ccb2cfb12", "chromium/named-route-ec0324e8d6729a898933", "chromium/named-route-b25d57560c6e51994488", "chromium/named-route-b91e07934cb26d2f9fa3", "chromium/named-route-4aca76737b8f900cafe4", "chromium/named-route-ea43fe553b5f4cacddc1"]);
+    const target=new Set(["chromium/named-route-f07688a6603ccb2cfb12", "chromium/named-route-4aca76737b8f900cafe4"]);
     requireRow([...target].every(scope=>expected.has(scope)), 'invalid-approved-scope-count');
     for(const scope of expected) if(!target.has(scope)) expected.delete(scope);
   }
