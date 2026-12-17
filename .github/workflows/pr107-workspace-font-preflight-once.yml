@@ -1,0 +1,174 @@
+name: 'Base2 PR 107: runner-only Workspace font evidence'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admission:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'cf9970adf3b9d9ea4dbdc9a8a2cca4217be2fe7a'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/pull/107
+    steps:
+    - name: Verify owner approval for one scoped evidence job
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+        import json,sys
+        rows=[r for r in json.load(sys.stdin) if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in r.get("environments",[]))]
+        assert len(rows)==1 and rows[0]["state"]=="approved" and rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
+        print("Protected owner admission verified for the browser-free runner font check.")
+        '
+  font-evidence:
+    needs: admission
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'cf9970adf3b9d9ea4dbdc9a8a2cca4217be2fe7a'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+    - name: Qualify actual Azure or AWS worker
+      shell: bash
+      run: |
+        set -euo pipefail
+        . /etc/os-release
+        [[ "$ID/$VERSION_ID/$(uname -m)/$RUNNER_ENVIRONMENT/$ImageOS" == ubuntu/24.04/x86_64/github-hosted/ubuntu24 ]]
+        case "$ImageVersion/$(uname -r)" in
+          20261129.29.1/7.0.0-1020-azure|20261129.29.1/7.0.0-1018-aws) ;;
+          *) echo "::error::Unreviewed worker image or kernel. No dependency work started."; exit 2;;
+        esac
+        printf 'runnerImage=%s kernel=%s
+        ' "$ImageVersion" "$(uname -r)"
+    - name: Check out exact candidate and history
+      id: checkout
+      uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      with:
+        ref: 4f45e72a324b8e668eccb320d1076ae9795c74a0
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Measure locked system-dependency stages without a browser
+      shell: bash
+      run: |
+        set -euo pipefail
+        umask 077
+        d=$(mktemp -d "$RUNNER_TEMP/base2-font-matrix.XXXXXXXX")
+        printf 'FONT_SCRATCH=%s
+        ' "$d" >> "$GITHUB_ENV"
+        export PATH="$d/node/bin:/usr/bin:/bin"
+        stage=source-pin
+        trap 'rc=$?; if ((rc)); then printf "::error::Font preflight stopped: stage=%s exit=%s. No browser/build ran.\n" "$stage" "$rc"; if [[ -f "$d/stage.private" ]]; then if grep -Eqi "unable to locate package|has no installation candidate|version .* was not found" "$d/stage.private"; then echo "reason=package-unavailable"; elif grep -Eqi "could not resolve|failed to fetch|EAI_AGAIN" "$d/stage.private"; then echo "reason=dependency-source-unreachable"; else echo "reason=no-classified-error"; fi; fi; fi' EXIT
+        test "$(git rev-parse HEAD)" = 4f45e72a324b8e668eccb320d1076ae9795c74a0
+        test "$(git rev-parse HEAD^{tree})" = 02a522cfd1b2f7a191c37a089bc4f21d4ac7dca4
+        git diff --exit-code 2f5b2264712157728b94b77cedf2329296f7c18d HEAD -- scripts/config/complete-gate-v1.json
+        stage=node-download
+        curl --proto '=https' --fail --silent --show-error --max-time 60 --max-filesize 75000000 -o "$d/node.tar.xz" https://nodejs.org/dist/v24.20.0/node-v24.20.0-linux-x64.tar.xz
+        stage=node-checksum
+        printf '2f2c0da162318f0de47665410c7c8c2ed3d36c8f3105de4bbc61176c70a7cbf2  %s
+        ' "$d/node.tar.xz" | sha256sum -c -
+        mkdir "$d/node"
+        tar -xJ --strip-components=1 -C "$d/node" -f "$d/node.tar.xz"
+        test "$(node --version)" = v24.20.0
+        test "$(npm --version)" = 11.19.0
+        stage=frontend-lock
+        npm_config_audit=false npm_config_fund=false python3 .github/tools/ci_frontend_dependencies.py --receipt "$d/frontend.json"
+        stage=e2e-lock
+        npm ci --prefix e2e --no-audit --no-fund > "$d/stage.private" 2>&1
+        cat > "$d/fingerprint.cjs" <<'PROBE'
+        'use strict';
+        const fs=require('node:fs'),path=require('node:path'),cp=require('node:child_process');
+        const {createHash}=require('node:crypto');
+        const source='1c7ac0c624a56943db5f27324bc9be5e7e2088ed';
+        const tree='99fa491ea81e633e170a39934b7981a6e0b74039';
+        const EXPECTED={browserVersion:'159.0.8154.58',platform:'linux',architecture:'x64',kernel:'7.0.0-1020-azure',node:'v24.20.0',runnerImage:'ubuntu24',runnerVersion:'20261129.29.1',fontsHash:'412380f8c3c4e1c6534e03ae8d96752b8cbbae3dc899f8a0c37ab5a093265c44'};
+        function classify(actual){
+         const changed=Object.keys(EXPECTED).filter(k=>actual[k]!==EXPECTED[k]);
+         return {kind:'workspace-font-preflight',matching:changed.length===0,changedFields:changed,
+                 observedFontsHash:/^[a-f0-9]{64}$/.test(actual.fontsHash)?actual.fontsHash:null,
+                 expectedFontsHash:EXPECTED.fontsHash,browserVersionObserved:false};
+        }
+        async function main(root) {
+         root=fs.realpathSync(root);
+         const git=(...args)=>cp.execFileSync('git',['-C',root,...args],{encoding:'utf8',timeout:8000});
+         if(git('rev-parse',source+'^{tree}').trim()!==tree)throw new Error('unexpected frozen source');
+         cp.execFileSync('git',['-C',root,'merge-base','--is-ancestor',source,'HEAD'],{timeout:8000});
+         const name='react-app/e2e/sequence-reference.ts';
+         const frozen=cp.execFileSync('git',['-C',root,'show',source+':'+name],{timeout:8000});
+         if(!frozen.equals(fs.readFileSync(path.join(root,name))))throw new Error('fingerprint source changed');
+         const pw=path.join(root,'react-app/node_modules/playwright');
+         if(require(path.join(pw,'package.json')).version!=='1.58.2')throw new Error('Playwright loader version mismatch');
+         process.chdir(root);
+         const {requireOrImport}=require(path.join(pw,'lib/transform/transform.js'));
+         const ref=await requireOrImport(path.join(root,name));
+         const save=console.log;
+         let actual;
+         try {console.log=()=>{};actual=ref.sequenceRuntime(EXPECTED.browserVersion);}
+         finally {console.log=save;}
+         const report=classify(actual);
+         console.log(JSON.stringify(report));
+         return report.matching?0:2;
+        }
+        if(require.main===module)main(process.argv[2]).then(code=>process.exitCode=code,e=>{
+         console.error('workspace-font-preflight unavailable: '+(e?.category||e?.name||'unknown'));
+         process.exitCode=3;
+        });
+        module.exports={classify,EXPECTED};
+        PROBE
+        stage=fingerprint-checksum
+        printf '5f47d83a24800934b63ed3df9325a78956643fd1c5df80fb8c20904f7875b783  %s
+        ' "$d/fingerprint.cjs" | sha256sum -c -
+        snapshot() {
+          local label=$1 rc=0
+          env -i HOME="$HOME" TMPDIR="$d" CI=1 PATH="$PATH" ImageOS="$ImageOS" ImageVersion="$ImageVersion" node "$d/fingerprint.cjs" "$PWD" > "$d/$label.json" || rc=$?
+          if [[ "$rc" != 0 && "$rc" != 2 ]]; then return "$rc"; fi
+          printf 'fontSnapshot %s ' "$label"; cat "$d/$label.json"
+        }
+        stage=stock
+        snapshot stock
+        stage=frontend-system-deps
+        npm --prefix react-app exec -- playwright install-deps chromium firefox webkit > "$d/stage.private" 2>&1
+        stage=frontend-system-fingerprint
+        snapshot frontend-deps
+        stage=e2e-system-deps
+        npm --prefix e2e exec -- playwright install-deps chromium > "$d/stage.private" 2>&1
+        stage=e2e-system-fingerprint
+        snapshot e2e-deps
+        stage=ubuntu-font-package
+        sudo -n apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1 > "$d/stage.private" 2>&1
+        fc-cache -f
+        test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+        stage=final-shared-fingerprint
+        snapshot final
+        stage=matrix-report
+        python3 - "$d" <<'REPORT'
+        import json,pathlib,re,sys,os
+        d=pathlib.Path(sys.argv[1])
+        labels=('stock','frontend-deps','e2e-deps','final')
+        rows=[json.loads((d/(x+'.json')).read_text()) for x in labels]
+        hashes=[x['observedFontsHash'] for x in rows]
+        assert all(re.fullmatch('[a-f0-9]{64}',v) for v in hashes)
+        k=os.uname().release
+        out=dict(kind='workspace-runner-font-preflight',run=os.environ['GITHUB_RUN_ID'],attempt=os.environ['GITHUB_RUN_ATTEMPT'],
+         kernel=k,image=os.environ['ImageVersion'],fontHashes=dict(zip(labels,hashes)),
+         azureWorkspaceFontParity=(hashes[-1]==rows[-1]['expectedFontsHash'] if k.endswith('-azure') else None),
+         historicalMediaFontProof='not-retained',browser='not-run',native='not-run')
+        print(json.dumps(out,sort_keys=True))
+        REPORT
+    - name: Verify private scratch cleanup
+      if: always()
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [[ -n "${FONT_SCRATCH:-}" ]]; then
+          [[ "$(realpath "$FONT_SCRATCH")" == "$RUNNER_TEMP"/base2-font-matrix.* && -d "$FONT_SCRATCH" && ! -L "$FONT_SCRATCH" ]]
+          rm -r -- "$FONT_SCRATCH"
+          test ! -e "$FONT_SCRATCH"
+        fi
+        echo 'Private font-probe scratch cleanup verified.'
+'on':
+  push:
+    branches:
+    - base2-media-reference-approval
+    paths:
+    - .github/workflows/pr107-workspace-font-preflight-once.yml
