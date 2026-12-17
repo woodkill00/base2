@@ -34,7 +34,15 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT
-[[ $# = 3 && "$3" = compact-chromium-only && "$1" =~ ^[a-f0-9]{40}$ && "$2" =~ ^[a-f0-9]{64}$ && $EUID != 0 ]]
+stage=entry-argument-count
+[[ $# = 3 ]]
+stage=entry-mode
+[[ "$3" = compact-chromium-only ]]
+stage=entry-pinned-identities
+[[ "$1" =~ ^[a-f0-9]{40}$ && "$2" =~ ^[a-f0-9]{64}$ ]]
+stage=entry-non-root
+[[ $EUID != 0 ]]
+stage=entry-hosted-context
 [[ ${GITHUB_ACTIONS:-} = true && ${RUNNER_ENVIRONMENT:-} = github-hosted && ${RUNNER_TEMP:-} = /home/runner/work/_temp ]]
 commit=$1
 manifest_digest=$2

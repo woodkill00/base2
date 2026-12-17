@@ -4,6 +4,10 @@ inputs:
   github-token:
     description: Read-only Actions and Contents token for the exact review
     required: true
+  compact-workspace:
+    description: Stage the separate compact Workspace toolchain for the AWS evidence lane only
+    default: 'false'
+    required: false
 runs:
   using: composite
   steps:
@@ -20,7 +24,8 @@ runs:
       shell: bash
       run: bash "$GITHUB_ACTION_PATH/provision.sh"
     - name: Stage the protected adjacent launchers
+      if: inputs.compact-workspace == 'true'
       shell: bash
       run: |
         set -euo pipefail
-        bash "$GITHUB_ACTION_PATH/stage-required-adjacent-tools" "$(git rev-parse HEAD)" "e47c4f4d889963c3f50f4f19344a71c97b4494e37ec64f82eb041fb825268ed6"
+        bash "$GITHUB_ACTION_PATH/stage-required-adjacent-tools" "$(git rev-parse HEAD)" "e47c4f4d889963c3f50f4f19344a71c97b4494e37ec64f82eb041fb825268ed6" compact-chromium-only
