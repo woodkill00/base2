@@ -10,7 +10,7 @@ permissions:
   actions: read
 jobs:
   adjacent:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '6e4711907cda0f618a6ef379ac1cbaa3071769d6'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f5b9118bd319062d6c2b11ccb371e6be8f7e23a1'
     environment:
       name: base2-media-reference-review
       url: https://github.com/woodkill00/base2/tree/1c7ac0c624a56943db5f27324bc9be5e7e2088ed
@@ -74,6 +74,26 @@ jobs:
           assert all(actual[k]==n for k,n in wanted.items())
           print("Frozen candidate and stale inventory verified: Media=35 Journeys=3 Volcano=22 Workspace=24; diagnostic only")
           CHECK_SOURCE
+      - name: Verify exact historical inputs and image bytes before installing tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          stage=historical-identity
+          trap 'rc=$?; printf "::error::Form control preflight failed: stage=%s line=%s exit=%s\n" "$stage" "$LINENO" "$rc"' ERR
+          control=07099535379c30bf691b133ef237c7ae9eddf3d0
+          candidate=1c7ac0c624a56943db5f27324bc9be5e7e2088ed
+          snap=react-app/e2e/layout/volcano-preservation.spec.ts-snapshots
+          test "$(git rev-parse HEAD)" = "$candidate"
+          test "$(git rev-parse "$control^{tree}")" = cfaa50793468fc35a3c6112891c9410cb5cf6569
+          git merge-base --is-ancestor "$control" "$candidate"
+          stage=locked-inputs
+          git diff --quiet "$control" "$candidate" -- react-app/package-lock.json react-app/playwright.volcano.config.mjs react-app/playwright.layout.config.mjs scripts/config/complete-gate-v1.json
+          stage=exact-snapshot-inventory
+          test "$(git rev-parse "$control:$snap")" = 8dcf1d8b017bbaac5be9d91ab9c62a29b2058e6f
+          test "$(git rev-parse "$candidate:$snap")" = ebb8db4825e2c431e6d023b571346676040e0da0
+          stage=unchanged-screenshot-bytes
+          git diff --quiet "$control" "$candidate" -- "$snap" ":(exclude,glob)$snap/sequence-*.json"
+          printf 'Historical form control preflight verified: both snapshot trees pinned, all non-metadata snapshot files identical.\n'
       - name: Provision the previously verified test-only toolchain bytes
         id: media_tool_bytes
         timeout-minutes: 4
@@ -191,19 +211,26 @@ jobs:
       - name: Switch to the exact historical form control after protected setup
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          stage=verified-historical-source
+          trap 'rc=$?; printf "::error::Form control checkout failed: stage=%s line=%s exit=%s\n" "$stage" "$LINENO" "$rc"' ERR
           control=07099535379c30bf691b133ef237c7ae9eddf3d0
           tree=cfaa50793468fc35a3c6112891c9410cb5cf6569
+          test "$(git rev-parse HEAD)" = "$BASE2_EVIDENCE_SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$BASE2_EVIDENCE_TREE"
           test "$(git rev-parse "$control^{tree}")" = "$tree"
           git merge-base --is-ancestor "$control" HEAD
-          git diff --exit-code "$control" HEAD -- react-app/package-lock.json react-app/playwright.volcano.config.mjs react-app/playwright.layout.config.mjs scripts/config/complete-gate-v1.json react-app/e2e/layout/volcano-preservation.spec.ts-snapshots
+          stage=trusted-reporter
           trusted="$RUNNER_TEMP/base2-adjacent-payload/trusted-python"
           install -m 0700 -d "$trusted"
           git show HEAD:.github/tools/run_evidence.py > "$trusted/run_evidence.py"
           printf '%s  %s\n' 663390fe28af4be8e20ba1c18d965856736361100a6700ff4c25007dfa826c5f "$trusted/run_evidence.py" | sha256sum -c -
+          stage=detached-checkout
           git -c advice.detachedHead=false checkout --detach "$control"
           test "$(git rev-parse HEAD HEAD^{tree})" = "$(printf '%s\n%s' "$control" "$tree")"
+          stage=clean-historical-tree
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          stage=publish-historical-test-identity
           printf 'BASE2_EVIDENCE_SOURCE=%s\nBASE2_EVIDENCE_TREE=%s\nBASE2_APPROVED_REFERENCE_BASE=%s\n' "$control" "$tree" "$control" >> "$GITHUB_ENV"
           printf 'Historical form control checked out: %s\n' "$control"
       - name: Run only the affected browser scopes and retain first safe evidence
