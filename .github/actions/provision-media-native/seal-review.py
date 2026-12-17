@@ -122,8 +122,12 @@ def read_profile(worker, registration):
                         ["gh","run","view","--repo",REPO,"--job",str(evidence_job),"--log"],
                         timeout=35, max_size=2*1024*1024,
                         env={**os.environ,"GH_DEBUG":"","GH_FORCE_TTY":"","NO_COLOR":"1"})
-    if expected["evidenceRunId"] == 49944789186:
-        requal_path = Path(__file__).with_name("verify-requalification-evidence.py")
+    reviewed_routes = {
+        49944789186: "verify-requalification-evidence.py",
+        49952143380: "verify-aws-requalification-evidence.py",
+    }
+    if expected["evidenceRunId"] in reviewed_routes:
+        requal_path = Path(__file__).with_name(reviewed_routes[expected["evidenceRunId"]])
         requal_spec = importlib.util.spec_from_file_location("requalification_evidence", requal_path)
         requal = importlib.util.module_from_spec(requal_spec)
         requal_spec.loader.exec_module(requal)
