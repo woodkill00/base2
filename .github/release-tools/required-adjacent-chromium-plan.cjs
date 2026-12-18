@@ -6,7 +6,7 @@ const spec=(config,projects,count,port,seconds,expected,reporter='line,json') =>
   Object.freeze({config,projects:Object.freeze(projects),count,port,seconds,expected,reporter});
 const diagnostic='workspace-compact-diagnostic';
 const PLANS=Object.freeze({
-  'workspace-high-contrast-diagnostic':spec('playwright.workspace-release.config.mjs',['chromium-high-contrast'],1,4187,180,'731092c13dc6df5fb1ef2c0777607ced83b5d87dff02a09d76fc758ec946512d'),
+  'workspace-high-contrast-diagnostic':spec('playwright.workspace-release.config.mjs',['chromium-high-contrast'],2,4187,180,'2c961620ffdc0295d2d59b819d6f6a82f21d8b5e07197481164bf458d63cf42f'),
   [diagnostic]:spec('playwright.workspace-release.config.mjs',['chromium-compact'],1,4187,180,'fafd843ebf77ee65d34cc2b46bc8e81032a91b4fd2ccba2caf8565feca965da9'),
   journeys:spec('playwright.journeys.config.mjs',['chromium'],40,4194,360,'3947457e531bc7fcd815ca26988ce70afed22827fb3502f797b6b44a1b672b0b'),
   volcano:spec('playwright.volcano.config.mjs',['chromium'],102,4192,300,'f04d71f651032fef2d3d29771d800662c448edb47f705bf12c155f2c183864c4','line,json,./e2e/layout/evidence-reporter.mjs'),
@@ -21,7 +21,9 @@ function command(suite, listing, output) {
   const args=['node_modules/@playwright/test/cli.js','test','--config='+p.config,
     '--update-snapshots=none',...p.projects.map(n=>'--project='+n)];
   if(suite===diagnostic||suite==='workspace-high-contrast-diagnostic') args.push('e2e/workspace/workspace-release[.]spec[.]ts$', '--grep',
-    'workspace records and schema are accessible, responsive, and visually stable$');
+    suite===diagnostic
+      ? 'workspace records and schema are accessible, responsive, and visually stable$'
+      : 'workspace (records and schema|imports and exports) are accessible, responsive, and visually stable$');
   return listing ? [...args,'--list','--reporter=json'] :
     [...args,'--reporter='+p.reporter,'--output',path.join(output,'case-files')];
 }

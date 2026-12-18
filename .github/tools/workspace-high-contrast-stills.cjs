@@ -33,15 +33,23 @@ function collect(root,caseDirs,compare,decode){
  const dirs=fs.readdirSync(caseDirs,{withFileTypes:true});
  if(dirs.length>16||dirs.some(d=>d.isSymbolicLink()))throw Error('unsafe-case-inventory');
  const paths=dirs.filter(d=>d.isDirectory()).map(d=>path.join(caseDirs,d.name));
- if(paths.length!==1)throw Error('unexpected-case-inventory');
- const drive=paths[0], summary=read(drive,'workspace-release-summary.json',1048576);
- const details=summary?JSON.parse(summary):null;
- return ['records','schema'].map(view=>{
+ const pairs={'records-schema':['records','schema'],'imports-exports':['imports','exports']};
+ const cases=new Map();
+ for(const drive of paths){
+  const summary=read(drive,'workspace-release-summary.json',1048576);
+  const details=summary?JSON.parse(summary):null;
+  if(!details||!Object.hasOwn(pairs,details.scenario)||cases.has(details.scenario))
+   throw Error('incomplete-or-duplicate-workspace-case');
+  cases.set(details.scenario,{drive,details});
+ }
+ if(paths.length!==2||cases.size!==2)throw Error('unexpected-case-inventory');
+ return Object.entries(pairs).flatMap(([pair,views])=>views.map(view=>{
+   const {drive,details}=cases.get(pair);
   try{
    const logical='workspace-'+view+'-chromium-high-contrast', reference=logical+'-chromium-high-contrast-linux.png';
    const from='e2e/workspace/workspace-release.spec.ts-snapshots/'+reference;
    const expected=read(root,from), expectedSize=dimensions(expected);
-   const reports=Array.isArray(details?.captures)&&details.scenario==='records-schema'?
+   const reports=Array.isArray(details?.captures)&&details.scenario===pair?
      details.captures.filter(x=>x.view===view&&x.reference===logical+'.png'&&['passed','failed'].includes(x.comparison)): [];
    const natives=[logical+'-actual.png',logical+'-chromium-high-contrast-linux-actual.png'].map(f=>read(drive,f)).filter(Boolean);
    if(natives.length>1)throw Error('ambiguous-native-image');
@@ -66,7 +74,7 @@ function collect(root,caseDirs,compare,decode){
      differingPixels:mismatch?Number(mismatch[1]):null, differingRatio:mismatch?Number(mismatch[2]):null,
      diffSha256:Buffer.isBuffer(diff?.diff)?sha(diff.diff):null};
   }catch(e){return {view,comparison:'evidence-unavailable',reason:/^[a-z-]{1,70}$/.test(e.message)?e.message:'invalid-capture'};}
- });
+ }));
 }
 if(require.main===module){
  const [, , root0,cases0,nativeExit]=process.argv; const root=fs.realpathSync(root0);
@@ -76,6 +84,6 @@ if(require.main===module){
  try{rows=collect(root,fs.realpathSync(cases0),compare,decode);}
  catch(e){rows=[];reason=/^[a-z-]{1,70}$/.test(e.message)?e.message:'capture-unavailable';}
  console.log(JSON.stringify({kind:'workspace-high-contrast-still-evidence',nativeExit:Number(nativeExit),rows,reason}));
- if(rows.length!==2||rows.some(x=>!x.actualSha256))process.exitCode=2;
+ if(rows.length!==4||rows.some(x=>!x.actualSha256))process.exitCode=2;
 }
 module.exports={collect,dimensions,regionsFor};
