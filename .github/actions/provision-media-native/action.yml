@@ -28,4 +28,4 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        bash "$GITHUB_ACTION_PATH/stage-required-adjacent-tools" "$(git rev-parse HEAD)" "e47c4f4d889963c3f50f4f19344a71c97b4494e37ec64f82eb041fb825268ed6" compact-chromium-only
+        bash "$GITHUB_ACTION_PATH/stage-required-adjacent-tools" "$(git rev-parse HEAD)" "9b267fc59ab7349d9c6ad0a9e7e8ebe3dc4bf958c59302e4d7ef19e7ce59d512" compact-chromium-only
