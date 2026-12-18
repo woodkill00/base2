@@ -567,7 +567,13 @@ jobs:
           set -euo pipefail
           umask 077
           report="$RUNNER_TEMP/base2-operations-chrome159.jsonl"
-          /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture operations-frontend | tee "$report"
+          rc=0
+          /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture operations-frontend | tee "$report" || rc=$?
+          result=".artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/operations/results.private.json"
+          summary_rc=0
+          python3 .github/tools/operations_native_summary.py "$result" | tee -a "$report" || summary_rc=$?
+          if (( rc != 0 )); then exit "$rc"; fi
+          exit "$summary_rc"
 
       - name: Retain targeted forced-color diagnostics
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
