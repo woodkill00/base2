@@ -1,4 +1,4 @@
-name: "Base2 PR 107: one batched visual qualification"
+name: "Base2 PR 107: refresh all 84 exact visual reference scopes"
 on:
   push:
     branches: [base2-media-reference-approval]
@@ -8,12 +8,12 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '1a9815ebe21170985baa13f0a601fe75c7961f26'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd81955888334eec9a2fff6784830469397de2a56'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/tree/1c7ac0c624a56943db5f27324bc9be5e7e2088ed
+      url: https://github.com/woodkill00/base2/tree/43ec87c543b741ce3e47207d10df2ceb08b799d9
     steps:
       - name: Verify actual owner approval for both evidence lanes
         shell: bash
@@ -29,7 +29,7 @@ jobs:
           assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
           '
   media:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '1a9815ebe21170985baa13f0a601fe75c7961f26'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd81955888334eec9a2fff6784830469397de2a56'
     needs: admission
     runs-on: ubuntu-24.04
     timeout-minutes: 18
@@ -64,7 +64,7 @@ jobs:
           printf 'lane=%s\n' "$lane" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 1c7ac0c624a56943db5f27324bc9be5e7e2088ed
+          ref: 43ec87c543b741ce3e47207d10df2ceb08b799d9
           fetch-depth: 0
           persist-credentials: false
         name: Check out the exact frozen source for evidence only
@@ -81,11 +81,11 @@ jobs:
           test "$(id -u)" -ne 0
           printf 'Confirmed selected worker: image=%s kernel=%s\n' "$ImageVersion" "$(uname -r)"
           stage=exact-source
-          test "$(git rev-parse HEAD)" = 1c7ac0c624a56943db5f27324bc9be5e7e2088ed
-          test "$(git rev-parse HEAD^{tree})" = 99fa491ea81e633e170a39934b7981a6e0b74039
-          test "$(git show -s --format=%P HEAD)" = db351e9a85decba8478ebfc7e6e97fc39fc6d764
+          test "$(git rev-parse HEAD)" = 43ec87c543b741ce3e47207d10df2ceb08b799d9
+          test "$(git rev-parse HEAD^{tree})" = f81eece7d58ef73ceed1887fb92e3e6ac156c276
+          test "$(git show -s --format=%P HEAD)" = f2fde49057cc74e883167610a35a63ecae979033
           git merge-base --is-ancestor cfd6829656bd519f0543d9d7ae34b723abba50f7 HEAD
-          git diff --exit-code b7b88267755441a664765871ea4e70d28ee3252d HEAD -- react-app/e2e/media/media-release.spec.ts-snapshots scripts/config/complete-gate-v1.json
+          git diff --exit-code cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3 HEAD -- react-app/e2e/media/media-release.spec.ts-snapshots scripts/config/complete-gate-v1.json
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
           python3 .github/tools/visual_fix_preflight.py --base cfd6829656bd519f0543d9d7ae34b723abba50f7 --head "$(git rev-parse HEAD)" > "$RUNNER_TEMP/media-source-audit.json"
           python3 - "$RUNNER_TEMP/media-source-audit.json" <<'AUDIT'
@@ -93,7 +93,7 @@ jobs:
           with open(sys.argv[1]) as f: r=json.load(f)
           m=r["suites"]["react-app/e2e/media/media-release.spec.ts-snapshots"]
           assert r["kind"]=="visual-fix-preflight" and r["lockedGateChanged"] is False
-          assert r["dependencyHash"]=="7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f"
+          assert r["dependencyHash"]=="30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372"
           assert m["scopes"]==m["stale"]==35 and r["missingApprovedScopes"]==[]
           print("Exact prepared source: 35 stale Media scopes expected; diagnostic capture only.",flush=True)
           AUDIT
@@ -246,14 +246,14 @@ jobs:
             exit 1
           }
   adjacent:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '1a9815ebe21170985baa13f0a601fe75c7961f26'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd81955888334eec9a2fff6784830469397de2a56'
     needs: admission
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     env:
-      BASE2_EVIDENCE_SOURCE: 1c7ac0c624a56943db5f27324bc9be5e7e2088ed
-      BASE2_EVIDENCE_TREE: 99fa491ea81e633e170a39934b7981a6e0b74039
-      BASE2_APPROVED_REFERENCE_BASE: 7aed295bc22fd9febab062ee436ab3a83e4c92ea
+      BASE2_EVIDENCE_SOURCE: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+      BASE2_EVIDENCE_TREE: f81eece7d58ef73ceed1887fb92e3e6ac156c276
+      BASE2_APPROVED_REFERENCE_BASE: 43ec87c543b741ce3e47207d10df2ceb08b799d9
     steps:
       - name: Confirm exact owner decision and eligible worker before setup
         shell: bash
@@ -282,7 +282,7 @@ jobs:
           esac
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 1c7ac0c624a56943db5f27324bc9be5e7e2088ed
+          ref: 43ec87c543b741ce3e47207d10df2ceb08b799d9
           fetch-depth: 0
           persist-credentials: false
       - name: Verify frozen source and baseline before starting tools
@@ -292,6 +292,15 @@ jobs:
           test "$(git rev-parse HEAD)" = "$BASE2_EVIDENCE_SOURCE"
           test "$(git rev-parse HEAD^{tree})" = "$BASE2_EVIDENCE_TREE"
           git merge-base --is-ancestor "$BASE2_APPROVED_REFERENCE_BASE" HEAD
+          git merge-base --is-ancestor cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3 HEAD
+          python3 - <<'APPROVED_STILLS'
+          import hashlib,pathlib,subprocess
+          pins={'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-high-contrast-chromium-high-contrast-linux.png': 'c090bf936f9bc7416c52c8edfc83a158587e9bec7993bdf0caa52cb357b0d864', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-high-contrast-chromium-high-contrast-linux.png': '43ff4ec7eb1bab34c2595db5068fa46c57dea680fd1359322cab92399191f3d0', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-high-contrast-chromium-high-contrast-linux.png': 'f6993a216ff435bb530df9a8b53373a9d4b5fdcfd7a74d1951b4f1119c935721', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-high-contrast-chromium-high-contrast-linux.png': 'f3a30c776cf17a0d7ae0b273a5a038745e0ff5d5de1fbb6f489d84823b8cdc4a'}
+          paths=subprocess.check_output(['git','diff','--name-only','-z','cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3','HEAD','--','react-app/e2e']).decode().strip(chr(0)).split(chr(0))
+          assert sorted(paths)==sorted(pins),'unexpected-reference-paths'
+          for path,digest in pins.items():
+              assert hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()==digest,'approved-still-digest-mismatch'
+          APPROVED_STILLS
           git diff --exit-code "$BASE2_APPROVED_REFERENCE_BASE" HEAD -- scripts/config/complete-gate-v1.json
           git diff --exit-code "$BASE2_APPROVED_REFERENCE_BASE" HEAD -- react-app/e2e/layout/volcano-preservation.spec.ts-snapshots react-app/e2e/workspace/workspace-release.spec.ts-snapshots
           # The exact source/tree already binds approved Contact additions.
@@ -302,7 +311,7 @@ jobs:
           import json, sys
           o=json.load(open(sys.argv[1]))
           assert o["lockedGateChanged"] is False
-          assert o["dependencyHash"]=="7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f"
+          assert o["dependencyHash"]=="30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372"
           wanted={"public-journeys.spec.ts-snapshots":3,"volcano-preservation.spec.ts-snapshots":22,"workspace-release.spec.ts-snapshots":24}
           actual={k.rsplit("/",1)[-1]:v["stale"] for k,v in o["suites"].items()}
           assert all(actual[k]==n for k,n in wanted.items())
@@ -385,7 +394,7 @@ jobs:
           done < "$p/payload.sha256"
           (cd "$p"; sha256sum -c payload.sha256)
           git show "$GITHUB_SHA:.github/adjacent-review/batched-forms-pins.json" > "$p/forms-pins.json"
-          printf '%s  %s\n' 81bab7f660436bce1ed63b93ce166b21585396d2b0f69bfca05a61967d6613c0 "$p/forms-pins.json" | sha256sum -c -
+          printf '%s  %s\n' 3aa444a5cd20d349c6fc4db5e1b25a7e7f97df52e8c8a2ce85a040602d36d15a "$p/forms-pins.json" | sha256sum -c -
           stage=locked-playwright-core-source
           curl --proto '=https' -fsS --max-time 60 --max-filesize 33554432             https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz > "$p/playwright-core.tgz"
           dest=/var/lib/base2-adjacent-tools
