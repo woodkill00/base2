@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   review:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '886481f5ad03dccc4aa00779670f93f4dc61f6ff'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd3e73076ed316812850b7dfd5d84656f2803084a'
     environment:
       name: base2-media-reference-review
       url: https://github.com/woodkill00/base2/actions/runs/50237081874
