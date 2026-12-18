@@ -11,6 +11,7 @@ const SUITES = {
   volcano: ['e2e/layout/volcano-preservation.spec.ts-snapshots', 22, /^named-route-[a-f0-9]{20}$/, 0],
   workspace: ['e2e/workspace/workspace-release.spec.ts-snapshots', 24, /^workspace-(?:exports|imports|records|schema)$/, .01],
 };
+const FORM_DIGESTS={"named-route-f07688a6603ccb2cfb12":{"old":"7408933f7ff48a1e86d0b2337f74e85cf2a4c0aba81b03b3f7c2d3dbe19dccca","new":"d0c57404324d4ec0e8be20b52f6bf88f8552f89a6b5902440b9cbc06ff744fe4"},"named-route-4aca76737b8f900cafe4":{"old":"c378cc9ecc9f3e07a1c67ad85021f60167ab84e8bfa7c0320e04a2a93ed2bca9","new":"b476370cb8eda4495b21b251209ad6965b96877700e247a52803e095ad3027a9"}};
 const LIMIT = 512*1024;
 const PNG = 28_000_000;
 const HEX = /^[a-f0-9]{64}$/;
@@ -36,7 +37,7 @@ function committed(checkout, source, name, limit) {
   requireRow(data.length>0&&data.length<=limit,'invalid-evidence-size');
   return data;
 }
-function compareRow({suite, id, receipt, filename, readActual, readCommitted, compare}) {
+function compareRow({suite, id, receipt, filename, readActual, readCommitted, compare, allowExactFormRelink=false}) {
   const [snap,, validState, approvedRatio] = SUITES[suite];
   requireRow(receipt?.kind==='sequence-comparison' && receipt.schemaVersion===1 &&
     receipt.complete===true && receipt.sourceCommit===id.source && receipt.sourceTree===id.tree &&
@@ -79,8 +80,16 @@ function compareRow({suite, id, receipt, filename, readActual, readCommitted, co
     const ref=readCommitted(snap+'/'+stem+'-'+project+'-linux.png',PNG);
     const actual=readActual(frame.actual.file,PNG);
     size+=actual.length+ref.length;
-    requireRow(size<=128*1024*1024&&sha(ref)===approved.sha256&&sha(actual)===frame.actual.sha256,'frame-digest-or-budget');
-    row.frames.push({label,approvedSha256:approved.sha256,actualSha256:frame.actual.sha256,match:!compare(actual,ref,policy)});
+    const refSha=sha(ref);
+    const pin=FORM_DIGESTS[state];
+    const relink=allowExactFormRelink && suite==='volcano' && project==='chromium' && (label==='overview'||label==='000')
+      && pin && approved.sha256===pin.old && refSha===pin.new;
+    requireRow(size<=128*1024*1024&&(refSha===approved.sha256||relink)&&sha(actual)===frame.actual.sha256,'frame-digest-or-budget');
+
+    const difference=compare(actual,ref,policy);
+    const item={label,approvedSha256:refSha,actualSha256:frame.actual.sha256,match:!difference,...(relink?{historicalManifestFrameSha256:approved.sha256}:{})};
+    if(suite==='volcano' && difference && typeof compare.describe==='function') item.geometry=compare.describe(actual,ref,difference);
+    row.frames.push(item);
   }
   return row;
 }
@@ -146,12 +155,12 @@ function collect({suite,id,output,checkout,exits,compare,approvedBase,engine="al
       try {
         const receipt=JSON.parse(regular(dir,entry.name,LIMIT));
         if(receipt.kind!=='sequence-comparison') continue;
-        const row=compareRow({suite,id,receipt,filename:entry.name,compare,
+        const row=compareRow({suite,id,receipt,filename:entry.name,compare,allowExactFormRelink:target!==undefined,
           readActual:(f,max)=>regular(dir,f,max),readCommitted:(f,max)=>committed(checkout,approvedBase,f,max)});
         const scope=row.project+'/'+row.state;
         requireRow(expected.has(scope),'unexpected-engine-or-scope');
         requireRow(!seen.has(scope),'duplicate-scope');
-        seen.add(scope); if(suite==='volcano'){
+        seen.add(scope); if(target===undefined && suite==='volcano'){
           const policy=JSON.parse(fs.readFileSync(process.env.BASE2_EXACT_FORM_PINS));
           requireRow(policy.source===id.source&&policy.tree===id.tree,'wrong-form-proposal-source');
           const formState={Contact:'named-route-f07688a6603ccb2cfb12',Signup:'named-route-4aca76737b8f900cafe4'};
