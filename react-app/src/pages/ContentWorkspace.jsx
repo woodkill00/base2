@@ -13,6 +13,7 @@ import { useAuth } from '../contexts/AuthContext';
 import SettingsDraftGuard from '../components/SettingsDraftGuard';
 import PublicContentFields from '../components/content/PublicContentFields';
 import { siteManifest } from '../config/siteRuntime';
+import '../styles/workspace-contrast.css';
 
 const TABS = ['Records', 'Schemas', 'Imports', 'Exports'];
 const TAB_HASHES = Object.fromEntries(TABS.map((item) => [item.toLowerCase(), item]));

@@ -46,7 +46,11 @@ function collect(root,caseDirs,compare,decode){
    const natives=[logical+'-actual.png',logical+'-chromium-high-contrast-linux-actual.png'].map(f=>read(drive,f)).filter(Boolean);
    if(natives.length>1)throw Error('ambiguous-native-image');
    const actual=natives[0]??read(drive,'workspace-'+view+'-post-assert.png');
-   const item={view,reference,expectedSize,expectedSha256:sha(expected),
+   const control=details?.forcedColorControls?.[view], n=control?.count, ratio=control?.minimumRatio;
+   const forcedColorBoundary=Number.isInteger(n)&&n>4&&n<=100&&Number.isFinite(ratio)&&ratio>=3&&ratio<=21?
+     {count:n,minimumRatio:ratio}:null;
+   const item={view,reference,expectedSize,expectedSha256:sha(expected),forcedColorBoundary,
+     keyboardFocusVerified:details?.keyboardFocusVerified===true,
      nativeStillVerdict:reports.length===1?reports[0].comparison:'unavailable',
      actualKind:natives.length?'playwright-assertion':actual?'separate-post-assert-capture':'unavailable'};
    if(!actual)return {...item,comparison:'actual-image-missing'};

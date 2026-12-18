@@ -481,6 +481,8 @@ async function runCorpus(
   // Only stale HC image references are batched; functional/state/axe assertions remain hard.
   // Preserve each mismatch while independently ready views still execute.
   const visualExpect = expect.configure({ soft: true });
+  const forcedColorControls: Record<string, { count: number; minimumRatio: number }> = {};
+  let keyboardFocusVerified = false;
   const compareAndRetain = async (view: string, reference: string) => {
     await ownershipStep(() => assertForcedColorState(page, testInfo));
     if (testInfo.project.name === 'chromium-high-contrast') {
@@ -498,6 +500,43 @@ async function runCorpus(
       );
       expect(cue.line).toContain('underline');
       expect(cue.color).toBe(cue.text);
+      const boundaries = page.locator('.base2-workspace').locator(
+        "[role='tab']:not(:disabled), .base2-button:not(:disabled), input[type='search']:not(:disabled), select:not(:disabled)"
+      );
+      const visibleBoundaries = await ownershipStep(() =>
+        boundaries.evaluateAll((elements) =>
+          elements.filter((element) => element.getClientRects().length > 0).map((element) => {
+            const style = getComputedStyle(element);
+            const field = element.matches('input, select');
+            return field
+              ? { width: style.borderTopWidth, line: style.borderTopStyle,
+                  color: style.borderTopColor, adjacent: style.backgroundColor }
+              : { width: style.outlineWidth, line: style.outlineStyle,
+                  color: style.outlineColor, adjacent: getComputedStyle(document.body).backgroundColor };
+          })
+        )
+      );
+      expect(visibleBoundaries.length, 'Workspace controls with measured boundaries').toBeGreaterThan(4);
+      const luminance = (color: string) => {
+        const values = color.match(/[0-9.]+/g)?.map(Number) ?? [];
+        if (!/^rgba?\(/.test(color) || values.length < 3 || (values[3] ?? 1) !== 1) return NaN;
+        return values.slice(0, 3).reduce((total, channel, index) => {
+          const n = channel / 255;
+          return total + [0.2126, 0.7152, 0.0722][index] *
+            (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+        }, 0);
+      };
+      let minimumRatio = Infinity;
+      for (const boundary of visibleBoundaries) {
+        expect(parseFloat(boundary.width), 'Workspace control must have a visible boundary').toBeGreaterThanOrEqual(1);
+        expect(boundary.line).toBe('solid');
+        const a = luminance(boundary.color);
+        const b = luminance(boundary.adjacent);
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        expect(ratio, 'Workspace control boundary contrast against the resolved system background').toBeGreaterThanOrEqual(3);
+        minimumRatio = Math.min(minimumRatio, ratio);
+      }
+      forcedColorControls[view] = { count: visibleBoundaries.length, minimumRatio };
     }
     const errorsBefore = testInfo.errors.length;
     const file = `workspace-${view}-post-assert.png`;
@@ -751,6 +790,17 @@ async function runCorpus(
       )
     );
   }
+  if (pair === 'records-schema' && testInfo.project.name === 'chromium-high-contrast') {
+    // Keyboard focus proof is independent of, and runs after, both stills.
+    const selected = page.getByRole('tab', { name: 'Schemas', selected: true });
+    await ownershipStep(() => page.keyboard.press('Tab'));
+    await ownershipStep(() => selected.focus());
+    await ownershipStep(() => expect(selected).toBeFocused());
+    await ownershipStep(() => expect(selected).toHaveCSS('outline-style', 'solid'));
+    await ownershipStep(() => expect(selected).toHaveCSS('outline-width', '3px'));
+    await ownershipStep(() => expect(selected).toHaveCSS('outline-offset', '2px'));
+    keyboardFocusVerified = true;
+  }
   const failed = testInfo.errors.length > 0;
   await ownershipStep(() =>
     writeFile(
@@ -762,6 +812,8 @@ async function runCorpus(
           status: failed ? 'failed' : 'passed',
           phase: failed ? 'assertions-completed-with-failures' : 'assertions-completed',
           captures,
+          forcedColorControls,
+          keyboardFocusVerified,
           comparisonThresholdUnchanged: 0.01,
         },
         null,
