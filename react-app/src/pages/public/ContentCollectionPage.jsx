@@ -25,13 +25,8 @@ const ContentCollectionPage = ({ title, contentType, basePath }) => {
           items: page.items,
           nextCursor: page.nextCursor,
         }),
-      (error) => {
-        const status = error?.status;
-        const hasHttpError = Number.isInteger(status) && status >= 400 && status <= 599;
-        if (active) {
-          setState({ status: !hasHttpError && navigator.onLine === false ? 'offline' : 'error', items: [] });
-        }
-      }
+      () =>
+        active && setState({ status: navigator.onLine === false ? 'offline' : 'error', items: [] })
     );
     return () => {
       active = false;

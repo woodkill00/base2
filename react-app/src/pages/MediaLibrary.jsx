@@ -65,10 +65,7 @@ function AssetCard({ asset, selected, onSelect, onOpen }) {
             aria-label={`${selected ? 'Deselect' : 'Select'} ${asset.filename}`}
             onClick={() => onSelect(asset.id)}
           >
-            <span className="media-card-selection-label">
-              <span aria-hidden="true">Selected</span>
-              <span>{selected ? 'Selected' : 'Select'}</span>
-            </span>
+            {selected ? 'Selected' : 'Select'}
           </button>
           <button type="button" onClick={() => onOpen(asset)}>
             View details

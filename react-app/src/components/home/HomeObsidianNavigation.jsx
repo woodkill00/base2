@@ -350,12 +350,10 @@ const HomeObsidianNavigation = ({
   const resolvedLocale = Object.hasOwn(navigationCopy, locale) ? locale : 'en';
   const copy = navigationCopy[resolvedLocale];
   const edgeTabHelpId = useId();
+  const leftTab = useEdgeTabPlacement('left');
+  const rightTab = useEdgeTabPlacement('right');
   const [isLeftOpen, setIsLeftOpen] = useState(false);
   const [isRightOpen, setIsRightOpen] = useState(false);
-  const toggleLeftTab = () => setIsLeftOpen((open) => !open);
-  const toggleRightTab = () => setIsRightOpen((open) => !open);
-  const leftTab = useEdgeTabPlacement('left', toggleLeftTab);
-  const rightTab = useEdgeTabPlacement('right', toggleRightTab);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [navButtonsEnabled, setNavButtonsEnabled] = useState(initialMovementEnabled);
   const [activeSection, setActiveSection] = useState('home');
@@ -1221,7 +1219,7 @@ const HomeObsidianNavigation = ({
         {...leftTab.bindings}
         aria-describedby={edgeTabHelpId}
         aria-keyshortcuts="ArrowUp ArrowDown Home"
-        onClick={toggleLeftTab}
+        onClick={() => setIsLeftOpen((open) => !open)}
         aria-label={isLeftOpen ? copy.closeCommand : copy.openCommandMenu}
         aria-expanded={isLeftOpen}
         aria-controls="base2-left-command-menu"
@@ -1481,7 +1479,7 @@ const HomeObsidianNavigation = ({
           {...rightTab.bindings}
           aria-describedby={edgeTabHelpId}
           aria-keyshortcuts="ArrowUp ArrowDown Home"
-          onClick={toggleRightTab}
+          onClick={() => setIsRightOpen((open) => !open)}
           aria-label={isRightOpen ? copy.closeUtility : copy.openUtility}
           aria-expanded={isRightOpen}
           data-testid="base2-right-utility-toggle"

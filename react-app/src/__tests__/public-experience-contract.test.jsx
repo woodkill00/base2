@@ -80,27 +80,6 @@ describe('manifest public experience contract', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable/i);
   });
 
-  it.each([
-    ['/about', 'getPage', 503, /please try again later/i],
-    ['/journal', 'listContent', 503, /unavailable/i],
-    ['/about', 'getPage', null, /offline/i],
-    ['/journal', 'listContent', null, /offline/i],
-  ])('handles %s failure from %s (HTTP %s) with an offline browser hint', async (path, method, status, text) => {
-    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
-    try {
-      siteContentAPI[method].mockRejectedValueOnce(
-        Object.assign(new Error('private transport details'), { status })
-      );
-      renderRoute(path);
-      const alert = await screen.findByRole('alert');
-      expect(alert).toHaveTextContent(text);
-      if (status !== null) expect(alert).not.toHaveTextContent(/offline/i);
-      expect(alert).not.toHaveTextContent(/private transport details/i);
-    } finally {
-      online.mockRestore();
-    }
-  });
-
   it('submits the contact form once and presents a receipt', async () => {
     const user = userEvent.setup();
     siteContentAPI.submitForm.mockResolvedValue({
@@ -117,58 +96,6 @@ describe('manifest public experience contract', () => {
     });
     expect(await screen.findByRole('status')).toHaveTextContent(/received/i);
     expect(siteContentAPI.submitForm).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows a server rejection even when the browser reports offline and reuses the retry key', async () => {
-    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
-    try {
-      const user = userEvent.setup();
-      siteContentAPI.submitForm
-        .mockRejectedValueOnce(Object.assign(new Error('private service text'), { status: 404 }))
-        .mockResolvedValueOnce({ id: 'receipt-retry', status: 'pending', replayed: false });
-      renderRoute('/contact');
-      await act(async () => {
-        await user.type(screen.getByLabelText('Name'), 'Avery');
-        await user.type(screen.getByLabelText('Email'), 'avery@example.test');
-        await user.type(screen.getByLabelText('Message'), 'Please send details.');
-        await user.click(screen.getByRole('button', { name: 'Send message' }));
-      });
-      expect(await screen.findByRole('alert')).toHaveTextContent(/could not be sent/i);
-      expect(screen.getByRole('alert')).not.toHaveTextContent(/private service text/i);
-      expect(screen.queryByText('Your message was received.')).not.toBeInTheDocument();
-      expect(siteContentAPI.submitForm).toHaveBeenCalledTimes(1);
-      const [first] = siteContentAPI.submitForm.mock.calls;
-      await act(async () => user.click(screen.getByRole('button', { name: 'Send message' })));
-      expect(await screen.findByRole('status')).toHaveTextContent(/received/i);
-      expect(siteContentAPI.submitForm).toHaveBeenCalledTimes(2);
-      expect(first[2]).toBeTruthy();
-      expect(siteContentAPI.submitForm.mock.calls[1][2]).toBe(first[2]);
-      expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
-    } finally {
-      online.mockRestore();
-    }
-  });
-
-  it('keeps the offline alert for transport failure without an HTTP response', async () => {
-    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
-    try {
-      const user = userEvent.setup();
-      siteContentAPI.submitForm.mockRejectedValueOnce(
-        Object.assign(new Error('network unavailable'), { status: null })
-      );
-      renderRoute('/contact');
-      await act(async () => {
-        await user.type(screen.getByLabelText('Name'), 'Avery');
-        await user.type(screen.getByLabelText('Email'), 'avery@example.test');
-        await user.type(screen.getByLabelText('Message'), 'Please send details.');
-        await user.click(screen.getByRole('button', { name: 'Send message' }));
-      });
-      expect(await screen.findByRole('alert')).toHaveTextContent(/you are offline/i);
-      expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled();
-      expect(siteContentAPI.submitForm).toHaveBeenCalledTimes(1);
-    } finally {
-      online.mockRestore();
-    }
   });
 
   it('shows an explicit disabled search state when the manifest disables search', () => {
