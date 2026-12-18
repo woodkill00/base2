@@ -41,6 +41,9 @@ jobs:
             /usr/bin/python3 "$guard"
           fi
 
+      - name: Report both runner approvals before visual release work
+        run: PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 .github/tools/visual_runner_readiness.py --head "$(git rev-parse HEAD)" --report-only
+
       - name: Validate compact assurance plan
         if: always() && !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request'
         run: python3 scripts/python/assurance_orchestrator.py plan --tier standard --base '${{ github.event.pull_request.base.sha }}' --json

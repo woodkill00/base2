@@ -33,3 +33,12 @@ OS, architecture, image and kernel. Use that receipt to qualify the replacement
 profile, not to fall back to a different provider's evidence. The required
 release verdict rejects an absent policy-success marker even if the execution
 job reports success; the immutable gate inventory is unchanged.
+
+Before queuing reference review, run
+`python3 .github/tools/visual_runner_readiness.py --head "$(git rev-parse HEAD)"`.
+It reports both profiles together. Refresh only missing or stale approvals from
+evidence for that exact profile and current render inputs. Saved current evidence
+can be reviewed without replaying browsers. Repo guards report the same decision
+early; the release job blocks on it before package setup and still checks the
+protected signatures and native gate. The browser job itself runs once on the
+assigned qualified worker.

@@ -146,6 +146,7 @@ jobs:
           catalog=.github/media-reference-release/authorization.json
           if [[ -e "$catalog" || -L "$catalog" ]]; then
             PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_visual_runner_coverage.py
+            PYTHONDONTWRITEBYTECODE=1 python3 .github/tools/visual_runner_readiness.py --head "$(git rev-parse HEAD)"
             PYTHONDONTWRITEBYTECODE=1 python3 .github/tools/visual_runner_coverage.py --head "$(git rev-parse HEAD)"
             printf 'ready=1\n' >> "$GITHUB_OUTPUT"
             exit 0
