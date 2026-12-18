@@ -109,7 +109,13 @@ def test_browser_diagnostics_are_independent_but_require_successful_setup():
         assert "continue-on-error" not in by_id[prerequisite]
     for suite in BROWSER_SUITES.values():
         step = by_id[suite]
-        assert " ".join(step["if"].split()) == condition
+        expected = condition
+        if suite == "operations_hc_acceptance":
+            expected = expected.replace(" && steps.build.outcome", " && steps.operations-native-tools.outcome == 'success' && steps.build.outcome")
+        if suite in {"workspace_acceptance", "media_hc_acceptance", "operations_hc_acceptance",
+                     "volcano_acceptance", "journeys_acceptance"}:
+            expected = "steps.visual-runner-preflight.outcome == 'success' && (" + expected + ")"
+        assert " ".join(step["if"].split()) == expected, suite
         assert "continue-on-error" not in step
         assert "|| true" not in step["run"]
         assert max(steps.index(by_id[name]) for name in PREREQUISITES) < steps.index(step)
@@ -431,21 +437,23 @@ vm.runInNewContext(source, sandbox, {timeout: 1000});
 
 def test_targeted_forced_color_runs_are_partial_diagnostics_not_full_visual_receipts():
     steps = frontend_steps()
-    for area in ('media', 'operations'):
-        step = next(item for item in steps if item.get('id') == f'{area}_hc_acceptance')
-        assert f'npm run test:{area}-release -- --project=chromium-high-contrast --reporter=line' in step['run']
-        assert f'--output=../.artifacts/forced-colors-ci-${{{{ github.run_id }}}}-${{{{ github.run_attempt }}}}-{area}' in step['run']
-        assert 'continue-on-error' not in step
+    media = next(item for item in steps if item.get('id') == 'media_hc_acceptance')
+    assert 'npm run test:media-release -- --project=chromium-high-contrast --reporter=line' in media['run']
     operations = next(item for item in steps if item.get('id') == 'operations_hc_acceptance')
-    assert 'sha256sum ../specs/106-production-readiness-program/operations-visual-runner.json' in operations['run']
-    assert '|| status=$?' in operations['run'] and 'exit "$status"' in operations['run']
+    assert '/var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture operations-frontend' in operations['run']
+    assert 'sha256sum -- "$receipt"' in operations['run']
+    assert '|| rc=$?' in operations['run'] and 'exit "$rc"' in operations['run']
+    assert all('continue-on-error' not in item for item in (media, operations))
     assert 'git checkout' not in operations['run'] and 'git restore' not in operations['run']
     upload = next(item for item in steps if item.get('name') == 'Retain targeted forced-color diagnostics')
     assert upload['with']['path'].splitlines() == [
-        f'.artifacts/forced-colors-ci-${{{{ github.run_id }}}}-${{{{ github.run_attempt }}}}-{area}'
-        for area in ('media', 'operations')]
+        '.artifacts/forced-colors-ci-${{ github.run_id }}-${{ github.run_attempt }}-media',
+        '${{ runner.temp }}/base2-operations-chrome159.jsonl']
     assert upload['with'].get('include-hidden-files', False) is False
     assert upload['with']['if-no-files-found'] == 'warn'
+    sealed = next(item for item in steps if item.get('name') == 'Upload encrypted Operations visual evidence only')
+    assert sealed['with']['path'].endswith('/operations.ciphertext.cms')
+    assert sealed['with']['if-no-files-found'] == 'error'
 
 
 @pytest.mark.parametrize('command_status,mutate,expected', [(0, False, 0), (7, False, 7),
@@ -453,20 +461,22 @@ def test_targeted_forced_color_runs_are_partial_diagnostics_not_full_visual_rece
                                                           (0, 'remove', 1), (7, 'remove', 7)])
 def test_partial_operations_run_preserves_failure_and_never_repairs_receipt(tmp_path, command_status, mutate, expected):
     step = next(item for item in frontend_steps() if item.get('id') == 'operations_hc_acceptance')
-    work = tmp_path / 'react-app'
-    work.mkdir()
+    work = tmp_path
     receipt = tmp_path / 'specs/106-production-readiness-program/operations-visual-runner.json'
     receipt.parent.mkdir(parents=True)
     receipt.write_text('accepted original')
     binary = tmp_path / 'bin'
     binary.mkdir()
-    npm = binary / 'npm'
+    launcher = binary / 'adjacent-native-launcher'
     mutation = f"rm '{receipt}'\n" if mutate == 'remove' else (f"printf changed > '{receipt}'\n" if mutate else '')
-    npm.write_text('#!/bin/sh\n' + mutation + f'exit {command_status}\n')
-    npm.chmod(0o700)
-    command = step['run'].replace('${{ github.run_id }}', '123').replace('${{ github.run_attempt }}', '1')
+    launcher.write_text('#!/bin/sh\n' + mutation + f'exit {command_status}\n')
+    launcher.chmod(0o700)
+    tools = tmp_path / '.github/tools'
+    tools.mkdir(parents=True)
+    (tools / 'operations_native_summary.py').write_text('raise SystemExit(0)\n')
+    command = step['run'].replace('/var/lib/base2-adjacent-tools/bin/adjacent-native-launcher', str(launcher))
     result = subprocess.run(['bash', '-c', command], cwd=work,
-                            env=dict(os.environ, PATH=str(binary) + os.pathsep + os.environ['PATH']),
+                            env=dict(os.environ, GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1', RUNNER_TEMP=str(tmp_path)),
                             capture_output=True, text=True, timeout=10)
     assert result.returncode == expected
     if mutate == 'remove':
@@ -496,7 +506,11 @@ def test_genuine_hc_controls_assert_system_readability_boundaries_and_selected_c
 
 def test_partial_operations_hc_selects_only_supported_main_case_not_skipped_states():
     step = next(item for item in frontend_steps() if item.get('id') == 'operations_hc_acceptance')
-    assert "--grep='(^| )operations center is accessible responsive and visually stable$'" in step['run']
+    assert 'adjacent-native-launcher --capture operations-frontend' in step['run']
+    scoped = (ROOT / '.github/operations-chrome159.config.mjs').read_text()
+    assert "name === 'chromium-high-contrast'" in scoped
+    assert './visual-references/operations-chrome159/' in scoped
+    assert 'project.length !== 1' in scoped
     source = (ROOT / 'react-app/e2e/operations/operations-release.spec.ts').read_text()
     assert source.count("test('operations center is accessible responsive and visually stable'") == 1
     assert "test('operations center shows truthful empty and failure states'" in source

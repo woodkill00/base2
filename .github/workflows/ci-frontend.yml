@@ -128,7 +128,7 @@ jobs:
 
       - name: Stage sandboxed Chrome 159 for the required Operations case
         id: operations-native-tools
-        if: steps.operations-evidence-recipient.outcome == 'success'
+        if: steps.scope.outputs.mode == 'full' && steps.visual-runner-preflight.outcome == 'success' && steps.operations-evidence-recipient.outcome == 'success'
         uses: woodkill00/base2/.github/actions/provision-operations-native@c7e2d4f8ad84322f41872c5402396493de2512e6
 
       - name: Set up Node
@@ -582,11 +582,18 @@ jobs:
           set -euo pipefail
           umask 077
           report="$RUNNER_TEMP/base2-operations-chrome159.jsonl"
+          receipt=specs/106-production-readiness-program/operations-visual-runner.json
+          before="$(sha256sum -- "$receipt")"
           rc=0
           /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture operations-frontend | tee "$report" || rc=$?
           result=".artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/operations/results.private.json"
           summary_rc=0
           python3 .github/tools/operations_native_summary.py "$result" | tee -a "$report" || summary_rc=$?
+          if ! after="$(sha256sum -- "$receipt")" || [[ "$before" != "$after" ]]; then
+            echo "::error::Operations historical matrix receipt changed or is missing"
+            if (( rc != 0 )); then exit "$rc"; fi
+            exit 1
+          fi
           if (( rc != 0 )); then exit "$rc"; fi
           exit "$summary_rc"
 
@@ -594,6 +601,7 @@ jobs:
         id: operations-retain-images
         if: >-
           steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled()
+          && steps.scope.outputs.mode == 'full'
           && (steps.operations_hc_acceptance.outcome == 'success' || steps.operations_hc_acceptance.outcome == 'failure'))
         working-directory: .
         env:
@@ -634,7 +642,7 @@ jobs:
             --commit "$GITHUB_SHA" --tree "$(git rev-parse HEAD^{tree})" --profile "$provider"
 
       - name: Upload encrypted Operations visual evidence only
-        if: always() && !cancelled() && steps.operations-retain-images.outcome == 'success'
+        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.operations-retain-images.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: operations-visual-review-${{ github.run_id }}-${{ github.run_attempt }}
