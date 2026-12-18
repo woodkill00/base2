@@ -30,6 +30,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Verify the actual visual runner profile
+        id: visual-runner-preflight
+        working-directory: .
+        run: python3 .github/tools/visual_runner_route.py --release
+
       - name: Record checkout history depth
         working-directory: .
         shell: bash
@@ -128,7 +133,7 @@ jobs:
         run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-install
 
       - name: Lint
-        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+        if: steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success')
         run: npm run lint
 
       - name: Observe Git history (after-lint)
@@ -136,7 +141,7 @@ jobs:
         run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-lint
 
       - name: Typecheck
-        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+        if: steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success')
         run: npm exec tsc -- --noEmit
 
       - name: Observe Git history (after-typecheck)
@@ -144,7 +149,7 @@ jobs:
         run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-typecheck
 
       - name: Live acceptance policy regressions (no provider or credentials)
-        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+        if: steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success')
         run: node --test e2e/live/acceptance-contract.test.mjs
 
       - name: Observe Git history (after-contract)
@@ -154,7 +159,7 @@ jobs:
       - name: Test
         shell: python3 ../.github/tools/run_evidence.py --lane frontend --step 1 -- /usr/bin/bash -e {0}
         id: unit
-        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+        if: steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success')
         run: npm run test:ci
 
       - name: Observe Git history (before-coverage-upload)
@@ -177,7 +182,7 @@ jobs:
       - name: Build
         shell: python3 ../.github/tools/run_evidence.py --lane frontend --step 2 -- /usr/bin/bash -e {0}
         id: build
-        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+        if: steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success')
         run: npm run build
 
       - name: Observe Git history (after-build)
@@ -195,7 +200,7 @@ jobs:
 
       - name: Install approved-reference fonts
         id: fonts
-        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success'
+        if: steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success')
         run: |
           sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
           fc-cache -f
@@ -378,9 +383,9 @@ jobs:
         shell: python3 ../.github/tools/run_evidence.py --lane frontend --step 5 -- /usr/bin/bash -e {0}
         id: workspace_acceptance
         if: >-
-          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+          steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
-          && steps.fonts.outcome == 'success'
+          && steps.fonts.outcome == 'success')
         env:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
@@ -531,9 +536,9 @@ jobs:
         shell: python3 ../.github/tools/run_evidence.py --lane frontend --step 6 -- /usr/bin/bash -e {0}
         id: media_hc_acceptance
         if: >-
-          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+          steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
-          && steps.fonts.outcome == 'success'
+          && steps.fonts.outcome == 'success')
         env:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
@@ -549,9 +554,9 @@ jobs:
         shell: python3 ../.github/tools/run_evidence.py --lane frontend --step 7 -- /usr/bin/bash --noprofile --norc -e -o pipefail {0}
         id: operations_hc_acceptance
         if: >-
-          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+          steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
-          && steps.fonts.outcome == 'success'
+          && steps.fonts.outcome == 'success')
         env:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
@@ -609,9 +614,9 @@ jobs:
         shell: python3 ../.github/tools/run_evidence.py --lane frontend --step 9 -- /usr/bin/bash -e {0}
         id: volcano_acceptance
         if: >-
-          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+          steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
-          && steps.fonts.outcome == 'success'
+          && steps.fonts.outcome == 'success')
         env:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
@@ -628,9 +633,9 @@ jobs:
         shell: python3 ../.github/tools/run_evidence.py --lane frontend --step 10 -- /usr/bin/bash -e {0}
         id: journeys_acceptance
         if: >-
-          always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+          steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
           && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
-          && steps.fonts.outcome == 'success'
+          && steps.fonts.outcome == 'success')
         env:
           GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
           GIT_WORK_TREE: ${{ github.workspace }}
@@ -684,7 +689,7 @@ jobs:
 
       - name: Stage bounded synthetic shell PNG evidence
         id: shell_png
-        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success'
+        if: steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.browsers.outcome == 'success')
         working-directory: .
         env:
           SHELL_REQUESTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -704,7 +709,7 @@ jobs:
       - name: Build Storybook tooling compatibility
         shell: python3 ../.github/tools/run_evidence.py --lane frontend --step 12 -- /usr/bin/bash -e {0}
         id: storybook
-        if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
+        if: steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success')
         timeout-minutes: 10
         env:
           STORYBOOK_DISABLE_TELEMETRY: '1'

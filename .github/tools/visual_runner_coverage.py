@@ -5,7 +5,9 @@ from pathlib import Path
 import re
 import subprocess
 
-EXPECTED = {"7.0.0-1020-azure", "7.0.0-1018-aws"}
+from visual_runner_route import PROFILES, classify
+
+EXPECTED = {kernel for (_, kernel) in PROFILES}
 SOURCE_KEYS = ("candidateCommit", "candidateTree")
 REVIEW_KEYS = ("approvalRunId", "approvalWorkflowId", "approvalHeadSha", "bundleSha256",
                "evidenceRunId", "evidenceAttempt", "evidenceJobId", "evidenceHeadSha")
@@ -21,8 +23,7 @@ def coverage(catalog):
     for profile in profiles:
         try:
             worker, review = profile["worker"], profile["authorization"]
-            if (worker["os"], worker["osVersion"], worker["architecture"], worker["image"]) != (
-                    "ubuntu", "24.04", "x86_64", "20261129.29.1"):
+            if worker.get("kernel") in EXPECTED and classify(worker) is None:
                 return "unqualified-runner-profile"
             kernel = worker["kernel"]
             if kernel not in EXPECTED or kernel in by_kernel:
@@ -33,7 +34,7 @@ def coverage(catalog):
             identity = tuple(review[k] for k in REVIEW_KEYS)
             if any(not isinstance(x, (int, str)) or type(x) is bool or not x for x in identity):
                 return "invalid-runner-evidence"
-            by_kernel[kernel] = (key, identity)
+            by_kernel[kernel] = (key, tuple(str(x) for x in identity))
         except (KeyError, TypeError):
             return "invalid-profile"
     if EXPECTED != by_kernel.keys():

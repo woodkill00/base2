@@ -42,6 +42,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
 
+      - name: Verify the actual visual runner profile
+        id: visual-runner-preflight
+        run: python3 .github/tools/visual_runner_route.py --release
+
       - name: Set up repository-compatible Node
         id: node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
