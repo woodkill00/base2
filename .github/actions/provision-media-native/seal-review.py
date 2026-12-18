@@ -252,6 +252,18 @@ def read_current_aws_shared_profile(worker, registration):
 
 
 def read_profile(worker, registration):
+    import verify_pr107_candidate as candidate
+    if registration["approvalRunId"] in candidate.PROFILES:
+        def logged(stage, job, label):
+            raw = command(stage, ["gh","run","view","--repo",REPO,"--job",str(job),"--log"],
+                          timeout=40,env={**os.environ,"GH_DEBUG":"","GH_FORCE_TTY":"","NO_COLOR":"1"})
+            return normalize_sanitized_job_log(raw,label)
+        try:
+            return candidate.verify(worker, registration, api=api, immutable=immutable_batch_content, log=logged)
+        except (ValueError,KeyError,TypeError,AttributeError,UnicodeError) as exc:
+            reason = str(exc)
+            category = reason if re.fullmatch(r"[a-z0-9-]{1,64}",reason) else type(exc).__name__
+            raise ReviewRejected("exact-pr107-candidate-proof-rejected: "+category) from exc
     if registration["approvalRunId"] == 50164747166:
         return read_current_aws_shared_profile(worker, registration)
     if registration["approvalRunId"] == 50155598422:
