@@ -60,9 +60,11 @@ function planFor(name) {
   if (!Object.hasOwn(PLANS,name)) throw Error('invalid-adjacent-suite');
   return PLANS[name];
 }
-function command(name, listing, destination) {
+function command(name, listing, destination, operationsFrontend=false) {
   const plan=planFor(name);
-  const selected=['node_modules/@playwright/test/cli.js','test','--config='+plan.config,plan.spec,
+  if(operationsFrontend && name!=='operations') throw Error('operations-frontend-only');
+  const config=operationsFrontend?'../.github/operations-chrome159.config.mjs':plan.config;
+  const selected=['node_modules/@playwright/test/cli.js','test','--config='+config,plan.spec,
     '--grep',plan.filter,'--update-snapshots=none',...plan.projects.map(p=>'--project='+p)];
   return listing ? [...selected,'--list',['journeys','operations'].includes(name)?'--reporter=json':'--reporter=list'] :
     [...selected,'--reporter='+(plan.reporter||'line,json'),'--output',path.join(destination,'case-files')];

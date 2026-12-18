@@ -6,6 +6,7 @@ const fs=require('node:fs');
 const http=require('node:http');
 const {CHROMIUM}=require('./adjacent-exact-target.cjs');
 function proofSuite(mode){
+  if(mode==='operations-frontend') return 'operations';
   if(['journeys','volcano','workspace','operations'].includes(mode)) return mode;
   return Object.hasOwn(CHROMIUM,mode)?CHROMIUM[mode].split(':')[1]:null;
 }
@@ -63,7 +64,13 @@ if (require.main === module) (async()=>{
     const mode=process.argv[2];
     const exact=require('./adjacent-exact-target.cjs');
     const lane=Object.hasOwn(exact.CHROMIUM,mode)?exact.CHROMIUM[mode]:null;
-    const suite=lane?lane.split(':')[1]:mode, plan=planFor(suite);
+    const frontend=mode==='operations-frontend';
+    const suite=lane?lane.split(':')[1]:frontend?'operations':mode, plan=planFor(suite);
+    if(frontend) {
+      const config=path.join(process.cwd(),'.github/operations-chrome159.config.mjs');
+      if(fs.realpathSync(config)!==config || require('node:crypto').createHash('sha256').update(fs.readFileSync(config)).digest('hex')!=='7b0dcdbe7c2dea9b7e32ae106d0214d92924fd19c9b13aeb23db699610843001')
+        throw Error('operations-reference-config-identity');
+    }
     let operationsReceipt, operationsReceiptHash;
     if(suite==='operations') {
       const provider=operationsProvider(process.env.ImageVersion,require('node:os').release());
@@ -73,7 +80,7 @@ if (require.main === module) (async()=>{
     }
     const target=lane?exact.targetPlan(require('./pr107-adjacent-targets.json'),lane,
       process.env.ImageVersion,require('node:os').release()):null;
-    const args=(listed,out)=>target?exact.command(target,listed,path.join(out,'case-files')):command(suite,listed,out);
+    const args=(listed,out)=>target?exact.command(target,listed,path.join(out,'case-files')):command(suite,listed,out,frontend);
     const project=path.join(process.cwd(),'react-app');
     const destination=path.join(process.cwd(),'.artifacts','adjacent-native-chromium',
       process.env.GITHUB_RUN_ID+'-'+process.env.GITHUB_RUN_ATTEMPT,suite);
@@ -161,7 +168,7 @@ if (require.main === module) (async()=>{
     const category=/No usable sandbox/i.test(raw) ? 'chromium-no-usable-sandbox' :
       /Operation not permitted|Failed to move to new namespace/i.test(raw) ? 'chromium-namespace-denied' :
       /sandbox renderer unavailable/i.test(raw) ? 'sandbox-renderer-unavailable' :
-      /operations-(runner-image-unqualified|runner-kernel-unqualified|full-matrix-receipt-mutated)/i.test(raw) ? raw :
+      /operations-(runner-image-unqualified|runner-kernel-unqualified|full-matrix-receipt-mutated|reference-config-identity)/i.test(raw) ? raw :
       /unexpected-adjacent-inventory/i.test(raw) ? 'adjacent-inventory-changed' :
       /untrusted-protected-playwright/i.test(raw) ? 'adjacent-protected-playwright-untrusted' : 'unclassified';
     proof('guarded-run-blocked',{phase,category});

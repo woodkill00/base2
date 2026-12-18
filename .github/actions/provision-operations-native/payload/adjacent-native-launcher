@@ -55,7 +55,6 @@ if /usr/bin/timeout --kill-after=5s 470s /usr/bin/unshare --mount --net --propag
           [[ -d "$h" && ! -L "$h" && -f "$h/index" && ! -L "$h/index" && -d "$h/objects" && ! -L "$h/objects" ]]
           export GIT_DIR="$h" GIT_WORK_TREE="$1" GIT_NO_REPLACE_OBJECTS=1 GIT_COMMON_DIR="$h" GIT_OBJECT_DIRECTORY="$h/objects"
           export GIT_ALTERNATE_OBJECT_DIRECTORIES="" GIT_INDEX_FILE="$h/index" GIT_SHALLOW_FILE="$h/visual-review-shallow"
-          mode=operations
         fi
         exec node /var/lib/base2-adjacent-tools/bin/adjacent-native-guard.cjs "$mode"
       '\'' bash "$4" "$9"

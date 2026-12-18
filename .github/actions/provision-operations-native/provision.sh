@@ -12,7 +12,7 @@ esac
 echo "Operations worker profile: $provider"
 [[ ${RUNNER_ENVIRONMENT:-} = github-hosted && ${GITHUB_ACTIONS:-} = true && $EUID != 0 ]]
 stage=verify-immutable-tools
-printf '%s  %s\n' 2b2737e702743f0830d5cec8911b240fe84294719b4c0f56005f8ecfbf18ab75 "$here/payload.sha256" | sha256sum -c --status -
+printf '%s  %s\n' 97f4f1bd40d7ffe70a3dec6db298fd646e64e43b2f3882879957ebda84fe21a5 "$here/payload.sha256" | sha256sum -c --status -
 (cd "$here/payload"; sha256sum -c --status ../payload.sha256)
 root=/var/lib/base2-adjacent-tools
 sudo -n test ! -e "$root"
