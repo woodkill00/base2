@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'b958dc0bd99a1defa6740334cdb68f12dc54dd3b'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '58263ba330747595c0bb9225c800d1093b9cc4db'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
@@ -29,7 +29,7 @@ jobs:
           assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
           '
   adjacent:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'b958dc0bd99a1defa6740334cdb68f12dc54dd3b'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '58263ba330747595c0bb9225c800d1093b9cc4db'
     needs: admission
     runs-on: ubuntu-24.04
     timeout-minutes: 55
@@ -67,7 +67,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: 43ec87c543b741ce3e47207d10df2ceb08b799d9
-          fetch-depth: 0
+          fetch-depth: 3
+          fetch-tags: false
           persist-credentials: false
       - name: Verify frozen source and baseline before starting tools
         shell: bash
@@ -159,6 +160,8 @@ jobs:
         id: adjacent_setup
         timeout-minutes: 4
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           umask 077
@@ -167,16 +170,33 @@ jobs:
           p="$RUNNER_TEMP/base2-adjacent-payload"
           d="$RUNNER_TEMP/base2-adjacent-receipts"
           install -m 0700 -d "$p" "$d"
-          git show "$GITHUB_SHA:.github/adjacent-review/targeted-adjacent-payload.sha256" > "$p/payload.sha256"
+          payload_file() {
+            local file="$1"
+            timeout --kill-after=3s 20s gh api "repos/woodkill00/base2/contents/$file?ref=$GITHUB_SHA" |
+            python3 -c '
+          import base64, hashlib, json, sys
+          raw=sys.stdin.buffer.read(800001)
+          assert 0<len(raw)<=800000, "diagnostic-payload-response-size"
+          d=json.loads(raw)
+          assert (d["type"],d["path"],d["encoding"])==("file",sys.argv[1],"base64"), "diagnostic-payload-identity"
+          data=base64.b64decode("".join(d["content"].split()),validate=True)
+          assert 0<len(data)<=512000, "diagnostic-payload-size"
+          blob=hashlib.sha1(b"blob "+str(len(data)).encode()+bytes(1)+data,usedforsecurity=False).hexdigest()
+          assert blob==d["sha"], "diagnostic-payload-git-blob"
+          sys.stdout.buffer.write(data)
+          ' "$file"
+          }
+          payload_file ".github/adjacent-review/targeted-adjacent-payload.sha256" > "$p/payload.sha256"
           printf '%s  %s\n' bdd773d53ea3216ada33dd9401d3a30029b3e415cf82c52896ce191088e62148 "$p/payload.sha256" | sha256sum -c -
           while read -r digest file; do
             [[ "$digest" =~ ^[0-9a-f]{64}$ && "$file" =~ ^[.]github/(tools|release-tools)/[A-Za-z0-9._-]+$ ]]
             install -m 0700 -d "$p/$(dirname "$file")"
-            git show "$GITHUB_SHA:$file" > "$p/$file"
+            payload_file "$file" > "$p/$file"
           done < "$p/payload.sha256"
           (cd "$p"; sha256sum -c payload.sha256)
-          git show "$GITHUB_SHA:.github/adjacent-review/batched-forms-pins.json" > "$p/forms-pins.json"
+          payload_file ".github/adjacent-review/batched-forms-pins.json" > "$p/forms-pins.json"
           printf '%s  %s\n' 3aa444a5cd20d349c6fc4db5e1b25a7e7f97df52e8c8a2ce85a040602d36d15a "$p/forms-pins.json" | sha256sum -c -
+          unset GH_TOKEN
           stage=locked-playwright-core-source
           curl --proto '=https' -fsS --max-time 60 --max-filesize 33554432             https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz > "$p/playwright-core.tgz"
           dest=/var/lib/base2-adjacent-tools
