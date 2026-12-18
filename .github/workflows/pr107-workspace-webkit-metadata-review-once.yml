@@ -1,0 +1,70 @@
+name: "Base2 #107: review four Azure Workspace WebKit metadata records"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-workspace-webkit-metadata-review-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd87f8a16e4962447b9dc1391b902e1abc643ae24'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/50247853405
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Check out exact reviewed source (no dependency install)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate exact owner decision and signed-off evidence inventory
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          stage=owner-decision
+          trap 'rc=$?; printf "::error::Metadata review stopped: stage=%s exit=%s\n" "$stage" "$rc"' ERR
+          work=$(mktemp -d "$RUNNER_TEMP/base2-review.XXXXXXXX")
+          trap 'test ! -L "$work" && rm -r -- "$work"' EXIT
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" > "$work/review-approval.json"
+          gh api repos/woodkill00/base2/actions/runs/50247853405/approvals > "$work/source-approval.json"
+          python3 - "$work" <<'OWNER'
+          import json,pathlib,sys
+          d=pathlib.Path(sys.argv[1])
+          for f in ('review-approval.json','source-approval.json'):
+            rows=json.loads((d/f).read_text())
+            decisions=[r for r in rows if any(e.get('id')==30904031875 and e.get('name')=='base2-media-reference-review' for e in r['environments'])]
+            assert len(decisions)==1 and decisions[0]['state']=='approved'
+            assert decisions[0]['user']['id']==43331523 and decisions[0]['user']['type']=='User'
+          OWNER
+          stage=exact-evidence-source
+          gh api repos/woodkill00/base2/actions/runs/50247853405 > "$work/source-run.json"
+          gh api repos/woodkill00/base2/actions/runs/50247853405/attempts/1/jobs > "$work/source-jobs.json"
+          python3 - "$work" <<'RUN'
+          import json,pathlib,sys
+          d=pathlib.Path(sys.argv[1]);r=json.loads((d/'source-run.json').read_text());j=json.loads((d/'source-jobs.json').read_text())
+          assert (r['id'],r['workflow_id'],r['run_attempt'],r['head_sha'],r['event'],r['status'],r['conclusion'])==(50247853405,458924823,1,'d87f8a16e4962447b9dc1391b902e1abc643ae24','push','completed','failure')
+          expected={154975712194:('admission','success'),154990593755:('adjacent','failure')}
+          assert len(j['jobs'])==len(expected) and all((x['name'],x['conclusion'])==expected[x['id']] for x in j['jobs'])
+          for x in j['jobs']:
+            if x['name']!='admission':
+              assert [s for s in x['steps'] if s['name'].startswith('Retain') and s['conclusion']=='success']
+              assert [s for s in x['steps'] if ('cleanup' in s['name'] or s['name'].startswith('Clean')) and s['conclusion']=='success']
+          RUN
+          stage=download-exact-receipts
+          gh api repos/woodkill00/base2/actions/artifacts/17206174302/zip > "$work/workspace-webkit.zip"
+          stage=pin-review-payload
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-workspace-webkit-unsigned.json" > "$work/proposal.json"
+          git show "$GITHUB_SHA:.github/adjacent-review/verify-pr107-workspace-webkit-metadata.py" > "$work/verify.py"
+          printf '%s  %s\n' 01f4b0eec2d1e5746a1dc09d07243a6c4d603ef8c3f28a5a5d6e0842a1b4717c "$work/proposal.json" 13db040418a6adcad622055829f1003a373c6b3e84cabbe807e08846262d3d1b "$work/verify.py" | sha256sum -c --strict -
+          stage=replay-validation
+          PYTHONDONTWRITEBYTECODE=1 python3 "$work/verify.py" --verify "$work/workspace-webkit.zip" "$work/proposal.json"
+          test -z "$(git status --porcelain)"
+          printf 'protected-metadata-review approved bundle=%s profile=azure-workspace-webkit scopes=4 identical-frames=26 image-changes=0 source=%s run=%s\n' 01f4b0eec2d1e5746a1dc09d07243a6c4d603ef8c3f28a5a5d6e0842a1b4717c 43ec87c543b741ce3e47207d10df2ceb08b799d9 "$GITHUB_RUN_ID"
+          printf 'No references applied; no native or full release pass.\n'
