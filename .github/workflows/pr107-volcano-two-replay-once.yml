@@ -1,0 +1,220 @@
+name: 'Base2 PR 107: verify only Contact and Signup references'
+'on':
+  push:
+    branches:
+    - base2-media-reference-approval
+    paths:
+    - .github/workflows/pr107-volcano-two-replay-once.yml
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admission:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '75062df1b4f9b8ad07c6887e93dcc2b247818792'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/tree/43ec87c543b741ce3e47207d10df2ceb08b799d9
+    steps:
+    - name: Verify actual owner approval for both evidence lanes
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: 'set -euo pipefail
+
+        gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c ''
+
+        import json,sys
+
+        data=json.load(sys.stdin)
+
+        rows=[x for x in data if any(y.get("id")==30904031875 and y.get("name")=="base2-media-reference-review"
+        for y in x.get("environments",[]))]
+
+        assert len(rows)==1 and rows[0]["state"]=="approved"
+
+        assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
+
+        ''
+
+        '
+  adjacent:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '75062df1b4f9b8ad07c6887e93dcc2b247818792'
+    needs: admission
+    runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    env:
+      BASE2_EVIDENCE_SOURCE: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+      BASE2_EVIDENCE_TREE: f81eece7d58ef73ceed1887fb92e3e6ac156c276
+      BASE2_APPROVED_REFERENCE_BASE: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+    steps:
+    - name: Confirm exact owner decision and eligible worker before setup
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: "set -euo pipefail\n. /etc/os-release\ntest \"$ID\" = ubuntu && test \"$VERSION_ID\" = 24.04 && test\
+        \ \"$(uname -m)\" = x86_64\ntest \"$(id -u)\" -ne 0\ntest \"$GITHUB_REF\" = refs/heads/base2-media-reference-approval\n\
+        IFS=' .' read -r clock _ < /proc/uptime\n[[ \"$clock\" =~ ^[0-9]{1,10}$ ]]\nprintf 'BASE2_ADJACENT_DEADLINE=%s\\\
+        n' \"$((clock+1500))\" >> \"$GITHUB_ENV\"\ngh api \"repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals\"\
+        \ | python3 -c '\nimport json,sys\ndata=json.load(sys.stdin)\nrows=[x for x in data if any(y.get(\"id\"\
+        )==30904031875 and y.get(\"name\")==\"base2-media-reference-review\" for y in x.get(\"environments\",[]))]\n\
+        assert len(rows)==1 and rows[0][\"state\"]==\"approved\"\nassert rows[0][\"user\"][\"id\"]==43331523 and\
+        \ rows[0][\"user\"][\"type\"]==\"User\"\n'\nprintf 'runnerImage=%s kernel=%s\\n' \"$ImageVersion\" \"$(uname\
+        \ -r)\"\ncase \"$ImageVersion/$(uname -r)\" in\n  20261129.29.1/7.0.0-1018-aws|20261129.29.1/7.0.0-1020-azure)\
+        \ ;;\n  *) echo '::error::Adjacent preflight refused an unmatched worker. No dependencies installed.'; exit\
+        \ 2 ;;\nesac\n"
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      with:
+        ref: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+        fetch-depth: 0
+        persist-credentials: false
+    - name: Verify frozen source and baseline before starting tools
+      shell: bash
+      run: "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = \"$BASE2_EVIDENCE_SOURCE\"\ntest \"$(git rev-parse\
+        \ HEAD^{tree})\" = \"$BASE2_EVIDENCE_TREE\"\ngit merge-base --is-ancestor \"$BASE2_APPROVED_REFERENCE_BASE\"\
+        \ HEAD\ngit merge-base --is-ancestor cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3 HEAD\npython3 - <<'APPROVED_STILLS'\n\
+        import hashlib,pathlib,subprocess\npins={'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-high-contrast-chromium-high-contrast-linux.png':\
+        \ 'c090bf936f9bc7416c52c8edfc83a158587e9bec7993bdf0caa52cb357b0d864', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-high-contrast-chromium-high-contrast-linux.png':\
+        \ '43ff4ec7eb1bab34c2595db5068fa46c57dea680fd1359322cab92399191f3d0', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-high-contrast-chromium-high-contrast-linux.png':\
+        \ 'f6993a216ff435bb530df9a8b53373a9d4b5fdcfd7a74d1951b4f1119c935721', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-high-contrast-chromium-high-contrast-linux.png':\
+        \ 'f3a30c776cf17a0d7ae0b273a5a038745e0ff5d5de1fbb6f489d84823b8cdc4a'}\npaths=subprocess.check_output(['git','diff','--name-only','-z','cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3','HEAD','--','react-app/e2e']).decode().strip(chr(0)).split(chr(0))\n\
+        assert sorted(paths)==sorted(pins),'unexpected-reference-paths'\nfor path,digest in pins.items():\n    assert\
+        \ hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()==digest,'approved-still-digest-mismatch'\n\
+        APPROVED_STILLS\ngit diff --exit-code \"$BASE2_APPROVED_REFERENCE_BASE\" HEAD -- scripts/config/complete-gate-v1.json\n\
+        git diff --exit-code \"$BASE2_APPROVED_REFERENCE_BASE\" HEAD -- react-app/e2e/layout/volcano-preservation.spec.ts-snapshots\
+        \ react-app/e2e/workspace/workspace-release.spec.ts-snapshots\n# The exact source/tree already binds approved\
+        \ Contact additions.\ngit diff --exit-code \"$BASE2_APPROVED_REFERENCE_BASE\" HEAD -- react-app/e2e/journeys/public-journeys.spec.ts-snapshots\n\
+        test -z \"$(git status --porcelain=v1 --untracked-files=all)\"\npython3 .github/tools/visual_fix_preflight.py\
+        \ --base \"$BASE2_APPROVED_REFERENCE_BASE\" --head \"$(git rev-parse HEAD)\" > \"$RUNNER_TEMP/adjacent-source.json\"\
+        \npython3 - \"$RUNNER_TEMP/adjacent-source.json\" <<'CHECK_SOURCE'\nimport json, sys\no=json.load(open(sys.argv[1]))\n\
+        assert o[\"lockedGateChanged\"] is False\nassert o[\"dependencyHash\"]==\"30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372\"\
+        \nwanted={\"public-journeys.spec.ts-snapshots\":3,\"volcano-preservation.spec.ts-snapshots\":22,\"workspace-release.spec.ts-snapshots\"\
+        :24}\nactual={k.rsplit(\"/\",1)[-1]:v[\"stale\"] for k,v in o[\"suites\"].items()}\nassert all(actual[k]==n\
+        \ for k,n in wanted.items())\nprint(\"Frozen candidate and stale inventory verified: Journeys=3 Volcano=22\
+        \ Workspace=24\")\nCHECK_SOURCE\n"
+    - name: Provision the previously verified test-only toolchain bytes
+      id: media_tool_bytes
+      timeout-minutes: 4
+      shell: bash
+      run: "set -euo pipefail\nstage=platform\ntrap 'rc=$?; printf \"::error::Adjacent tool setup failed: stage=%s\
+        \ line=%s exit=%s\\n\" \"$stage\" \"$LINENO\" \"$rc\"' ERR\nstage=stock-browser-policy\ntest \"$(cat /sys/module/apparmor/parameters/enabled)\"\
+        \ = Y\ntest \"$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)\" = 1\nsudo -n grep -E '^chrome\
+        \ \\([a-z]+\\)$' /sys/kernel/security/apparmor/profiles\ntest -d /opt && test ! -L /opt\nstat -c 'host tool\
+        \ parent %n owner=%u mode=%a' /opt /var /var/lib\nstage=exact-tooling-digests\nlauncher=b3c66c44bb93ebc57920161d54e057db1566da7a95433ef92d2295ad102d997e\n\
+        guard=a7cf7adad9696599fa18fa5934a056acbb932f31a9403fcae6d6c26ed03b1664\ninstaller=26bd1425c3aa2ef2c52817ebfd700b3c51d2df4cdc8faebbbc7507b66d7fd091\n\
+        selector=e34d0fbfbedd26ede79b7f4e5d0662d0b55115e2ad11c239910c5b813c281701\nd=$(mktemp -d \"$RUNNER_TEMP/base2-media-qualify.XXXXXXXX\"\
+        )\nroot=''\ncleanup() {\n  local rc=$? bad=0\n  if [[ \"$root\" == /var/lib/.base2-media-qualification.*\
+        \ && ! -L \"$root\" ]]; then\n    sudo -n rm -rf -- \"$root\" || bad=1\n    test ! -e \"$root\" || bad=1\n\
+        \  fi\n  [[ \"$d\" == \"$RUNNER_TEMP\"/base2-media-qualify.* && ! -L \"$d\" ]] && rm -rf -- \"$d\" || bad=1\n\
+        \  printf 'setup cleanup exit=%s\\n' \"$bad\"\n  if (( rc == 0 && bad != 0 )); then exit 2; fi\n}\ntrap\
+        \ cleanup EXIT\nprintf '%s  %s\\n' \"$installer\" .github/release-tools/install-media-native-tools \"$selector\"\
+        \ .github/release-tools/stage_protected_sources.py | sha256sum -c -\n# Test-only ref is approved by the\
+        \ owner for this exact run; the executable\n# digests here are independently pinned from the isolated reviewed\
+        \ candidate.\n# This is not authorization to stage tools from a production PR checkout.\npython3 .github/release-tools/stage_protected_sources.py\
+        \ --repo \"$PWD\" --base-sha \"$(git rev-parse HEAD)\" --output \"$d/source\"\nprintf '%s  %s\\n' \"$launcher\"\
+        \ \"$d/source/media-native-launcher\" \"$guard\" \"$d/source/media-native-guard.cjs\" | sha256sum -c -\n\
+        stage=download-exact-chrome\ncode=$(curl --proto '=https' --fail --silent --show-error --max-time 60 --max-filesize\
+        \ 151925020 -o \"$d/chrome.deb\" -w '%{http_code}' 'https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.58-1_amd64.deb')\n\
+        printf 'Chrome download: HTTP %s\\n' \"$code\"\ntest \"$code\" = 200\nstage=download-exact-node\ncode=$(curl\
+        \ --proto '=https' --fail --silent --show-error --max-time 60 --max-filesize 75000000 -o \"$d/node.tar.xz\"\
+        \ -w '%{http_code}' 'https://nodejs.org/dist/v24.20.0/node-v24.20.0-linux-x64.tar.xz')\nprintf 'Node download:\
+        \ HTTP %s\\n' \"$code\"\ntest \"$code\" = 200\nstage=protect-and-install-reviewed-bytes\nroot=$(sudo -n\
+        \ mktemp -d /var/lib/.base2-media-qualification.XXXXXXXX)\nsudo -n install -m 0600 -- \"$d/source/media-native-launcher\"\
+        \ \"$d/source/media-native-guard.cjs\" \"$d/chrome.deb\" \"$d/node.tar.xz\" .github/release-tools/install-media-native-tools\
+        \ \"$root/\"\nprintf '%s  %s\\n' \"$installer\" \"$root/install-media-native-tools\" | sudo -n sha256sum\
+        \ -c -\nsudo -n bash \"$root/install-media-native-tools\" \"$root\" \"$root/node.tar.xz\" \"$root/chrome.deb\"\
+        \ \"$launcher\" \"$guard\"\nprintf \"installed=true\\n\" >> \"$GITHUB_OUTPUT\"\nexport PATH=\"/var/lib/base2-release-tools/node/bin:$PATH\"\
+        \ntest \"$(node --version)\" = v24.20.0 && test \"$(npm --version)\" = 11.19.0\n"
+    - name: Verify and install the separate adjacent launcher only
+      id: adjacent_setup
+      timeout-minutes: 4
+      shell: bash
+      run: "set -euo pipefail\numask 077\nstage=extract-verified-payload\ntrap 'rc=$?; printf \"::error::Adjacent\
+        \ setup stopped: stage=%s exit=%s. No native visual suite ran.\\n\" \"$stage\" \"$rc\"' ERR\np=\"$RUNNER_TEMP/base2-adjacent-payload\"\
+        \nd=\"$RUNNER_TEMP/base2-adjacent-receipts\"\ninstall -m 0700 -d \"$p\" \"$d\"\ngit show \"$GITHUB_SHA:.github/adjacent-review/volcano-two-replay.sha256\"\
+        \ > \"$p/payload.sha256\"\nprintf '%s  %s\\n' 9c0e75780457a6c36764be3c0cccb3fee3426505c40ecafd3b47bb3afa638e41\
+        \ \"$p/payload.sha256\" | sha256sum -c -\nwhile read -r digest file; do\n  [[ \"$digest\" =~ ^[0-9a-f]{64}$\
+        \ && \"$file\" =~ ^[.]github/(tools|release-tools)/[A-Za-z0-9._-]+$ ]]\n  install -m 0700 -d \"$p/$(dirname\
+        \ \"$file\")\"\n  source=f30223f5ba5e62a96f574643be2fde09f11eeb44\n  case \"$file\" in\n  .github/release-tools/adjacent-native-plan.cjs)\
+        \ source=1a9815ebe21170985baa13f0a601fe75c7961f26 ;;\n  .github/tools/volcano-two-exact-evidence.cjs) source=\"\
+        $GITHUB_SHA\" ;;\nesac\n  git show \"$source:$file\" > \"$p/$file\"\ndone < \"$p/payload.sha256\"\n(cd \"\
+        $p\"; sha256sum -c payload.sha256)\nstage=locked-playwright-core-source\ncurl --proto '=https' -fsS --max-time\
+        \ 60 --max-filesize 33554432             https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz\
+        \ > \"$p/playwright-core.tgz\"\ndest=/var/lib/base2-adjacent-tools\ntest ! -e \"$dest\" && test ! -L \"\
+        $dest\"\nsudo -n mkdir -m 0755 -- \"$dest\"\nprintf 'created=1\\n' >> \"$GITHUB_OUTPUT\"\nsudo -n install\
+        \ -d -m 0755 -- \"$dest/bin\"\nsudo -n install -m 0600 -- \"$p/playwright-core.tgz\" \"$p/.github/release-tools/adjacent-core-stage.py\"\
+        \ \"$dest/\"\nstage=protected-digest-and-extract\nprintf '%s  %s\\n' 2355b1a472cb1af21d35e2187e8caac3b0ec1c2497b9ec8280d5f5587b8398aa\
+        \ \"$dest/adjacent-core-stage.py\" | sudo -n sha256sum -c -\nsudo -n python3 \"$dest/adjacent-core-stage.py\"\
+        \ \"$dest/playwright-core.tgz\" \"$dest/playwright-core\"\nfor file in adjacent-native-launcher adjacent-native-guard.cjs\
+        \ adjacent-native-plan.cjs; do\n  mode=0644\n  if [[ $file = adjacent-native-launcher ]]; then mode=0755;\
+        \ fi\n  sudo -n install -m \"$mode\" -- \"$p/.github/release-tools/$file\" \"$dest/bin/$file\"\n  digest=$(awk\
+        \ -v name=\".github/release-tools/$file\" '$2==name{print $1}' \"$p/payload.sha256\")\n  printf '%s  %s\\\
+        n' \"$digest\" \"$dest/bin/$file\" | sudo -n sha256sum -c -\ndone\nstage=locked-frontend-dependencies\n\
+        export PATH=\"/var/lib/base2-release-tools/node/bin:$PATH\"\nnode --version\nnpm --version\nnpm_config_audit=false\
+        \ npm_config_fund=false python3 .github/tools/ci_frontend_dependencies.py --receipt \"$d/frontend-npm.json\"\
+        \nstage=required-browser-fonts\ncode=0\nsudo -n apt-get install -y --no-install-recommends fonts-ubuntu=0.869+git20240321-0ubuntu1\
+        \ > \"$p/font.private\" 2>&1 || code=$?\nif (( code )); then\n  reason=font-install-error-unclassified\n\
+        \  if grep -qi 'unable to locate package\\|has no installation candidate' \"$p/font.private\"; then reason=font-package-unavailable\n\
+        \  elif grep -qi 'could not resolve\\|failed to fetch' \"$p/font.private\"; then reason=font-repository-unreachable\n\
+        \  elif grep -qi 'permission denied\\|could not open lock file' \"$p/font.private\"; then reason=font-package-manager-access\n\
+        \  fi\n  printf '::error::Adjacent font setup: cause=%s exit=%s. No browser ran.\\n' \"$reason\" \"$code\"\
+        \n  exit \"$code\"\nfi\ntest \"$(dpkg-query -W -f='${Version}' fonts-ubuntu)\" = 0.869+git20240321-0ubuntu1\n"
+    - name: Run only the affected browser scopes and retain first safe evidence
+      id: adjacent_visuals
+      shell: bash
+      run: "set -euo pipefail\numask 077\np=\"$RUNNER_TEMP/base2-adjacent-payload\"\nd=\"$RUNNER_TEMP/base2-adjacent-receipts\"\
+        \nexport PATH=\"/var/lib/base2-release-tools/node/bin:$PATH\"\ncheckout=\"$PWD\"\nstatus=0\none() {\n  local\
+        \ suite=$1 engine=$2 code=0 dst log compare=0\n  log=\"$p/$suite-$engine.private\"\n  IFS=' .' read -r clock\
+        \ _ < /proc/uptime\n  # The outer launcher, including its kill grace, is the bound.\n  local cap=485\n \
+        \ if (( clock + cap + 100 > BASE2_ADJACENT_DEADLINE )); then\n    echo \"::error::Visual lane not started:\
+        \ suite=$suite engine=$engine reason=insufficient-time-with-cleanup-reserve\"\n    printf '{\"suite\":\"\
+        %s\",\"engine\":\"%s\",\"status\":\"not-run-budget\"}\\n' \"$suite\" \"$engine\" > \"$d/$suite-$engine.json\"\
+        \n    status=1\n    return 0\n  fi\n  if [[ $engine = chromium ]]; then\n    dst=\"$checkout/.artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$suite/case-files\"\
+        \n    /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture \"$suite\" > \"$log\" 2>&1 ||\
+        \ code=$?\n    grep -E '^\\{\"lane\":\"adjacent-chromium\",\"suite\":\"(journeys|volcano|workspace)\",\"\
+        key\":\"(isolated-browser-preflight|native-result|actual-test-renderer-proof|guarded-run-blocked|native-forced-stop)\"\
+        ' \"$log\" | head -8 || true\n  else\n    dst=\"$checkout/.artifacts/adjacent-native-other/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$suite/case-files\"\
+        \n    install -d -m 0700 \"$(dirname \"$dst\")\"\n    sudo -n /usr/bin/timeout --kill-after=5s 470s /usr/bin/unshare\
+        \ --net -- /bin/bash -ec '\n      /usr/sbin/ip link set lo up\n      exec /usr/bin/setpriv --reuid \"$1\"\
+        \ --regid \"$2\" --clear-groups --no-new-privs /usr/bin/env -i                   PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\
+        \ HOME=\"$3\" TMPDIR=\"$3\" CI=1                   GITHUB_ACTIONS=true GITHUB_RUN_ID=\"$4\" GITHUB_RUN_ATTEMPT=\"\
+        $5\" ImageOS=\"$6\" ImageVersion=\"$7\"                   PLAYWRIGHT_BROWSERS_PATH=\"$8/.artifacts/adjacent-browsers\"\
+        \                   /bin/bash -ec \"cd -- \\\"\\$1/react-app\\\"; exec /bin/bash \\\"\\$2\\\" \\\"\\$3\\\
+        \" \\\"\\$4\\\"\"                   bash \"$8\" \"$9\" \"${10}\" \"${11}\"\n    ' bash \"$(id -u)\" \"$(id\
+        \ -g)\" \"$p\" \"$GITHUB_RUN_ID\" \"$GITHUB_RUN_ATTEMPT\" \"$ImageOS\" \"$ImageVersion\"               \
+        \    \"$checkout\" \"$p/.github/tools/adjacent-other-engines.sh\" \"$suite\" \"$dst\" > \"$log\" 2>&1 ||\
+        \ code=$?\n    grep -E '^non-Chromium (exact inventory|inventory mismatch): (journeys|workspace) (count|expected)='\
+        \ \"$log\" | head -2 || true\n  fi\n  printf 'adjacent native: suite=%s engine=%s exit=%s\\n' \"$suite\"\
+        \ \"$engine\" \"$code\"\n  local native_log=\"$log\"\n  if [[ \"$engine\" == chromium ]]; then native_log=\"\
+        $(dirname \"$dst\")/native.private.log\"; fi\n  PYTHONPATH=\"$checkout/.github/tools\" PYTHONDONTWRITEBYTECODE=1\
+        \ \\\n    python3 \"$p/.github/tools/adjacent-host-proof.py\" \"$suite\" \"$engine\" \"$native_log\" \"\
+        $code\" > \"$d/$suite-$engine-host.json\" ||\n    echo \"::notice::Runtime evidence summary unavailable\
+        \ for $suite/$engine; native result above retained.\"\n  if [[ ! -d $dst || -L $dst ]]; then\n    printf\
+        \ '{\"suite\":\"%s\",\"engine\":\"%s\",\"nativeExit\":%s,\"status\":\"capture-directory-missing\"}\\n' \
+        \                \"$suite\" \"$engine\" \"$code\" | tee \"$d/$suite-$engine.json\"\n    status=1\n    return\
+        \ 0\n  fi\n  node \"$p/.github/tools/volcano-two-exact-evidence.cjs\" \"$suite\" \"$checkout\" \"$dst\"\
+        \ \"[$code]\" \"$engine\" > \"$d/$suite-$engine.json\" || compare=$?\n  python3 - \"$d/$suite-$engine.json\"\
+        \ <<'PYTHON'\nimport json,sys\np=json.load(open(sys.argv[1]))\nprint(json.dumps({k:p[k] for k in (\"suite\"\
+        ,\"engine\",\"status\",\"reason\",\"scopeCount\",\"expectedScopes\",\"frameCount\",\"frameMatches\",\"blockers\"\
+        ) if k in p},sort_keys=True))\nPYTHON\n  if (( code || compare )); then status=1; fi\n}\none volcano chromium\n\
+        git diff --exit-code -- react-app/e2e\nexit \"$status\"\n"
+    - name: Retain only bounded safe evidence before cleanup
+      if: always() && steps.adjacent_setup.outcome != 'skipped'
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      with:
+        name: base2-pr107-two-volcano-safe
+        path: ${{ runner.temp }}/base2-adjacent-receipts/*.json
+        if-no-files-found: error
+        retention-days: 1
+    - name: Verify test-only protected tools and scratch cleanup
+      if: always() && steps.media_tool_bytes.outcome != 'skipped'
+      shell: bash
+      run: "set -euo pipefail\nfor p in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools /var/lib/base2-media-approval;\
+        \ do\n  test ! -L \"$p\"\n  sudo -n rm -rf -- \"$p\"\n  test ! -e \"$p\"\ndone\nfor p in \"$RUNNER_TEMP/base2-adjacent-payload\"\
+        \ \"$RUNNER_TEMP/base2-adjacent-receipts\"; do\n  test ! -L \"$p\"\n  rm -rf -- \"$p\"\n  test ! -e \"$p\"\
+        \ndone\nif [[ -d \"$GITHUB_WORKSPACE/.artifacts\" ]]; then\n  test ! -L \"$GITHUB_WORKSPACE/.artifacts\"\
+        \n  for p in \"$GITHUB_WORKSPACE/.artifacts/adjacent-native-chromium\" \"$GITHUB_WORKSPACE/.artifacts/adjacent-native-other\"\
+        \ \"$GITHUB_WORKSPACE/.artifacts/adjacent-browsers\"; do\n    test ! -L \"$p\"\n    rm -rf -- \"$p\"\n \
+        \   test ! -e \"$p\"\n  done\nfi\necho 'Adjacent test-only tools, browser assets and private capture scratch\
+        \ cleanup verified.'\n"
