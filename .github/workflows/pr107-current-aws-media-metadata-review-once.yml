@@ -1,0 +1,70 @@
+name: "Base2 #107: review 35 current AWS Media reference records"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-current-aws-media-metadata-review-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f74a0ceda7c581fce0c343ed670f354f4045e989'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/50262485513
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Check out exact reviewed source (no dependency install)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate exact owner decision and signed-off evidence inventory
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          stage=owner-decision
+          trap 'rc=$?; printf "::error::Metadata review stopped: stage=%s exit=%s\n" "$stage" "$rc"' ERR
+          work=$(mktemp -d "$RUNNER_TEMP/base2-review.XXXXXXXX")
+          trap 'test ! -L "$work" && rm -r -- "$work"' EXIT
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" > "$work/review-approval.json"
+          gh api repos/woodkill00/base2/actions/runs/50262485513/approvals > "$work/source-approval.json"
+          python3 - "$work" <<'OWNER'
+          import json,pathlib,sys
+          d=pathlib.Path(sys.argv[1])
+          for f in ('review-approval.json','source-approval.json'):
+            rows=json.loads((d/f).read_text())
+            decisions=[r for r in rows if any(e.get('id')==30904031875 and e.get('name')=='base2-media-reference-review' for e in r['environments'])]
+            assert len(decisions)==1 and decisions[0]['state']=='approved'
+            assert decisions[0]['user']['id']==43331523 and decisions[0]['user']['type']=='User'
+          OWNER
+          stage=exact-evidence-source
+          gh api repos/woodkill00/base2/actions/runs/50262485513 > "$work/source-run.json"
+          gh api repos/woodkill00/base2/actions/runs/50262485513/attempts/1/jobs > "$work/source-jobs.json"
+          python3 - "$work" <<'RUN'
+          import json,pathlib,sys
+          d=pathlib.Path(sys.argv[1]);r=json.loads((d/'source-run.json').read_text());j=json.loads((d/'source-jobs.json').read_text())
+          assert (r['id'],r['workflow_id'],r['run_attempt'],r['head_sha'],r['event'],r['status'],r['conclusion'])==(50262485513,456015954,1,'f74a0ceda7c581fce0c343ed670f354f4045e989','push','completed','failure')
+          expected={155024320841:('admission','success'),155034357824:('Compare all 24 Media stills plus scroll evidence','failure')}
+          assert len(j['jobs'])==len(expected) and all((x['name'],x['conclusion'])==expected[x['id']] for x in j['jobs'])
+          for x in j['jobs']:
+            if x['name']!='admission':
+              assert [s for s in x['steps'] if s['name'].startswith('Retain') and s['conclusion']=='success']
+              assert [s for s in x['steps'] if ('cleanup' in s['name'] or s['name'].startswith('Clean')) and s['conclusion']=='success']
+          RUN
+          stage=download-exact-receipts
+          gh api repos/woodkill00/base2/actions/artifacts/17212878457/zip > "$work/media-aws-current.zip"
+          stage=pin-review-payload
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-current-aws-media-unsigned.json" > "$work/proposal.json"
+          git show "$GITHUB_SHA:.github/adjacent-review/verify-pr107-current-aws-media.py" > "$work/verify.py"
+          printf '%s  %s\n' b4fa1558a858206893c39b0f6c613665c535445011500d066cbe9290e6f6b626 "$work/proposal.json" 7aab94c40992eb8ac0d37c9e5a70809506062e872482d85502457c2dd2e31cbd "$work/verify.py" | sha256sum -c --strict -
+          stage=replay-validation
+          PYTHONDONTWRITEBYTECODE=1 python3 "$work/verify.py" --verify "$work/media-aws-current.zip" "$work/proposal.json"
+          test -z "$(git status --porcelain)"
+          printf 'protected-metadata-review approved bundle=%s profile=aws-current-media scopes=35 matched-stills=24 matched-scroll-frames=141 image-changes=0 source=%s run=%s\n' b4fa1558a858206893c39b0f6c613665c535445011500d066cbe9290e6f6b626 43ec87c543b741ce3e47207d10df2ceb08b799d9 "$GITHUB_RUN_ID"
+          printf 'No references applied; no native or full release pass.\n'
