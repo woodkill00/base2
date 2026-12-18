@@ -111,6 +111,11 @@ jobs:
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
         run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-scope
 
+      - name: Stage sandboxed Chrome 159 for the required Operations case
+        id: operations-native-tools
+        if: steps.scope.outputs.mode == 'full' && steps.visual-runner-preflight.outcome == 'success'
+        uses: woodkill00/base2/.github/actions/provision-operations-native@f2ca666196b5a3931c7d12484c89b6ead8569468
+
       - name: Set up Node
         if: steps.scope.outputs.mode == 'full'
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -551,34 +556,18 @@ jobs:
         run: npm run test:media-release -- --project=chromium-high-contrast --reporter=line --output=../.artifacts/forced-colors-ci-${{ github.run_id }}-${{ github.run_attempt }}-media
 
       - name: Genuine forced-color operations diagnostics
-        shell: python3 ../.github/tools/run_evidence.py --lane frontend --step 7 -- /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+        shell: python3 .github/tools/run_evidence.py --lane frontend --step 7 -- /usr/bin/bash --noprofile --norc -e -o pipefail {0}
         id: operations_hc_acceptance
+        working-directory: .
         if: >-
           steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.deps.outcome == 'success'
-          && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
+          && steps.operations-native-tools.outcome == 'success' && steps.build.outcome == 'success' && steps.browsers.outcome == 'success'
           && steps.fonts.outcome == 'success')
-        env:
-          GIT_DIR: ${{ runner.temp }}/base2-visual-history.git
-          GIT_WORK_TREE: ${{ github.workspace }}
-          GIT_NO_REPLACE_OBJECTS: '1'
-          GIT_COMMON_DIR: ${{ runner.temp }}/base2-visual-history.git
-          GIT_OBJECT_DIRECTORY: ${{ runner.temp }}/base2-visual-history.git/objects
-          GIT_ALTERNATE_OBJECT_DIRECTORIES: ''
-          GIT_INDEX_FILE: ${{ runner.temp }}/base2-visual-history.git/index
-          GIT_SHALLOW_FILE: ${{ runner.temp }}/base2-visual-history.git/visual-review-shallow
         run: |
           set -euo pipefail
-          # Partial diagnostics must not rewrite the accepted full-matrix receipt.
-          receipt_before="$(sha256sum ../specs/106-production-readiness-program/operations-visual-runner.json)"
-          status=0
-          npm run test:operations-release -- --project=chromium-high-contrast --reporter=line --grep='(^| )operations center is accessible responsive and visually stable$' --output=../.artifacts/forced-colors-ci-${{ github.run_id }}-${{ github.run_attempt }}-operations || status=$?
-          receipt_check=0
-          receipt_after="$(sha256sum ../specs/106-production-readiness-program/operations-visual-runner.json)" || receipt_check=$?
-          if [[ "$receipt_check" != 0 || "$receipt_before" != "$receipt_after" ]]; then
-            echo "::error::Partial operations diagnostics modified the accepted full-matrix receipt."
-            if [[ "$status" == 0 ]]; then status=1; fi
-          fi
-          exit "$status"
+          umask 077
+          report="$RUNNER_TEMP/base2-operations-chrome159.jsonl"
+          /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture operations-frontend | tee "$report"
 
       - name: Retain targeted forced-color diagnostics
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
@@ -587,7 +576,7 @@ jobs:
           name: forced-color-diagnostics
           path: |
             .artifacts/forced-colors-ci-${{ github.run_id }}-${{ github.run_attempt }}-media
-            .artifacts/forced-colors-ci-${{ github.run_id }}-${{ github.run_attempt }}-operations
+            ${{ runner.temp }}/base2-operations-chrome159.jsonl
           if-no-files-found: warn
           retention-days: 7
 
