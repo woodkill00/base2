@@ -34,17 +34,23 @@ function collect(root,caseDirs,compare,decode){
  if(dirs.length>16||dirs.some(d=>d.isSymbolicLink()))throw Error('unsafe-case-inventory');
  const paths=dirs.filter(d=>d.isDirectory()).map(d=>path.join(caseDirs,d.name));
  const pairs={'records-schema':['records','schema'],'imports-exports':['imports','exports']};
- const cases=new Map();
+ const cases=new Map(), duplicates=new Set();
  for(const drive of paths){
-  const summary=read(drive,'workspace-release-summary.json',1048576);
-  const details=summary?JSON.parse(summary):null;
-  if(!details||!Object.hasOwn(pairs,details.scenario)||cases.has(details.scenario))
-   throw Error('incomplete-or-duplicate-workspace-case');
+  let details;
+  try{
+   const summary=read(drive,'workspace-release-summary.json',1048576);
+   details=summary?JSON.parse(summary):null;
+  }catch{continue;}
+  if(!details||!Object.hasOwn(pairs,details.scenario))continue;
+  if(cases.has(details.scenario)){duplicates.add(details.scenario);continue;}
   cases.set(details.scenario,{drive,details});
  }
- if(paths.length!==2||cases.size!==2)throw Error('unexpected-case-inventory');
  return Object.entries(pairs).flatMap(([pair,views])=>views.map(view=>{
-   const {drive,details}=cases.get(pair);
+  const current=cases.get(pair);
+  if(!current||duplicates.has(pair))return {view,comparison:'evidence-unavailable',
+    reason:duplicates.has(pair)?'duplicate-workspace-case':'missing-workspace-case'};
+  const {drive,details}=current;
+  const phase=typeof details.phase==='string'&&/^(?:scenario-setup|assertions-completed(?:-with-failures)?|(?:records|schema|imports|exports)-(?:forced-color-state|selected-tab|boundary-inventory|(?:border-width|border-style|contrast-ratio)-[1-9][0-9]?|screenshot|post-assert-capture|retained|keyboard-(?:focus|toggle|restore)))$/.test(details.phase)?details.phase:null;
   try{
    const logical='workspace-'+view+'-chromium-high-contrast', reference=logical+'-chromium-high-contrast-linux.png';
    const from='e2e/workspace/workspace-release.spec.ts-snapshots/'+reference;
@@ -57,7 +63,7 @@ function collect(root,caseDirs,compare,decode){
    const control=details?.forcedColorControls?.[view], n=control?.count, ratio=control?.minimumRatio;
    const forcedColorBoundary=Number.isInteger(n)&&n>4&&n<=100&&Number.isFinite(ratio)&&ratio>=3&&ratio<=21?
      {count:n,minimumRatio:ratio}:null;
-   const item={view,reference,expectedSize,expectedSha256:sha(expected),forcedColorBoundary,
+   const item={view,reference,phase,expectedSize,expectedSha256:sha(expected),forcedColorBoundary,
      keyboardFocusVerified:details?.keyboardFocusVerified===true,
      nativeStillVerdict:reports.length===1?reports[0].comparison:'unavailable',
      actualKind:natives.length?'playwright-assertion':actual?'separate-post-assert-capture':'unavailable'};
@@ -73,7 +79,7 @@ function collect(root,caseDirs,compare,decode){
    return {...item,pixelRegions,pixelRegionsStatus,actualSize,actualSha256:sha(actual),comparison:!diff?'within-existing-threshold':expectedSize.join()!==actualSize.join()?'dimensions-differ':'pixels-differ',
      differingPixels:mismatch?Number(mismatch[1]):null, differingRatio:mismatch?Number(mismatch[2]):null,
      diffSha256:Buffer.isBuffer(diff?.diff)?sha(diff.diff):null};
-  }catch(e){return {view,comparison:'evidence-unavailable',reason:/^[a-z-]{1,70}$/.test(e.message)?e.message:'invalid-capture'};}
+  }catch(e){return {view,phase,comparison:'evidence-unavailable',reason:/^[a-z-]{1,70}$/.test(e.message)?e.message:'invalid-capture'};}
  }));
 }
 if(require.main===module){

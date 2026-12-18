@@ -14,7 +14,7 @@ import { scrollPageTo, pageScrollTop } from '../scroll-target';
 import { assertForcedColorState, assertForcedSystemControl } from '../forced-color-state';
 import { setSessionFixture, fulfillSessionFixture } from '../session-fixture';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import profile from '../../src/config/generated/base2-obsidian.json';
 import { createRecordFixture } from './record-fixture';
@@ -483,9 +483,26 @@ async function runCorpus(
   const visualExpect = expect.configure({ soft: true });
   const forcedColorControls: Record<string, { count: number; minimumRatio: number }> = {};
   let keyboardFocusVerified = false;
+  const highContrast = testInfo.project.name === 'chromium-high-contrast';
+  let stage = 'scenario-setup';
+  let complete = false;
+  const saveProgress = () => {
+    if (!highContrast) return;
+    writeFileSync(testInfo.outputPath('workspace-release-summary.json'), JSON.stringify({
+      ...evidence, scenario: pair, captures, forcedColorControls, keyboardFocusVerified,
+      phase: stage, status: complete ? 'completed' : 'incomplete',
+      comparisonThresholdUnchanged: 0.01,
+    }));
+  };
+  const checkpoint = (next: string) => {
+    stage = next;
+    saveProgress();
+  };
   const compareAndRetain = async (view: string, reference: string) => {
+    checkpoint(view + '-forced-color-state');
     await ownershipStep(() => assertForcedColorState(page, testInfo));
     if (testInfo.project.name === 'chromium-high-contrast') {
+      checkpoint(view + '-selected-tab');
       const selected = page.getByRole('tab', { selected: true });
       await ownershipStep(() => expect(selected).toHaveCount(1));
       const cue = await ownershipStep(() =>
@@ -517,6 +534,7 @@ async function runCorpus(
           })
         )
       );
+      checkpoint(view + '-boundary-inventory');
       expect(visibleBoundaries.length, 'Workspace controls with measured boundaries').toBeGreaterThan(4);
       const luminance = (color: string) => {
         const values = color.match(/[0-9.]+/g)?.map(Number) ?? [];
@@ -528,17 +546,21 @@ async function runCorpus(
         }, 0);
       };
       let minimumRatio = Infinity;
-      for (const boundary of visibleBoundaries) {
+      for (const [index, boundary] of visibleBoundaries.entries()) {
+        checkpoint(view + '-border-width-' + (index + 1));
         expect(parseFloat(boundary.width), 'Workspace control must have a visible boundary').toBeGreaterThanOrEqual(1);
+        checkpoint(view + '-border-style-' + (index + 1));
         expect(boundary.line).toBe('solid');
         const a = luminance(boundary.color);
         const b = luminance(boundary.adjacent);
         const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        checkpoint(view + '-contrast-ratio-' + (index + 1));
         expect(ratio, 'Workspace control boundary contrast against the resolved system background').toBeGreaterThanOrEqual(3);
         minimumRatio = Math.min(minimumRatio, ratio);
       }
       forcedColorControls[view] = { count: visibleBoundaries.length, minimumRatio };
     }
+    checkpoint(view + '-screenshot');
     const errorsBefore = testInfo.errors.length;
     const file = `workspace-${view}-post-assert.png`;
     await ownershipStep(() =>
@@ -551,6 +573,7 @@ async function runCorpus(
             maxDiffPixelRatio: 0.01,
           })
         );
+        checkpoint(view + '-post-assert-capture');
         await ownershipStep(() => assertForcedColorState(page, testInfo));
         await ownershipStep(() =>
           ownedScreenshot(page, testInfo, {
@@ -573,7 +596,10 @@ async function runCorpus(
       forcedColors,
       comparison: testInfo.errors.length === errorsBefore ? 'passed' : 'failed',
     });
+    checkpoint(view + '-retained');
   };
+
+  checkpoint('scenario-setup');
   await ownershipStep(() => page.goto('/workspace'));
   await ownershipStep(() =>
     expect(page.getByRole('heading', { name: /records · universal articles/i })).toBeVisible()
@@ -792,6 +818,7 @@ async function runCorpus(
     );
   }
   if (pair === 'records-schema' && testInfo.project.name === 'chromium-high-contrast') {
+    checkpoint('schema-keyboard-focus');
     // Keyboard focus proof is independent of, and runs after, both stills.
     const selected = page.getByRole('tab', { name: 'Schemas', selected: true });
     await ownershipStep(() => page.keyboard.press('Tab'));
@@ -803,6 +830,7 @@ async function runCorpus(
     keyboardFocusVerified = true;
   }
   if (pair === 'imports-exports' && testInfo.project.name === 'chromium-high-contrast') {
+    checkpoint('exports-keyboard-focus');
     // Keep the native checkbox and verify its visible keyboard state after the stills.
     const choice = page.locator('.workspace-export-field').getByRole('checkbox').first();
     const label = page.locator('.workspace-export-field').filter({ has: page.locator('input:focus-visible') });
@@ -810,12 +838,16 @@ async function runCorpus(
     await ownershipStep(() => choice.focus());
     await ownershipStep(() => expect(label).toHaveCSS('outline-width', '3px'));
     const wasChecked = await ownershipStep(() => choice.isChecked());
+    checkpoint('exports-keyboard-toggle');
     await ownershipStep(() => choice.press('Space'));
     await ownershipStep(() => expect(choice).toBeChecked({ checked: !wasChecked }));
+    checkpoint('exports-keyboard-restore');
     await ownershipStep(() => choice.press('Space'));
     await ownershipStep(() => expect(choice).toBeChecked({ checked: wasChecked }));
     keyboardFocusVerified = true;
   }
+  complete = true;
+  checkpoint('assertions-completed');
   const failed = testInfo.errors.length > 0;
   await ownershipStep(() =>
     writeFile(
