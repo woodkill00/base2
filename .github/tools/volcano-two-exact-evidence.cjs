@@ -112,11 +112,12 @@ function baselineScopes(checkout, approvedBase, suite, engine) {
   }
   requireRow(all.size===expectedTotal,'invalid-approved-scope-count');
   return new Set([...all].filter(x=>engine==='all'||
-    (engine==='chromium'?x.startsWith('chromium'):x.startsWith('firefox')||x.startsWith('webkit'))));
+    (engine==='chromium'?x.startsWith('chromium'):engine==='webkit'?x.startsWith('webkit'):
+      x.startsWith('firefox')||x.startsWith('webkit'))));
 }
 
 function collect({suite,id,output,checkout,exits,compare,approvedBase,engine="all"}) {
-  requireRow(SUITES[suite]&&["all","chromium","other"].includes(engine)&&SHA.test(id.source)&&SHA.test(id.tree)&&SHA.test(approvedBase)&&/^[1-9][0-9]{0,19}$/.test(id.run)&&
+  requireRow(SUITES[suite]&&["all","chromium","other","webkit"].includes(engine)&&SHA.test(id.source)&&SHA.test(id.tree)&&SHA.test(approvedBase)&&/^[1-9][0-9]{0,19}$/.test(id.run)&&
     /^[1-9][0-9]{0,5}$/.test(id.attempt),'invalid-run-identity');
   const head=execFileSync('git',['-C',checkout,'rev-parse','HEAD','HEAD^{tree}'],{encoding:'ascii',timeout:5000}).trim().split(/\s+/);
   requireRow(eq(head,[id.source,id.tree]),'checkout-identity-mismatch');

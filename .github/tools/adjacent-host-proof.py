@@ -9,7 +9,7 @@ SAFE=re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._+-]{0,95}")
 ANSI=re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
 MAX_LOG=2*1024*1024
 
-def rows(raw,engine_group):
+def rows(raw,engine_group,selected_kernel=None):
     observed={}
     allowed={"chromium":{"159.0.8154.58"},"firefox":{"146.0.1"},"webkit":{"26.0"}}
     for physical in raw.splitlines():
@@ -31,13 +31,22 @@ def rows(raw,engine_group):
             engine=pre.get("browser")
             if engine is None and engine_group=="chromium":
                 engine="chromium"
+            # Workspace uses a Playwright device preset, so the serialized
+            # browser can be absent. Only a separately validated WebKit-only
+            # inventory is allowed to fill that field for reporting. The hashed
+            # preimage itself stays byte-identical.
+            if engine_group == "webkit":
+                if engine not in (None, "webkit") or rt["kernel"] != selected_kernel:
+                    continue
+                engine = "webkit"
             if engine not in allowed or rt["browserVersion"] not in allowed[engine]:
                 continue
             if (engine_group=="chromium")!=(engine=="chromium"):
                 continue
             if (rt["platform"],rt["architecture"],rt["node"],rt["runnerImage"],rt["runnerVersion"])!=("linux","x64","v24.20.0","ubuntu24","20261129.29.1") or rt["kernel"] not in {"7.0.0-1018-aws","7.0.0-1020-azure"}:
                 continue
-            observed.setdefault(h, {"engine":engine,"runtimeFields":rt})
+            evidence={"engine":engine,"runtimeFields":rt}
+            observed.setdefault(h, evidence)
         except (ValueError,TypeError,KeyError,AttributeError,RecursionError):
             continue
     return [{"environmentHash":k,**v} for k,v in sorted(observed.items())][:240]
@@ -49,7 +58,7 @@ def read(path):
         raw=f.read(MAX_LOG+1)
     return raw if len(raw)<=MAX_LOG else b""
 
-def project(raw,suite,group,code):
+def project(raw,suite,group,code,selected_kernel=None):
     from run_evidence import NativeEvidence
     c=NativeEvidence(workspace=suite=="workspace")
     c.feed(raw+b"\n")
@@ -57,13 +66,18 @@ def project(raw,suite,group,code):
     # observed lane wrapper status, not an invented inner child exit.
     return {"suite":suite,"engineGroup":group,"wrapperExit":code,"case":c.case,
             "firstObservedCause":c.cause or ("none-observed" if code==0 else "first-cause-unavailable"),
-            "runtimeEvidence":rows(raw,group)}
+            "runtimeEvidence":rows(raw,group,selected_kernel)}
 
 if __name__=="__main__":
-    suite,group,log,code=sys.argv[1:]
-    if suite not in {"journeys","volcano","workspace"} or group not in {"chromium","other"} or not re.fullmatch(r"(?:0|[1-9][0-9]{0,2})",code) or int(code)>255:
+    suite,group,log,code,*extra=sys.argv[1:]
+    if group == "webkit":
+        if suite != "workspace" or len(extra) != 1 or extra[0] not in {"7.0.0-1018-aws","7.0.0-1020-azure"}:
+            raise SystemExit(2)
+    elif extra:
         raise SystemExit(2)
-    result=project(read(Path(log)),suite,group,int(code))
+    if suite not in {"journeys","volcano","workspace"} or group not in {"chromium","other","webkit"} or not re.fullmatch(r"(?:0|[1-9][0-9]{0,2})",code) or int(code)>255:
+        raise SystemExit(2)
+    result=project(read(Path(log)),suite,group,int(code),extra[0] if extra else None)
     abbreviated={k:v for k,v in result.items() if k!="runtimeEvidence"}
     print("adjacent-safe-first "+json.dumps({**abbreviated,"runtimeProofs":len(result["runtimeEvidence"])},sort_keys=True),file=sys.stderr,flush=True)
     print(json.dumps(result,sort_keys=True))
