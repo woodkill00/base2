@@ -1,0 +1,106 @@
+name: "Base2 PR 107: qualify one Chrome 159 Operations case"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-operations159-capture-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  operations:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'a47b2d4751fddd73ab1c2c5d928b112006e52db2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: base2-media-reference-review
+    env:
+      SOURCE: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+      TREE: f81eece7d58ef73ceed1887fb92e3e6ac156c276
+    steps:
+      - name: Confirm the assigned profile and approved capture before setup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$ImageOS/$ImageVersion/$(uname -r)" in
+            ubuntu24/20261129.29.1/7.0.0-1018-aws|ubuntu24/20261129.29.1/7.0.0-1020-azure) ;;
+            *) echo '::error::Unknown Operations profile; no tools or browser started'; exit 2 ;;
+          esac
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          data=json.load(sys.stdin)
+          rows=[x for x in data if any(y.get("id")==30904031875 and y.get("name")=="base2-media-reference-review" for y in x.get("environments",[]))]
+          assert len(rows)==1 and rows[0]["state"]=="approved"
+          assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"'
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+          fetch-depth: 3
+          fetch-tags: false
+          persist-credentials: false
+      - name: Confirm the exact source, tree and approved image inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          git merge-base --is-ancestor cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3 HEAD
+          test -z "$(git status --porcelain)"
+      - name: Stage Chrome 159 with the production Operations action
+        uses: woodkill00/base2/.github/actions/provision-operations-native@f2ca666196b5a3931c7d12484c89b6ead8569468
+      - name: Set up the locked frontend and only the required fonts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          test "$(node --version)" = v24.20.0
+          test "$(npm --version)" = 11.19.0
+          npm_config_audit=false npm_config_fund=false python3 .github/tools/ci_frontend_dependencies.py --receipt "$RUNNER_TEMP/operations-npm.json"
+          sudo -n apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+      - name: Fetch only the pinned evidence collector
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          gh api "repos/woodkill00/base2/contents/.github/tools/pr107-operations-capture.cjs?ref=$GITHUB_SHA" --jq .content | base64 --decode > "$RUNNER_TEMP/operations-collector.cjs"
+          printf '%s  %s\n' c48f32cbad618aaa141392cc897dcc0cf3ef238dab3f2f06737f8df2b308e16d "$RUNNER_TEMP/operations-collector.cjs" | sha256sum -c -
+      - name: Run one case and collect both visual outcomes
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          mkdir -m 0700 "$RUNNER_TEMP/operations-safe"
+          guard="$RUNNER_TEMP/operations-safe/sandbox.jsonl"
+          native=0
+          /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture operations | tee "$guard" || native=$?
+          dest="$PWD/.artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/operations"
+          evidence=0
+          node "$RUNNER_TEMP/operations-collector.cjs" "$dest" "$guard" "$SOURCE" "$TREE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$(uname -r)" | tee "$RUNNER_TEMP/operations-safe/comparisons.json" || evidence=$?
+          printf 'Operations native exit=%s; evidence exit=%s\n' "$native" "$evidence"
+          test "$evidence" = 0
+          test "$native" = 0 -o "$native" = 1
+      - name: Verify cleanup and retain only bounded metadata
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if sudo -n find /var/tmp -maxdepth 1 -name 'base2-adjacent-native.*' -print -quit | grep -q .; then
+            echo '::error::Operations chrome namespace scratch remained'; exit 2
+          fi
+          if [[ -d "$RUNNER_TEMP/operations-safe" ]]; then
+            printf '{"namespaceScratchAbsent":true,"run":"%s","attempt":"%s"}\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/operations-safe/cleanup.json"
+          fi
+      - name: Retain approved non-image evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: operations159-metadata-${{ github.run_id }}-${{ github.run_attempt }}
+          path: "${{ runner.temp }}/operations-safe"
+          if-no-files-found: warn
+          retention-days: 7
