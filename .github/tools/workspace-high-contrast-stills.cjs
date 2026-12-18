@@ -12,7 +12,24 @@ function dimensions(b){
  const w=b.readUInt32BE(16),h=b.readUInt32BE(20);if(!w||!h||w>8192||h>16384||w*h>33000000)throw Error('png-pixel-budget');
  return [w,h];
 }
-function collect(root,caseDirs,compare){
+// Native Playwright 1.58.2 pixelmatch paints counted pixels opaque red.
+function regionsFor(diff, expectedSize, expectedCount, decode) {
+ const [w,h]=dimensions(diff);
+ if(w!==expectedSize[0]||h!==expectedSize[1])throw Error('unexpected-diff-dimensions');
+ const {data}=decode(diff);
+ if(data.length!==4*w*h)throw Error('invalid-diff-data');
+ const grid=Array.from({length:8},()=>Array(8).fill(0));
+ let count=0,minX=w,minY=h,maxX=-1,maxY=-1;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=4*(y*w+x);
+  if(data[i]!==255||data[i+1]!==0||data[i+2]!==0||data[i+3]!==255)continue;
+  count++;grid[Math.floor(y*8/h)][Math.floor(x*8/w)]++;
+  minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);
+ }
+ if(count!==expectedCount)throw Error('diff-count-does-not-match-native');
+ return {matchedNativePixelCount:count, bounds:[minX,minY,maxX+1,maxY+1], grid};
+}
+function collect(root,caseDirs,compare,decode){
  const dirs=fs.readdirSync(caseDirs,{withFileTypes:true});
  if(dirs.length>16||dirs.some(d=>d.isSymbolicLink()))throw Error('unsafe-case-inventory');
  const paths=dirs.filter(d=>d.isDirectory()).map(d=>path.join(caseDirs,d.name));
@@ -36,7 +53,12 @@ function collect(root,caseDirs,compare){
    const actualSize=dimensions(actual);
    const diff=compare(actual,expected,{threshold:.2,maxDiffPixelRatio:.01});
    const mismatch=String(diff?.errorMessage??'').match(/(\d+) pixels? \(ratio ([\d.]+) of all image pixels\)/i);
-   return {...item,actualSize,actualSha256:sha(actual),comparison:!diff?'within-existing-threshold':expectedSize.join()!==actualSize.join()?'dimensions-differ':'pixels-differ',
+   let pixelRegions=null, pixelRegionsStatus='not-applicable';
+   if(natives.length&&Buffer.isBuffer(diff?.diff)&&mismatch&&expectedSize.join()===actualSize.join()){
+    try{pixelRegions=regionsFor(diff.diff,actualSize,Number(mismatch[1]),decode);pixelRegionsStatus='verified';}
+    catch(e){pixelRegionsStatus='unavailable';}
+   }
+   return {...item,pixelRegions,pixelRegionsStatus,actualSize,actualSha256:sha(actual),comparison:!diff?'within-existing-threshold':expectedSize.join()!==actualSize.join()?'dimensions-differ':'pixels-differ',
      differingPixels:mismatch?Number(mismatch[1]):null, differingRatio:mismatch?Number(mismatch[2]):null,
      diffSha256:Buffer.isBuffer(diff?.diff)?sha(diff.diff):null};
   }catch(e){return {view,comparison:'evidence-unavailable',reason:/^[a-z-]{1,70}$/.test(e.message)?e.message:'invalid-capture'};}
@@ -45,10 +67,11 @@ function collect(root,caseDirs,compare){
 if(require.main===module){
  const [, , root0,cases0,nativeExit]=process.argv; const root=fs.realpathSync(root0);
  const compare=require(path.join(root,'node_modules/playwright-core/lib/server/utils/comparators.js')).getComparator('image/png');
+ const decode=require(path.join(root,'node_modules/playwright-core/lib/utilsBundle.js')).PNG.sync.read;
  let rows, reason=null;
- try{rows=collect(root,fs.realpathSync(cases0),compare);}
+ try{rows=collect(root,fs.realpathSync(cases0),compare,decode);}
  catch(e){rows=[];reason=/^[a-z-]{1,70}$/.test(e.message)?e.message:'capture-unavailable';}
  console.log(JSON.stringify({kind:'workspace-high-contrast-still-evidence',nativeExit:Number(nativeExit),rows,reason}));
  if(rows.length!==2||rows.some(x=>!x.actualSha256))process.exitCode=2;
 }
-module.exports={collect,dimensions};
+module.exports={collect,dimensions,regionsFor};
