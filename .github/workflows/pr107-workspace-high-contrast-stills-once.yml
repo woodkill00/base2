@@ -1,4 +1,4 @@
-name: 'Base2 PR 107: four-view Workspace contrast and private review'
+name: 'Base2 PR 107: verify Workspace card and export choice refinements'
 'on':
   push:
     branches:
@@ -10,12 +10,12 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'e395b4c6d3cd5d2bc96496cdce4132dabc939c93'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f71d373149e1748e404de38c96c2eebc03bbc67e'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/actions/runs/50211230632
+      url: https://github.com/woodkill00/base2/actions/runs/50219467591
     steps:
     - name: Verify owner approval for encrypted review of four synthetic still pairs
       shell: bash
@@ -39,7 +39,7 @@ jobs:
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'e395b4c6d3cd5d2bc96496cdce4132dabc939c93'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f71d373149e1748e404de38c96c2eebc03bbc67e'
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     name: Verify all four Workspace views and encrypt comparison pairs
@@ -49,8 +49,8 @@ jobs:
       EXACT_BASE: 2f5b2264712157728b94b77cedf2329296f7c18d
       CHECK_ID: workspace-visual-release
       PYTHONDONTWRITEBYTECODE: '1'
-      CONTRAST_SOURCE: d4afb18c63674ad09e8a1ed01d6c3c4f00bcd68f
-      CONTRAST_TREE: d02192a3dc3dcaeb00cfe95f8d4782e1fe1e27a5
+      CONTRAST_SOURCE: d30fcb9df80b4a292ee0d3d68404bd8d3049cace
+      CONTRAST_TREE: e450508a2236600d47798d7a3f1184daab110ed9
     steps:
     - name: Route the native check on the approved worker
       id: route
@@ -87,8 +87,8 @@ jobs:
         \ --head \"$EXPECTED_SOURCE\" --require-current-media --require-suite public-journeys --require-suite volcano-layout\
         \ --require-suite workspace\npython3 .github/tools/visual_runner_coverage.py --head \"$EXPECTED_SOURCE\"\
         \n\ngit cat-file -e \"$CONTRAST_SOURCE^{commit}\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^{tree}\")\"\
-        \ = \"$CONTRAST_TREE\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^\")\" = 9f4dbbb122b04ef5bc353a3f18c0604d169e1850\n\
-        test \"$(git rev-parse \"$CONTRAST_SOURCE^^\")\" = \"$EXPECTED_SOURCE\" \npython3 - <<'SCOPE'\nimport os,subprocess\n\
+        \ = \"$CONTRAST_TREE\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^\")\" = d4afb18c63674ad09e8a1ed01d6c3c4f00bcd68f\n\
+        test \"$(git rev-parse \"$CONTRAST_SOURCE^^^\")\" = \"$EXPECTED_SOURCE\" \npython3 - <<'SCOPE'\nimport os,subprocess\n\
         delta=subprocess.check_output(['git','diff','--name-only','-z',os.environ['EXPECTED_SOURCE'],os.environ['CONTRAST_SOURCE']]).decode().strip(chr(0)).split(chr(0))\n\
         expected={'.github/adjacent-release/protected-tools.sha256','.github/release-tools/required-adjacent-chromium-plan.cjs','.github/tools/workspace-high-contrast-stills.cjs','react-app/e2e/workspace/workspace-release.spec.ts','react-app/src/__tests__/workspace-forced-colors-css.test.js','react-app/src/pages/ContentWorkspace.jsx','react-app/src/styles/workspace-contrast.css'}\n\
         if set(delta)!=expected or len(delta)!=len(expected):\n    raise SystemExit('unexpected-workspace-contrast-candidate-paths')\n\
@@ -173,7 +173,7 @@ jobs:
         \    return p.read_bytes()\ndef png(p,size,digest):\n    b=safe(p,8*1024*1024)\n    if len(b)<24 or b[:16]\
         \ != b'\\x89PNG\\r\\n\\x1a\\n\\x00\\x00\\x00\\rIHDR' or list(struct.unpack('>II',b[16:24]))!=size or hashlib.sha256(b).hexdigest()!=digest:\n\
         \        raise SystemExit('workspace-review-image-identity-mismatch')\n    return b\nraw=safe(dest/'workspace-stills.safe.json',32768)\n\
-        o=json.loads(safe(dest/'native-safe.json',32768))['observed']\ninv=o.get('required-inventory',{})\nif inv.get('sourceCommit')!='d4afb18c63674ad09e8a1ed01d6c3c4f00bcd68f'\
+        o=json.loads(safe(dest/'native-safe.json',32768))['observed']\ninv=o.get('required-inventory',{})\nif inv.get('sourceCommit')!='d30fcb9df80b4a292ee0d3d68404bd8d3049cace'\
         \ or inv.get('inventorySha256')!='2c961620ffdc0295d2d59b819d6f6a82f21d8b5e07197481164bf458d63cf42f' or inv.get('cases')!=2\
         \ or o.get('actual-test-renderer-proof',{}).get('proved') is not True:\n    raise SystemExit('workspace-review-unverified-browser-or-inventory')\n\
         pool=list(cases.iterdir())\nif len(pool)>16 or any(p.is_symlink() or not (p.is_file() or p.is_dir()) for\
@@ -184,7 +184,7 @@ jobs:
         rows=json.loads(raw)['rows']\nif set(mapping)!=set(pins) or len(rows)!=4 or {r['view'] for r in rows}!=set(pins):\n\
         \    raise SystemExit('incomplete-workspace-review-inventory')\noutfiles={'workspace-review-receipt.json':raw}\n\
         for r in rows:\n    v=r['view']; c=r.get('forcedColorBoundary')\n    if not c or c['minimumRatio']<3 or\
-        \ (v in ('records','schema') and r.get('keyboardFocusVerified') is not True):\n        raise SystemExit('workspace-review-accessibility-unverified')\n\
+        \ r.get('keyboardFocusVerified') is not True:\n        raise SystemExit('workspace-review-accessibility-unverified')\n\
         \    base=f'workspace-{v}-chromium-high-contrast'\n    d=mapping[v]\n    if r['nativeStillVerdict']=='failed'\
         \ and r['actualKind']=='playwright-assertion':\n        actual=[d/(n+'-actual.png') for n in (base,base+'-chromium-high-contrast-linux')]\n\
         \        actual=[p for p in actual if p.exists()]\n        if len(actual)!=1: raise SystemExit('ambiguous-or-missing-workspace-assertion-image')\n\
