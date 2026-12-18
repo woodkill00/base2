@@ -103,11 +103,25 @@ function baselineScopes(checkout, approvedBase, suite, engine) {
   }
   requireRow(all.size===expectedTotal,'invalid-approved-scope-count');
   return new Set([...all].filter(x=>engine==='all'||
-    (engine==='chromium'?x.startsWith('chromium'):x.startsWith('firefox')||x.startsWith('webkit'))));
+    (engine==='chromium'?x.startsWith('chromium'):engine==='other'?(x.startsWith('firefox')||x.startsWith('webkit')):x.startsWith(engine))));
 }
 
-function collect({suite,id,output,checkout,exits,compare,approvedBase,engine="all"}) {
-  requireRow(SUITES[suite]&&["all","chromium","other"].includes(engine)&&SHA.test(id.source)&&SHA.test(id.tree)&&SHA.test(approvedBase)&&/^[1-9][0-9]{0,19}$/.test(id.run)&&
+function scopedExpected(baseline, requested) {
+  if (requested === undefined) return baseline;
+  requireRow(Array.isArray(requested) && requested.length > 0 && requested.length <= 80,
+    'invalid-target-scope-plan');
+  const set = new Set(requested);
+  requireRow(set.size === requested.length && [...set].every(k => typeof k === 'string' && baseline.has(k)),
+    'invalid-target-scope-plan');
+  return set;
+}
+
+function missingExpected(expected, seen) {
+  return [...expected].filter(k => !seen.has(k)).sort();
+}
+
+function collect({suite,id,output,checkout,exits,compare,approvedBase,engine="all",target}) {
+  requireRow(SUITES[suite]&&["all","chromium","other","firefox","webkit"].includes(engine)&&SHA.test(id.source)&&SHA.test(id.tree)&&SHA.test(approvedBase)&&/^[1-9][0-9]{0,19}$/.test(id.run)&&
     /^[1-9][0-9]{0,5}$/.test(id.attempt),'invalid-run-identity');
   const head=execFileSync('git',['-C',checkout,'rev-parse','HEAD','HEAD^{tree}'],{encoding:'ascii',timeout:5000}).trim().split(/\s+/);
   requireRow(eq(head,[id.source,id.tree]),'checkout-identity-mismatch');
@@ -117,7 +131,7 @@ function collect({suite,id,output,checkout,exits,compare,approvedBase,engine="al
     execFileSync('git',['-C',checkout,'diff','--quiet',approvedBase,id.source,'--',baselinePath],{timeout:5000,stdio:'pipe'});
   } catch { throw new Error('approved-baseline-not-unchanged-ancestor'); }
   requireRow(Array.isArray(exits)&&exits.length>=1&&exits.length<=3&&exits.every(x=>Number.isInteger(x)&&x>=0&&x<=255),'invalid-native-exit');
-  const expected=baselineScopes(checkout,approvedBase,suite,engine);
+  const expected=scopedExpected(baselineScopes(checkout,approvedBase,suite,engine),target);
   requireRow(expected.size>0,"invalid-approved-scope-count");
   let entries=0;
   const rows=[], seen=new Set(), rejects=new Set();
@@ -157,29 +171,39 @@ function collect({suite,id,output,checkout,exits,compare,approvedBase,engine="al
     }
   }
   walk(output,0);
-  if(rows.length!==expected.size) rejects.add('incomplete-required-scope-count');
+  const missingScopes=missingExpected(expected,seen);
+  if(missingScopes.length) rejects.add('incomplete-required-scope-count');
   const frameMatches=rows.flatMap(r=>r.frames).filter(f=>f.match).length;
   const frameCount=rows.reduce((n,r)=>n+r.frames.length,0);
   if(frameMatches!==frameCount) rejects.add('existing-tolerance-mismatch');
   return {kind:'base2-adjacent-evidence',schemaVersion:1,suite,engine,...id,approvedBase,nativeExits:exits,scopeCount:rows.length,
-    expectedScopes:expected.size,frameCount,frameMatches,blockers:[...rejects].sort(),rows};
+    expectedScopes:expected.size,missingScopes,frameCount,frameMatches,blockers:[...rejects].sort(),rows};
 }
 
 if (require.main===module) {
   try {
-    const [suite,app,output,exits,engine='all']=process.argv.slice(2);
+    const [suite,app,output,exits,engine='all',lane,...unexpected]=process.argv.slice(2);
+    requireRow(unexpected.length===0,'invalid-target-scope-plan');
+    let target;
+    if(lane !== undefined) {
+      requireRow(lane===`aws:${suite}:${engine}` || lane===`azure:${suite}:${engine}`,
+        'invalid-target-scope-plan');
+      const plan=require('./pr107-adjacent-targets.json');
+      requireRow(Object.hasOwn(plan,lane),'invalid-target-scope-plan');
+      target=plan[lane].scopes.map(row=>row.project+'/'+row.state);
+    }
     const checkout=fs.realpathSync(app), root=fs.realpathSync(output);
     const compare=require(path.join(checkout,'react-app/node_modules/playwright-core/lib/server/utils/comparators.js')).getComparator('image/png');
-    const result=collect({suite,checkout,output:root,exits:JSON.parse(exits),compare,engine,
+    const result=collect({suite,checkout,output:root,exits:JSON.parse(exits),compare,engine,target,
       approvedBase:process.env.BASE2_APPROVED_REFERENCE_BASE,
       id:{source:process.env.BASE2_EVIDENCE_SOURCE,tree:process.env.BASE2_EVIDENCE_TREE,
            run:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT}});
     console.log(JSON.stringify(result));
     if(result.blockers.length) process.exitCode=2;
   } catch(e){
-    const known=/^(?:invalid-run-identity|checkout-identity-mismatch|approved-baseline-not-unchanged-ancestor|invalid-native-exit|directory-depth-limit|capture-inventory-limit|scope-limit|symlink-in-capture|invalid-approved-scope|invalid-approved-scope-count|wrong-journey-binding)$/;
+    const known=/^(?:invalid-run-identity|checkout-identity-mismatch|approved-baseline-not-unchanged-ancestor|invalid-native-exit|directory-depth-limit|capture-inventory-limit|scope-limit|symlink-in-capture|invalid-approved-scope|invalid-approved-scope-count|wrong-journey-binding|invalid-target-scope-plan)$/;
     console.log(JSON.stringify({kind:'base2-adjacent-evidence',status:'incomplete',reason:known.test(e?.message)?e.message:'evidence-reader-unavailable'}));
     process.exitCode=2;
   }
 }
-module.exports={compareRow,SUITES,baselineScopes};
+module.exports={compareRow,SUITES,baselineScopes,scopedExpected,missingExpected,collect};

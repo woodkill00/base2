@@ -1,0 +1,720 @@
+{
+  "aws:volcano:chromium": {
+    "config": "playwright.volcano.config.mjs",
+    "grep": " (?:Volcano\\ guest\\ route\\ /contact\\ at\\ 390px|Volcano\\ guest\\ route\\ /signup\\ at\\ 390px)$",
+    "projects": [
+      "chromium"
+    ],
+    "scopes": [
+      {
+        "project": "chromium",
+        "route": "/signup",
+        "state": "named-route-4aca76737b8f900cafe4",
+        "test": "Volcano guest route /signup at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/contact",
+        "state": "named-route-f07688a6603ccb2cfb12",
+        "test": "Volcano guest route /contact at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      }
+    ],
+    "spec": "e2e/layout/volcano-preservation.spec.ts",
+    "tests": 2
+  },
+  "aws:workspace:webkit": {
+    "config": "playwright.workspace-release.config.mjs",
+    "grep": " (?:workspace\\ imports\\ and\\ exports\\ are\\ accessible,\\ responsive,\\ and\\ visually\\ stable|workspace\\ records\\ and\\ schema\\ are\\ accessible,\\ responsive,\\ and\\ visually\\ stable)$",
+    "projects": [
+      "webkit-mobile"
+    ],
+    "scopes": [
+      {
+        "project": "webkit-mobile",
+        "route": "/workspace",
+        "state": "workspace-exports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            390,
+            844,
+            3
+          ]
+        ]
+      },
+      {
+        "project": "webkit-mobile",
+        "route": "/workspace",
+        "state": "workspace-imports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            390,
+            844,
+            3
+          ]
+        ]
+      },
+      {
+        "project": "webkit-mobile",
+        "route": "/workspace",
+        "state": "workspace-records",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            390,
+            844,
+            3
+          ]
+        ]
+      },
+      {
+        "project": "webkit-mobile",
+        "route": "/workspace",
+        "state": "workspace-schema",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            390,
+            844,
+            3
+          ]
+        ]
+      }
+    ],
+    "spec": "e2e/workspace/workspace-release.spec.ts",
+    "tests": 2
+  },
+  "azure:journeys:chromium": {
+    "config": "playwright.journeys.config.mjs",
+    "grep": " (?:public\\ journeys\\ 390px\\ contact\\ missing\\ service\\ fails\\ visibly\\ and\\ retry\\ sends\\ exactly\\ once)$",
+    "projects": [
+      "chromium"
+    ],
+    "scopes": [
+      {
+        "project": "chromium",
+        "route": "/contact",
+        "state": "journey-contact-received",
+        "test": "contact missing service fails visibly and retry sends exactly once",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      }
+    ],
+    "spec": "e2e/journeys/public-journeys.spec.ts",
+    "tests": 1
+  },
+  "azure:journeys:firefox": {
+    "config": "playwright.journeys.config.mjs",
+    "grep": " (?:public\\ journeys\\ 390px\\ contact\\ missing\\ service\\ fails\\ visibly\\ and\\ retry\\ sends\\ exactly\\ once)$",
+    "projects": [
+      "firefox"
+    ],
+    "scopes": [
+      {
+        "project": "firefox",
+        "route": "/contact",
+        "state": "journey-contact-received",
+        "test": "contact missing service fails visibly and retry sends exactly once",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      }
+    ],
+    "spec": "e2e/journeys/public-journeys.spec.ts",
+    "tests": 1
+  },
+  "azure:journeys:webkit": {
+    "config": "playwright.journeys.config.mjs",
+    "grep": " (?:public\\ journeys\\ 390px\\ contact\\ missing\\ service\\ fails\\ visibly\\ and\\ retry\\ sends\\ exactly\\ once)$",
+    "projects": [
+      "webkit"
+    ],
+    "scopes": [
+      {
+        "project": "webkit",
+        "route": "/contact",
+        "state": "journey-contact-received",
+        "test": "contact missing service fails visibly and retry sends exactly once",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      }
+    ],
+    "spec": "e2e/journeys/public-journeys.spec.ts",
+    "tests": 1
+  },
+  "azure:volcano:chromium": {
+    "config": "playwright.volcano.config.mjs",
+    "grep": " (?:Volcano\\ guest\\ route\\ /about\\ at\\ 390px|Volcano\\ guest\\ route\\ /accessibility\\ at\\ 390px|Volcano\\ guest\\ route\\ /ar/about\\ at\\ 390px|Volcano\\ guest\\ route\\ /blog\\ at\\ 390px|Volcano\\ guest\\ route\\ /blog/example\\ at\\ 390px|Volcano\\ guest\\ route\\ /de/about\\ at\\ 390px|Volcano\\ guest\\ route\\ /docs\\ at\\ 390px|Volcano\\ guest\\ route\\ /docs/example\\ at\\ 390px|Volcano\\ guest\\ route\\ /events\\ at\\ 390px|Volcano\\ guest\\ route\\ /forgot\\-password\\ at\\ 390px|Volcano\\ guest\\ route\\ /journal\\ at\\ 390px|Volcano\\ guest\\ route\\ /login\\ at\\ 390px|Volcano\\ guest\\ route\\ /not\\-a\\-real\\-page\\ at\\ 390px|Volcano\\ guest\\ route\\ /portfolio\\ at\\ 390px|Volcano\\ guest\\ route\\ /portfolio/example\\ at\\ 390px|Volcano\\ guest\\ route\\ /privacy\\ at\\ 390px|Volcano\\ guest\\ route\\ /reset\\-password\\ at\\ 390px|Volcano\\ guest\\ route\\ /search\\ at\\ 390px|Volcano\\ guest\\ route\\ /terms\\ at\\ 390px|Volcano\\ guest\\ route\\ /verify\\-email\\ at\\ 390px)$",
+    "projects": [
+      "chromium"
+    ],
+    "scopes": [
+      {
+        "project": "chromium",
+        "route": "/forgot-password",
+        "state": "named-route-0436a064b4de1a0d07f8",
+        "test": "Volcano guest route /forgot-password at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/accessibility",
+        "state": "named-route-14370549087703f0ca01",
+        "test": "Volcano guest route /accessibility at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/portfolio",
+        "state": "named-route-2aa5c997e4995f694a54",
+        "test": "Volcano guest route /portfolio at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/docs/example",
+        "state": "named-route-2e685d2b8e7fc79b9944",
+        "test": "Volcano guest route /docs/example at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/reset-password",
+        "state": "named-route-394e169e90e7991322fa",
+        "test": "Volcano guest route /reset-password at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/not-a-real-page",
+        "state": "named-route-3ae6406381cdafdc810e",
+        "test": "Volcano guest route /not-a-real-page at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/blog",
+        "state": "named-route-4003d36313951caf14f2",
+        "test": "Volcano guest route /blog at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/events",
+        "state": "named-route-5b9b05fa7be2ba003577",
+        "test": "Volcano guest route /events at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/verify-email",
+        "state": "named-route-6092aecc9dd934790ecf",
+        "test": "Volcano guest route /verify-email at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/login",
+        "state": "named-route-6cdaab07273cd758264a",
+        "test": "Volcano guest route /login at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/about",
+        "state": "named-route-7e05bc3bb6752043a915",
+        "test": "Volcano guest route /about at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/portfolio/example",
+        "state": "named-route-a977f50adfa95def099d",
+        "test": "Volcano guest route /portfolio/example at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/journal",
+        "state": "named-route-b25d57560c6e51994488",
+        "test": "Volcano guest route /journal at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/privacy",
+        "state": "named-route-b91e07934cb26d2f9fa3",
+        "test": "Volcano guest route /privacy at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/blog/example",
+        "state": "named-route-c4e95e553d69d90894be",
+        "test": "Volcano guest route /blog/example at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/docs",
+        "state": "named-route-c77aed43f6c0c86d0e8d",
+        "test": "Volcano guest route /docs at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/search",
+        "state": "named-route-cd04141e4f853c3bd1ab",
+        "test": "Volcano guest route /search at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/ar/about",
+        "state": "named-route-ce5dbdee604655ff1766",
+        "test": "Volcano guest route /ar/about at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/terms",
+        "state": "named-route-ea43fe553b5f4cacddc1",
+        "test": "Volcano guest route /terms at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium",
+        "route": "/de/about",
+        "state": "named-route-ec0324e8d6729a898933",
+        "test": "Volcano guest route /de/about at 390px",
+        "viewports": [
+          [
+            390,
+            900,
+            1
+          ]
+        ]
+      }
+    ],
+    "spec": "e2e/layout/volcano-preservation.spec.ts",
+    "tests": 20
+  },
+  "azure:workspace:chromium": {
+    "config": "playwright.workspace-release.config.mjs",
+    "grep": " (?:workspace\\ imports\\ and\\ exports\\ are\\ accessible,\\ responsive,\\ and\\ visually\\ stable|workspace\\ records\\ and\\ schema\\ are\\ accessible,\\ responsive,\\ and\\ visually\\ stable)$",
+    "projects": [
+      "chromium-400-zoom",
+      "chromium-compact",
+      "chromium-landscape-touch",
+      "chromium-phone-dpr3",
+      "chromium-tablet"
+    ],
+    "scopes": [
+      {
+        "project": "chromium-400-zoom",
+        "route": "/workspace",
+        "state": "workspace-exports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            320,
+            720,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-400-zoom",
+        "route": "/workspace",
+        "state": "workspace-imports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            320,
+            720,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-400-zoom",
+        "route": "/workspace",
+        "state": "workspace-records",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            320,
+            720,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-400-zoom",
+        "route": "/workspace",
+        "state": "workspace-schema",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            320,
+            720,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-compact",
+        "route": "/workspace",
+        "state": "workspace-exports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            320,
+            568,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-compact",
+        "route": "/workspace",
+        "state": "workspace-imports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            320,
+            568,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-compact",
+        "route": "/workspace",
+        "state": "workspace-records",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            320,
+            568,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-compact",
+        "route": "/workspace",
+        "state": "workspace-schema",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            320,
+            568,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-landscape-touch",
+        "route": "/workspace",
+        "state": "workspace-exports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            844,
+            390,
+            2
+          ]
+        ]
+      },
+      {
+        "project": "chromium-landscape-touch",
+        "route": "/workspace",
+        "state": "workspace-imports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            844,
+            390,
+            2
+          ]
+        ]
+      },
+      {
+        "project": "chromium-landscape-touch",
+        "route": "/workspace",
+        "state": "workspace-records",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            844,
+            390,
+            2
+          ]
+        ]
+      },
+      {
+        "project": "chromium-landscape-touch",
+        "route": "/workspace",
+        "state": "workspace-schema",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            844,
+            390,
+            2
+          ]
+        ]
+      },
+      {
+        "project": "chromium-phone-dpr3",
+        "route": "/workspace",
+        "state": "workspace-exports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            390,
+            844,
+            3
+          ]
+        ]
+      },
+      {
+        "project": "chromium-phone-dpr3",
+        "route": "/workspace",
+        "state": "workspace-imports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            390,
+            844,
+            3
+          ]
+        ]
+      },
+      {
+        "project": "chromium-phone-dpr3",
+        "route": "/workspace",
+        "state": "workspace-records",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            390,
+            844,
+            3
+          ]
+        ]
+      },
+      {
+        "project": "chromium-phone-dpr3",
+        "route": "/workspace",
+        "state": "workspace-schema",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            390,
+            844,
+            3
+          ]
+        ]
+      },
+      {
+        "project": "chromium-tablet",
+        "route": "/workspace",
+        "state": "workspace-exports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            1024,
+            768,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-tablet",
+        "route": "/workspace",
+        "state": "workspace-imports",
+        "test": "workspace imports and exports are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            1024,
+            768,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-tablet",
+        "route": "/workspace",
+        "state": "workspace-records",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            1024,
+            768,
+            1
+          ]
+        ]
+      },
+      {
+        "project": "chromium-tablet",
+        "route": "/workspace",
+        "state": "workspace-schema",
+        "test": "workspace records and schema are accessible, responsive, and visually stable",
+        "viewports": [
+          [
+            1024,
+            768,
+            1
+          ]
+        ]
+      }
+    ],
+    "spec": "e2e/workspace/workspace-release.spec.ts",
+    "tests": 10
+  }
+}
