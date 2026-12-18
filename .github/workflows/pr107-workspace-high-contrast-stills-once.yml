@@ -10,12 +10,12 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'cec9fa5b457e0548683f5f10f5792cea9ac6b68e'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'b00698f61a1c2e7035159a8bed3a06db0aca60af'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/actions/runs/50202915149
+      url: https://github.com/woodkill00/base2/actions/runs/50205654337
     steps:
     - name: Verify owner approval for encrypted review of two synthetic stills
       shell: bash
@@ -39,7 +39,7 @@ jobs:
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'cec9fa5b457e0548683f5f10f5792cea9ac6b68e'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'b00698f61a1c2e7035159a8bed3a06db0aca60af'
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     name: Capture two exact Workspace still pairs for private visual review
@@ -180,8 +180,10 @@ jobs:
         assert native['nativeWrapperExit']==1 and observed['actual-test-renderer-proof']['proved'] is True\nassert\
         \ observed['required-inventory']['sourceCommit']=='acebcf903bd16310efe497e7db3d8ebcbb6a708c'\nassert observed['required-inventory']['inventorySha256']=='731092c13dc6df5fb1ef2c0777607ced83b5d87dff02a09d76fc758ec946512d'\n\
         assert observed['first-native-failure']['cause']=='still-image-assertion'\nassert observed['isolated-browser-preflight']['chrome']=='159.0.8154.58'\n\
-        assert cases.resolve()==cases\ncase=list(cases.iterdir())\nassert len(case)==1 and case[0].is_dir() and\
-        \ case[0].resolve()==case[0]\nrows=json.loads(private(dest/'workspace-stills.safe.json',32768))['rows']\n\
+        assert cases.resolve()==cases\nentries_on_disk=list(cases.iterdir())\nif len(entries_on_disk)>16 or any(p.is_symlink()\
+        \ or not (p.is_dir() or p.is_file()) for p in entries_on_disk):\n    raise SystemExit('workspace-review-unsafe-output-entries')\n\
+        case=[p for p in entries_on_disk if p.is_dir()]\nif len(case)!=1 or case[0].resolve()!=case[0]:\n    raise\
+        \ SystemExit(f'workspace-review-expected-one-case-directory-found-{len(case)}')\nrows=json.loads(private(dest/'workspace-stills.safe.json',32768))['rows']\n\
         assert len(rows)==2\nexpected={\n' records'.strip():((1280,2285),'0147afc607f1ee9ee62eaa450a415692bad57951e7f76b61e445ac38c75dadba','e51e66b17b368b31373e4f9b8c522fdb29cdf4a88b85ee0e4d94eac78edeb7ec','6f11872ed83a2fc8ca34564ce413bd8d81688c168525fa8e31215da0ed3b001b'),\n\
         'schema':((1280,2432),'1a51c19b4de0be83d3f220959a52e09e05d7735d9f694bfe263e5810b770d888','9c861ec2e0d0bd8d35391d949092e3ebc636d096ee7c4d1d6738645b05393bd7','3e76d2b352fbb2958943307d09b57c3b78bd273aa7a217a165e80bb07d3bc815')}\n\
         entries={}\nfor row in rows:\n    view=row['view']\n    size,b,a,h=expected.pop(view)\n    assert row['actualKind']=='playwright-assertion'\
