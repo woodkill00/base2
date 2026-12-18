@@ -13,7 +13,14 @@
     border-color: FieldText;
   }
 
-  .base2-workspace :is(.workspace-schema-field, .workspace-export-field:has(input[type='checkbox']:enabled)) {
+  /* A translucent card has no stable contrast surface in a system palette. */
+  .base2-workspace .workspace-schema-field {
+    background-color: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+
+  .base2-workspace .workspace-export-field:has(input[type='checkbox']:enabled) {
     border-color: CanvasText;
   }
 

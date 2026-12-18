@@ -51,6 +51,7 @@ function collect(root,caseDirs,compare,decode){
     reason:duplicates.has(pair)?'duplicate-workspace-case':'missing-workspace-case'};
   const {drive,details}=current;
   const phase=typeof details.phase==='string'&&/^(?:scenario-setup|assertions-completed(?:-with-failures)?|(?:records|schema|imports|exports)-(?:forced-color-state|selected-tab|boundary-inventory|(?:border-width|border-style|contrast-ratio)-[1-9][0-9]?|screenshot|post-assert-capture|retained|keyboard-(?:focus|toggle|restore)))$/.test(details.phase)?details.phase:null;
+  const controlKind=['schema-card','export-choice','form-control','tab-or-button'].includes(details.controlKind)?details.controlKind:null;
   try{
    const logical='workspace-'+view+'-chromium-high-contrast', reference=logical+'-chromium-high-contrast-linux.png';
    const from='e2e/workspace/workspace-release.spec.ts-snapshots/'+reference;
@@ -63,7 +64,7 @@ function collect(root,caseDirs,compare,decode){
    const control=details?.forcedColorControls?.[view], n=control?.count, ratio=control?.minimumRatio;
    const forcedColorBoundary=Number.isInteger(n)&&n>4&&n<=100&&Number.isFinite(ratio)&&ratio>=3&&ratio<=21?
      {count:n,minimumRatio:ratio}:null;
-   const item={view,reference,phase,expectedSize,expectedSha256:sha(expected),forcedColorBoundary,
+   const item={view,reference,phase,controlKind,expectedSize,expectedSha256:sha(expected),forcedColorBoundary,
      keyboardFocusVerified:details?.keyboardFocusVerified===true,
      nativeStillVerdict:reports.length===1?reports[0].comparison:'unavailable',
      actualKind:natives.length?'playwright-assertion':actual?'separate-post-assert-capture':'unavailable'};

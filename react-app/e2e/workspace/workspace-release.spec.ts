@@ -486,11 +486,12 @@ async function runCorpus(
   const highContrast = testInfo.project.name === 'chromium-high-contrast';
   let stage = 'scenario-setup';
   let complete = false;
+  let controlKind: string | null = null;
   const saveProgress = () => {
     if (!highContrast) return;
     writeFileSync(testInfo.outputPath('workspace-release-summary.json'), JSON.stringify({
       ...evidence, scenario: pair, captures, forcedColorControls, keyboardFocusVerified,
-      phase: stage, status: complete ? 'completed' : 'incomplete',
+      phase: stage, controlKind, status: complete ? 'completed' : 'incomplete',
       comparisonThresholdUnchanged: 0.01,
     }));
   };
@@ -499,6 +500,7 @@ async function runCorpus(
     saveProgress();
   };
   const compareAndRetain = async (view: string, reference: string) => {
+    controlKind = null;
     checkpoint(view + '-forced-color-state');
     await ownershipStep(() => assertForcedColorState(page, testInfo));
     if (testInfo.project.name === 'chromium-high-contrast') {
@@ -525,11 +527,14 @@ async function runCorpus(
           elements.filter((element) => element.getClientRects().length > 0).map((element) => {
             const style = getComputedStyle(element);
             const field = element.matches('input, select, .workspace-schema-field, .workspace-export-field');
+            const kind = element.matches('.workspace-schema-field') ? 'schema-card'
+              : element.matches('.workspace-export-field') ? 'export-choice'
+                : element.matches('input, select') ? 'form-control' : 'tab-or-button';
             return field
-              ? { width: style.borderTopWidth, line: style.borderTopStyle,
+              ? { kind, width: style.borderTopWidth, line: style.borderTopStyle,
                   color: style.borderTopColor, adjacent: style.backgroundColor === 'rgba(0, 0, 0, 0)'
                     ? getComputedStyle(document.body).backgroundColor : style.backgroundColor }
-              : { width: style.outlineWidth, line: style.outlineStyle,
+              : { kind, width: style.outlineWidth, line: style.outlineStyle,
                   color: style.outlineColor, adjacent: getComputedStyle(document.body).backgroundColor };
           })
         )
@@ -547,6 +552,7 @@ async function runCorpus(
       };
       let minimumRatio = Infinity;
       for (const [index, boundary] of visibleBoundaries.entries()) {
+        controlKind = boundary.kind;
         checkpoint(view + '-border-width-' + (index + 1));
         expect(parseFloat(boundary.width), 'Workspace control must have a visible boundary').toBeGreaterThanOrEqual(1);
         checkpoint(view + '-border-style-' + (index + 1));
@@ -560,6 +566,7 @@ async function runCorpus(
       }
       forcedColorControls[view] = { count: visibleBoundaries.length, minimumRatio };
     }
+    controlKind = null;
     checkpoint(view + '-screenshot');
     const errorsBefore = testInfo.errors.length;
     const file = `workspace-${view}-post-assert.png`;

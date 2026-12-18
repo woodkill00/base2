@@ -22,7 +22,7 @@ function fixture(t) {
 }
 test('partial case preserves actual image, failure phase, and four rows',t=>{
  const f=fixture(t);
- f.dir('first',{scenario:'records-schema',phase:'schema-contrast-ratio-7'},'records');
+ f.dir('first',{scenario:'records-schema',phase:'schema-contrast-ratio-7',controlKind:'schema-card'},'records');
  f.dir('missing-summary');
  const r=f.collect();
  assert.deepEqual(r.map(x=>x.view),views);
@@ -30,6 +30,7 @@ test('partial case preserves actual image, failure phase, and four rows',t=>{
  assert.equal(r[0].nativeStillVerdict,'unavailable');
  assert.equal(r[0].keyboardFocusVerified,false);
  assert.equal(r[1].phase,'schema-contrast-ratio-7');
+ assert.equal(r[1].controlKind,'schema-card');
  assert.equal(r[1].comparison,'actual-image-missing');
  assert.equal(r[2].reason,'missing-workspace-case');
 });
@@ -37,11 +38,12 @@ test('duplicate scenario does not suppress independent case or certify ambiguous
  const f=fixture(t);
  f.dir('one',{scenario:'records-schema'},'records');
  f.dir('duplicate',{scenario:'records-schema'},'records');
- f.dir('other',{scenario:'imports-exports',phase:'/secret console output',keyboardFocusVerified:true},'exports');
+ f.dir('other',{scenario:'imports-exports',phase:'/secret console output',controlKind:'/secret control',keyboardFocusVerified:true},'exports');
  const r=f.collect();
  assert.equal(r[0].reason,'duplicate-workspace-case');
  assert.equal(r[1].actualSha256,undefined);
  assert.equal(r[3].phase,null);
+ assert.equal(r[3].controlKind,null);
  assert.equal(r[3].keyboardFocusVerified,true);
  assert.equal(r[3].actualKind,'separate-post-assert-capture');
 });
