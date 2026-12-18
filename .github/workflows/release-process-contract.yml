@@ -23,7 +23,6 @@ on:
       - '.github/workflows/release-process-contract.yml'
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: release-process-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -80,6 +79,9 @@ jobs:
 
   required-complete-execution:
     name: Execute required full release gate
+    permissions:
+      contents: read
+      actions: read
     if: github.event_name == 'merge_group' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
     runs-on: ubuntu-24.04
     timeout-minutes: 360
