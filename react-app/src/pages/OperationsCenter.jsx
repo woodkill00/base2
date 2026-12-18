@@ -8,6 +8,7 @@ import GlassCard from '../components/glass/GlassCard';
 import Navigation from '../components/Navigation';
 import { useAuth } from '../contexts/AuthContext';
 import { normalizeOperationsError, operationsAPI } from '../services/operations';
+import '../styles/operations-forced-colors.css';
 
 const emptySummary = { services: { enabled: 0, total: 0 }, incidents: {}, synthetics24h: {} };
 const COPY = {

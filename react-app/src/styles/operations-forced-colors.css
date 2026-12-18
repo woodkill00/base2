@@ -1,0 +1,50 @@
+/* Operations only: use the user's system palette instead of depending on
+   browser suppression of decorative surfaces, glow, or backdrop effects. */
+@media (forced-colors: active) {
+  [data-theme='obsidian'] .app-shell-root:has(.operations-center) {
+    color: CanvasText;
+    background: Canvas;
+  }
+
+  [data-theme='obsidian'] .app-shell-root:has(.operations-center) :is(
+    .gradient-background, .volcano-header-frame, .unified-layout-header-frame
+  ) {
+    background: Canvas;
+    color: CanvasText;
+    background-image: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  [data-theme='obsidian'] .app-shell-root:has(.operations-center) .gradient-background::before {
+    content: none;
+  }
+
+  [data-theme='obsidian'] :is(.operations-center, .operations-cancel-modal) .base2-card {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  /* Keep the background visible but undecorated, and use the solid card
+     (not the backdrop) to identify the active dialog. */
+  [data-theme='obsidian'] .operations-cancel-modal.base2-modal-surface {
+    background: transparent;
+    backdrop-filter: none;
+  }
+
+  [data-theme='obsidian'] :is(.operations-center, .operations-cancel-modal) .base2-button:not(:disabled) {
+    background: ButtonFace;
+    color: ButtonText;
+    border-color: ButtonText;
+    box-shadow: none;
+    filter: none;
+  }
+
+  [data-theme='obsidian'] :is(.operations-center, .operations-cancel-modal) :is(a, button:not(:disabled), [tabindex]):focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}
