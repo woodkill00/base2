@@ -51,6 +51,18 @@ class RetainVisualEvidence(unittest.TestCase):
         (self.root/"actual.png").unlink()
         with self.assertRaises(FileNotFoundError):prepare_pairs(self.root,self.pairs)
 
+    def test_partial_retention_keeps_completed_pair_and_names_missing_actual(self):
+        (self.root/"dialog-approved.png").write_bytes(VALID_PNG+b"dialog")
+        self.pairs["dialog"]={"expected":"dialog-approved.png","actual":"dialog-actual.png"}
+        files, _, missing=prepare_pairs(self.root,self.pairs,allow_partial=True)
+        self.assertIn("center-actual.png",files)
+        self.assertIn("dialog-expected.png",files)
+        self.assertEqual(missing,["dialog-actual.png"])
+
+    def test_partial_retention_does_not_waive_missing_expected(self):
+        (self.root/"expected.png").unlink()
+        with self.assertRaises(FileNotFoundError):prepare_pairs(self.root,self.pairs,allow_partial=True)
+
     def test_symlink_rejected(self):
         (self.root/"alias.png").symlink_to(self.root/"actual.png")
         with self.assertRaisesRegex(ValueError,"linked"):read_image(self.root,"alias.png")

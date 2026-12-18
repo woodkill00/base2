@@ -628,7 +628,7 @@ jobs:
           PYTHON
           python3 .github/tools/retain_visual_evidence.py --root "$GITHUB_WORKSPACE" \
             --pairs "$root/pairs.json" --cert "$root/recipient.pem" --pin "$REVIEW_CERT_SHA256" \
-            --output "$root/operations.ciphertext.cms" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+            --allow-missing-actual --output "$root/operations.ciphertext.cms" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
             --commit "$GITHUB_SHA" --tree "$(git rev-parse HEAD^{tree})" --profile "$provider"
 
       - name: Upload encrypted Operations visual evidence only
