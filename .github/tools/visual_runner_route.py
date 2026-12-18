@@ -1,4 +1,4 @@
-"""Fail closed on unsupported visual workers; route only the work still pending."""
+"""Fail closed on unsupported visual workers; route one focused plan to the assigned worker."""
 from __future__ import annotations
 
 import argparse
@@ -28,24 +28,35 @@ def classify(worker):
         return None
     return PROFILES.get((image, kernel))
 
+def observed_profile(worker):
+    """Bound runner facts only. Never include raw environment or error text."""
+    fields = {
+        'os': r'[a-z0-9][a-z0-9_-]{0,31}',
+        'osVersion': r'[0-9][0-9.]{0,15}',
+        'architecture': r'[a-z0-9][a-z0-9_-]{0,31}',
+        'image': r'[0-9]{8}(?:[.][0-9]{1,5}){1,3}',
+        'kernel': r'[0-9][a-zA-Z0-9._+-]{0,69}',
+    }
+    return {k: v if isinstance(v := worker.get(k), str) and re.fullmatch(pattern, v)
+            else 'unavailable' for k, pattern in fields.items()}
+
+
 def route(worker, plan, commit, tree):
     provider = classify(worker)
     if provider is None:
         return {'status': 'blocked', 'reason': 'unqualified-runner-profile'}
     if (not EXACT_SHA.fullmatch(commit) or not EXACT_SHA.fullmatch(tree)
-            or not isinstance(plan, dict) or set(plan) != {'schemaVersion', 'commit', 'tree', 'pending'}
+            or not isinstance(plan, dict) or set(plan) != {'schemaVersion', 'commit', 'tree', 'tasks'}
             or type(plan.get('schemaVersion')) is not int or plan['schemaVersion'] != 1
             or (plan['commit'], plan['tree']) != (commit, tree)):
         return {'status': 'blocked', 'reason': 'wrong-or-incomplete-candidate-plan'}
-    pending = plan['pending']
-    if (not isinstance(pending, dict) or set(pending) != PROVIDERS
-            or any(not isinstance(todo, list) or len(todo) > 32
-                   or any(not isinstance(x, str) or not WORK.fullmatch(x) for x in todo)
-                   or len(set(todo)) != len(todo) for todo in pending.values())):
-        return {'status': 'blocked', 'reason': 'plan-must-enumerate-both-provider-lanes'}
-    return {'status': 'ready' if pending[provider] else 'no-work-for-provider',
-            'provider': provider, 'tasks': pending[provider],
-            'pendingProviders': sorted(p for p, todo in pending.items() if todo)}
+    tasks = plan['tasks']
+    if (not isinstance(tasks, list) or not 1 <= len(tasks) <= 32
+            or any(not isinstance(task, str) or not WORK.fullmatch(task) for task in tasks)
+            or len(set(tasks)) != len(tasks)):
+        return {'status': 'blocked', 'reason': 'invalid-focused-task-list'}
+    return {'status': 'ready', 'provider': provider, 'tasks': tasks}
+
 
 def read_plan(p):
     if p.is_symlink() or not p.is_file() or not 0 < p.stat().st_size <= 32768:
@@ -63,8 +74,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument('--release', action='store_true')
-    mode.add_argument('--pending-plan', type=Path)
+    mode.add_argument('--focused-plan', type=Path)
     args = ap.parse_args()
+    worker = {}
     try:
         osrel = platform.freedesktop_os_release()
         worker = dict(os=osrel.get('ID'), osVersion=osrel.get('VERSION_ID'),
@@ -79,12 +91,13 @@ def main():
         else:
             commit, tree = subprocess.check_output(
                 ['git', 'rev-parse', 'HEAD', 'HEAD^{tree}'], text=True, timeout=5).split()
-            result = route(worker, read_plan(args.pending_plan), commit, tree)
+            result = route(worker, read_plan(args.focused_plan), commit, tree)
     except (OSError, ValueError, subprocess.SubprocessError):
         result = {'status': 'blocked', 'reason': 'runner-plan-unavailable'}
-    print(json.dumps(dict(stage='visual-runner-preflight', **result), sort_keys=True), flush=True)
+    print(json.dumps(dict(stage='visual-runner-preflight', observedProfile=observed_profile(worker),
+                          **result), sort_keys=True), flush=True)
     if result['status'] != 'ready':
-        raise SystemExit(2)  # Fail before dependencies; no-work isn't a native success.
+        raise SystemExit(2)  # A blocked plan is not a native result.
 
 if __name__ == '__main__':
     main()

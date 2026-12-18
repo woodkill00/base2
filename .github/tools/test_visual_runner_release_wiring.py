@@ -1,0 +1,55 @@
+"""Exercise the actual first verdict step without starting Actions or a browser."""
+import os
+from pathlib import Path
+import subprocess
+import unittest
+
+import yaml
+from visual_runner_route import classify, observed_profile, PROFILES
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOW = ROOT / '.github/workflows/release-process-contract.yml'
+
+class ReleaseWiringTests(unittest.TestCase):
+    def test_only_qualified_profiles_can_route_and_rollover_is_diagnostic(self):
+        for (image, kernel), provider in PROFILES.items():
+            with self.subTest(provider=provider):
+                host = dict(os='ubuntu', osVersion='24.04', architecture='x86_64',
+                            image=image, kernel=kernel)
+                self.assertEqual(classify(host), provider)
+                for replaced in (dict(host, image='20261220.31.1'),
+                                 dict(host, kernel=kernel.replace('1018','1019').replace('1020','1021'))):
+                    self.assertIsNone(classify(replaced))
+                    self.assertEqual(observed_profile(replaced), replaced)
+                self.assertEqual(observed_profile(dict(host, image='unexpected user data'))['image'],
+                                 'unavailable')
+
+    def test_actual_required_verdict_rejects_missing_policy_and_failed_gate(self):
+        jobs = yaml.safe_load(WORKFLOW.read_text())['jobs']
+        execute, verdict = jobs['required-complete-execution'], jobs['required-release-verdict']
+        self.assertEqual(verdict['name'], 'Base2 required full release verdict')
+        self.assertEqual(verdict['needs'], ['required-complete-execution'])
+        self.assertIn('always()', verdict['if'])
+        self.assertEqual(execute['outputs']['visual-policy-passed'],
+                         '${{ steps.visual-policy.outputs.passed }}')
+        policy = next(step for step in execute['steps'] if step.get('id') == 'visual-policy')
+        self.assertNotIn('if', policy)
+        self.assertNotIn('continue-on-error', policy)
+        self.assertIn('set -euo pipefail', policy['run'])
+        self.assertTrue(policy['run'].splitlines()[-1].startswith("printf 'passed=true"))
+        first = verdict['steps'][0]
+        self.assertNotIn('if', first)
+        self.assertNotIn('continue-on-error', first)
+        self.assertEqual(first['env']['VISUAL_POLICY_PASSED'],
+                         '${{ needs.required-complete-execution.outputs.visual-policy-passed }}')
+        for gate, policy_marker, success in (
+                ('success','true',True), ('success','',False), ('success','false',False),
+                ('failure','true',False), ('skipped','true',False), ('cancelled','true',False)):
+            with self.subTest(gate=gate, marker=policy_marker):
+                result = subprocess.run(['/bin/bash','-c',first['run']], check=False,
+                    capture_output=True, text=True, timeout=5,
+                    env={**os.environ,'GATE_RESULT':gate,'VISUAL_POLICY_PASSED':policy_marker})
+                self.assertEqual(result.returncode == 0, success)
+
+if __name__ == '__main__':
+    unittest.main()

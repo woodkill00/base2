@@ -83,6 +83,8 @@ jobs:
 
   required-complete-execution:
     name: Execute required full release gate
+    outputs:
+      visual-policy-passed: ${{ steps.visual-policy.outputs.passed }}
     permissions:
       contents: read
       actions: read
@@ -118,6 +120,7 @@ jobs:
         run: python3 .github/tools/visual_runner_route.py --release
 
       - name: Block visual workflows that omit the shared preflight
+        id: visual-policy
         env:
           EXACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
@@ -131,6 +134,7 @@ jobs:
             git show "$EXACT_BASE:.github/tools/visual_workflow_contract.py" > "$guard"
             /usr/bin/python3 "$guard"
           fi
+          printf 'passed=true\n' >> "$GITHUB_OUTPUT"
 
       - name: Require a protected runner catalog for new scoped Media references
         id: media-approval
@@ -434,12 +438,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Reject a skipped, failed or cancelled gate job
+      - name: Reject a skipped, failed or cancelled gate job or missing policy result
         env:
           GATE_RESULT: ${{ needs.required-complete-execution.result }}
+          VISUAL_POLICY_PASSED: ${{ needs.required-complete-execution.outputs.visual-policy-passed }}
         run: |
           if [ "$GATE_RESULT" != success ]; then
             echo "::error::Required release gate did not succeed. Drafts must be marked ready to qualify."
+            exit 1
+          fi
+          if [ "$VISUAL_POLICY_PASSED" != true ]; then
+            echo "::error::The required visual workflow policy did not record success."
             exit 1
           fi
 

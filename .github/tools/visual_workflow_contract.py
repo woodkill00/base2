@@ -6,7 +6,7 @@ import re
 import yaml
 
 ROUTE = '.github/tools/visual_runner_route.py'
-MODE = re.compile(r'python3 [.]github/tools/visual_runner_route[.]py (?:--release|--pending-plan [.]github/[a-z0-9_./-]+[.]json)')
+MODE = re.compile(r'python3 [.]github/tools/visual_runner_route[.]py (?:--release|--focused-plan [.]github/[a-z0-9_./-]+[.]json)')
 SENSITIVE = re.compile(
     r'/var/lib/base2-(?:release|adjacent)-tools|provision-media-native@|'
     r'\b(?:media-native-launcher|adjacent-native-launcher|required-adjacent-[a-z-]+-launcher)\b|'

@@ -9,12 +9,13 @@ before setup. A different worker is a preflight failure, never a native pass.
 - Release runs use `python3 .github/tools/visual_runner_route.py --release`.
   The required release also verifies independently authorized evidence for both
   providers; never copy an AWS authorization record to Azure or vice versa.
-- Focused evidence jobs use `--pending-plan` with a bounded JSON file under
-  `.github/`. Set schemaVersion 1, exact commit and tree, and explicit
-  `pending.aws` and `pending.azure` task lists. Put completed lanes in the plan
-  as empty lists. Consume only the selected provider's returned tasks. Review the
-  plan against the saved evidence before admission. An already-complete or
-  unapproved provider does no expensive work.
+- Focused evidence jobs use `--focused-plan` with one bounded JSON plan under
+  `.github/`: schemaVersion 1, exact candidate commit and tree, and one nonempty
+  `tasks` list. Both eligible workers must be able to run that same list with
+  their own setup and references. Run it once on the assigned worker; no second
+  run or separate backlog is required by routing. Record the actual provider in
+  the result. If a separate release rule needs evidence from a specific profile,
+  a result from the other profile cannot satisfy it.
 - A reference refresh preserves reviewed image hashes and thresholds. Collecting
   a pixel comparison on one provider does not authorize a native run on the
   other. Never replace the actual gate with a comparison or preflight verdict.
@@ -26,3 +27,9 @@ before setup. A different worker is a preflight failure, never a native pass.
 
 Update the approved image/kernel policy only with evidence for the newly
 qualified profiles and the corresponding protected provisioning pins.
+
+On a hosted image rollover, a blocked receipt reports only the bounded observed
+OS, architecture, image and kernel. Use that receipt to qualify the replacement
+profile, not to fall back to a different provider's evidence. The required
+release verdict rejects an absent policy-success marker even if the execution
+job reports success; the immutable gate inventory is unchanged.

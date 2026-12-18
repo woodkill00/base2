@@ -10,19 +10,16 @@ class RouteTests(unittest.TestCase):
     def setUp(self):
         self.commit, self.tree = '1' * 40, '2' * 40
         self.plan = dict(schemaVersion=1, commit=self.commit, tree=self.tree,
-                         pending={'aws': ['contact-signup', 'webkit-workspace'], 'azure': []})
+                         tasks=['contact-signup', 'webkit-workspace'])
         self.aws = record('7.0.0-1018-aws', 42)['worker']
         self.azure = record('7.0.0-1020-azure', 41)['worker']
 
-    def test_aws_runs_only_its_pending_work(self):
-        self.assertEqual(route(self.aws, self.plan, self.commit, self.tree),
-                         {'status':'ready', 'provider':'aws',
-                          'tasks':['contact-signup', 'webkit-workspace'], 'pendingProviders':['aws']})
-
-    def test_azure_does_not_run_completed_work(self):
-        result = route(self.azure, self.plan, self.commit, self.tree)
-        self.assertEqual((result['status'], result['tasks'], result['pendingProviders']),
-                         ('no-work-for-provider', [], ['aws']))
+    def test_one_plan_runs_on_either_assignment(self):
+        for provider, worker in (('aws', self.aws), ('azure', self.azure)):
+            with self.subTest(provider=provider):
+                self.assertEqual(route(worker, self.plan, self.commit, self.tree),
+                                 {'status': 'ready', 'provider': provider,
+                                  'tasks': ['contact-signup', 'webkit-workspace']})
 
     def test_unknown_image_and_suffixed_kernel_fail_closed(self):
         for worker in (dict(self.aws,image='new'), dict(self.aws,kernel='unreviewed-aws')):
@@ -33,10 +30,16 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(route(self.aws,self.plan,self.commit,'3'*40)['reason'],
                          'wrong-or-incomplete-candidate-plan')
 
-    def test_missing_provider_duplicate_task_or_unknown_provider_rejected(self):
-        for pending in ({'aws':['work']}, {'aws':['work','work'],'azure':[]},
-                        {'aws':[],'azure':[],'other':[]}):
-            self.assertEqual(route(self.aws,dict(self.plan,pending=pending),self.commit,self.tree)['status'],'blocked')
+    def test_empty_duplicate_and_invalid_tasks_rejected(self):
+        for tasks in ([], ['work', 'work'], ['../work'], {'aws': ['work']}, [None]):
+            candidate = dict(self.plan, tasks=tasks)
+            for worker in (self.aws, self.azure):
+                self.assertEqual(route(worker, candidate, self.commit, self.tree)['reason'],
+                                 'invalid-focused-task-list')
+
+    def test_provider_specific_plan_cannot_make_the_other_assignment_idle(self):
+        candidate = dict(self.plan, pending={'aws': ['work'], 'azure': []})
+        self.assertEqual(route(self.azure, candidate, self.commit, self.tree)['status'], 'blocked')
 
     def test_azure_receipt_relabelled_as_aws_is_not_proof(self):
         azure = record('7.0.0-1020-azure',41)
