@@ -10,12 +10,12 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'fb9ef6e7b3b4c958b87a1b484ae4562527259e0b'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'e5572d906db4f8600b63c91fbe9f9efc17541228'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/actions/runs/50192992427
+      url: https://github.com/woodkill00/base2/actions/runs/50195282002
     steps:
     - name: Verify owner approval for one scoped evidence job
       shell: bash
@@ -39,13 +39,13 @@ jobs:
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'fb9ef6e7b3b4c958b87a1b484ae4562527259e0b'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'e5572d906db4f8600b63c91fbe9f9efc17541228'
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     name: High-contrast Workspace Records and Schema still evidence
     env:
-      EXPECTED_SOURCE: 2babb7340bc3e51a4105e7415bcfcba3a0dbdbfe
-      EXPECTED_TREE: 8eee7768d2770d2243936beb2f57100ff68870df
+      EXPECTED_SOURCE: acebcf903bd16310efe497e7db3d8ebcbb6a708c
+      EXPECTED_TREE: caf657c4ac49a4931e22a72bb5c84dc577319aeb
       EXACT_BASE: 2f5b2264712157728b94b77cedf2329296f7c18d
       CHECK_ID: workspace-visual-release
       PYTHONDONTWRITEBYTECODE: '1'
@@ -72,7 +72,7 @@ jobs:
       id: checkout
       uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       with:
-        ref: 2babb7340bc3e51a4105e7415bcfcba3a0dbdbfe
+        ref: acebcf903bd16310efe497e7db3d8ebcbb6a708c
         fetch-depth: 0
         persist-credentials: false
     - name: Verify source, manifest, and all four reference catalogs
