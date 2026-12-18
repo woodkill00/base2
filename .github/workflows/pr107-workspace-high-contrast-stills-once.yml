@@ -1,4 +1,4 @@
-name: 'Base2 PR 107: historical Workspace frontend control'
+name: 'Base2 PR 107: private Workspace still review'
 'on':
   push:
     branches:
@@ -10,14 +10,14 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd8b9728b6158fbd736e3c69754ebb600aef5d419'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'cec9fa5b457e0548683f5f10f5792cea9ac6b68e'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/actions/runs/50201411284
+      url: https://github.com/woodkill00/base2/actions/runs/50202915149
     steps:
-    - name: Verify owner approval for one scoped evidence job
+    - name: Verify owner approval for encrypted review of two synthetic stills
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
@@ -39,20 +39,16 @@ jobs:
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd8b9728b6158fbd736e3c69754ebb600aef5d419'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'cec9fa5b457e0548683f5f10f5792cea9ac6b68e'
     runs-on: ubuntu-24.04
     timeout-minutes: 26
-    name: Historical Workspace Records and Schema frontend control
+    name: Capture two exact Workspace still pairs for private visual review
     env:
       EXPECTED_SOURCE: acebcf903bd16310efe497e7db3d8ebcbb6a708c
       EXPECTED_TREE: caf657c4ac49a4931e22a72bb5c84dc577319aeb
       EXACT_BASE: 2f5b2264712157728b94b77cedf2329296f7c18d
       CHECK_ID: workspace-visual-release
       PYTHONDONTWRITEBYTECODE: '1'
-      HISTORICAL_APP: dc6b31922fd4621aef73134b890d0ff33b6ba722
-      CONTROL_SOURCE: cbf798c6b89de52bd17dd3e5fa197b213f9b6d45
-      CONTROL_TREE: a09cb81718832c93a56c3292c7eff010c3b5a356
-      HISTORICAL_APP_TREE: 90f615898bd8418f4db3f249b90d04d35a12f2a5
     steps:
     - name: Route the native check on the approved worker
       id: route
@@ -82,19 +78,26 @@ jobs:
     - name: Verify source, manifest, and all four reference catalogs
       id: source
       shell: bash
-      run: "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = \"$EXPECTED_SOURCE\"\ntest \"$(git rev-parse HEAD^{tree})\"\
-        \ = \"$EXPECTED_TREE\"\ntest \"$(git rev-parse --is-shallow-repository)\" = false\ngit merge-base --is-ancestor\
-        \ \"$EXACT_BASE\" \"$EXPECTED_SOURCE\"\ngit diff --exit-code \"$EXACT_BASE\" \"$EXPECTED_SOURCE\" -- scripts/config/complete-gate-v1.json\n\
-        test -z \"$(git status --porcelain)\"\npython3 .github/tools/visual_fix_preflight.py --base \"$EXACT_BASE\"\
-        \ --head \"$EXPECTED_SOURCE\" --require-current-media --require-suite public-journeys --require-suite volcano-layout\
-        \ --require-suite workspace\npython3 .github/tools/visual_runner_coverage.py --head \"$EXPECTED_SOURCE\"\
-        \n\ngit cat-file -e \"$CONTROL_SOURCE^{commit}\"\ntest \"$(git rev-parse \"$CONTROL_SOURCE^{tree}\")\" =\
-        \ \"$CONTROL_TREE\"\ntest \"$(git rev-parse \"$CONTROL_SOURCE^\")\" = \"$EXPECTED_SOURCE\"\nactual_historical_app_tree=$(git\
-        \ rev-parse \"$CONTROL_SOURCE:react-app/src\")\nif [[ \"$actual_historical_app_tree\" != \"$HISTORICAL_APP_TREE\"\
-        \ ]]; then\n  printf '::error::Historical Workspace source tree mismatch; expected %s, found %s. Browser\
-        \ not started.\\n' \"$HISTORICAL_APP_TREE\" \"$actual_historical_app_tree\"\n  exit 2\nfi\ngit diff --exit-code\
-        \ \"$EXPECTED_SOURCE\" \"$CONTROL_SOURCE\" -- . ':(exclude)react-app/src'\nprintf 'Historical frontend %s\
-        \ pinned; test, references and dependencies match %s.\\n' \"$HISTORICAL_APP\" \"$EXPECTED_SOURCE\"\n"
+      run: 'set -euo pipefail
+
+        test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
+
+        test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
+
+        test "$(git rev-parse --is-shallow-repository)" = false
+
+        git merge-base --is-ancestor "$EXACT_BASE" "$EXPECTED_SOURCE"
+
+        git diff --exit-code "$EXACT_BASE" "$EXPECTED_SOURCE" -- scripts/config/complete-gate-v1.json
+
+        test -z "$(git status --porcelain)"
+
+        python3 .github/tools/visual_fix_preflight.py --base "$EXACT_BASE" --head "$EXPECTED_SOURCE" --require-current-media
+        --require-suite public-journeys --require-suite volcano-layout --require-suite workspace
+
+        python3 .github/tools/visual_runner_coverage.py --head "$EXPECTED_SOURCE"
+
+        '
     - name: Verify both genuine approvals and provision pinned sandbox runtime
       id: protect
       uses: woodkill00/base2/.github/actions/provision-media-native@2c957630dc8ac83bdfaed5b02b4b210b073041e3
@@ -120,14 +123,12 @@ jobs:
         \  fi\n  printf '::error::Reference font setup stopped: %s. No test started.\\n' \"$reason\"\n  exit 2\n\
         fi\nfc-cache -f\ntest \"$(fc-match -f '%{family}' Ubuntu)\" = Ubuntu\ntest -z \"$(git status --porcelain)\"\
         \n"
-    - name: Run historical frontend with the same sandboxed Chromium case
+    - name: Run the exact high-contrast test and retain both still verdicts
       id: native
       shell: bash
-      run: "set -euo pipefail\nexport PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\ngit checkout --detach\
-        \ \"$CONTROL_SOURCE\"\ntest \"$(git rev-parse HEAD^{tree})\" = \"$CONTROL_TREE\"\ntest -z \"$(git status\
-        \ --porcelain)\"\nexport BASE2_REQUIRED_SOURCE_COMMIT=\"$CONTROL_SOURCE\" BASE2_REQUIRED_SOURCE_TREE=\"\
-        $CONTROL_TREE\"\nexport BASE2_REQUIRED_BUDGET_SECONDS=180\nd=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\
-        \nrc=0\ntimeout --kill-after=8s 195s /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-launcher\
+      run: "set -euo pipefail\nexport PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\nexport BASE2_REQUIRED_SOURCE_COMMIT=\"\
+        $EXPECTED_SOURCE\" BASE2_REQUIRED_SOURCE_TREE=\"$EXPECTED_TREE\"\nexport BASE2_REQUIRED_BUDGET_SECONDS=180\n\
+        d=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\nrc=0\ntimeout --kill-after=8s 195s /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-launcher\
         \ --require workspace-high-contrast-diagnostic > \"$d/native.private\" 2>&1 || rc=$?\nreport=0\npython3\
         \ - \"$d\" \"$rc\" <<'REPORT' || report=$?\nimport json,pathlib,re,sys\nd=pathlib.Path(sys.argv[1]); rc=int(sys.argv[2]);\
         \ result={}\nkeys={'required-inventory','required-native-inventory','isolated-browser-preflight','actual-test-renderer-proof','first-native-failure','native-result','native-forced-stop','guarded-run-blocked'}\n\
@@ -138,7 +139,7 @@ jobs:
         \ is True and type(r.get('uid')) is int and r['uid']>0 and r['uid']==e.get('uid') and r.get('ns',0)>e.get('ns',0)\
         \ and r.get('seccomp')==2 and r.get('filters',0)>e.get('filters',0)}\n  else:\n   result[key]={k:x for k,x\
         \ in value.items() if x is None or type(x) in (int,bool) or\n    (isinstance(x,str) and k in {'cause','phase','caseId','project','result','status','category','signal','reason','inventorySha256','verified','sourceCommit','sourceTree','chrome','kernel','browserVersion','image'}\
-        \ and re.fullmatch(r'[a-zA-Z0-9_.-]{1,100}',x))}\nreceipt={'kind':'workspace-high-contrast-diagnostic','mode':'historical-frontend-control','nativeWrapperExit':rc,'observed':result}\n\
+        \ and re.fullmatch(r'[a-zA-Z0-9_.-]{1,100}',x))}\nreceipt={'kind':'workspace-high-contrast-diagnostic','nativeWrapperExit':rc,'observed':result}\n\
         raw=json.dumps(receipt,sort_keys=True)+'\\n'\n(d/'native-safe.json').write_text(raw)\nprint(raw,end='')\n\
         if rc==0:\n assert result.get('actual-test-renderer-proof',{}).get('proved') is True,'sandbox-not-proven'\n\
         \ assert result.get('required-inventory',{}).get('cases')==1 and result['required-inventory'].get('inventorySha256')=='731092c13dc6df5fb1ef2c0777607ced83b5d87dff02a09d76fc758ec946512d','unexpected-workspace-case-inventory'\n\
@@ -148,6 +149,61 @@ jobs:
         \ > \"$d/workspace-stills.safe.json\" || compare=$?\ncat \"$d/workspace-stills.safe.json\"\nif (( rc ));\
         \ then exit \"$rc\"; fi\nif (( report )); then exit \"$report\"; fi\nexit \"$compare\"\n"
       if: steps.route.outputs.lane == 'high_contrast'
+    - name: Verify and encrypt only the two known Workspace image differences
+      id: seal
+      if: always() && steps.native.outcome == 'failure'
+      shell: bash
+      run: "set -euo pipefail\numask 077\nd=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\ntest -d \"$d\" && test\
+        \ ! -L \"$d\"\np=$(mktemp -d \"$d/workspace-seal.XXXXXXXX\")\ntrap 'rm -rf -- \"$p\"' EXIT\ncat > \"$p/recipient.pem\"\
+        \ <<'CERT'\n-----BEGIN CERTIFICATE-----\nMIIELzCCApegAwIBAgIUSriq0Q18w/jP39tyL/q3hX3Hh+EwDQYJKoZIhvcNAQEL\n\
+        BQAwJzElMCMGA1UEAwwcQmFzZTIgV29ya3NwYWNlIHN0aWxsIHJldmlldzAeFw0y\nNjEyMTgwMTU4NDJaFw0yNjEyMjEwMTU4NDJaMCcxJTAjBgNVBAMMHEJhc2UyIFdv\n\
+        cmtzcGFjZSBzdGlsbCByZXZpZXcwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGK\nAoIBgQDQv5BLMK6L29C2OCg/cv+uSgYWUPvxe0f0Dw1lMC3kt5F53oQXfjcZxYOU\n\
+        ewsn7Swh0GmpWJ5E9SJQ5xm/nIcBNDRm+VMyVxC1GbLJFoKg9Dsly6MtPesatdgC\naehpI0FOYxryxtrUhFHLnZSky/i2jdM56jWd6zaJImjFCj5wwWzqG6habELq3cc5\n\
+        Q8uL/J6f9sRzrMJyBh3lbpOJc41WhfozseCWaauCsF4tSlZyy1hl/wtZuUqyZS+w\nBMDlSbly5HaehcU+vcJLxH36K4waMIfhOMG2O6o+/4yTik9/A4jNw8qUtRw2HRJm\n\
+        UH/1pLpzXgyaxXXsACQIx/L1r2zSM0pkzMGXWGX8ROGbCSC67Rui9mSO/z/kcc+Z\nqWXBlss6E5KuEWxNNjwrvOmtC//RMqM+J27cDGLLEZd1N1JDWL1BKdYn5wRXqys+\n\
+        SU9wT5/BY5io7U7qWKxg69j1h54VzfrXtGNz+Y5LpG3Q1M55yZPAOzTrSLFAo4el\nlM2bl6ECAwEAAaNTMFEwHQYDVR0OBBYEFK4nkR39oqY+6r4QHuyZdPj2i/xOMB8G\n\
+        A1UdIwQYMBaAFK4nkR39oqY+6r4QHuyZdPj2i/xOMA8GA1UdEwEB/wQFMAMBAf8w\nDQYJKoZIhvcNAQELBQADggGBAGKhyRuF/dPeh1AMznXqc4B/vh+p8p+NG3Qne4ci\n\
+        rE3O4voSXxLgSdDMtFgIEoP4ohwcwCENEpEjqHENXPZR0WYs+K6vaSUj9MiuvPpm\n49de4jSpXf6P1xRuCXJo5LFXOvghsJ+Pl+xGJOCnZ8DzWsBqZCp3vg2Tf1M/fdIy\n\
+        6wljA3unyuvDuM9n2TeZ0GWatDVyVEj9+2oMnWZy64OPWl0QBitJ0zhhD9J53JXy\nxmKUhtn2gctwRFXN99Tkm3K/rL+2FCQePl4lnvgrpEWe/TzRmm0Ewl9l5NsM30ly\n\
+        kITGBcnuXRUJ+2aocw7P1HWMadJqpM7F69FAJrUmEzI62YE8h8A6DbVYhMa4Fv1o\nS9IOPmyCjGdivDBf/UDTYb3co6o233+7ciPHUNI48uM8YLirD7tlOY7Xx0j+byvV\n\
+        0LiFrN5m7+Uy/3o50Tn97AervldZyhH+DQ2AjbL7pSlYMAYq83qgYqXQCXcCZ13B\n+4+jknbCR3Fz82UDvm67i3Z++A==\n-----END\
+        \ CERTIFICATE-----\nCERT\ntest \"$(openssl x509 -in \"$p/recipient.pem\" -outform DER | sha256sum | cut\
+        \ -d ' ' -f 1)\" = c9a4025aecbddb0e6c9c8649dbb594b9c3c106bf3fe858821170b13a668fe0d5\nopenssl x509 -in \"\
+        $p/recipient.pem\" -checkend 300 -noout\ncases=\"$GITHUB_WORKSPACE/.artifacts/adjacent-required-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/workspace-high-contrast-diagnostic/case-files\"\
+        \npython3 - \"$GITHUB_WORKSPACE/react-app\" \"$cases\" \"$d\" \"$p/form-review.tar\" <<'PYTHON'\nimport\
+        \ hashlib, io, json, pathlib, struct, sys, tarfile\nroot,cases,dest,out=map(pathlib.Path,sys.argv[1:])\n\
+        def private(p,maxsize):\n    if p.resolve()!=p or not p.is_file() or p.stat().st_size not in range(1,maxsize+1):\n\
+        \        raise SystemExit('unsafe-or-missing-review-input')\n    return p.read_bytes()\ndef png(p,size,digest):\n\
+        \    data=private(p,8*1024*1024)\n    if data[:16] != b'\\x89PNG\\r\\n\\x1a\\n\\x00\\x00\\x00\\rIHDR' or\
+        \ struct.unpack('>II',data[16:24])!=size or hashlib.sha256(data).hexdigest()!=digest:\n        raise SystemExit('workspace-review-image-identity-mismatch')\n\
+        \    return data\nnative=json.loads(private(dest/'native-safe.json',32768))\nobserved=native['observed']\n\
+        assert native['nativeWrapperExit']==1 and observed['actual-test-renderer-proof']['proved'] is True\nassert\
+        \ observed['required-inventory']['sourceCommit']=='acebcf903bd16310efe497e7db3d8ebcbb6a708c'\nassert observed['required-inventory']['inventorySha256']=='731092c13dc6df5fb1ef2c0777607ced83b5d87dff02a09d76fc758ec946512d'\n\
+        assert observed['first-native-failure']['cause']=='still-image-assertion'\nassert observed['isolated-browser-preflight']['chrome']=='159.0.8154.58'\n\
+        assert cases.resolve()==cases\ncase=list(cases.iterdir())\nassert len(case)==1 and case[0].is_dir() and\
+        \ case[0].resolve()==case[0]\nrows=json.loads(private(dest/'workspace-stills.safe.json',32768))['rows']\n\
+        assert len(rows)==2\nexpected={\n' records'.strip():((1280,2285),'0147afc607f1ee9ee62eaa450a415692bad57951e7f76b61e445ac38c75dadba','e51e66b17b368b31373e4f9b8c522fdb29cdf4a88b85ee0e4d94eac78edeb7ec','6f11872ed83a2fc8ca34564ce413bd8d81688c168525fa8e31215da0ed3b001b'),\n\
+        'schema':((1280,2432),'1a51c19b4de0be83d3f220959a52e09e05d7735d9f694bfe263e5810b770d888','9c861ec2e0d0bd8d35391d949092e3ebc636d096ee7c4d1d6738645b05393bd7','3e76d2b352fbb2958943307d09b57c3b78bd273aa7a217a165e80bb07d3bc815')}\n\
+        entries={}\nfor row in rows:\n    view=row['view']\n    size,b,a,h=expected.pop(view)\n    assert row['actualKind']=='playwright-assertion'\
+        \ and row['pixelRegionsStatus']=='verified'\n    logical=f'workspace-{view}-chromium-high-contrast'\n  \
+        \  reference=logical+'-chromium-high-contrast-linux.png'\n    entries[view+'-approved.png']=png(root/'e2e/workspace/workspace-release.spec.ts-snapshots'/reference,size,b)\n\
+        \    for suffix,digest in [('actual',a),('diff',h)]:\n        paths=[case[0]/(name+'-'+suffix+'.png') for\
+        \ name in (logical,logical+'-chromium-high-contrast-linux')]\n        paths=[p for p in paths if p.exists()]\n\
+        \        if len(paths)!=1: raise SystemExit('ambiguous-or-missing-assertion-image')\n        entries[view+'-'+suffix+'.png']=png(paths[0],size,digest)\n\
+        assert not expected and len(entries)==6\nwith tarfile.open(out,'x',format=tarfile.USTAR_FORMAT) as archive:\n\
+        \    for key,data in sorted(entries.items()):\n        entry=tarfile.TarInfo(key)\n        entry.mode=0o600\n\
+        \        entry.size=len(data)\n        archive.addfile(entry,io.BytesIO(data))\nprint('Verified two exact\
+        \ synthetic Workspace reference, assertion and diff triplets.')\nPYTHON\nopenssl cms -encrypt -binary -aes-256-gcm\
+        \ -in \"$p/form-review.tar\" -outform DER -out \"$d/workspace-review.cms\" \"$p/recipient.pem\"\nopenssl\
+        \ cms -cmsout -inform DER -in \"$d/workspace-review.cms\" -noout\nsha256sum \"$d/workspace-review.cms\"\n"
+    - name: Retain encrypted owner review for one day
+      if: always() && steps.seal.outcome == 'success'
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      with:
+        name: base2-workspace-stills-owner-encrypted
+        path: ${{ runner.temp }}/base2-native-visual-rehearsal/workspace-review.cms
+        if-no-files-found: error
+        retention-days: 1
     - name: Retain stage verdict even if a setup step stopped
       shell: bash
       env:
