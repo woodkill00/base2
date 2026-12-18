@@ -1,4 +1,4 @@
-name: 'Base2 PR 107: verify Workspace with independent failure evidence'
+name: 'Base2 PR 107: verify Schema system colors and Workspace evidence'
 'on':
   push:
     branches:
@@ -10,12 +10,12 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '60661f595a9646e10bdf420cedd2e8ac94cf01f1'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '6e767a75dd63d1616885212da11e496eba341bb6'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/actions/runs/50220596408
+      url: https://github.com/woodkill00/base2/actions/runs/50226678528
     steps:
     - name: Verify owner approval for encrypted review of four synthetic still pairs
       shell: bash
@@ -39,7 +39,7 @@ jobs:
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '60661f595a9646e10bdf420cedd2e8ac94cf01f1'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '6e767a75dd63d1616885212da11e496eba341bb6'
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     name: Verify all four Workspace views and encrypt comparison pairs
@@ -49,8 +49,8 @@ jobs:
       EXACT_BASE: 2f5b2264712157728b94b77cedf2329296f7c18d
       CHECK_ID: workspace-visual-release
       PYTHONDONTWRITEBYTECODE: '1'
-      CONTRAST_SOURCE: 4923f08db81527c3e89607a352bb7a3a8e36e2f3
-      CONTRAST_TREE: 847492eb8605046968e8d43dd61be5fab1082c33
+      CONTRAST_SOURCE: ea1c7da91db0f7aecacee15bbecb131895933b38
+      CONTRAST_TREE: 6333e4d12de373686411abaf7102ac2073add842
     steps:
     - name: Route the native check on the approved worker
       id: route
@@ -87,8 +87,8 @@ jobs:
         \ --head \"$EXPECTED_SOURCE\" --require-current-media --require-suite public-journeys --require-suite volcano-layout\
         \ --require-suite workspace\npython3 .github/tools/visual_runner_coverage.py --head \"$EXPECTED_SOURCE\"\
         \n\ngit cat-file -e \"$CONTRAST_SOURCE^{commit}\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^{tree}\")\"\
-        \ = \"$CONTRAST_TREE\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^\")\" = d30fcb9df80b4a292ee0d3d68404bd8d3049cace\n\
-        test \"$(git rev-parse \"$CONTRAST_SOURCE^^^^\")\" = \"$EXPECTED_SOURCE\" \npython3 - <<'SCOPE'\nimport os,subprocess\n\
+        \ = \"$CONTRAST_TREE\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^\")\" = 4923f08db81527c3e89607a352bb7a3a8e36e2f3\n\
+        test \"$(git rev-parse \"$CONTRAST_SOURCE^^^^^\")\" = \"$EXPECTED_SOURCE\" \npython3 - <<'SCOPE'\nimport os,subprocess\n\
         delta=subprocess.check_output(['git','diff','--name-only','-z',os.environ['EXPECTED_SOURCE'],os.environ['CONTRAST_SOURCE']]).decode().strip(chr(0)).split(chr(0))\n\
         expected={'.github/adjacent-release/protected-tools.sha256','.github/release-tools/required-adjacent-chromium-plan.cjs','.github/tools/workspace-high-contrast-stills.cjs','.github/tools/workspace-high-contrast-stills.test.cjs','react-app/e2e/workspace/workspace-release.spec.ts','react-app/src/__tests__/workspace-forced-colors-css.test.js','react-app/src/pages/ContentWorkspace.jsx','react-app/src/styles/workspace-contrast.css'}\n\
         if set(delta)!=expected or len(delta)!=len(expected):\n    raise SystemExit('unexpected-workspace-contrast-candidate-paths')\n\
