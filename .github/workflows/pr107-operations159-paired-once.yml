@@ -1,0 +1,168 @@
+name: "Base2 PR 107: capture only the missing Operations comparison side"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-operations159-paired-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  operations:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'e7e3905a9724fa35d344ca69f55ac771fd09a12e'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: base2-media-reference-review
+    env:
+      REVIEW_CERT_DER: 29fb7a4dd8eb46d0a2762a8939f86ff7d8a295899917646b9547daac21f09b4f
+    steps:
+      - name: Confirm the assigned profile and approved capture before setup
+        id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$ImageOS/$ImageVersion/$(uname -r)" in
+            ubuntu24/20261129.29.1/7.0.0-1018-aws|ubuntu24/20261129.29.1/7.0.0-1020-azure) ;;
+            *) echo '::error::Unknown Operations profile; no tools or browser started'; exit 2 ;;
+          esac
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          data=json.load(sys.stdin)
+          rows=[x for x in data if any(y.get("id")==30904031875 and y.get("name")=="base2-media-reference-review" for y in x.get("environments",[]))]
+          assert len(rows)==1 and rows[0]["state"]=="approved"
+          assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"'
+          umask 077
+          route="$RUNNER_TEMP/base2-operations-pair-route.py"
+          gh api "repos/woodkill00/base2/contents/.github/tools/pr107-operations-pair-route.py?ref=$GITHUB_SHA" --jq .content | base64 --decode > "$route"
+          printf '%s  %s\n' 1ac31baa6ef7015f5ec71c85df19d48d1ed07825f360da6b0c42e9fde9bd2aba "$route" | sha256sum -c -
+          python3 "$route" "$ImageOS" "$ImageVersion" "$(uname -r)" "$GITHUB_OUTPUT" "$GITHUB_ENV"
+      - name: Pin the short-lived review recipient and evidence helper
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          evidence="$RUNNER_TEMP/operations-private"
+          mkdir -m 0700 "$evidence"
+          gh api "repos/woodkill00/base2/contents/.github/adjacent-review/operations159-recipient.pem?ref=$GITHUB_SHA" --jq .content | base64 --decode > "$evidence/recipient.pem"
+          gh api "repos/woodkill00/base2/contents/.github/tools/retain_visual_evidence.py?ref=$GITHUB_SHA" --jq .content | base64 --decode > "$evidence/retain.py"
+          printf '%s  %s\n' ed28b17975f1adaa5e3bbfa42aabebd1e6a6bc9094ae146b77672258e9577507 "$evidence/recipient.pem" a86c360de997adea247f07f6df890e4a220c8432f6cecf2e6b603a7fca4a712a "$evidence/retain.py" | sha256sum -c -
+          python3 "$evidence/retain.py" --preflight --cert "$evidence/recipient.pem" --pin "$REVIEW_CERT_DER"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ steps.route.outputs.source }}
+          fetch-depth: 5
+          fetch-tags: false
+          persist-credentials: false
+      - name: Confirm the exact source, tree and approved image inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          git merge-base --is-ancestor cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3 HEAD
+          test -z "$(git status --porcelain)"
+      - name: Stage Chrome 159 with the production Operations action
+        uses: woodkill00/base2/.github/actions/provision-operations-native@f2ca666196b5a3931c7d12484c89b6ead8569468
+      - name: Set up the locked frontend and only the required fonts
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          test "$(node --version)" = v24.20.0
+          test "$(npm --version)" = 11.19.0
+          npm_config_audit=false npm_config_fund=false python3 .github/tools/ci_frontend_dependencies.py --receipt "$RUNNER_TEMP/operations-npm.json"
+          sudo -n apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+      - name: Fetch only the pinned evidence collector
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          gh api "repos/woodkill00/base2/contents/.github/tools/pr107-operations-paired-evidence.cjs?ref=$GITHUB_SHA" --jq .content | base64 --decode > "$RUNNER_TEMP/operations-collector.cjs"
+          printf '%s  %s\n' dc3da668fcc03752523edbd75b41dc7393d79472ef0e01c7492644bc3a098fa8 "$RUNNER_TEMP/operations-collector.cjs" | sha256sum -c -
+      - name: Run one case and collect both visual outcomes
+        id: capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          mkdir -m 0700 "$RUNNER_TEMP/operations-safe"
+          guard="$RUNNER_TEMP/operations-safe/sandbox.jsonl"
+          native=0
+          /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture operations | tee "$guard" || native=$?
+          dest="$PWD/.artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/operations"
+          evidence=0
+          node "$RUNNER_TEMP/operations-collector.cjs" "$dest" "$guard" "$SOURCE" "$TREE" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$(uname -r)" "$RENDER" "$ENVIRONMENT" "$SIDE" "$COUNTERPART_RUN" | tee "$RUNNER_TEMP/operations-safe/comparisons.json" || evidence=$?
+          printf 'Operations native exit=%s; evidence exit=%s\n' "$native" "$evidence"
+          test "$evidence" = 0
+          test "$native" = 0 -o "$native" = 1
+      - name: Seal available before-and-after images even if a later assertion fails
+        id: seal
+        if: always() && !cancelled() && (steps.capture.outcome == 'success' || steps.capture.outcome == 'failure')
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          d="$RUNNER_TEMP/operations-private"
+          test "$(git rev-parse HEAD)" = "$SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$TREE"
+          provider=$(uname -r)
+          case "$provider" in 7.0.0-1018-aws) provider=aws;; 7.0.0-1020-azure) provider=azure;; *) exit 2;; esac
+          python3 - "$d/pairs.json" <<'PYTHON'
+          import json,os,pathlib,re,subprocess,sys
+          destination=pathlib.Path(".artifacts/adjacent-native-chromium") / (os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"]) / "operations/case-files"
+          if not destination.is_dir():
+              raise SystemExit("Image evidence incomplete: browser did not produce a case directory")
+          folders=[x for x in destination.iterdir() if x.is_dir() and not x.is_symlink() and x.name!="attachments"]
+          if len(folders)!=1 or not re.fullmatch(r"[A-Za-z0-9_-]+",folders[0].name):
+              raise SystemExit("Image evidence incomplete: unexpected Operations case inventory")
+          b="react-app/e2e/operations/operations-release.spec.ts-snapshots/"
+          records=[
+            ("center","operations-center-chromium-high-contrast-chromium-high-contrast-linux.png","current-operations-center-chromium-high-contrast.png"),
+            ("dialog-overview","sequence-operations-cancel-overview-chromium-high-contrast-linux.png","sequence-operations-cancel-overview-actual.png"),
+            ("dialog-frame-000","sequence-operations-cancel-000-chromium-high-contrast-linux.png","sequence-operations-cancel-000-actual.png"),
+          ]
+          pairs={}
+          for label,expected,actual in records:
+              subprocess.run(["git","diff","--exit-code","HEAD","--",b+expected],check=True,stdout=subprocess.DEVNULL)
+              pairs[label]={"expected":b+expected,"actual":str(folders[0]/actual)}
+          pathlib.Path(sys.argv[1]).write_text(json.dumps(pairs))
+          PYTHON
+          python3 "$d/retain.py" --root "$GITHUB_WORKSPACE" --pairs "$d/pairs.json" \
+            --allow-missing-actual --cert "$d/recipient.pem" --pin "$REVIEW_CERT_DER" --output "$d/operations.ciphertext.cms" \
+            --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --commit "$SOURCE" --tree "$TREE" --profile "$provider"
+      - name: Retain encrypted private image bundle only
+        if: always() && !cancelled() && steps.seal.outcome == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: operations159-paired-pairs-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/operations-private/operations.ciphertext.cms
+          if-no-files-found: error
+          retention-days: 3
+      - name: Verify cleanup and retain only bounded metadata
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          set -euo pipefail
+          if sudo -n find /var/tmp -maxdepth 1 -name 'base2-adjacent-native.*' -print -quit | grep -q .; then
+            echo '::error::Operations chrome namespace scratch remained'; exit 2
+          fi
+          if [[ -d "$RUNNER_TEMP/operations-safe" ]]; then
+            printf '{"namespaceScratchAbsent":true,"run":"%s","attempt":"%s"}\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > "$RUNNER_TEMP/operations-safe/cleanup.json"
+          fi
+      - name: Retain approved non-image evidence
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: operations159-paired-metadata-${{ github.run_id }}-${{ github.run_attempt }}
+          path: "${{ runner.temp }}/operations-safe"
+          if-no-files-found: warn
+          retention-days: 7
