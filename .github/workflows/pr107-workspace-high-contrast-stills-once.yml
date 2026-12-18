@@ -1,4 +1,4 @@
-name: 'Base2 PR 107: exact high-contrast Workspace stills'
+name: 'Base2 PR 107: historical Workspace frontend control'
 'on':
   push:
     branches:
@@ -10,12 +10,12 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'e5572d906db4f8600b63c91fbe9f9efc17541228'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f05d49195d3771274b8fd2737ac62f5c529be13b'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/actions/runs/50195282002
+      url: https://github.com/woodkill00/base2/actions/runs/50199164939
     steps:
     - name: Verify owner approval for one scoped evidence job
       shell: bash
@@ -39,16 +39,19 @@ jobs:
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'e5572d906db4f8600b63c91fbe9f9efc17541228'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f05d49195d3771274b8fd2737ac62f5c529be13b'
     runs-on: ubuntu-24.04
     timeout-minutes: 26
-    name: High-contrast Workspace Records and Schema still evidence
+    name: Historical Workspace Records and Schema frontend control
     env:
       EXPECTED_SOURCE: acebcf903bd16310efe497e7db3d8ebcbb6a708c
       EXPECTED_TREE: caf657c4ac49a4931e22a72bb5c84dc577319aeb
       EXACT_BASE: 2f5b2264712157728b94b77cedf2329296f7c18d
       CHECK_ID: workspace-visual-release
       PYTHONDONTWRITEBYTECODE: '1'
+      HISTORICAL_APP: dc6b31922fd4621aef73134b890d0ff33b6ba722
+      CONTROL_SOURCE: cbf798c6b89de52bd17dd3e5fa197b213f9b6d45
+      CONTROL_TREE: a09cb81718832c93a56c3292c7eff010c3b5a356
     steps:
     - name: Route the native check on the approved worker
       id: route
@@ -97,6 +100,20 @@ jobs:
 
         python3 .github/tools/visual_runner_coverage.py --head "$EXPECTED_SOURCE"
 
+
+        git cat-file -e "$CONTROL_SOURCE^{commit}"
+
+        test "$(git rev-parse "$CONTROL_SOURCE^{tree}")" = "$CONTROL_TREE"
+
+        test "$(git rev-parse "$CONTROL_SOURCE^")" = "$EXPECTED_SOURCE"
+
+        git diff --exit-code "$HISTORICAL_APP" "$CONTROL_SOURCE" -- react-app/src
+
+        git diff --exit-code "$EXPECTED_SOURCE" "$CONTROL_SOURCE" -- . '':(exclude)react-app/src''
+
+        printf ''Historical frontend %s pinned; test, references and dependencies match %s.\n'' "$HISTORICAL_APP"
+        "$EXPECTED_SOURCE"
+
         '
     - name: Verify both genuine approvals and provision pinned sandbox runtime
       id: protect
@@ -123,12 +140,14 @@ jobs:
         \  fi\n  printf '::error::Reference font setup stopped: %s. No test started.\\n' \"$reason\"\n  exit 2\n\
         fi\nfc-cache -f\ntest \"$(fc-match -f '%{family}' Ubuntu)\" = Ubuntu\ntest -z \"$(git status --porcelain)\"\
         \n"
-    - name: Run the exact high-contrast test and retain both still verdicts
+    - name: Run historical frontend with the same sandboxed Chromium case
       id: native
       shell: bash
-      run: "set -euo pipefail\nexport PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\nexport BASE2_REQUIRED_SOURCE_COMMIT=\"\
-        $EXPECTED_SOURCE\" BASE2_REQUIRED_SOURCE_TREE=\"$EXPECTED_TREE\"\nexport BASE2_REQUIRED_BUDGET_SECONDS=180\n\
-        d=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\nrc=0\ntimeout --kill-after=8s 195s /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-launcher\
+      run: "set -euo pipefail\nexport PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\ngit checkout --detach\
+        \ \"$CONTROL_SOURCE\"\ntest \"$(git rev-parse HEAD^{tree})\" = \"$CONTROL_TREE\"\ntest -z \"$(git status\
+        \ --porcelain)\"\nexport BASE2_REQUIRED_SOURCE_COMMIT=\"$CONTROL_SOURCE\" BASE2_REQUIRED_SOURCE_TREE=\"\
+        $CONTROL_TREE\"\nexport BASE2_REQUIRED_BUDGET_SECONDS=180\nd=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\
+        \nrc=0\ntimeout --kill-after=8s 195s /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-launcher\
         \ --require workspace-high-contrast-diagnostic > \"$d/native.private\" 2>&1 || rc=$?\nreport=0\npython3\
         \ - \"$d\" \"$rc\" <<'REPORT' || report=$?\nimport json,pathlib,re,sys\nd=pathlib.Path(sys.argv[1]); rc=int(sys.argv[2]);\
         \ result={}\nkeys={'required-inventory','required-native-inventory','isolated-browser-preflight','actual-test-renderer-proof','first-native-failure','native-result','native-forced-stop','guarded-run-blocked'}\n\
@@ -139,7 +158,7 @@ jobs:
         \ is True and type(r.get('uid')) is int and r['uid']>0 and r['uid']==e.get('uid') and r.get('ns',0)>e.get('ns',0)\
         \ and r.get('seccomp')==2 and r.get('filters',0)>e.get('filters',0)}\n  else:\n   result[key]={k:x for k,x\
         \ in value.items() if x is None or type(x) in (int,bool) or\n    (isinstance(x,str) and k in {'cause','phase','caseId','project','result','status','category','signal','reason','inventorySha256','verified','sourceCommit','sourceTree','chrome','kernel','browserVersion','image'}\
-        \ and re.fullmatch(r'[a-zA-Z0-9_.-]{1,100}',x))}\nreceipt={'kind':'workspace-high-contrast-diagnostic','nativeWrapperExit':rc,'observed':result}\n\
+        \ and re.fullmatch(r'[a-zA-Z0-9_.-]{1,100}',x))}\nreceipt={'kind':'workspace-high-contrast-diagnostic','mode':'historical-frontend-control','nativeWrapperExit':rc,'observed':result}\n\
         raw=json.dumps(receipt,sort_keys=True)+'\\n'\n(d/'native-safe.json').write_text(raw)\nprint(raw,end='')\n\
         if rc==0:\n assert result.get('actual-test-renderer-proof',{}).get('proved') is True,'sandbox-not-proven'\n\
         \ assert result.get('required-inventory',{}).get('cases')==1 and result['required-inventory'].get('inventorySha256')=='731092c13dc6df5fb1ef2c0777607ced83b5d87dff02a09d76fc758ec946512d','unexpected-workspace-case-inventory'\n\
