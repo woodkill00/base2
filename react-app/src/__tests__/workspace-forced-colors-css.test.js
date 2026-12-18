@@ -8,13 +8,20 @@ test('Workspace forced-color boundaries preserve user palette, native disabled s
     const [forced] = style.sheet.cssRules;
     expect(style.sheet.cssRules).toHaveLength(1);
     expect(forced.conditionText).toBe('(forced-colors: active)');
-    const [control, field, focus] = forced.cssRules;
-    expect(forced.cssRules).toHaveLength(3);
+    const [control, field, group, choiceFocus, focus] = forced.cssRules;
+    expect(forced.cssRules).toHaveLength(5);
     expect(control.style.getPropertyValue('outline').toLowerCase()).toBe('1px solid canvastext');
     expect(field.style.getPropertyValue('border-color').toLowerCase()).toBe('fieldtext');
     expect(field.style.getPropertyValue('background-color').toLowerCase()).toBe('field');
     expect(focus.style.getPropertyValue('outline').toLowerCase()).toBe('3px solid canvastext');
     expect(focus.style.getPropertyValue('outline-offset')).toBe('2px');
+    expect(group.style.getPropertyValue('border-color').toLowerCase()).toBe('canvastext');
+    expect(choiceFocus.style.getPropertyValue('outline').toLowerCase()).toBe('3px solid canvastext');
+    expect(choiceFocus.selectorText).toContain("input[type='checkbox']:enabled:focus-visible");
+    expect(group.selectorText).toContain('.workspace-schema-field');
+    expect(group.selectorText).toContain(".workspace-export-field:has(input[type='checkbox']:enabled)");
+    expect(choiceFocus.style.getPropertyValue('forced-color-adjust')).toBe('');
+    expect(group.style.getPropertyValue('forced-color-adjust')).toBe('');
     for (const rule of [control, field, focus]) {
       expect(rule.selectorText).toMatch(/^\.base2-workspace /);
       expect(rule.selectorText).toContain(':not(:disabled)');

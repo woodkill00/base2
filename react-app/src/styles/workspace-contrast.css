@@ -13,6 +13,15 @@
     border-color: FieldText;
   }
 
+  .base2-workspace :is(.workspace-schema-field, .workspace-export-field:has(input[type='checkbox']:enabled)) {
+    border-color: CanvasText;
+  }
+
+  .base2-workspace .workspace-export-field:has(input[type='checkbox']:enabled:focus-visible) {
+    outline: 3px solid CanvasText;
+    outline-offset: 2px;
+  }
+
   .base2-workspace :is([role='tab'], .base2-button, input[type='search'], select):not(:disabled):focus-visible {
     outline: 3px solid CanvasText;
     outline-offset: 2px;

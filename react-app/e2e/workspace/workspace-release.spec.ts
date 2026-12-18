@@ -501,16 +501,17 @@ async function runCorpus(
       expect(cue.line).toContain('underline');
       expect(cue.color).toBe(cue.text);
       const boundaries = page.locator('.base2-workspace').locator(
-        "[role='tab']:not(:disabled), .base2-button:not(:disabled), input[type='search']:not(:disabled), select:not(:disabled)"
+        "[role='tab']:not(:disabled), .base2-button:not(:disabled), input[type='search']:not(:disabled), select:not(:disabled), .workspace-schema-field, .workspace-export-field:has(input[type='checkbox']:enabled)"
       );
       const visibleBoundaries = await ownershipStep(() =>
         boundaries.evaluateAll((elements) =>
           elements.filter((element) => element.getClientRects().length > 0).map((element) => {
             const style = getComputedStyle(element);
-            const field = element.matches('input, select');
+            const field = element.matches('input, select, .workspace-schema-field, .workspace-export-field');
             return field
               ? { width: style.borderTopWidth, line: style.borderTopStyle,
-                  color: style.borderTopColor, adjacent: style.backgroundColor }
+                  color: style.borderTopColor, adjacent: style.backgroundColor === 'rgba(0, 0, 0, 0)'
+                    ? getComputedStyle(document.body).backgroundColor : style.backgroundColor }
               : { width: style.outlineWidth, line: style.outlineStyle,
                   color: style.outlineColor, adjacent: getComputedStyle(document.body).backgroundColor };
           })
@@ -799,6 +800,20 @@ async function runCorpus(
     await ownershipStep(() => expect(selected).toHaveCSS('outline-style', 'solid'));
     await ownershipStep(() => expect(selected).toHaveCSS('outline-width', '3px'));
     await ownershipStep(() => expect(selected).toHaveCSS('outline-offset', '2px'));
+    keyboardFocusVerified = true;
+  }
+  if (pair === 'imports-exports' && testInfo.project.name === 'chromium-high-contrast') {
+    // Keep the native checkbox and verify its visible keyboard state after the stills.
+    const choice = page.locator('.workspace-export-field').getByRole('checkbox').first();
+    const label = page.locator('.workspace-export-field').filter({ has: page.locator('input:focus-visible') });
+    await ownershipStep(() => page.keyboard.press('Tab'));
+    await ownershipStep(() => choice.focus());
+    await ownershipStep(() => expect(label).toHaveCSS('outline-width', '3px'));
+    const wasChecked = await ownershipStep(() => choice.isChecked());
+    await ownershipStep(() => choice.press('Space'));
+    await ownershipStep(() => expect(choice).toBeChecked({ checked: !wasChecked }));
+    await ownershipStep(() => choice.press('Space'));
+    await ownershipStep(() => expect(choice).toBeChecked({ checked: wasChecked }));
     keyboardFocusVerified = true;
   }
   const failed = testInfo.errors.length > 0;
