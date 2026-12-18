@@ -1,0 +1,54 @@
+'use strict';
+const fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
+const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+const pngMax=32*1024*1024;
+function read(root,p,max=pngMax){
+ const f=path.join(root,p); if(!fs.existsSync(f))return null;
+ const s=fs.lstatSync(f);if(s.isSymbolicLink()||!s.isFile()||s.size<1||s.size>max||fs.realpathSync(f)!==f)throw Error('unsafe-or-oversize-evidence');
+ return fs.readFileSync(f);
+}
+function dimensions(b){
+ if(!b||b.length<24||b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a'||b.toString('ascii',12,16)!=='IHDR')throw Error('invalid-png');
+ const w=b.readUInt32BE(16),h=b.readUInt32BE(20);if(!w||!h||w>8192||h>16384||w*h>33000000)throw Error('png-pixel-budget');
+ return [w,h];
+}
+function collect(root,caseDirs,compare){
+ const dirs=fs.readdirSync(caseDirs,{withFileTypes:true});
+ if(dirs.length>16||dirs.some(d=>d.isSymbolicLink()))throw Error('unsafe-case-inventory');
+ const paths=dirs.filter(d=>d.isDirectory()).map(d=>path.join(caseDirs,d.name));
+ if(paths.length!==1)throw Error('unexpected-case-inventory');
+ const drive=paths[0], summary=read(drive,'workspace-release-summary.json',1048576);
+ const details=summary?JSON.parse(summary):null;
+ return ['records','schema'].map(view=>{
+  try{
+   const logical='workspace-'+view+'-chromium-high-contrast', reference=logical+'-chromium-high-contrast-linux.png';
+   const from='e2e/workspace/workspace-release.spec.ts-snapshots/'+reference;
+   const expected=read(root,from), expectedSize=dimensions(expected);
+   const reports=Array.isArray(details?.captures)&&details.scenario==='records-schema'?
+     details.captures.filter(x=>x.view===view&&x.reference===logical+'.png'&&['passed','failed'].includes(x.comparison)): [];
+   const natives=[logical+'-actual.png',logical+'-chromium-high-contrast-linux-actual.png'].map(f=>read(drive,f)).filter(Boolean);
+   if(natives.length>1)throw Error('ambiguous-native-image');
+   const actual=natives[0]??read(drive,'workspace-'+view+'-post-assert.png');
+   const item={view,reference,expectedSize,expectedSha256:sha(expected),
+     nativeStillVerdict:reports.length===1?reports[0].comparison:'unavailable',
+     actualKind:natives.length?'playwright-assertion':actual?'separate-post-assert-capture':'unavailable'};
+   if(!actual)return {...item,comparison:'actual-image-missing'};
+   const actualSize=dimensions(actual);
+   const diff=compare(actual,expected,{threshold:.2,maxDiffPixelRatio:.01});
+   const mismatch=String(diff?.errorMessage??'').match(/(\d+) pixels? \(ratio ([\d.]+) of all image pixels\)/i);
+   return {...item,actualSize,actualSha256:sha(actual),comparison:!diff?'within-existing-threshold':expectedSize.join()!==actualSize.join()?'dimensions-differ':'pixels-differ',
+     differingPixels:mismatch?Number(mismatch[1]):null, differingRatio:mismatch?Number(mismatch[2]):null,
+     diffSha256:Buffer.isBuffer(diff?.diff)?sha(diff.diff):null};
+  }catch(e){return {view,comparison:'evidence-unavailable',reason:/^[a-z-]{1,70}$/.test(e.message)?e.message:'invalid-capture'};}
+ });
+}
+if(require.main===module){
+ const [, , root0,cases0,nativeExit]=process.argv; const root=fs.realpathSync(root0);
+ const compare=require(path.join(root,'node_modules/playwright-core/lib/server/utils/comparators.js')).getComparator('image/png');
+ let rows, reason=null;
+ try{rows=collect(root,fs.realpathSync(cases0),compare);}
+ catch(e){rows=[];reason=/^[a-z-]{1,70}$/.test(e.message)?e.message:'capture-unavailable';}
+ console.log(JSON.stringify({kind:'workspace-high-contrast-still-evidence',nativeExit:Number(nativeExit),rows,reason}));
+ if(rows.length!==2||rows.some(x=>!x.actualSha256))process.exitCode=2;
+}
+module.exports={collect,dimensions};

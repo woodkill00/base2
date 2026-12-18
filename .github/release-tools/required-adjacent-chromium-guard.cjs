@@ -6,7 +6,7 @@ const os=require('node:os');
 const fs=require('node:fs');
 const http=require('node:http');
 const proof=(key,value)=>console.log(JSON.stringify({lane:'required-adjacent-chromium',suite:
-  ['journeys','volcano','workspace','workspace-compact-diagnostic'].includes(process.argv[2]) ? process.argv[2] : null,key,value}));
+  ['journeys','volcano','workspace','workspace-compact-diagnostic','workspace-high-contrast-diagnostic'].includes(process.argv[2]) ? process.argv[2] : null,key,value}));
 function status(pid) {
   try {
     const s=fs.readFileSync('/proc/'+pid+'/status','utf8');
@@ -99,7 +99,7 @@ if (require.main === module) (async()=>{
     proof('required-inventory',{sourceCommit:expectedHead,sourceTree:expectedTree,
       runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,
       cases:plan.count,inventorySha256:listedDigest});
-    if(suite==='workspace-compact-diagnostic'){
+    if(suite==='workspace-compact-diagnostic'||suite==='workspace-high-contrast-diagnostic'){
       phase='workspace-font-fingerprint';
       requireBudget(35000);
       const loader=require(path.join(project,'node_modules/playwright/lib/transform/transform.js'));

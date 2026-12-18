@@ -6,7 +6,7 @@ expected_sha=5ab9d93f3a84a2b1d9b5f40ef0561a5f67a242c073988054654f97ba2fa98e9a
 fail() { printf 'required-adjacent-chromium-launcher: %s\n' "$1" >&2; exit 2; }
 adjacent=/var/lib/base2-adjacent-tools
 limit() {
-  case "$1" in journeys) printf '%s' 360;; volcano) printf '%s' 300;; workspace) printf '%s' 420;; workspace-compact-diagnostic) printf '%s' 180;; *) return 2;; esac
+  case "$1" in journeys) printf '%s' 360;; volcano) printf '%s' 300;; workspace) printf '%s' 420;; workspace-compact-diagnostic|workspace-high-contrast-diagnostic) printf '%s' 180;; *) return 2;; esac
 }
 monotonic() { local value; read -r value _ < /proc/uptime; printf '%s' "${value%%.*}"; }
 if [[ ${1:-} != --internal ]]; then
