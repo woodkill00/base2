@@ -1,0 +1,8 @@
+name: Stage sandboxed Chrome 159 for Operations
+description: Stage the immutable one-case protected Operations browser toolchain
+runs:
+  using: composite
+  steps:
+    - name: Stage reviewed Chrome and Playwright
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/provision.sh"
