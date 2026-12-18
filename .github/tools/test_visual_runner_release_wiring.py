@@ -6,6 +6,7 @@ import unittest
 
 import yaml
 from visual_runner_route import classify, observed_profile, PROFILES
+from visual_workflow_contract import audit, WorkflowLoader, PREFIX
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / '.github/workflows/release-process-contract.yml'
@@ -23,6 +24,19 @@ class ReleaseWiringTests(unittest.TestCase):
                     self.assertEqual(observed_profile(replaced), replaced)
                 self.assertEqual(observed_profile(dict(host, image='unexpected user data'))['image'],
                                  'unavailable')
+
+    def test_operations_image_retention_obeys_real_workflow_policy(self):
+        workflow = ROOT / '.github/workflows/ci-frontend.yml'
+        config = yaml.load(workflow.read_text(), Loader=WorkflowLoader)
+        self.assertEqual(audit(workflow.name, config), [])
+        retain = next(step for step in config['jobs']['frontend']['steps']
+                      if step.get('id') == 'operations-retain-images')
+        self.assertTrue(retain['if'].startswith(PREFIX))
+        self.assertIn("steps.operations_hc_acceptance.outcome == 'failure'", retain['if'])
+        # Restore the failing GitHub expression; the real audit must reject it.
+        retain['if'] = retain['if'][len(PREFIX):-1]
+        self.assertTrue(any('must not bypass preflight failure' in reason
+                            for reason in audit(workflow.name, config)))
 
     def test_actual_required_verdict_rejects_missing_policy_and_failed_gate(self):
         jobs = yaml.safe_load(WORKFLOW.read_text())['jobs']

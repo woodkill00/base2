@@ -52,13 +52,14 @@ jobs:
       - name: Verify the bounded retry planner without dispatching
         run: python3 -m unittest discover -s tools/ci-recovery-shadow -v
       - name: Verify process contracts and exercise failure receipts
+        id: process-contract-evidence
         run: |
           python3 -m unittest scripts.tests.test_release_process_evidence scripts.tests.test_compose_start_evidence scripts.tests.test_isolated_compose_evidence
           python3 -m scripts.python.release_process_evidence \
             --source "$(git rev-parse HEAD)" --tree "$(git rev-parse HEAD^{tree})" \
             --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --out "$RUNNER_TEMP/process-contract"
       - name: Retain safe process evidence for this exact attempt
-        if: ${{ always() && !cancelled() }}
+        if: ${{ always() && !cancelled() && steps.process-contract-evidence.outcome != 'skipped' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: release-process-contract-${{ github.run_id }}-${{ github.run_attempt }}

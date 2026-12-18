@@ -592,7 +592,9 @@ jobs:
 
       - name: Encrypt Operations still and dialog evidence on both pass and failure
         id: operations-retain-images
-        if: always() && !cancelled() && (steps.operations_hc_acceptance.outcome == 'success' || steps.operations_hc_acceptance.outcome == 'failure')
+        if: >-
+          steps.visual-runner-preflight.outcome == 'success' && (always() && !cancelled()
+          && (steps.operations_hc_acceptance.outcome == 'success' || steps.operations_hc_acceptance.outcome == 'failure'))
         working-directory: .
         env:
           REVIEW_CERT_SHA256: ${{ vars.BASE2_VISUAL_REVIEW_CERT_SHA256 }}
