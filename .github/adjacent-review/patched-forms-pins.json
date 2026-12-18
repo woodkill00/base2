@@ -1,0 +1,44 @@
+{
+  "capturePairs": [
+    {
+      "alsoRepresents": "000",
+      "approvedSha256": "7408933f7ff48a1e86d0b2337f74e85cf2a4c0aba81b03b3f7c2d3dbe19dccca",
+      "bounds": {
+        "bottom": 524,
+        "left": 317,
+        "right": 322,
+        "top": 518
+      },
+      "case": "Contact",
+      "changedPixels": 15,
+      "observedSha256": "d0c57404324d4ec0e8be20b52f6bf88f8552f89a6b5902440b9cbc06ff744fe4",
+      "reviewFrame": "overview"
+    },
+    {
+      "alsoRepresents": "000",
+      "approvedSha256": "c378cc9ecc9f3e07a1c67ad85021f60167ab84e8bfa7c0320e04a2a93ed2bca9",
+      "bounds": {
+        "bottom": 474,
+        "left": 100,
+        "right": 289,
+        "top": 474
+      },
+      "case": "Signup",
+      "changedPixels": 8,
+      "observedSha256": "b476370cb8eda4495b21b251209ad6965b96877700e247a52803e095ad3027a9",
+      "reviewFrame": "overview"
+    }
+  ],
+  "proofSha256": "db5bbefbcc057d1f967a6ae06a778119e8513d54763eed4e8b3fbf80a61c9c95",
+  "purpose": "exact-owner-approved-form-images-unchanged-proof-only",
+  "requiredBeforePublication": [
+    "exact-form-scope",
+    "sandbox-and-source-proof",
+    "capture-byte-digest-verification",
+    "encrypt-with-reviewed-owner-recipient",
+    "original-baseline-and-tolerances-preserved"
+  ],
+  "schemaVersion": 1,
+  "source": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+  "tree": "7e722d12e51be117bae501cdfce420f2b3b82945"
+}
