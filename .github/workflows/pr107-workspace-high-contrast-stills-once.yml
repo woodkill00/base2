@@ -10,12 +10,12 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f05d49195d3771274b8fd2737ac62f5c529be13b'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd8b9728b6158fbd736e3c69754ebb600aef5d419'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/actions/runs/50199164939
+      url: https://github.com/woodkill00/base2/actions/runs/50201411284
     steps:
     - name: Verify owner approval for one scoped evidence job
       shell: bash
@@ -39,7 +39,7 @@ jobs:
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f05d49195d3771274b8fd2737ac62f5c529be13b'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd8b9728b6158fbd736e3c69754ebb600aef5d419'
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     name: Historical Workspace Records and Schema frontend control
@@ -52,6 +52,7 @@ jobs:
       HISTORICAL_APP: dc6b31922fd4621aef73134b890d0ff33b6ba722
       CONTROL_SOURCE: cbf798c6b89de52bd17dd3e5fa197b213f9b6d45
       CONTROL_TREE: a09cb81718832c93a56c3292c7eff010c3b5a356
+      HISTORICAL_APP_TREE: 90f615898bd8418f4db3f249b90d04d35a12f2a5
     steps:
     - name: Route the native check on the approved worker
       id: route
@@ -81,40 +82,19 @@ jobs:
     - name: Verify source, manifest, and all four reference catalogs
       id: source
       shell: bash
-      run: 'set -euo pipefail
-
-        test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
-
-        test "$(git rev-parse HEAD^{tree})" = "$EXPECTED_TREE"
-
-        test "$(git rev-parse --is-shallow-repository)" = false
-
-        git merge-base --is-ancestor "$EXACT_BASE" "$EXPECTED_SOURCE"
-
-        git diff --exit-code "$EXACT_BASE" "$EXPECTED_SOURCE" -- scripts/config/complete-gate-v1.json
-
-        test -z "$(git status --porcelain)"
-
-        python3 .github/tools/visual_fix_preflight.py --base "$EXACT_BASE" --head "$EXPECTED_SOURCE" --require-current-media
-        --require-suite public-journeys --require-suite volcano-layout --require-suite workspace
-
-        python3 .github/tools/visual_runner_coverage.py --head "$EXPECTED_SOURCE"
-
-
-        git cat-file -e "$CONTROL_SOURCE^{commit}"
-
-        test "$(git rev-parse "$CONTROL_SOURCE^{tree}")" = "$CONTROL_TREE"
-
-        test "$(git rev-parse "$CONTROL_SOURCE^")" = "$EXPECTED_SOURCE"
-
-        git diff --exit-code "$HISTORICAL_APP" "$CONTROL_SOURCE" -- react-app/src
-
-        git diff --exit-code "$EXPECTED_SOURCE" "$CONTROL_SOURCE" -- . '':(exclude)react-app/src''
-
-        printf ''Historical frontend %s pinned; test, references and dependencies match %s.\n'' "$HISTORICAL_APP"
-        "$EXPECTED_SOURCE"
-
-        '
+      run: "set -euo pipefail\ntest \"$(git rev-parse HEAD)\" = \"$EXPECTED_SOURCE\"\ntest \"$(git rev-parse HEAD^{tree})\"\
+        \ = \"$EXPECTED_TREE\"\ntest \"$(git rev-parse --is-shallow-repository)\" = false\ngit merge-base --is-ancestor\
+        \ \"$EXACT_BASE\" \"$EXPECTED_SOURCE\"\ngit diff --exit-code \"$EXACT_BASE\" \"$EXPECTED_SOURCE\" -- scripts/config/complete-gate-v1.json\n\
+        test -z \"$(git status --porcelain)\"\npython3 .github/tools/visual_fix_preflight.py --base \"$EXACT_BASE\"\
+        \ --head \"$EXPECTED_SOURCE\" --require-current-media --require-suite public-journeys --require-suite volcano-layout\
+        \ --require-suite workspace\npython3 .github/tools/visual_runner_coverage.py --head \"$EXPECTED_SOURCE\"\
+        \n\ngit cat-file -e \"$CONTROL_SOURCE^{commit}\"\ntest \"$(git rev-parse \"$CONTROL_SOURCE^{tree}\")\" =\
+        \ \"$CONTROL_TREE\"\ntest \"$(git rev-parse \"$CONTROL_SOURCE^\")\" = \"$EXPECTED_SOURCE\"\nactual_historical_app_tree=$(git\
+        \ rev-parse \"$CONTROL_SOURCE:react-app/src\")\nif [[ \"$actual_historical_app_tree\" != \"$HISTORICAL_APP_TREE\"\
+        \ ]]; then\n  printf '::error::Historical Workspace source tree mismatch; expected %s, found %s. Browser\
+        \ not started.\\n' \"$HISTORICAL_APP_TREE\" \"$actual_historical_app_tree\"\n  exit 2\nfi\ngit diff --exit-code\
+        \ \"$EXPECTED_SOURCE\" \"$CONTROL_SOURCE\" -- . ':(exclude)react-app/src'\nprintf 'Historical frontend %s\
+        \ pinned; test, references and dependencies match %s.\\n' \"$HISTORICAL_APP\" \"$EXPECTED_SOURCE\"\n"
     - name: Verify both genuine approvals and provision pinned sandbox runtime
       id: protect
       uses: woodkill00/base2/.github/actions/provision-media-native@2c957630dc8ac83bdfaed5b02b4b210b073041e3
