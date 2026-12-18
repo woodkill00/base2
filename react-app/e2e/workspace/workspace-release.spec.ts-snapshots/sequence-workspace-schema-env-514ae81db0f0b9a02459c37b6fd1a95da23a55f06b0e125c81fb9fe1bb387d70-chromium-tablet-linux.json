@@ -1,0 +1,188 @@
+{
+  "binding": {
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "environmentHash": "514ae81db0f0b9a02459c37b6fd1a95da23a55f06b0e125c81fb9fe1bb387d70",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-tablet",
+    "route": "/workspace",
+    "routeStateHash": "7ace619aea3fa3c040727a85fd85da36f805d60ae2b114d425b85d880685872d",
+    "schedule": [
+      {
+        "end": 652,
+        "extent": 2947,
+        "height": 652,
+        "inset": 0,
+        "max": 2295,
+        "next": 489,
+        "offset": 0,
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "scale": 1,
+        "start": 0,
+        "viewport": [
+          1024,
+          768,
+          1
+        ]
+      },
+      {
+        "end": 1141,
+        "extent": 2947,
+        "height": 652,
+        "inset": 0,
+        "max": 2295,
+        "next": 978,
+        "offset": 489,
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "scale": 1,
+        "start": 489,
+        "viewport": [
+          1024,
+          768,
+          1
+        ]
+      },
+      {
+        "end": 1630,
+        "extent": 2947,
+        "height": 652,
+        "inset": 0,
+        "max": 2295,
+        "next": 1467,
+        "offset": 978,
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "scale": 1,
+        "start": 978,
+        "viewport": [
+          1024,
+          768,
+          1
+        ]
+      },
+      {
+        "end": 2119,
+        "extent": 2947,
+        "height": 652,
+        "inset": 0,
+        "max": 2295,
+        "next": 1956,
+        "offset": 1467,
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "scale": 1,
+        "start": 1467,
+        "viewport": [
+          1024,
+          768,
+          1
+        ]
+      },
+      {
+        "end": 2608,
+        "extent": 2947,
+        "height": 652,
+        "inset": 0,
+        "max": 2295,
+        "next": 2295,
+        "offset": 1956,
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "scale": 1,
+        "start": 1956,
+        "viewport": [
+          1024,
+          768,
+          1
+        ]
+      },
+      {
+        "end": 2947,
+        "extent": 2947,
+        "height": 652,
+        "inset": 0,
+        "max": 2295,
+        "next": 2295,
+        "offset": 2295,
+        "rect": [
+          0,
+          0,
+          1024,
+          652
+        ],
+        "scale": 1,
+        "start": 2295,
+        "viewport": [
+          1024,
+          768,
+          1
+        ]
+      }
+    ],
+    "state": "workspace-schema",
+    "target": "content-scrollport",
+    "test": "workspace records and schema are accessible, responsive, and visually stable"
+  },
+  "images": [
+    {
+      "name": "sequence-workspace-schema-overview.png",
+      "sha256": "79fda27bcde49a4752cd5775715457f7307727007e46b0651e5be49557ff6b9d"
+    },
+    {
+      "name": "sequence-workspace-schema-000.png",
+      "sha256": "79fda27bcde49a4752cd5775715457f7307727007e46b0651e5be49557ff6b9d"
+    },
+    {
+      "name": "sequence-workspace-schema-001.png",
+      "sha256": "200bf1f3969a3994e5f56c44bf781daccf9f11081601c9a320493000ff4fb84f"
+    },
+    {
+      "name": "sequence-workspace-schema-002.png",
+      "sha256": "d6e85a184314e109f88215aac65ae4b8750fd1c3ce8d3b2d57c0d45ad96c46b2"
+    },
+    {
+      "name": "sequence-workspace-schema-003.png",
+      "sha256": "d8e8774eb9021f77d5ed3f209b9677170ea1a53e4a29065611aab6adca5cd404"
+    },
+    {
+      "name": "sequence-workspace-schema-004.png",
+      "sha256": "e51284e37af0a1eb034feb1d52d7c0a98f2a4c32d68486e1caf1f15d292e0732"
+    },
+    {
+      "name": "sequence-workspace-schema-005.png",
+      "sha256": "019d6fe51d989bd7761b6b9845c4508996521b96da5225ce15587e301e1ce18d"
+    }
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "959aa1d155431c28de0663c2ec6413d341497ef3e0b00e157ab16a5d41a21265"
+  },
+  "schemaVersion": 1
+}

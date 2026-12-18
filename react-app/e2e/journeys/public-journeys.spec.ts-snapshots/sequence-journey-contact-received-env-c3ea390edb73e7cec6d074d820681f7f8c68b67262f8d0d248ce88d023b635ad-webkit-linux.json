@@ -1,88 +1,87 @@
 {
-  "schemaVersion": 1,
   "binding": {
-    "project": "webkit",
-    "test": "contact missing service fails visibly and retry sends exactly once",
-    "route": "/contact",
-    "state": "journey-contact-received",
-    "target": "content-scrollport",
-    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
     "environmentHash": "c3ea390edb73e7cec6d074d820681f7f8c68b67262f8d0d248ce88d023b635ad",
     "fixtureVersion": "synthetic-v1",
-    "dependencyHash": "f88b758874207e116981b2d99d0b70ac9ed42766ce5bca1e18c0b234f3279d20",
     "geometryVersion": 1,
     "pixelPolicy": {
       "maxDiffPixelRatio": 0.001,
       "threshold": 0.2
     },
+    "project": "webkit",
+    "route": "/contact",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "schedule": [
       {
-        "offset": 0,
-        "max": 788,
-        "height": 796,
-        "inset": 56.289140546799864,
-        "scale": 1.0001374057788945,
-        "viewport": [
-          390,
-          900,
-          1
-        ],
-        "rect": [
-          0,
-          0,
-          390,
-          796.109375
-        ],
-        "extent": 1527.7108594532,
-        "start": 0,
         "end": 739.7108594532001,
-        "next": 554.7831445899001
-      },
-      {
-        "offset": 554,
-        "max": 788,
+        "extent": 1527.7108594532,
         "height": 796,
         "inset": 56.289140546799864,
-        "scale": 1.0001374057788945,
-        "viewport": [
-          390,
-          900,
-          1
-        ],
+        "max": 788,
+        "next": 554.7831445899001,
+        "offset": 0,
         "rect": [
           0,
           0,
           390,
           796.109375
         ],
-        "extent": 1527.7108594532,
-        "start": 554,
+        "scale": 1.0001374057788945,
+        "start": 0,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
         "end": 1293.7108594532,
-        "next": 788
-      },
-      {
-        "offset": 788,
-        "max": 788,
+        "extent": 1527.7108594532,
         "height": 796,
         "inset": 56.289140546799864,
-        "scale": 1.0001374057788945,
-        "viewport": [
-          390,
-          900,
-          1
-        ],
+        "max": 788,
+        "next": 788,
+        "offset": 554,
         "rect": [
           0,
           0,
           390,
           796.109375
         ],
-        "extent": 1527.7108594532,
-        "start": 788,
+        "scale": 1.0001374057788945,
+        "start": 554,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
         "end": 1527.7108594532,
-        "next": 788
+        "extent": 1527.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 788,
+        "next": 788,
+        "offset": 788,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 788,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
       }
-    ]
+    ],
+    "state": "journey-contact-received",
+    "target": "content-scrollport",
+    "test": "contact missing service fails visibly and retry sends exactly once"
   },
   "images": [
     {
@@ -103,8 +102,9 @@
     }
   ],
   "review": {
-    "sourceCommit": "8468a653b9421a860e3503907b7eed53ad35b31b",
-    "sourceTree": "bd3bdc17e6a74c62a05bc999c6b0d113df47c548",
-    "recordSha256": "269009db60064e92b50d63568103d3b2d149b37025d3d92613edeb2e0af04da4"
-  }
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "e8a76e76f676c9f8cfb4881f70a44bc886534aadb808133b963760e7b9fb46f3"
+  },
+  "schemaVersion": 1
 }

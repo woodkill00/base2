@@ -1,0 +1,84 @@
+{
+  "binding": {
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "environmentHash": "850b6e2c343d030ec1a78492175476fa5481b2601e029de36e52cead5d3069bf",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-high-contrast",
+    "route": "/media",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 864,
+        "extent": 1425,
+        "height": 862,
+        "inset": 0,
+        "max": 563,
+        "next": 563,
+        "offset": 0,
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "scale": 1,
+        "start": 0,
+        "viewport": [
+          1280,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1425,
+        "extent": 1425,
+        "height": 862,
+        "inset": 0,
+        "max": 563,
+        "next": 563,
+        "offset": 563,
+        "rect": [
+          172,
+          18,
+          936,
+          864
+        ],
+        "scale": 1,
+        "start": 563,
+        "viewport": [
+          1280,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "media-detail-pending",
+    "target": "dialog",
+    "test": "media detail preserves safe preview usage and consequence context"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-pending-overview.png",
+      "sha256": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf"
+    },
+    {
+      "name": "sequence-media-detail-pending-000.png",
+      "sha256": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf"
+    },
+    {
+      "name": "sequence-media-detail-pending-001.png",
+      "sha256": "a96408ed24b6cb5d088e548b7c9bb297655c6cb26fdc8835c61fdc2ee619b026"
+    }
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "464a7bb6abdab49960f46f552e0c1cbf8318a340ad06ac3f85f0c5cd4a6e4eab"
+  },
+  "schemaVersion": 1
+}
