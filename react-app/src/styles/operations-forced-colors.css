@@ -43,7 +43,8 @@
     filter: none;
   }
 
-  [data-theme='obsidian'] :is(.operations-center, .operations-cancel-modal) :is(a, button:not(:disabled), [tabindex]):focus-visible {
+  /* The modal keeps its existing 2px outline and 3px offset contract. */
+  [data-theme='obsidian'] .operations-center :is(a, button:not(:disabled), [tabindex]):focus-visible {
     outline: 3px solid Highlight;
     outline-offset: 2px;
   }

@@ -22,6 +22,10 @@ test('Operations high contrast uses solid system surfaces and visible control an
     expect(control.style.getPropertyValue('border-color').toLowerCase()).toBe('buttontext');
     expect(control.selectorText).toContain(':not(:disabled)');
     expect(focus.style.outline.toLowerCase()).toBe('3px solid highlight');
+    expect(focus.selectorText).not.toContain('.operations-cancel-modal');
+    const nativeCase = readFileSync('e2e/operations/operations-release.spec.ts', 'utf8');
+    expect(nativeCase).toContain("expect(keepJob).toHaveCSS('outline-width', '2px')");
+    expect(nativeCase).toContain("expect(keepJob).toHaveCSS('outline-offset', '3px')");
     for (const rule of rules) {
       expect(rule.selectorText).toMatch(/operations-(center|cancel-modal)/);
       expect(rule.style.getPropertyValue('forced-color-adjust')).toBe('');
