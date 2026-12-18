@@ -388,7 +388,7 @@
     },
     {
       "name": "sequence-media-library-003.png",
-      "sha256": "f41ab4b26180e4779da41e8b9222c8e166d95641942d5c808e1985fb7c6e2545"
+      "sha256": "78bc1e4fa7986e5957511b686e69a5f6026a33cbae1fe6d98fdf7a8d83580191"
     },
     {
       "name": "sequence-media-library-004.png",
@@ -442,7 +442,7 @@
   "review": {
     "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
     "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
-    "recordSha256": "6c712627210f60734917c4411fd10969281fcdf22b1c33c33803ab45c88a834e"
+    "recordSha256": "a5626d21203d2594afe8373dff2e4e2a85ad5193afe3d8bbb306620c669fdf44"
   },
   "schemaVersion": 1
 }
