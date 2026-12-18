@@ -1,4 +1,4 @@
-name: 'Base2 PR 107: verify Schema system colors and Workspace evidence'
+name: 'Base2 PR 107: capture four Workspace reference pairs after verified contrast'
 'on':
   push:
     branches:
@@ -10,12 +10,12 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '6e767a75dd63d1616885212da11e496eba341bb6'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '1f809f27ca7ad5830ad5ed14502366b84790ff33'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/actions/runs/50226678528
+      url: https://github.com/woodkill00/base2/actions/runs/50230753858
     steps:
     - name: Verify owner approval for encrypted review of four synthetic still pairs
       shell: bash
@@ -39,7 +39,7 @@ jobs:
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '6e767a75dd63d1616885212da11e496eba341bb6'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '1f809f27ca7ad5830ad5ed14502366b84790ff33'
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     name: Verify all four Workspace views and encrypt comparison pairs
@@ -167,13 +167,13 @@ jobs:
         -----END CERTIFICATE-----\nCERT\ntest \"$(openssl x509 -in \"$p/recipient.pem\" -outform DER |sha256sum\
         \ |cut -d' ' -f1)\" = 56623133ebe58e2b0e697765fcc8bbcf6b8583395187e2afdf2977c2c67da8ec\nopenssl x509 -in\
         \ \"$p/recipient.pem\" -checkend 300 -noout\ncases=\"$GITHUB_WORKSPACE/.artifacts/adjacent-required-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/workspace-high-contrast-diagnostic/case-files\"\
-        \npython3 - \"$GITHUB_WORKSPACE/react-app\" \"$cases\" \"$d\" \"$p/review.tar\" <<'PACK'\nimport hashlib,\
+        \npython3 - \"$GITHUB_WORKSPACE/react-app\" \"$cases\" \"$d\" \"$p/review.tar\" <<'PACK'\nimport os, hashlib,\
         \ io, json, pathlib, struct, sys, tarfile\nroot,cases,dest,out=map(pathlib.Path,sys.argv[1:])\ndef safe(p,limit):\n\
         \    if p.resolve()!=p or not p.is_file() or not 1 <= p.stat().st_size <= limit:\n        raise SystemExit('unsafe-or-missing-workspace-review-input')\n\
         \    return p.read_bytes()\ndef png(p,size,digest):\n    b=safe(p,8*1024*1024)\n    if len(b)<24 or b[:16]\
         \ != b'\\x89PNG\\r\\n\\x1a\\n\\x00\\x00\\x00\\rIHDR' or list(struct.unpack('>II',b[16:24]))!=size or hashlib.sha256(b).hexdigest()!=digest:\n\
         \        raise SystemExit('workspace-review-image-identity-mismatch')\n    return b\nraw=safe(dest/'workspace-stills.safe.json',32768)\n\
-        o=json.loads(safe(dest/'native-safe.json',32768))['observed']\ninv=o.get('required-inventory',{})\nif inv.get('sourceCommit')!='d30fcb9df80b4a292ee0d3d68404bd8d3049cace'\
+        o=json.loads(safe(dest/'native-safe.json',32768))['observed']\ninv=o.get('required-inventory',{})\nif inv.get('sourceCommit')!=os.environ['CONTRAST_SOURCE'] or inv.get('sourceTree')!=os.environ['CONTRAST_TREE']\
         \ or inv.get('inventorySha256')!='2c961620ffdc0295d2d59b819d6f6a82f21d8b5e07197481164bf458d63cf42f' or inv.get('cases')!=2\
         \ or o.get('actual-test-renderer-proof',{}).get('proved') is not True:\n    raise SystemExit('workspace-review-unverified-browser-or-inventory')\n\
         pool=list(cases.iterdir())\nif len(pool)>16 or any(p.is_symlink() or not (p.is_file() or p.is_dir()) for\
