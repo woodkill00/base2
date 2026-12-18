@@ -117,6 +117,21 @@ jobs:
         id: visual-runner-preflight
         run: python3 .github/tools/visual_runner_route.py --release
 
+      - name: Block visual workflows that omit the shared preflight
+        env:
+          EXACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          /usr/bin/python3 .github/tools/visual_workflow_contract.py
+          [[ "$EXACT_BASE" =~ ^[0-9a-f]{40}$ ]]
+          git cat-file -e "$EXACT_BASE^{commit}"
+          if git cat-file -e "$EXACT_BASE:.github/tools/visual_workflow_contract.py"; then
+            guard=$(mktemp "$RUNNER_TEMP/base2-visual-policy.XXXXXXXX")
+            git show "$EXACT_BASE:.github/tools/visual_workflow_contract.py" > "$guard"
+            /usr/bin/python3 "$guard"
+          fi
+
       - name: Require a protected runner catalog for new scoped Media references
         id: media-approval
         env:
