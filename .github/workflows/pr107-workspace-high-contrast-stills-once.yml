@@ -1,4 +1,4 @@
-name: 'Base2 PR 107: verify Workspace forced-color controls'
+name: 'Base2 PR 107: four-view Workspace contrast and private review'
 'on':
   push:
     branches:
@@ -10,14 +10,14 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '94bd6bae8da10260ce387977dc5d7efe749cb0e7'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'e395b4c6d3cd5d2bc96496cdce4132dabc939c93'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/actions/runs/50208787428
+      url: https://github.com/woodkill00/base2/actions/runs/50211230632
     steps:
-    - name: Verify owner approval for one scoped evidence job
+    - name: Verify owner approval for encrypted review of four synthetic still pairs
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
@@ -39,18 +39,18 @@ jobs:
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '94bd6bae8da10260ce387977dc5d7efe749cb0e7'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'e395b4c6d3cd5d2bc96496cdce4132dabc939c93'
     runs-on: ubuntu-24.04
     timeout-minutes: 26
-    name: Verify Workspace forced-color boundaries and keyboard focus
+    name: Verify all four Workspace views and encrypt comparison pairs
     env:
       EXPECTED_SOURCE: acebcf903bd16310efe497e7db3d8ebcbb6a708c
       EXPECTED_TREE: caf657c4ac49a4931e22a72bb5c84dc577319aeb
       EXACT_BASE: 2f5b2264712157728b94b77cedf2329296f7c18d
       CHECK_ID: workspace-visual-release
       PYTHONDONTWRITEBYTECODE: '1'
-      CONTRAST_SOURCE: 9f4dbbb122b04ef5bc353a3f18c0604d169e1850
-      CONTRAST_TREE: 5de7d88a4074bb8d0cbc7635e8c3d36d35f2ac26
+      CONTRAST_SOURCE: d4afb18c63674ad09e8a1ed01d6c3c4f00bcd68f
+      CONTRAST_TREE: d02192a3dc3dcaeb00cfe95f8d4782e1fe1e27a5
     steps:
     - name: Route the native check on the approved worker
       id: route
@@ -87,14 +87,17 @@ jobs:
         \ --head \"$EXPECTED_SOURCE\" --require-current-media --require-suite public-journeys --require-suite volcano-layout\
         \ --require-suite workspace\npython3 .github/tools/visual_runner_coverage.py --head \"$EXPECTED_SOURCE\"\
         \n\ngit cat-file -e \"$CONTRAST_SOURCE^{commit}\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^{tree}\")\"\
-        \ = \"$CONTRAST_TREE\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^\")\" = \"$EXPECTED_SOURCE\"\npython3\
-        \ - <<'SCOPE'\nimport os,subprocess\ndelta=subprocess.check_output(['git','diff','--name-only','-z',os.environ['EXPECTED_SOURCE'],os.environ['CONTRAST_SOURCE']]).decode().strip(chr(0)).split(chr(0))\n\
-        expected={'.github/tools/workspace-high-contrast-stills.cjs','react-app/e2e/workspace/workspace-release.spec.ts','react-app/src/__tests__/workspace-forced-colors-css.test.js','react-app/src/pages/ContentWorkspace.jsx','react-app/src/styles/workspace-contrast.css'}\n\
+        \ = \"$CONTRAST_TREE\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^\")\" = 9f4dbbb122b04ef5bc353a3f18c0604d169e1850\n\
+        test \"$(git rev-parse \"$CONTRAST_SOURCE^^\")\" = \"$EXPECTED_SOURCE\" \npython3 - <<'SCOPE'\nimport os,subprocess\n\
+        delta=subprocess.check_output(['git','diff','--name-only','-z',os.environ['EXPECTED_SOURCE'],os.environ['CONTRAST_SOURCE']]).decode().strip(chr(0)).split(chr(0))\n\
+        expected={'.github/adjacent-release/protected-tools.sha256','.github/release-tools/required-adjacent-chromium-plan.cjs','.github/tools/workspace-high-contrast-stills.cjs','react-app/e2e/workspace/workspace-release.spec.ts','react-app/src/__tests__/workspace-forced-colors-css.test.js','react-app/src/pages/ContentWorkspace.jsx','react-app/src/styles/workspace-contrast.css'}\n\
         if set(delta)!=expected or len(delta)!=len(expected):\n    raise SystemExit('unexpected-workspace-contrast-candidate-paths')\n\
-        print('Verified exact diagnostic candidate scope; snapshots and locked tools untouched.')\nSCOPE\n"
+        print('Verified exact diagnostic candidate scope; snapshots and locked tools untouched.')\nSCOPE\n\ngit\
+        \ checkout --detach \"$CONTRAST_SOURCE\"\ntest \"$(git rev-parse HEAD^{tree})\" = \"$CONTRAST_TREE\"\nsha256sum\
+        \ -c .github/adjacent-release/protected-tools.sha256\n"
     - name: Verify both genuine approvals and provision pinned sandbox runtime
       id: protect
-      uses: woodkill00/base2/.github/actions/provision-media-native@2c957630dc8ac83bdfaed5b02b4b210b073041e3
+      uses: woodkill00/base2/.github/actions/provision-media-native@ce9df46a2a49e8c283d9f299968a5b8127cc6bda
       with:
         github-token: ${{ github.token }}
         compact-workspace: 'true'
@@ -120,14 +123,13 @@ jobs:
     - name: Run exact case and retain separate accessibility and screenshot verdicts
       id: native
       shell: bash
-      run: "set -euo pipefail\nexport PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\ngit checkout --detach\
-        \ \"$CONTRAST_SOURCE\"\ntest \"$(git rev-parse HEAD^{tree})\" = \"$CONTRAST_TREE\"\ntest -z \"$(git status\
-        \ --porcelain --untracked-files=all)\"\nexport BASE2_REQUIRED_SOURCE_COMMIT=\"$CONTRAST_SOURCE\" BASE2_REQUIRED_SOURCE_TREE=\"\
-        $CONTRAST_TREE\"\nexport BASE2_REQUIRED_BUDGET_SECONDS=180\nd=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\
-        \nrc=0\ntimeout --kill-after=8s 195s /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-launcher\
-        \ --require workspace-high-contrast-diagnostic > \"$d/native.private\" 2>&1 || rc=$?\nreport=0\npython3\
-        \ - \"$d\" \"$rc\" <<'REPORT' || report=$?\nimport json,pathlib,re,sys\nd=pathlib.Path(sys.argv[1]); rc=int(sys.argv[2]);\
-        \ result={}\nkeys={'required-inventory','required-native-inventory','isolated-browser-preflight','actual-test-renderer-proof','first-native-failure','native-result','native-forced-stop','guarded-run-blocked'}\n\
+      run: "set -euo pipefail\nexport PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\ntest \"$(git rev-parse\
+        \ HEAD^{tree})\" = \"$CONTRAST_TREE\"\ntest -z \"$(git status --porcelain --untracked-files=all)\"\nexport\
+        \ BASE2_REQUIRED_SOURCE_COMMIT=\"$CONTRAST_SOURCE\" BASE2_REQUIRED_SOURCE_TREE=\"$CONTRAST_TREE\"\nexport\
+        \ BASE2_REQUIRED_BUDGET_SECONDS=180\nd=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\nrc=0\ntimeout --kill-after=8s\
+        \ 195s /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-launcher --require workspace-high-contrast-diagnostic\
+        \ > \"$d/native.private\" 2>&1 || rc=$?\nreport=0\npython3 - \"$d\" \"$rc\" <<'REPORT' || report=$?\nimport\
+        \ json,pathlib,re,sys\nd=pathlib.Path(sys.argv[1]); rc=int(sys.argv[2]); result={}\nkeys={'required-inventory','required-native-inventory','isolated-browser-preflight','actual-test-renderer-proof','first-native-failure','native-result','native-forced-stop','guarded-run-blocked'}\n\
         with (d/'native.private').open('rb') as f:\n for n,line in enumerate(f):\n  if n>39999: break\n  if len(line)>8192:\
         \ continue\n  try: row=json.loads(line); key=row.get('key'); value=row.get('value')\n  except (ValueError,AttributeError):continue\n\
         \  if row.get('suite')!='workspace-high-contrast-diagnostic' or key not in keys or not isinstance(value,dict):continue\n\
@@ -138,13 +140,73 @@ jobs:
         \ and re.fullmatch(r'[a-zA-Z0-9_.-]{1,100}',x))}\nreceipt={'kind':'workspace-high-contrast-diagnostic','nativeWrapperExit':rc,'observed':result}\n\
         raw=json.dumps(receipt,sort_keys=True)+'\\n'\n(d/'native-safe.json').write_text(raw)\nprint(raw,end='')\n\
         if rc==0:\n assert result.get('actual-test-renderer-proof',{}).get('proved') is True,'sandbox-not-proven'\n\
-        \ assert result.get('required-inventory',{}).get('cases')==1 and result['required-inventory'].get('inventorySha256')=='731092c13dc6df5fb1ef2c0777607ced83b5d87dff02a09d76fc758ec946512d','unexpected-workspace-case-inventory'\n\
+        \ assert result.get('required-inventory',{}).get('cases')==2 and result['required-inventory'].get('inventorySha256')=='2c961620ffdc0295d2d59b819d6f6a82f21d8b5e07197481164bf458d63cf42f','unexpected-workspace-case-inventory'\n\
         \ assert result.get('required-native-inventory',{}).get('complete') is True,'incomplete-native-result'\n\
         REPORT\ncompare=0\ncases=\"$GITHUB_WORKSPACE/.artifacts/adjacent-required-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/workspace-high-contrast-diagnostic/case-files\"\
         \nnode .github/tools/workspace-high-contrast-stills.cjs \"$GITHUB_WORKSPACE/react-app\" \"$cases\" \"$rc\"\
         \ > \"$d/workspace-stills.safe.json\" || compare=$?\ncat \"$d/workspace-stills.safe.json\"\nif (( rc ));\
         \ then exit \"$rc\"; fi\nif (( report )); then exit \"$report\"; fi\nexit \"$compare\"\n"
       if: steps.route.outputs.lane == 'high_contrast'
+    - name: Verify four synthetic pairs and encrypt for private review
+      id: seal
+      if: always() && (steps.native.outcome == 'success' || steps.native.outcome == 'failure')
+      shell: bash
+      run: "set -euo pipefail\numask 077\nd=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\np=$(mktemp -d \"$d/four-workspace.XXXXXXXX\"\
+        )\ntrap 'rm -rf -- \"$p\"' EXIT\ncat > \"$p/recipient.pem\" <<'CERT'\n-----BEGIN CERTIFICATE-----\nMIIENzCCAp+gAwIBAgIUMqUZ5Di4bJOJZJhtOYb2RurCLv8wDQYJKoZIhvcNAQEL\n\
+        BQAwKzEpMCcGA1UEAwwgQmFzZTIgV29ya3NwYWNlIGZvdXItdmlldyByZXZpZXcw\nHhcNMjYxMjE4MDM0NDE3WhcNMjYxMjIxMDM0NDE3WjArMSkwJwYDVQQDDCBCYXNl\n\
+        MiBXb3Jrc3BhY2UgZm91ci12aWV3IHJldmlldzCCAaIwDQYJKoZIhvcNAQEBBQAD\nggGPADCCAYoCggGBAL+0gCsgcs7JHsn3DaoZbavFOtgGXbzGNXpXOTAXHgij0EZ3\n\
+        6om2giUhnjl35G5ouxPptgrBVnBn35oVoQdx1ALIH40us4jMBONgb8TI8VFP9zQV\nT2T2CYau5C7FVkL0jAJBdSdmAfWb0t6SJk629bRdIID/XGMG0uIsFoHZJsrfwTuH\n\
+        h6mW3x/eYWAPN3Wch3NWf8kyg+KXFe1kD/hsrG5orMTrwJVehg51lFEFojcn4VzR\nBCGHrV5WDb5WmU72d6mJQO566rbq0JAB6vGSX0WBGKTvWd+jES4oWlFz6iOgWRFa\n\
+        QaCL/12Bi2Yk8q9J7hDTbJTf7uVy4svqbXlj8dR9pomCY5hwrAoJavhvX4lEdsYE\nIcSPoQKAwziBcBkgW76tyMDGMjizgYcc3ttCbzipxqZgs4eKKm9Z9Vee9Xbi6Mw9\n\
+        qEcQQDgNmp7k139capQYOKSHDhmb6Eb2ECXlOqXEzHYsY5BfQKsvPnvhJK/YTBYg\nDED8eEfczXpIT9ObCQIDAQABo1MwUTAdBgNVHQ4EFgQUGmXcSPKD7KhEix3e9DD9\n\
+        vSDEfRIwHwYDVR0jBBgwFoAUGmXcSPKD7KhEix3e9DD9vSDEfRIwDwYDVR0TAQH/\nBAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAQtfH/u0jOTA0nmnrctYD3JSNPeEY\n\
+        BX818rVe9Br5EhCt0YFqxhW+e/VkSAbmhSrdFwYnw2zny+B/4JtboYk2xK7tzNuF\ntWo0bfvkU4BZ1ZOnqsDROcE7t3/OcpJDYZqPqKMhkr/JJQ6ETMVL4jPYHRqLP0uE\n\
+        GG7HS30oQm5hbgy/E17R5pTFItKPkN6YonHyFb70IOL6JTfLXW/AQr+ksVn120t5\ngghjvEMJhI6k+gQCyvK5PniSNSr/ILU8AnOnAR47A3x7lJSauFHGDv7VVXt+04GB\n\
+        ppLbe3A3DoeFb7/UU/bLrCIZqJRbKCmUiRj4fRMKT7vZuGg5/oYnx7wZWTSblnyT\nAEdNMc2QYgOJQxr/49562ZbdlfQ0mvVrFYE/TqGc/5YpNq+d3FAOkqK2aPIqc+8J\n\
+        yfhP08vjLqxjCE7VLzVOOTzAAUJNH9YtGcIjLYWnbX546Vk8ozklV1LsdSB5RxFs\nhmKQ1mKW5FqrHwP1Rxh7KEN+cCPN25ayQHl4\n\
+        -----END CERTIFICATE-----\nCERT\ntest \"$(openssl x509 -in \"$p/recipient.pem\" -outform DER |sha256sum\
+        \ |cut -d' ' -f1)\" = 56623133ebe58e2b0e697765fcc8bbcf6b8583395187e2afdf2977c2c67da8ec\nopenssl x509 -in\
+        \ \"$p/recipient.pem\" -checkend 300 -noout\ncases=\"$GITHUB_WORKSPACE/.artifacts/adjacent-required-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/workspace-high-contrast-diagnostic/case-files\"\
+        \npython3 - \"$GITHUB_WORKSPACE/react-app\" \"$cases\" \"$d\" \"$p/review.tar\" <<'PACK'\nimport hashlib,\
+        \ io, json, pathlib, struct, sys, tarfile\nroot,cases,dest,out=map(pathlib.Path,sys.argv[1:])\ndef safe(p,limit):\n\
+        \    if p.resolve()!=p or not p.is_file() or not 1 <= p.stat().st_size <= limit:\n        raise SystemExit('unsafe-or-missing-workspace-review-input')\n\
+        \    return p.read_bytes()\ndef png(p,size,digest):\n    b=safe(p,8*1024*1024)\n    if len(b)<24 or b[:16]\
+        \ != b'\\x89PNG\\r\\n\\x1a\\n\\x00\\x00\\x00\\rIHDR' or list(struct.unpack('>II',b[16:24]))!=size or hashlib.sha256(b).hexdigest()!=digest:\n\
+        \        raise SystemExit('workspace-review-image-identity-mismatch')\n    return b\nraw=safe(dest/'workspace-stills.safe.json',32768)\n\
+        o=json.loads(safe(dest/'native-safe.json',32768))['observed']\ninv=o.get('required-inventory',{})\nif inv.get('sourceCommit')!='d4afb18c63674ad09e8a1ed01d6c3c4f00bcd68f'\
+        \ or inv.get('inventorySha256')!='2c961620ffdc0295d2d59b819d6f6a82f21d8b5e07197481164bf458d63cf42f' or inv.get('cases')!=2\
+        \ or o.get('actual-test-renderer-proof',{}).get('proved') is not True:\n    raise SystemExit('workspace-review-unverified-browser-or-inventory')\n\
+        pool=list(cases.iterdir())\nif len(pool)>16 or any(p.is_symlink() or not (p.is_file() or p.is_dir()) for\
+        \ p in pool):\n    raise SystemExit('workspace-review-unsafe-output-entries')\npairs={'records-schema':('records','schema'),'imports-exports':('imports','exports')}\n\
+        mapping={}\nfor d in pool:\n    if not d.is_dir(): continue\n    scenario=json.loads(safe(d/'workspace-release-summary.json',1048576)).get('scenario')\n\
+        \    if scenario not in pairs or any(v in mapping for v in pairs[scenario]):\n        raise SystemExit('unexpected-or-duplicate-workspace-scenario')\n\
+        \    mapping.update({v:d for v in pairs[scenario]})\npins=dict(records='0147afc607f1ee9ee62eaa450a415692bad57951e7f76b61e445ac38c75dadba',schema='1a51c19b4de0be83d3f220959a52e09e05d7735d9f694bfe263e5810b770d888',imports='5bf5b9ba50f47775c386c4b791029ba6e2fb6bb598508a12e62a791d3a88e9b0',exports='ef9b46de1b1a31882c3808fbcb4a604da85f0004694f158bfa7ac71d686717fd')\n\
+        rows=json.loads(raw)['rows']\nif set(mapping)!=set(pins) or len(rows)!=4 or {r['view'] for r in rows}!=set(pins):\n\
+        \    raise SystemExit('incomplete-workspace-review-inventory')\noutfiles={'workspace-review-receipt.json':raw}\n\
+        for r in rows:\n    v=r['view']; c=r.get('forcedColorBoundary')\n    if not c or c['minimumRatio']<3 or\
+        \ (v in ('records','schema') and r.get('keyboardFocusVerified') is not True):\n        raise SystemExit('workspace-review-accessibility-unverified')\n\
+        \    base=f'workspace-{v}-chromium-high-contrast'\n    d=mapping[v]\n    if r['nativeStillVerdict']=='failed'\
+        \ and r['actualKind']=='playwright-assertion':\n        actual=[d/(n+'-actual.png') for n in (base,base+'-chromium-high-contrast-linux')]\n\
+        \        actual=[p for p in actual if p.exists()]\n        if len(actual)!=1: raise SystemExit('ambiguous-or-missing-workspace-assertion-image')\n\
+        \        actual=actual[0]\n    elif r['nativeStillVerdict']=='passed' and r['actualKind']=='separate-post-assert-capture'\
+        \ and r['comparison']=='within-existing-threshold':\n        actual=d/f'workspace-{v}-post-assert.png'\n\
+        \    else:\n        raise SystemExit('workspace-review-unverified-still-verdict')\n    if r['expectedSha256']!=pins[v]\
+        \ or r['actualSize']!=r['expectedSize']:\n        raise SystemExit('workspace-review-reference-or-dimensions-changed')\n\
+        \    outfiles[v+'-approved.png']=png(root/'e2e/workspace/workspace-release.spec.ts-snapshots'/(base+'-chromium-high-contrast-linux.png'),r['expectedSize'],pins[v])\n\
+        \    outfiles[v+'-observed.png']=png(actual,r['actualSize'],r['actualSha256'])\nwith tarfile.open(out,'x',format=tarfile.USTAR_FORMAT)\
+        \ as t:\n    for name,data in sorted(outfiles.items()):\n        h=tarfile.TarInfo(name);h.mode=0o600;h.size=len(data);t.addfile(h,io.BytesIO(data))\n\
+        print('Validated all four synthetic pairs and typed Workspace accessibility evidence.')\nPACK\nopenssl cms\
+        \ -encrypt -binary -aes-256-gcm -in \"$p/review.tar\" -outform DER -out \"$d/workspace-four.cms\" \"$p/recipient.pem\"\
+        \nopenssl cms -cmsout -inform DER -in \"$d/workspace-four.cms\" -noout\nsha256sum \"$d/workspace-four.cms\"\
+        \n"
+    - name: Retain encrypted private review for one day
+      if: always() && steps.seal.outcome == 'success'
+      uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      with:
+        name: base2-workspace-four-view-encrypted
+        path: ${{ runner.temp }}/base2-native-visual-rehearsal/workspace-four.cms
+        if-no-files-found: error
+        retention-days: 1
     - name: Retain stage verdict even if a setup step stopped
       shell: bash
       env:
