@@ -104,8 +104,9 @@ def seal(root, cert, pin, output, pairs, run_id, attempt, commit, tree, profile)
             raise ValueError("empty-visual-ciphertext")
         encrypted.chmod(0o600)
         os.link(encrypted, output, follow_symlinks=False)
-    return {"status":"encrypted","imageCount":len(hashes),
-            "ciphertextSha256":hashlib.file_digest(output.open("rb"),"sha256").hexdigest()}
+    with output.open("rb") as f:
+        digest = hashlib.file_digest(f,"sha256").hexdigest()
+    return {"status":"encrypted","imageCount":len(hashes),"ciphertextSha256":digest}
 
 
 def main():

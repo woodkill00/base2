@@ -1,0 +1,7 @@
+# Visual evidence retention
+
+A browser run that compares images must make its evidence available without replaying the browser. Validate the review recipient before launching. Save the exact expected and actual PNGs together, including named sequence frames; include a diff when available. Record the run/attempt, source/tree, runner profile and the image hashes. Preserve the native verdict and report missing capture, encryption, or upload as a separate failure. A comparable result and approved metadata are separate from a native pass.
+
+Never upload plaintext screenshots, traces, unfiltered browser logs, or entire result directories to the public repository. Use an explicit per-suite image allowlist and authenticated encrypted artifacts; use known synthetic fixtures only. Retain artifacts for seven days by default and keep the authorized review private key available for the full artifact retention interval. Never put that key in GitHub. An expired, absent or mismatched public certificate is a preflight error, not permission to upload plaintext.
+
+The required frontend Operations lane is wired to this contract. Configure the approved public X.509 certificate PEM in repository variable BASE2_VISUAL_REVIEW_CERT_PEM and its independently verified DER SHA-256 in BASE2_VISUAL_REVIEW_CERT_SHA256. Both variables are non-secret; rotate them together only after verifying the authorized recipient. The shared helper is .github/tools/retain_visual_evidence.py. Migrate remaining visual lanes to it before claiming repo-wide coverage.

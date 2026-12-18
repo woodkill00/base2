@@ -111,9 +111,24 @@ jobs:
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
         run: python3 "$RUNNER_TEMP/base2-history-observe.py" after-scope
 
+      - name: Verify private visual evidence recipient before Operations setup
+        id: operations-evidence-recipient
+        if: steps.scope.outputs.mode == 'full' && steps.visual-runner-preflight.outcome == 'success'
+        working-directory: .
+        env:
+          REVIEW_CERT_PEM: ${{ vars.BASE2_VISUAL_REVIEW_CERT_PEM }}
+          REVIEW_CERT_SHA256: ${{ vars.BASE2_VISUAL_REVIEW_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          install -d -m 700 "$RUNNER_TEMP/base2-operations-review"
+          printf '%s\n' "$REVIEW_CERT_PEM" > "$RUNNER_TEMP/base2-operations-review/recipient.pem"
+          python3 .github/tools/retain_visual_evidence.py --preflight \
+            --cert "$RUNNER_TEMP/base2-operations-review/recipient.pem" --pin "$REVIEW_CERT_SHA256"
+
       - name: Stage sandboxed Chrome 159 for the required Operations case
         id: operations-native-tools
-        if: steps.scope.outputs.mode == 'full' && steps.visual-runner-preflight.outcome == 'success'
+        if: steps.operations-evidence-recipient.outcome == 'success'
         uses: woodkill00/base2/.github/actions/provision-operations-native@f2ca666196b5a3931c7d12484c89b6ead8569468
 
       - name: Set up Node
@@ -574,6 +589,56 @@ jobs:
           python3 .github/tools/operations_native_summary.py "$result" | tee -a "$report" || summary_rc=$?
           if (( rc != 0 )); then exit "$rc"; fi
           exit "$summary_rc"
+
+      - name: Encrypt Operations still and dialog evidence on both pass and failure
+        id: operations-retain-images
+        if: always() && !cancelled() && (steps.operations_hc_acceptance.outcome == 'success' || steps.operations_hc_acceptance.outcome == 'failure')
+        working-directory: .
+        env:
+          REVIEW_CERT_SHA256: ${{ vars.BASE2_VISUAL_REVIEW_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          root="$RUNNER_TEMP/base2-operations-review"
+          case "$(uname -r)" in
+            7.0.0-1018-aws) provider=aws ;;
+            7.0.0-1020-azure) provider=azure ;;
+            *) echo "::error::Unqualified Operations evidence profile"; exit 2 ;;
+          esac
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 - "$root/pairs.json" <<'PYTHON'
+          import json, os, pathlib, re, subprocess, sys
+          out=pathlib.Path(".artifacts/adjacent-native-chromium") / (os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"]) / "operations/case-files"
+          if not out.is_dir():
+              raise SystemExit("Operations image retention incomplete: browser did not reach capture")
+          dirs=[d for d in out.iterdir() if d.is_dir() and not d.is_symlink() and d.name!="attachments"]
+          if len(dirs)!=1 or not re.fullmatch(r"[A-Za-z0-9_-]+",dirs[0].name):
+              raise SystemExit("Operations image retention incomplete: unexpected case inventory")
+          ref="react-app/e2e/operations/operations-release.spec.ts-snapshots/"
+          pairs={}
+          for label, expected, actual in [
+              ("center","operations-center-chromium-high-contrast-chromium-high-contrast-linux.png","current-operations-center-chromium-high-contrast.png"),
+              ("dialog-overview","sequence-operations-cancel-overview-chromium-high-contrast-linux.png","sequence-operations-cancel-overview-actual.png"),
+              ("dialog-frame-000","sequence-operations-cancel-000-chromium-high-contrast-linux.png","sequence-operations-cancel-000-actual.png"),
+          ]:
+              approved=ref+expected
+              subprocess.run(["git","diff","--exit-code","HEAD","--",approved],check=True,stdout=subprocess.DEVNULL)
+              pairs[label]={"expected":approved,"actual":str(dirs[0]/actual)}
+          pathlib.Path(sys.argv[1]).write_text(json.dumps(pairs))
+          PYTHON
+          python3 .github/tools/retain_visual_evidence.py --root "$GITHUB_WORKSPACE" \
+            --pairs "$root/pairs.json" --cert "$root/recipient.pem" --pin "$REVIEW_CERT_SHA256" \
+            --output "$root/operations.ciphertext.cms" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+            --commit "$GITHUB_SHA" --tree "$(git rev-parse HEAD^{tree})" --profile "$provider"
+
+      - name: Upload encrypted Operations visual evidence only
+        if: always() && !cancelled() && steps.operations-retain-images.outcome == 'success'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: operations-visual-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/base2-operations-review/operations.ciphertext.cms
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Retain targeted forced-color diagnostics
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full'
