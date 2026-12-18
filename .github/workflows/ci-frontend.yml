@@ -129,7 +129,7 @@ jobs:
       - name: Stage sandboxed Chrome 159 for the required Operations case
         id: operations-native-tools
         if: steps.operations-evidence-recipient.outcome == 'success'
-        uses: woodkill00/base2/.github/actions/provision-operations-native@f2ca666196b5a3931c7d12484c89b6ead8569468
+        uses: woodkill00/base2/.github/actions/provision-operations-native@c7e2d4f8ad84322f41872c5402396493de2512e6
 
       - name: Set up Node
         if: steps.scope.outputs.mode == 'full'
@@ -614,7 +614,7 @@ jobs:
           dirs=[d for d in out.iterdir() if d.is_dir() and not d.is_symlink() and d.name!="attachments"]
           if len(dirs)!=1 or not re.fullmatch(r"[A-Za-z0-9_-]+",dirs[0].name):
               raise SystemExit("Operations image retention incomplete: unexpected case inventory")
-          ref="react-app/e2e/operations/operations-release.spec.ts-snapshots/"
+          ref=".github/visual-references/operations-chrome159/"
           pairs={}
           for label, expected, actual in [
               ("center","operations-center-chromium-high-contrast-chromium-high-contrast-linux.png","current-operations-center-chromium-high-contrast.png"),
