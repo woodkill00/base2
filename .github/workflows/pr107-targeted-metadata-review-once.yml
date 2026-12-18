@@ -1,0 +1,64 @@
+name: "Base2 PR 107: review AWS and Azure adjacent metadata"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-targeted-metadata-review-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '74262e1651ae89d9cf65310bf1ca13ced363ba24'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/50382953497
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out only the reviewed source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+          fetch-depth: 1
+          fetch-tags: false
+          persist-credentials: false
+      - name: Verify approvals, both archives and exact metadata-only proposals
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_FORCE_TTY: ""
+          NO_COLOR: "1"
+        run: |
+          set -euo pipefail
+          umask 077
+          stage=source
+          trap 'rc=$?; printf "::error::Targeted metadata review failed: stage=%s exit=%s\n" "$stage" "$rc"' ERR
+          test "$(git rev-parse HEAD)" = 43ec87c543b741ce3e47207d10df2ceb08b799d9
+          test "$(git rev-parse 'HEAD^{tree}')" = f81eece7d58ef73ceed1887fb92e3e6ac156c276
+          d=$(mktemp -d "$RUNNER_TEMP/base2-adjacent-metadata.XXXXXXXX")
+          export PYTHONDONTWRITEBYTECODE=1
+          stage=immutable-review-inputs
+          readfile() {
+            timeout --kill-after=3s 22s gh api "repos/woodkill00/base2/contents/$1?ref=$GITHUB_SHA" --jq '.content' | base64 --decode
+          }
+          readfile .github/adjacent-review/targeted-metadata-review.sha256 > "$d/inputs"
+          printf '%s  %s\n' a1a719c158678ebcff9669429a01c87787b2894cbe5ab166f025826c7438adb2 "$d/inputs" | sha256sum -c --strict -
+          while read -r digest file; do
+            [[ "$digest" =~ ^[0-9a-f]{64}$ && "$file" =~ ^[.]github/(adjacent-review|tools)/[a-z0-9._-]+$ ]]
+            readfile "$file" > "$d/$(basename "$file")"
+            printf '%s  %s\n' "$digest" "$d/$(basename "$file")" | sha256sum -c --strict -
+          done < "$d/inputs"
+          stage=owner-and-evidence-provenance
+          python3 "$d/check-targeted-run.py" "$GITHUB_RUN_ID"
+          stage=evidence-download
+          timeout --kill-after=3s 22s gh api repos/woodkill00/base2/actions/artifacts/17263188229/zip > "$d/aws.zip"
+          timeout --kill-after=3s 22s gh api repos/woodkill00/base2/actions/artifacts/17265697376/zip > "$d/azure.zip"
+          unset GH_TOKEN
+          stage=exact-reference-replay
+          python3 "$d/verify-targeted-aws.py" "$d"
+          python3 "$d/verify-targeted-azure.py" "$d"
+          cmp -- "$d/proposal.json" "$d/targeted-aws-unsigned.json"
+          cmp -- "$d/azure-proposal.json" "$d/targeted-azure-unsigned.json"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          printf 'protected-targeted-adjacent-review approved aws=%s azure=%s scopes=49 comparison-frames=296 images-changed=0 run=%s\n' 3399630802ae3df9a6259ceb9085a108e3f7e0128e853ac9f927453278cef60a 6b06339dbed157851ba0da285c1d43b52d269678ae814a63c0b3d0ccdb944b2f "$GITHUB_RUN_ID"
+          printf 'Metadata only. No browser or deployment. No native release pass claimed.\n'

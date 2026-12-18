@@ -1,0 +1,6 @@
+dff58498882c3ee576a42d484d6bbd2962885fc602576d1756f7c2753c829420  .github/adjacent-review/verify-targeted-aws.py
+eac00f9360d6be7cf716aff800d6ca664fed6a214d5515d29a9540f0dc28692a  .github/adjacent-review/verify-targeted-azure.py
+4af6269835d25f6bc97e4770a0ae2eb5fd0db9510cd0b2829599e9d77319f2d0  .github/adjacent-review/check-targeted-run.py
+3399630802ae3df9a6259ceb9085a108e3f7e0128e853ac9f927453278cef60a  .github/adjacent-review/targeted-aws-unsigned.json
+6b06339dbed157851ba0da285c1d43b52d269678ae814a63c0b3d0ccdb944b2f  .github/adjacent-review/targeted-azure-unsigned.json
+fc9aa7a7d650fd6c08bba74f3410e2b8e77e70260be2dcf0b7a64e2e6557c549  .github/tools/pr107-adjacent-targets.json
