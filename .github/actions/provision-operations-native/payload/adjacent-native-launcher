@@ -6,7 +6,7 @@ expected_sha=5ab9d93f3a84a2b1d9b5f40ef0561a5f67a242c073988054654f97ba2fa98e9a
 fail() { printf 'adjacent-native-launcher: %s\n' "$1" >&2; exit 2; }
 adjacent=/var/lib/base2-adjacent-tools
 supported() { case "$1" in
-  operations) return 0 ;;
+  operations|operations-frontend) return 0 ;;
   *) return 1 ;;
 esac; }
 if [[ ${1:-} != --internal ]]; then
@@ -49,7 +49,15 @@ if /usr/bin/timeout --kill-after=5s 470s /usr/bin/unshare --mount --net --propag
           [[ ! -L $p && ! -w $p && "$(stat -c %u "$p")" == 0 ]]
         done
         cd -- "$1"
-        exec node /var/lib/base2-adjacent-tools/bin/adjacent-native-guard.cjs "$2"
+        mode="$2"
+        if [[ "$mode" == operations-frontend ]]; then
+          h=/home/runner/work/_temp/base2-visual-history.git
+          [[ -d "$h" && ! -L "$h" && -f "$h/index" && ! -L "$h/index" && -d "$h/objects" && ! -L "$h/objects" ]]
+          export GIT_DIR="$h" GIT_WORK_TREE="$1" GIT_NO_REPLACE_OBJECTS=1 GIT_COMMON_DIR="$h" GIT_OBJECT_DIRECTORY="$h/objects"
+          export GIT_ALTERNATE_OBJECT_DIRECTORIES="" GIT_INDEX_FILE="$h/index" GIT_SHALLOW_FILE="$h/visual-review-shallow"
+          mode=operations
+        fi
+        exec node /var/lib/base2-adjacent-tools/bin/adjacent-native-guard.cjs "$mode"
       '\'' bash "$4" "$9"
 ' bash "$d" "$SUDO_UID" "$SUDO_GID" "$2" "$3" "$4" "$5" "$6" "$suite"; then
   exit 0

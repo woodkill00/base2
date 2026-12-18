@@ -12,7 +12,7 @@ esac
 echo "Operations worker profile: $provider"
 [[ ${RUNNER_ENVIRONMENT:-} = github-hosted && ${GITHUB_ACTIONS:-} = true && $EUID != 0 ]]
 stage=verify-immutable-tools
-printf '%s  %s\n' f16a4ca1bd4a2b1d668a22540878ef243b3d227b1c04b4e0d4805bd92e0386b5 "$here/payload.sha256" | sha256sum -c --status -
+printf '%s  %s\n' 2b2737e702743f0830d5cec8911b240fe84294719b4c0f56005f8ecfbf18ab75 "$here/payload.sha256" | sha256sum -c --status -
 (cd "$here/payload"; sha256sum -c --status ../payload.sha256)
 root=/var/lib/base2-adjacent-tools
 sudo -n test ! -e "$root"
@@ -20,7 +20,7 @@ sudo -n test ! -L "$root"
 stage=stage-chrome-from-pinned-action
 bash "$here/../provision-media-native/provision.sh"
 stage=protected-playwright
-staging=$(sudo -n mktemp -d /var/lib/.base2-operations-stage.XXXXXXXX)
+staging=
 tmp=$(mktemp -d "$RUNNER_TEMP/base2-operations-tool.XXXXXXXX")
 cleanup() {
   local rc=$? bad=0
@@ -39,6 +39,7 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT
+staging=$(sudo -n mktemp -d /var/lib/.base2-operations-stage.XXXXXXXX)
 curl --proto '=https' -fsS --max-time 55 --max-filesize 33554432 https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz > "$tmp/core.tgz"
 sudo -n chmod 0755 -- "$staging"
 sudo -n install -d -m 0755 -- "$staging/bin"
