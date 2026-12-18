@@ -1,4 +1,4 @@
-name: 'Base2 PR 107: verify Workspace card and export choice refinements'
+name: 'Base2 PR 107: verify Workspace with independent failure evidence'
 'on':
   push:
     branches:
@@ -10,12 +10,12 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f71d373149e1748e404de38c96c2eebc03bbc67e'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '60661f595a9646e10bdf420cedd2e8ac94cf01f1'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/actions/runs/50219467591
+      url: https://github.com/woodkill00/base2/actions/runs/50220596408
     steps:
     - name: Verify owner approval for encrypted review of four synthetic still pairs
       shell: bash
@@ -32,14 +32,14 @@ jobs:
 
         assert len(rows)==1 and rows[0]["state"]=="approved" and rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
 
-        print("Protected owner admission verified for the Media-only route.")
+        print("Protected owner admission verified for the Workspace-only check.")
 
         ''
 
         '
   media:
     needs: admission
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f71d373149e1748e404de38c96c2eebc03bbc67e'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '60661f595a9646e10bdf420cedd2e8ac94cf01f1'
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     name: Verify all four Workspace views and encrypt comparison pairs
@@ -49,8 +49,8 @@ jobs:
       EXACT_BASE: 2f5b2264712157728b94b77cedf2329296f7c18d
       CHECK_ID: workspace-visual-release
       PYTHONDONTWRITEBYTECODE: '1'
-      CONTRAST_SOURCE: d30fcb9df80b4a292ee0d3d68404bd8d3049cace
-      CONTRAST_TREE: e450508a2236600d47798d7a3f1184daab110ed9
+      CONTRAST_SOURCE: 4923f08db81527c3e89607a352bb7a3a8e36e2f3
+      CONTRAST_TREE: 847492eb8605046968e8d43dd61be5fab1082c33
     steps:
     - name: Route the native check on the approved worker
       id: route
@@ -87,10 +87,10 @@ jobs:
         \ --head \"$EXPECTED_SOURCE\" --require-current-media --require-suite public-journeys --require-suite volcano-layout\
         \ --require-suite workspace\npython3 .github/tools/visual_runner_coverage.py --head \"$EXPECTED_SOURCE\"\
         \n\ngit cat-file -e \"$CONTRAST_SOURCE^{commit}\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^{tree}\")\"\
-        \ = \"$CONTRAST_TREE\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^\")\" = d4afb18c63674ad09e8a1ed01d6c3c4f00bcd68f\n\
-        test \"$(git rev-parse \"$CONTRAST_SOURCE^^^\")\" = \"$EXPECTED_SOURCE\" \npython3 - <<'SCOPE'\nimport os,subprocess\n\
+        \ = \"$CONTRAST_TREE\"\ntest \"$(git rev-parse \"$CONTRAST_SOURCE^\")\" = d30fcb9df80b4a292ee0d3d68404bd8d3049cace\n\
+        test \"$(git rev-parse \"$CONTRAST_SOURCE^^^^\")\" = \"$EXPECTED_SOURCE\" \npython3 - <<'SCOPE'\nimport os,subprocess\n\
         delta=subprocess.check_output(['git','diff','--name-only','-z',os.environ['EXPECTED_SOURCE'],os.environ['CONTRAST_SOURCE']]).decode().strip(chr(0)).split(chr(0))\n\
-        expected={'.github/adjacent-release/protected-tools.sha256','.github/release-tools/required-adjacent-chromium-plan.cjs','.github/tools/workspace-high-contrast-stills.cjs','react-app/e2e/workspace/workspace-release.spec.ts','react-app/src/__tests__/workspace-forced-colors-css.test.js','react-app/src/pages/ContentWorkspace.jsx','react-app/src/styles/workspace-contrast.css'}\n\
+        expected={'.github/adjacent-release/protected-tools.sha256','.github/release-tools/required-adjacent-chromium-plan.cjs','.github/tools/workspace-high-contrast-stills.cjs','.github/tools/workspace-high-contrast-stills.test.cjs','react-app/e2e/workspace/workspace-release.spec.ts','react-app/src/__tests__/workspace-forced-colors-css.test.js','react-app/src/pages/ContentWorkspace.jsx','react-app/src/styles/workspace-contrast.css'}\n\
         if set(delta)!=expected or len(delta)!=len(expected):\n    raise SystemExit('unexpected-workspace-contrast-candidate-paths')\n\
         print('Verified exact diagnostic candidate scope; snapshots and locked tools untouched.')\nSCOPE\n\ngit\
         \ checkout --detach \"$CONTRAST_SOURCE\"\ntest \"$(git rev-parse HEAD^{tree})\" = \"$CONTRAST_TREE\"\nsha256sum\
@@ -126,7 +126,7 @@ jobs:
       run: "set -euo pipefail\nexport PATH=/var/lib/base2-release-tools/node/bin:/usr/bin:/bin\ntest \"$(git rev-parse\
         \ HEAD^{tree})\" = \"$CONTRAST_TREE\"\ntest -z \"$(git status --porcelain --untracked-files=all)\"\nexport\
         \ BASE2_REQUIRED_SOURCE_COMMIT=\"$CONTRAST_SOURCE\" BASE2_REQUIRED_SOURCE_TREE=\"$CONTRAST_TREE\"\nexport\
-        \ BASE2_REQUIRED_BUDGET_SECONDS=180\nd=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\nrc=0\ntimeout --kill-after=8s\
+        \ BASE2_REQUIRED_BUDGET_SECONDS=180\nnode --test .github/tools/workspace-high-contrast-stills.test.cjs\nd=\"$RUNNER_TEMP/base2-native-visual-rehearsal\"\nrc=0\ntimeout --kill-after=8s\
         \ 195s /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-launcher --require workspace-high-contrast-diagnostic\
         \ > \"$d/native.private\" 2>&1 || rc=$?\nreport=0\npython3 - \"$d\" \"$rc\" <<'REPORT' || report=$?\nimport\
         \ json,pathlib,re,sys\nd=pathlib.Path(sys.argv[1]); rc=int(sys.argv[2]); result={}\nkeys={'required-inventory','required-native-inventory','isolated-browser-preflight','actual-test-renderer-proof','first-native-failure','native-result','native-forced-stop','guarded-run-blocked'}\n\
@@ -250,13 +250,10 @@ jobs:
       uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
       with:
         name: base2-pr107-high-contrast-stills-safe
-        path: '${{ runner.temp }}/base2-native-visual-rehearsal/stages-safe.json
-
+        path: |
+          ${{ runner.temp }}/base2-native-visual-rehearsal/stages-safe.json
           ${{ runner.temp }}/base2-native-visual-rehearsal/native-safe.json
-
           ${{ runner.temp }}/base2-native-visual-rehearsal/workspace-stills.safe.json
-
-          '
         if-no-files-found: error
         retention-days: 7
       if: (always() && steps.route.outcome == 'success')
