@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '0000000000000000000000000000000000000000'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'b958dc0bd99a1defa6740334cdb68f12dc54dd3b'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
@@ -29,7 +29,7 @@ jobs:
           assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
           '
   adjacent:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '0000000000000000000000000000000000000000'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'b958dc0bd99a1defa6740334cdb68f12dc54dd3b'
     needs: admission
     runs-on: ubuntu-24.04
     timeout-minutes: 55
@@ -303,7 +303,7 @@ jobs:
           name: base2-pr107-targeted-adjacent-safe
           path: ${{ runner.temp }}/base2-adjacent-receipts/*.json
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
       - name: Verify test-only protected tools and scratch cleanup
         id: adjacent_cleanup
         if: always() && steps.media_tool_bytes.outcome != 'skipped'
