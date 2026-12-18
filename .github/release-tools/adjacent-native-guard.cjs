@@ -4,8 +4,13 @@ const path=require('node:path');
 const {planFor,command,childEnvironment,verifyJourneyListing}=require('./adjacent-native-plan.cjs');
 const fs=require('node:fs');
 const http=require('node:http');
-const proof=(key,value)=>console.log(JSON.stringify({lane:'adjacent-chromium',suite:
-  ['journeys','volcano','workspace'].includes(process.argv[2]) ? process.argv[2] : null,key,value}));
+const {CHROMIUM}=require('./adjacent-exact-target.cjs');
+function proofSuite(mode){
+  if(['journeys','volcano','workspace'].includes(mode)) return mode;
+  return Object.hasOwn(CHROMIUM,mode)?CHROMIUM[mode].split(':')[1]:null;
+}
+const proof=(key,value)=>console.log(JSON.stringify({lane:'adjacent-chromium',suite:proofSuite(process.argv[2]),key,value}));
+exports.proofSuite=proofSuite;
 function status(pid) {
   try {
     const s=fs.readFileSync('/proc/'+pid+'/status','utf8');
