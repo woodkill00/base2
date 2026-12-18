@@ -53,12 +53,13 @@ def read_image(root, rel):
     return data
 
 
-def prepare_pairs(root, pairs):
+def prepare_pairs(root, pairs, *, allow_partial=False):
     if not isinstance(pairs, dict) or not 0 < len(pairs) <= MAX_IMAGES // 2:
         raise ValueError("invalid-visual-inventory")
     hashes = {}
     files = {}
     seen = set()
+    missing = []
     total = 0
     for name, pair in sorted(pairs.items()):
         if not re.fullmatch(CASE, name) or not isinstance(pair, dict) or set(pair) != {"expected", "actual"}:
@@ -68,26 +69,32 @@ def prepare_pairs(root, pairs):
             if not isinstance(rel, str) or rel in seen:
                 raise ValueError("duplicate-visual-path")
             seen.add(rel)
-            data = read_image(root, rel)
+            try:
+                data = read_image(root, rel)
+            except FileNotFoundError:
+                if not allow_partial or role != "actual":
+                    raise
+                missing.append(f"{name}-{role}.png")
+                continue
             total += len(data)
             if total > MAX_TOTAL:
                 raise ValueError("visual-evidence-byte-budget")
             filename = f"{name}-{role}.png"
             files[filename] = data
             hashes[filename] = hashlib.sha256(data).hexdigest()
-    return files, hashes
+    return files, hashes, missing
 
 
-def seal(root, cert, pin, output, pairs, run_id, attempt, commit, tree, profile):
+def seal(root, cert, pin, output, pairs, run_id, attempt, commit, tree, profile, *, allow_partial=False):
     validate_certificate(cert, pin)
     if (not re.fullmatch(r"[0-9]{1,20}", run_id) or not re.fullmatch(r"[1-9][0-9]{0,3}", attempt)
         or not all(re.fullmatch(r"[0-9a-f]{40}", x) for x in (commit, tree)) or profile not in {"aws", "azure"}):
         raise ValueError("invalid-visual-provenance")
     if not output.is_absolute() or output.parent.resolve() != output.parent or output.suffix != ".cms" or output.exists():
         raise ValueError("unsafe-encrypted-output")
-    files, hashes = prepare_pairs(root, pairs)
+    files, hashes, missing = prepare_pairs(root, pairs, allow_partial=allow_partial)
     manifest = {"schemaVersion":1,"run":run_id,"attempt":attempt,"commit":commit,"tree":tree,
-                "profile":profile,"recipientSha256":pin,"imageSha256":hashes}
+                "profile":profile,"recipientSha256":pin,"imageSha256":hashes,"missingImages":missing}
     files["manifest.json"] = (json.dumps(manifest, sort_keys=True, separators=(",",":"))+"\n").encode()
     with tempfile.TemporaryDirectory(prefix="visual-retention-", dir=output.parent) as name:
         tar = Path(name) / "capture.tar"
@@ -106,7 +113,7 @@ def seal(root, cert, pin, output, pairs, run_id, attempt, commit, tree, profile)
         os.link(encrypted, output, follow_symlinks=False)
     with output.open("rb") as f:
         digest = hashlib.file_digest(f,"sha256").hexdigest()
-    return {"status":"encrypted","imageCount":len(hashes),"ciphertextSha256":digest}
+    return {"status":"encrypted-partial" if missing else "encrypted","imageCount":len(hashes),"missingImages":missing,"ciphertextSha256":digest}
 
 
 def main():
@@ -115,6 +122,7 @@ def main():
     cmd.add_argument("--cert",type=Path,required=True)
     cmd.add_argument("--pin",required=True)
     cmd.add_argument("--preflight",action="store_true")
+    cmd.add_argument("--allow-missing-actual",action="store_true")
     for key in ("root","pairs","output","run","attempt","commit","tree","profile"):
         cmd.add_argument("--"+key)
     opt=cmd.parse_args()
@@ -129,7 +137,7 @@ def main():
             if inv.is_symlink() or not inv.is_file() or inv.stat().st_size>8192:
                 raise ValueError("unsafe-capture-inventory")
             result=seal(Path(opt.root).resolve(strict=True),opt.cert,opt.pin,Path(opt.output),
-                        json.loads(inv.read_text()),opt.run,opt.attempt,opt.commit,opt.tree,opt.profile)
+                        json.loads(inv.read_text()),opt.run,opt.attempt,opt.commit,opt.tree,opt.profile,allow_partial=opt.allow_missing_actual)
         print(json.dumps(result))
     except (ValueError,OSError,subprocess.SubprocessError,TypeError) as exc:
         reason=str(exc) if isinstance(exc,ValueError) and re.fullmatch(r"[a-z0-9-]{1,80}",str(exc)) else "visual-evidence-collection-or-encryption-failed"
