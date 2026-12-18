@@ -1,0 +1,81 @@
+name: "Base2 #107: review current Azure Media and the approved landscape frame binding"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-current-azure-media-metadata-review-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '886481f5ad03dccc4aa00779670f93f4dc61f6ff'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/50237081874
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Check out exact reviewed source (no dependency install)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate exact owner decision and signed-off evidence inventory
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          stage=owner-decision
+          trap 'rc=$?; printf "::error::Metadata review stopped: stage=%s exit=%s\n" "$stage" "$rc"' ERR
+          work=$(mktemp -d "$RUNNER_TEMP/base2-review.XXXXXXXX")
+          trap 'test ! -L "$work" && rm -r -- "$work"' EXIT
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" > "$work/current-approval.json"
+          for id in 50237081874 50258585965; do
+            gh api "repos/woodkill00/base2/actions/runs/$id/approvals" > "$work/$id-approval.json"
+            gh api "repos/woodkill00/base2/actions/runs/$id" > "$work/$id-run.json"
+          done
+          gh api repos/woodkill00/base2/actions/runs/50237081874/attempts/1/jobs > "$work/source-jobs.json"
+          gh run view --repo woodkill00/base2 --job 154941814107 --log > "$work/capture.log"
+          python3 - "$work" <<'PROOF'
+          import json,pathlib,re,sys
+          d=pathlib.Path(sys.argv[1])
+          for f in ('current-approval.json','50237081874-approval.json','50258585965-approval.json'):
+            rows=json.loads((d/f).read_text())
+            decisions=[r for r in rows if any(e.get('id')==30904031875 and e.get('name')=='base2-media-reference-review' for e in r['environments'])]
+            assert len(decisions)==1 and decisions[0]['state']=='approved'
+            assert decisions[0]['user']['id']==43331523 and decisions[0]['user']['type']=='User'
+          for id,head,result in ((50237081874,'75062df1b4f9b8ad07c6887e93dcc2b247818792','failure'),
+                                 (50258585965,'886481f5ad03dccc4aa00779670f93f4dc61f6ff','success')):
+            r=json.loads((d/f'{id}-run.json').read_text())
+            assert (r['id'],r['head_sha'],r['run_attempt'],r['event'],r['status'],r['conclusion'])==(id,head,1,'push','completed',result)
+          jobs=json.loads((d/'source-jobs.json').read_text())['jobs']
+          job,=[j for j in jobs if j['id']==154941814107 and j['name']=='media' and j['conclusion']=='failure']
+          assert any(s['name'].startswith('Clean') and s['conclusion']=='success' for s in job['steps'])
+          assert any(s['name'].startswith('Retain') and s['conclusion']=='success' for s in job['steps'])
+          p=d/'capture.log'
+          assert 0<p.stat().st_size<2*1024*1024
+          lines=[]
+          for line in p.read_text().splitlines():
+            if '\x1b' in line:continue
+            stamp=re.search(r'20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z (.*)$',line)
+            if stamp:lines.append(stamp.group(1))
+          assert [x for x in lines if x.startswith('runnerImage=')]==['runnerImage=20261129.29.1 kernel=7.0.0-1020-azure']
+          renderer,=[json.loads(x)['value'] for x in lines if x.startswith('{"key":"actual-test-renderer-proof"')]
+          assert renderer['exactBrowserProcess'] is True and renderer['renderer']['seccomp']==2 and renderer['renderer']['uid']>0
+          assert 'Private trial cleanup verified.' in lines
+          PROOF
+          stage=download-exact-receipts
+          gh api repos/woodkill00/base2/actions/artifacts/17199489784/zip > "$work/media.zip"
+          stage=pin-review-payload
+          git show "886481f5ad03dccc4aa00779670f93f4dc61f6ff:.github/adjacent-review/pr107-remaining-metadata-unsigned.json" > "$work/batch.json"
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-current-azure-media-projection.json" > "$work/proposal.json"
+          git show "$GITHUB_SHA:.github/adjacent-review/verify-pr107-current-azure-media.py" > "$work/verify.py"
+          printf '%s  %s\n' 27ca00e8ffb20a9462e311bf870e5680f3a319e1886ac88aca1c95fbf076fa40 "$work/proposal.json" 165f333b6c793f51066e7c49317246a980b05a0878f05d30a498a60d846089af "$work/verify.py" | sha256sum -c --strict -
+          stage=replay-validation
+          PYTHONDONTWRITEBYTECODE=1 python3 "$work/verify.py" --verify "$work/media.zip" "$work/batch.json" "$work/proposal.json"
+          test -z "$(git status --porcelain)"
+          printf 'protected-metadata-review approved bundle=%s profile=azure-current-media scopes=35 library-stills=12 matched-scroll-frames=141 prior-approved-scoped-copy=1 source=%s run=%s\n' 27ca00e8ffb20a9462e311bf870e5680f3a319e1886ac88aca1c95fbf076fa40 43ec87c543b741ce3e47207d10df2ceb08b799d9 "$GITHUB_RUN_ID"
+          printf 'No references applied; no native or full release pass.\n'
