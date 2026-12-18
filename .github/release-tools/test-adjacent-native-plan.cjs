@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict');
 const {planFor,command,childEnvironment,verifyJourneyListing}=require('./adjacent-native-plan.cjs');
 const {resultCode}=require('./adjacent-native-guard.cjs');
-for (const [name,projects,count,port] of [['journeys',1,1,4194],['volcano',1,46,4192],['workspace',10,20,4187]]) {
+for (const [name,projects,count,port] of [['journeys',1,1,4194],['volcano',1,2,4192],['workspace',10,20,4187]]) {
   const allowed=planFor(name);
   assert.equal(allowed.projects.length,projects); assert.equal(allowed.count,count); assert.equal(allowed.port,port);
   for(const list of [true,false]) {

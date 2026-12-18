@@ -5,7 +5,10 @@ home=/var/lib/base2-release-tools
 expected_sha=5ab9d93f3a84a2b1d9b5f40ef0561a5f67a242c073988054654f97ba2fa98e9a
 fail() { printf 'adjacent-native-launcher: %s\n' "$1" >&2; exit 2; }
 adjacent=/var/lib/base2-adjacent-tools
-supported() { [[ "$1" == journeys || "$1" == volcano || "$1" == workspace ]]; }
+supported() { case "$1" in
+  journeys|volcano|workspace|target-aws-volcano|target-azure-volcano|target-azure-journeys|target-azure-workspace) return 0 ;;
+  *) return 1 ;;
+esac; }
 if [[ ${1:-} != --internal ]]; then
   [[ $EUID != 0 && $# == 2 && $1 == --capture ]] && supported "$2" || fail unexpected-command-or-user
   exec /usr/bin/sudo -n -- "$adjacent/bin/adjacent-native-launcher" --internal "$2" "$PWD" "${GITHUB_RUN_ID:-0}" "${GITHUB_RUN_ATTEMPT:-0}" "${ImageOS:-}" "${ImageVersion:-}"

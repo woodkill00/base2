@@ -55,15 +55,23 @@ if (require.main === module) (async()=>{
   try {
     assert.notEqual(process.getuid(),0);
     assert.equal(process.argv.length,3);
-    const suite=process.argv[2], plan=planFor(suite);
+    const mode=process.argv[2];
+    const exact=require('./adjacent-exact-target.cjs');
+    const lane=Object.hasOwn(exact.CHROMIUM,mode)?exact.CHROMIUM[mode]:null;
+    const suite=lane?lane.split(':')[1]:mode, plan=planFor(suite);
+    const target=lane?exact.targetPlan(require('./pr107-adjacent-targets.json'),lane,
+      process.env.ImageVersion,require('node:os').release()):null;
+    const args=(listed,out)=>target?exact.command(target,listed,path.join(out,'case-files')):command(suite,listed,out);
     const project=path.join(process.cwd(),'react-app');
     const destination=path.join(process.cwd(),'.artifacts','adjacent-native-chromium',
       process.env.GITHUB_RUN_ID+'-'+process.env.GITHUB_RUN_ATTEMPT,suite);
-    const list=spawnSync(process.execPath,command(suite,true,destination),{
+    const list=spawnSync(process.execPath,args(true,destination),{
       cwd:project,env:childEnvironment(process.env,null,destination),encoding:'utf8',
       timeout:45000,maxBuffer:4*1024*1024});
     if (list.error || list.status!==0) throw Error('unexpected-adjacent-inventory');
-    if(suite==='journeys'){
+    if(target){
+      if(!exact.verifyListing(target,JSON.parse(list.stdout))) throw Error('unexpected-adjacent-inventory');
+    } else if(suite==='journeys'){
       let valid=false;
       try {valid=verifyJourneyListing(JSON.parse(list.stdout),'chromium');} catch {}
       if(!valid) throw Error('unexpected-adjacent-inventory');
@@ -106,7 +114,7 @@ if (require.main === module) (async()=>{
     fs.mkdirSync(path.dirname(destination),{recursive:true,mode:0o700});
     fs.mkdirSync(destination,{mode:0o700});
     privateLog=fs.openSync(path.join(destination,'native.private.log'),'wx',0o600);
-    native=spawn(process.execPath,command(suite,false,destination),{
+    native=spawn(process.execPath,args(false,destination),{
       cwd:project, detached:true, env:childEnvironment(process.env,bs.wsEndpoint(),destination),
       stdio:['ignore',privateLog,privateLog],
     });
