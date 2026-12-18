@@ -1,3 +1,4 @@
+import { exactMediaSnapshotName } from './media-exact-snapshot-name';
 import { workspaceStateAllowed } from './workspace-capture-ownership';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -295,7 +296,9 @@ export async function compareSequence(
   const exactManifest = info.snapshotPath(
     `sequence-${input.state}-env-${binding.environmentHash}.json`
   );
-  const manifestPath = referencePresent(exactManifest) ? exactManifest : defaultManifest;
+  const usingExactManifest = referencePresent(exactManifest);
+  const manifestPath = usingExactManifest ? exactManifest : defaultManifest;
+  let expectedSnapshotNames = names;
   let manifest: any = null,
     manifestError: string | null = null,
     manifestSha: string | null = null;
@@ -305,6 +308,10 @@ export async function compareSequence(
     manifest = strictJson(manifestBytes.toString());
     validateReference(manifest, binding, names);
     verifyReview(manifest, manifestPath);
+    expectedSnapshotNames = names.map((name, index) =>
+      exactMediaSnapshotName(name, binding, manifest.images[index].sha256, usingExactManifest,
+        () => digest(safeRead(info.snapshotPath(name), SEQUENCE_LIMITS.pngBytes)))
+    );
   } catch {
     manifestError = referencePresent(manifestPath)
       ? 'invalid-reference-set'
@@ -334,7 +341,7 @@ export async function compareSequence(
   let failure: unknown;
   try {
     const expectedBytes = !manifestError
-      ? names.map((name) => {
+      ? expectedSnapshotNames.map((name) => {
           const path = info.snapshotPath(name);
           return existsSync(path) ? safeRead(path, SEQUENCE_LIMITS.pngBytes).length : 0;
         })
@@ -364,7 +371,8 @@ export async function compareSequence(
       results.push(result);
       if (bytes > SEQUENCE_LIMITS.stateBytes || Date.now() - started > SEQUENCE_LIMITS.milliseconds)
         throw new Error('sequence comparison budget exceeded');
-      const expectedPath = info.snapshotPath(names[i]);
+      const expectedSnapshotName = expectedSnapshotNames[i];
+      const expectedPath = info.snapshotPath(expectedSnapshotName);
       if (!manifestError && existsSync(expectedPath)) {
         const expectedRaw = safeRead(expectedPath, SEQUENCE_LIMITS.pngBytes);
         if (digest(expectedRaw) !== manifest.images[i].sha256) result.status = 'invalid-reference';
@@ -378,18 +386,19 @@ export async function compareSequence(
           const prior = info.errors.length;
           await expect
             .soft(raw, `Complete sequence ${input.state} ${labels[i]}`)
-            .toMatchSnapshot(names[i], binding.pixelPolicy);
+            .toMatchSnapshot(expectedSnapshotName, binding.pixelPolicy);
           if (digest(safeRead(expectedPath, SEQUENCE_LIMITS.pngBytes)) !== result.expected.sha256)
             throw new Error('reference mutated');
           result.status = info.errors.length === prior ? 'matched' : 'mismatch';
-          const diffPath = info.outputPath(`${stem}-diff.png`);
+          const diffPath = info.outputPath(`${expectedSnapshotName.slice(0, -4)}-diff.png`);
           if (result.status === 'mismatch' && existsSync(diffPath)) {
-            result.diff = imageIdentity(
-              basename(diffPath),
-              safeRead(diffPath, SEQUENCE_LIMITS.pngBytes)
-            );
+            const diffBytes = safeRead(diffPath, SEQUENCE_LIMITS.pngBytes);
+            const evidenceName = `${stem}-diff.png`;
+            result.diff = imageIdentity(evidenceName, diffBytes);
             bytes += result.diff.bytes;
             if (bytes > SEQUENCE_LIMITS.stateBytes) throw new Error('sequence role byte budget');
+            if (basename(diffPath) !== evidenceName)
+              writeFileSync(info.outputPath(evidenceName), diffBytes, { flag: 'wx' });
           }
         }
       }

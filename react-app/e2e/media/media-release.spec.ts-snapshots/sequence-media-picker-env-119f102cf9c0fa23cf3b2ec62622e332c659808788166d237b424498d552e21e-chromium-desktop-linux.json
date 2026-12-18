@@ -1,0 +1,58 @@
+{
+  "binding": {
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "environmentHash": "119f102cf9c0fa23cf3b2ec62622e332c659808788166d237b424498d552e21e",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-desktop",
+    "route": "/media",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 818,
+        "extent": 818,
+        "height": 818,
+        "inset": 0,
+        "max": 0,
+        "next": 0,
+        "offset": 0,
+        "rect": [
+          342,
+          90.25,
+          756,
+          819.5
+        ],
+        "scale": 0.999390243902439,
+        "start": 0,
+        "viewport": [
+          1440,
+          1000,
+          1
+        ]
+      }
+    ],
+    "state": "media-picker",
+    "target": "dialog",
+    "test": "media picker is visually and keyboard contained in a real workflow"
+  },
+  "images": [
+    {
+      "name": "sequence-media-picker-overview.png",
+      "sha256": "b320b727033a5937c5525bfb469950d1c386ff1c27ac70cb894fbbf158793fee"
+    },
+    {
+      "name": "sequence-media-picker-000.png",
+      "sha256": "b320b727033a5937c5525bfb469950d1c386ff1c27ac70cb894fbbf158793fee"
+    }
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "f3740fcb1e8f68efb69631062d2767c1a2557a45a4e71117090fc0ee66d4c62e"
+  },
+  "schemaVersion": 1
+}

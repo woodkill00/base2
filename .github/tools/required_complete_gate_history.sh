@@ -53,7 +53,8 @@ fi
 [[ -f "$1" ]] || fail 'Missing required release step file.'
 tree="$(git rev-parse HEAD^{tree})"
 status=0
-GITHUB_EVENT_PATH="$report_event" bash --noprofile --norc -e -o pipefail "$1" || status=$?
+GITHUB_EVENT_PATH="$report_event" BASE2_REQUIRED_SOURCE_COMMIT="$head" BASE2_REQUIRED_SOURCE_TREE="$tree" \
+  bash --noprofile --norc -e -o pipefail "$1" || status=$?
 [[ "$(git rev-parse HEAD)" == "$head" &&
    "$(git rev-parse HEAD^{tree})" == "$tree" &&
    "$(git rev-parse --is-shallow-repository)" == false ]] || fail 'Required release history or source changed during execution.'

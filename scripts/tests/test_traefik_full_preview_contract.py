@@ -34,3 +34,16 @@ def test_public_preview_csp_allows_only_the_google_identity_origins_it_loads():
     assert "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com" in public_headers
     assert "frame-src https://accounts.google.com" in public_headers
     assert "script-src *" not in public_headers and "connect-src *" not in public_headers
+
+
+def test_file_provider_has_no_daemon_mount():
+    compose = (ROOT / "development.docker.yml").read_text()
+    service = re.split(r"\n  [a-zA-Z]", compose.split("\n  traefik:\n", 1)[1], maxsplit=1)[0]
+    assert "docker.sock" not in service
+    assert "TRAEFIK_PROVIDERS_DOCKER" not in service
+    static = (ROOT / "traefik/traefik.yml").read_text()
+    providers = static.split("\nproviders:\n", 1)[1]
+    assert re.findall(r"^  (\w+):", providers, re.M) == ["file"]
+    entrypoint = (ROOT / "traefik/entrypoint.sh").read_text()
+    assert "dynamic-full-preview.yml.template" in entrypoint
+    assert "docker.sock" not in entrypoint

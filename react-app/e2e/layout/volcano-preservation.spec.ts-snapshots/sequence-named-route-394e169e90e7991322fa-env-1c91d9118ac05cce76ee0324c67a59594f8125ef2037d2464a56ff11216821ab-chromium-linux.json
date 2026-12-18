@@ -1,0 +1,110 @@
+{
+  "binding": {
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "environmentHash": "1c91d9118ac05cce76ee0324c67a59594f8125ef2037d2464a56ff11216821ab",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0,
+      "threshold": 0.2
+    },
+    "project": "chromium",
+    "route": "/reset-password",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 739.7108594532001,
+        "extent": 1527.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 788,
+        "next": 554.7831445899001,
+        "offset": 0,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 0,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1294.7108594532,
+        "extent": 1527.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 788,
+        "next": 788,
+        "offset": 555,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 555,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1527.7108594532,
+        "extent": 1527.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 788,
+        "next": 788,
+        "offset": 788,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 788,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "named-route-394e169e90e7991322fa",
+    "target": "content-scrollport",
+    "test": "Volcano guest route /reset-password at 390px"
+  },
+  "images": [
+    {
+      "name": "sequence-named-route-394e169e90e7991322fa-overview.png",
+      "sha256": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8"
+    },
+    {
+      "name": "sequence-named-route-394e169e90e7991322fa-000.png",
+      "sha256": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8"
+    },
+    {
+      "name": "sequence-named-route-394e169e90e7991322fa-001.png",
+      "sha256": "181e019c9ff67eb07cd5a68fa6c18fb46e9211467c274c91be4d1f46164830ed"
+    },
+    {
+      "name": "sequence-named-route-394e169e90e7991322fa-002.png",
+      "sha256": "6a654eb2dd300fffbe8d9c945a54bca7820e68dabc9c054f51d3d2038116930e"
+    }
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "e9a3ebf9750da7889036125702f310695dbb872fa0a81cda354c3fe0f04ed467"
+  },
+  "schemaVersion": 1
+}

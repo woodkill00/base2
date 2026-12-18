@@ -1,93 +1,87 @@
 {
-  "schemaVersion": 1,
   "binding": {
-    "project": "firefox",
-    "test": "contact missing service fails visibly and retry sends exactly once",
-    "route": "/contact",
-    "state": "journey-contact-received",
-    "target": "content-scrollport",
-    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
     "environmentHash": "1486f119fef957b377e23f27b31457581e541c3449ea45d9db5b1ee667b578a5",
     "fixtureVersion": "synthetic-v1",
-    "dependencyHash": "1dbd3d757cb899b9102ce7bac9feed15af37205b036ca7eb26086077f74a284b",
     "geometryVersion": 1,
     "pixelPolicy": {
       "maxDiffPixelRatio": 0.001,
       "threshold": 0.2
     },
+    "project": "firefox",
+    "route": "/contact",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "schedule": [
       {
-        "offset": 0,
-        "max": 772,
-        "height": 796,
-        "inset": 56.29293280183193,
-        "scale": 1.0001255974697707,
-        "viewport": [
-          390,
-          900,
-          1
-        ],
-        "rect": [
-          0,
-          0,
-          390,
-          796.0999755859375
-        ],
-        "extent": 1511.707067198168,
-        "start": 0,
         "end": 739.707067198168,
-        "next": 554.780300398626
-      },
-      {
-        "offset": 555,
-        "max": 772,
+        "extent": 1511.707067198168,
         "height": 796,
         "inset": 56.29293280183193,
-        "scale": 1.0001255974697707,
-        "viewport": [
-          390,
-          900,
-          1
-        ],
+        "max": 772,
+        "next": 554.780300398626,
+        "offset": 0,
         "rect": [
           0,
           0,
           390,
           796.0999755859375
         ],
-        "extent": 1511.707067198168,
-        "start": 555,
+        "scale": 1.0001255974697707,
+        "start": 0,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
         "end": 1294.707067198168,
-        "next": 772
-      },
-      {
-        "offset": 772,
-        "max": 772,
+        "extent": 1511.707067198168,
         "height": 796,
         "inset": 56.29293280183193,
-        "scale": 1.0001255974697707,
-        "viewport": [
-          390,
-          900,
-          1
-        ],
+        "max": 772,
+        "next": 772,
+        "offset": 555,
         "rect": [
           0,
           0,
           390,
           796.0999755859375
         ],
-        "extent": 1511.707067198168,
-        "start": 772,
+        "scale": 1.0001255974697707,
+        "start": 555,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
         "end": 1511.707067198168,
-        "next": 772
+        "extent": 1511.707067198168,
+        "height": 796,
+        "inset": 56.29293280183193,
+        "max": 772,
+        "next": 772,
+        "offset": 772,
+        "rect": [
+          0,
+          0,
+          390,
+          796.0999755859375
+        ],
+        "scale": 1.0001255974697707,
+        "start": 772,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
       }
-    ]
-  },
-  "review": {
-    "sourceCommit": "bbff1876b030bebe3f4083fe2e8ba61802e59f98",
-    "sourceTree": "f0824bb4d1f6324add446710014fbdbc99e1046c",
-    "recordSha256": "8ff9cc642224be68ca904530110b1c07d8f180126a1613ccbe8474b0bd925dc9"
+    ],
+    "state": "journey-contact-received",
+    "target": "content-scrollport",
+    "test": "contact missing service fails visibly and retry sends exactly once"
   },
   "images": [
     {
@@ -106,5 +100,11 @@
       "name": "sequence-journey-contact-received-002.png",
       "sha256": "4cc8682d359114cb1f6ae425254772cb70190d9c0eb8e1dc3c079f8a377e0a51"
     }
-  ]
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "e426ecb7489e19f445cf6994719a2556e3307401486248428bb0fa44a2fbdab9"
+  },
+  "schemaVersion": 1
 }

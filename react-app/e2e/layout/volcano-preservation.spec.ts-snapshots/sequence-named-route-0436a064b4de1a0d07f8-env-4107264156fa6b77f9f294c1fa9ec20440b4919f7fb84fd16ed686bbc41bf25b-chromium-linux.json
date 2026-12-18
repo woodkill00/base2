@@ -1,0 +1,110 @@
+{
+  "binding": {
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "environmentHash": "4107264156fa6b77f9f294c1fa9ec20440b4919f7fb84fd16ed686bbc41bf25b",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0,
+      "threshold": 0.2
+    },
+    "project": "chromium",
+    "route": "/forgot-password",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 739.7108594532001,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 554.7831445899001,
+        "offset": 0,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 0,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1294.7108594532,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 772,
+        "offset": 555,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 555,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1511.7108594532,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 772,
+        "offset": 772,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 772,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "named-route-0436a064b4de1a0d07f8",
+    "target": "content-scrollport",
+    "test": "Volcano guest route /forgot-password at 390px"
+  },
+  "images": [
+    {
+      "name": "sequence-named-route-0436a064b4de1a0d07f8-overview.png",
+      "sha256": "5244f6fad279fde6bb0da211d3c01c667bbb4443486733887fd98a2b42e8f78f"
+    },
+    {
+      "name": "sequence-named-route-0436a064b4de1a0d07f8-000.png",
+      "sha256": "5244f6fad279fde6bb0da211d3c01c667bbb4443486733887fd98a2b42e8f78f"
+    },
+    {
+      "name": "sequence-named-route-0436a064b4de1a0d07f8-001.png",
+      "sha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592"
+    },
+    {
+      "name": "sequence-named-route-0436a064b4de1a0d07f8-002.png",
+      "sha256": "7cd1f6c8a82d9736b5b648fc6de98f247eebd4fb966689726555cd44ec41e22c"
+    }
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "76dae9db7d576e2a50422fbb9cf2b512ea20f330db0204161e37e8db15238116"
+  },
+  "schemaVersion": 1
+}

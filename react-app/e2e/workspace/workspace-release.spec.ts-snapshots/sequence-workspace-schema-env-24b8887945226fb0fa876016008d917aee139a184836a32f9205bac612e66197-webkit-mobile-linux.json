@@ -1,203 +1,197 @@
 {
-  "schemaVersion": 1,
   "binding": {
-    "project": "webkit-mobile",
-    "test": "workspace records and schema are accessible, responsive, and visually stable",
-    "route": "/workspace",
-    "state": "workspace-schema",
-    "target": "content-scrollport",
-    "routeStateHash": "7ace619aea3fa3c040727a85fd85da36f805d60ae2b114d425b85d880685872d",
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
     "environmentHash": "24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197",
     "fixtureVersion": "synthetic-v1",
-    "dependencyHash": "1dbd3d757cb899b9102ce7bac9feed15af37205b036ca7eb26086077f74a284b",
     "geometryVersion": 1,
     "pixelPolicy": {
       "maxDiffPixelRatio": 0.01,
       "threshold": 0.2
     },
+    "project": "webkit-mobile",
+    "route": "/workspace",
+    "routeStateHash": "7ace619aea3fa3c040727a85fd85da36f805d60ae2b114d425b85d880685872d",
     "schedule": [
       {
-        "offset": 0,
-        "max": 3377,
-        "height": 740,
-        "inset": 0,
-        "scale": 1.0001478040540541,
-        "viewport": [
-          390,
-          844,
-          3
-        ],
-        "rect": [
-          0,
-          0,
-          390,
-          740.109375
-        ],
-        "extent": 4117,
-        "start": 0,
         "end": 740,
-        "next": 555
-      },
-      {
-        "offset": 555,
-        "max": 3377,
+        "extent": 4117,
         "height": 740,
         "inset": 0,
-        "scale": 1.0001478040540541,
-        "viewport": [
-          390,
-          844,
-          3
-        ],
+        "max": 3377,
+        "next": 555,
+        "offset": 0,
         "rect": [
           0,
           0,
           390,
           740.109375
         ],
-        "extent": 4117,
-        "start": 555,
+        "scale": 1.0001478040540541,
+        "start": 0,
+        "viewport": [
+          390,
+          844,
+          3
+        ]
+      },
+      {
         "end": 1295,
-        "next": 1110
-      },
-      {
-        "offset": 1110,
-        "max": 3377,
+        "extent": 4117,
         "height": 740,
         "inset": 0,
-        "scale": 1.0001478040540541,
-        "viewport": [
-          390,
-          844,
-          3
-        ],
+        "max": 3377,
+        "next": 1110,
+        "offset": 555,
         "rect": [
           0,
           0,
           390,
           740.109375
         ],
-        "extent": 4117,
-        "start": 1110,
+        "scale": 1.0001478040540541,
+        "start": 555,
+        "viewport": [
+          390,
+          844,
+          3
+        ]
+      },
+      {
         "end": 1850,
-        "next": 1665
-      },
-      {
-        "offset": 1665,
-        "max": 3377,
+        "extent": 4117,
         "height": 740,
         "inset": 0,
-        "scale": 1.0001478040540541,
-        "viewport": [
-          390,
-          844,
-          3
-        ],
+        "max": 3377,
+        "next": 1665,
+        "offset": 1110,
         "rect": [
           0,
           0,
           390,
           740.109375
         ],
-        "extent": 4117,
-        "start": 1665,
+        "scale": 1.0001478040540541,
+        "start": 1110,
+        "viewport": [
+          390,
+          844,
+          3
+        ]
+      },
+      {
         "end": 2405,
-        "next": 2220
-      },
-      {
-        "offset": 2220,
-        "max": 3377,
+        "extent": 4117,
         "height": 740,
         "inset": 0,
-        "scale": 1.0001478040540541,
-        "viewport": [
-          390,
-          844,
-          3
-        ],
+        "max": 3377,
+        "next": 2220,
+        "offset": 1665,
         "rect": [
           0,
           0,
           390,
           740.109375
         ],
-        "extent": 4117,
-        "start": 2220,
+        "scale": 1.0001478040540541,
+        "start": 1665,
+        "viewport": [
+          390,
+          844,
+          3
+        ]
+      },
+      {
         "end": 2960,
-        "next": 2775
-      },
-      {
-        "offset": 2775,
-        "max": 3377,
+        "extent": 4117,
         "height": 740,
         "inset": 0,
-        "scale": 1.0001478040540541,
-        "viewport": [
-          390,
-          844,
-          3
-        ],
+        "max": 3377,
+        "next": 2775,
+        "offset": 2220,
         "rect": [
           0,
           0,
           390,
           740.109375
         ],
-        "extent": 4117,
-        "start": 2775,
+        "scale": 1.0001478040540541,
+        "start": 2220,
+        "viewport": [
+          390,
+          844,
+          3
+        ]
+      },
+      {
         "end": 3515,
-        "next": 3330
-      },
-      {
-        "offset": 3330,
-        "max": 3377,
+        "extent": 4117,
         "height": 740,
         "inset": 0,
-        "scale": 1.0001478040540541,
-        "viewport": [
-          390,
-          844,
-          3
-        ],
+        "max": 3377,
+        "next": 3330,
+        "offset": 2775,
         "rect": [
           0,
           0,
           390,
           740.109375
         ],
-        "extent": 4117,
-        "start": 3330,
+        "scale": 1.0001478040540541,
+        "start": 2775,
+        "viewport": [
+          390,
+          844,
+          3
+        ]
+      },
+      {
         "end": 4070,
-        "next": 3377
-      },
-      {
-        "offset": 3377,
-        "max": 3377,
+        "extent": 4117,
         "height": 740,
         "inset": 0,
-        "scale": 1.0001478040540541,
-        "viewport": [
-          390,
-          844,
-          3
-        ],
+        "max": 3377,
+        "next": 3377,
+        "offset": 3330,
         "rect": [
           0,
           0,
           390,
           740.109375
         ],
-        "extent": 4117,
-        "start": 3377,
+        "scale": 1.0001478040540541,
+        "start": 3330,
+        "viewport": [
+          390,
+          844,
+          3
+        ]
+      },
+      {
         "end": 4117,
-        "next": 3377
+        "extent": 4117,
+        "height": 740,
+        "inset": 0,
+        "max": 3377,
+        "next": 3377,
+        "offset": 3377,
+        "rect": [
+          0,
+          0,
+          390,
+          740.109375
+        ],
+        "scale": 1.0001478040540541,
+        "start": 3377,
+        "viewport": [
+          390,
+          844,
+          3
+        ]
       }
-    ]
-  },
-  "review": {
-    "sourceCommit": "bbff1876b030bebe3f4083fe2e8ba61802e59f98",
-    "sourceTree": "f0824bb4d1f6324add446710014fbdbc99e1046c",
-    "recordSha256": "b5c380da29924527aa81910c60bfae18f28d56beb15e4e36f1800db753dcd650"
+    ],
+    "state": "workspace-schema",
+    "target": "content-scrollport",
+    "test": "workspace records and schema are accessible, responsive, and visually stable"
   },
   "images": [
     {
@@ -236,5 +230,11 @@
       "name": "sequence-workspace-schema-007.png",
       "sha256": "3b813bcea91ad4d0ab066da5ab054a4ba2f089858736a7f55c8063230cf60a88"
     }
-  ]
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "4aeb4b3ccc7fb2d905d1cb11c7cac784230a6214fec9906c478c0094d4fe6611"
+  },
+  "schemaVersion": 1
 }

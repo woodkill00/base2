@@ -7,6 +7,8 @@
 
 ## Objective
 
+An operator may explicitly select Ember Studio for a disposable preview. Obsidian remains the default. Reject unsupported or substituted profiles before provisioning. Selection grants no deployment or owner authority.
+
 Turn the generic Base2 foundation into its own canonical, reusable reference site and prove the complete stack in a bounded live preview. Preserve the minimal public canary as a separate mode. Never expose an operator surface merely to make a smoke test pass, and never call a hermetic screenshot proof of live visual parity.
 
 ## User Scenarios & Testing

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -12,7 +13,6 @@ from digital_ocean.scripts.python.preview_lease_v2 import (
     TeardownNotDue,
     teardown_full_preview,
 )
-
 
 NOW = datetime(2026, 8, 26, 0, 0, tzinfo=UTC)
 
@@ -139,6 +139,19 @@ def test_dns_failure_persists_recoverable_state_after_compute_absent(tmp_path):
     provider.fail_dns = False
     result = teardown_full_preview(store, provider, payload()["runId"], now=NOW, early_approved=True)
     assert result["state"] == "destroyed"
+    events, = (tmp_path / "diagnostics").glob("*.jsonl")
+    rows = [json.loads(line) for line in events.read_text().splitlines()]
+    assert [row["outcome"] for row in rows] == ["started","failed","started","destroyed"]
+    assert "dns unavailable" not in events.read_text()
+
+
+def test_storage_failure_does_not_block_cleanup(tmp_path, capsys):
+    store = FullPreviewLeaseStore(tmp_path)
+    store.create(payload())
+    (tmp_path / "diagnostics").write_text("occupied")
+    result = teardown_full_preview(store, Provider(), payload()["runId"], now=NOW, early_approved=True)
+    assert result["state"] == "destroyed"
+    assert "preview-event-evidence:unavailable" in capsys.readouterr().err
 
 
 def test_identity_drift_fails_before_any_delete(tmp_path):

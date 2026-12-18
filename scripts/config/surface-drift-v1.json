@@ -2,7 +2,7 @@
   "algorithm": "sha256",
   "groups": {
     "config": {
-      ".env.example": "7e9e0ff2af48da21b2ab25d33745c995e5905ea335dea7f4e3a207dc76a0fa0c",
+      ".env.example": "cf60061ff1b9c6f3c08d1f693ac330e46f67e2cb8580fbd2cec4d0ccafe4411d",
       "api/site_profiles/base2-obsidian.json": "a246a9831ad8feeca1dcde97fb32a03469e30a4e62e4661a0e088fc819264722",
       "api/site_profiles/content-workspace-contracts.json": "f139a41860e338f88584caf4a34c62ad4e5422d7390267981869d5a7012010f8",
       "api/site_profiles/content-workspace-presets.json": "ec253a5d4e69a38b6442a0e2a47c346e7837d4b2c198dad3b2620d773a91db7e",

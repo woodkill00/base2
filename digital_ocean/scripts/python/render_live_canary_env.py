@@ -8,12 +8,18 @@ import base64
 import os
 import re
 import secrets
+import tempfile
 from pathlib import Path
 
 SAFE_PROJECT = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 SAFE_DOMAIN = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 PLACEHOLDER = re.compile(r"\b(?:YOUR_[A-Z0-9_]+|your_[a-z0-9_]+)\b")
 RESERVED = (".invalid", ".test", ".example", ".localhost")
+# The infrastructure controller owns these credentials. Drop both direct
+# declarations and aliases that Compose could expand from an inherited environment.
+CONTROL_FIELD = re.compile(
+    r"(?:^(?:export\s+)?|\$\{?)(?:DO_|DIGITAL_?OCEAN_|BW_|VAULT(?:WARDEN)?_)", re.I
+)
 SECRET_KEYS = {
     "USER_MAIN_PASSWORD",
     "TP_DJANGO_SECRET_KEY",
@@ -45,6 +51,17 @@ def _secret() -> str:
 
 def _fernet_key() -> str:
     return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode("ascii")
+
+
+def write_private_env(target: Path, contents: str) -> None:
+    """Create private bytes on the target filesystem and replace atomically."""
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.TemporaryDirectory(dir=target.parent) as directory:
+        with tempfile.NamedTemporaryFile(
+            dir=directory, mode="w", encoding="utf-8", delete=False
+        ) as output:
+            output.write(contents)
+        os.replace(output.name, target)
 
 
 def render(source: Path, target: Path, domain: str, project: str) -> None:
@@ -96,8 +113,7 @@ def render(source: Path, target: Path, domain: str, project: str) -> None:
     seen: set[str] = set()
     for raw in source.read_text(encoding="utf-8").splitlines():
         stripped = raw.strip()
-        if not stripped or stripped.startswith("#") or "=" not in raw:
-            rendered.append(raw)
+        if not stripped or stripped.startswith("#") or "=" not in raw or CONTROL_FIELD.search(stripped):
             continue
         key, value = raw.split("=", 1)
         key = key.strip()
@@ -107,11 +123,7 @@ def render(source: Path, target: Path, domain: str, project: str) -> None:
     for key in sorted(set(overrides) - seen):
         rendered.append(f"{key}={overrides[key]}")
 
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_suffix(target.suffix + ".tmp")
-    temporary.write_text("\n".join(rendered) + "\n", encoding="utf-8")
-    temporary.chmod(0o600)
-    os.replace(temporary, target)
+    write_private_env(target, "\n".join(rendered) + "\n")
 
 
 def main(argv: list[str] | None = None) -> int:

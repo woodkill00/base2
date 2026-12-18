@@ -1,6 +1,9 @@
 from datetime import UTC, datetime
 from pathlib import Path
 import json
+import io
+import tarfile
+import hashlib
 
 import pytest
 
@@ -37,7 +40,9 @@ class Client:
 
 class Remote:
     def __init__(self): self.deployed = []
-    def deploy(self, address, config): self.deployed.append((address, config.zone))
+    def deploy(self, address, config):
+        self.profile = config.site_profile
+        self.deployed.append((address, config.zone))
     def health(self, address, fqdn): return True
 
 
@@ -61,8 +66,22 @@ def test_mutated_warmup_metadata_cannot_persist_arbitrary_values(tmp_path, cause
     assert json.loads(record)["warmupCause"] == "unknown"
     assert "password" not in record
 
-def files(tmp_path: Path):
-    archive = tmp_path / "source.tar"; archive.write_bytes(b"archive")
+def profile_bytes(name):
+    return json.dumps({"siteId": name}).encode()
+
+
+def profile_hash(name):
+    return hashlib.sha256(profile_bytes(name)).hexdigest()
+
+
+def files(tmp_path: Path, profiles=("base2-obsidian", "ember-studio")):
+    archive = tmp_path / "source.tar"
+    with tarfile.open(archive, "w", pax_headers={"comment": "a" * 40}) as tar:
+        for name in profiles:
+            data = profile_bytes(name)
+            member = tarfile.TarInfo(f"site_profiles/{name}.json")
+            member.size = len(data)
+            tar.addfile(member, io.BytesIO(data))
     key = tmp_path / "id"; key.write_text("key"); key.chmod(0o600)
     return archive, key
 
@@ -80,11 +99,17 @@ def test_remote_failure_metadata_survives_cleanup_without_secrets(tmp_path, monk
         monkeypatch.setattr("digital_ocean.scripts.python.full_preview_live._record_remote_failure", fail)
     with pytest.raises(FullPreviewRemoteError, match="never-persist"):
         launch(client=client, remote=FailedRemote(), source_archive=archive, ssh_key=key,
-               source_commit="a" * 40, profile_digest="b" * 64, domain="woodkilldev.com",
+               source_commit="a" * 40, profile_digest=profile_hash("base2-obsidian"), domain="woodkilldev.com",
                owner_cidr="8.8.4.4/32", run_id="base2-full-20260826-099",
                probe_username="owner", probe_password="safe-password", state_root=tmp_path / "state",
                ssh_key_id=77)
     assert client.droplets.deleted == [123]
+    events, = (tmp_path / "state/leases/diagnostics").glob("*.jsonl")
+    rows = [json.loads(line) for line in events.read_text().splitlines()]
+    assert [(row["stage"], row["outcome"]) for row in rows[-3:]] == [
+        ("bootstrap", "failed"), ("rollback", "started"), ("rollback", "requested"),
+    ]
+    assert "never-persist" not in events.read_text()
     captured = capsys.readouterr()
     assert "secret-storage-error" not in captured.err
     if storage_failure:
@@ -124,12 +149,13 @@ def test_untrusted_stage_markers_are_not_retained(marker):
     assert failure_stage("full-preview-stage:compose-build", marker) == "compose-build"
 
 
-def test_providerless_complete_launch_binds_six_records_and_private_lease(tmp_path):
+@pytest.mark.parametrize("profile", ["base2-obsidian", "ember-studio"])
+def test_providerless_complete_launch_binds_six_records_and_private_lease(tmp_path, profile):
     archive, key = files(tmp_path)
     client = Client(); remote = Remote()
     result = launch(
         client=client, remote=remote, source_archive=archive, ssh_key=key,
-        source_commit="a" * 40, profile_digest="b" * 64, domain="woodkilldev.com",
+        source_commit="a" * 40, profile_digest=profile_hash(profile), site_profile=profile, domain="woodkilldev.com",
         owner_cidr="8.8.4.4/32", run_id="base2-full-20260826-001",
         probe_username="owner", probe_password="safe-password", state_root=tmp_path / "state",
         ssh_key_id=77, clock=lambda: datetime(2026, 8, 26, tzinfo=UTC),
@@ -138,6 +164,8 @@ def test_providerless_complete_launch_binds_six_records_and_private_lease(tmp_pa
     assert result["status"] == "live-verified"
     assert result["dnsRecordCount"] == 6
     lease = FullPreviewLeaseStore(tmp_path / "state" / "leases").load(result["runId"])
+    assert result["profileId"] == lease["profileId"] == remote.profile == profile
+    assert result["profileDigest"] == lease["profileDigest"] == profile_hash(profile)
     assert len(lease["dnsRecords"]) == 6
     assert [row["name"] for row in client.domains.rows] == [
         "@", "admin", "swagger", "traefik", "pgadmin", "flower",
@@ -149,7 +177,7 @@ def test_probe_failure_restores_legacy_dns_and_deletes_compute(tmp_path):
     with pytest.raises(RuntimeError, match="probe"):
         launch(
             client=client, remote=Remote(), source_archive=archive, ssh_key=key,
-            source_commit="a" * 40, profile_digest="b" * 64, domain="woodkilldev.com",
+            source_commit="a" * 40, profile_digest=profile_hash("base2-obsidian"), domain="woodkilldev.com",
             owner_cidr="8.8.4.4/32", run_id="base2-full-20260826-002",
             probe_username="owner", probe_password="safe-password", state_root=tmp_path / "state",
             ssh_key_id=77, probe=lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("probe failed")),
@@ -163,8 +191,54 @@ def test_hostile_preflight_performs_zero_provider_mutation(tmp_path):
     with pytest.raises(Exception, match="run ID"):
         launch(
             client=client, remote=Remote(), source_archive=archive, ssh_key=key,
-            source_commit="a" * 40, profile_digest="b" * 64, domain="woodkilldev.com",
+            source_commit="a" * 40, profile_digest=profile_hash("base2-obsidian"), domain="woodkilldev.com",
             owner_cidr="8.8.4.4/32", run_id="../unsafe", probe_username="owner",
             probe_password="safe-password", state_root=tmp_path / "state", ssh_key_id=77,
         )
     assert client.droplets.row is None and client.droplets.deleted == []
+
+
+@pytest.mark.parametrize("profile, members, digest_for", [
+    ("../unknown", ("base2-obsidian",), "base2-obsidian"),
+    ("ember-studio", ("base2-obsidian",), "base2-obsidian"),
+    ("ember-studio", ("ember-studio",), "base2-obsidian"),
+    ("ember-studio", ("ember-studio", "ember-studio"), "ember-studio"),
+])
+def test_profile_rejected_before_provider_access(tmp_path, profile, members, digest_for):
+    archive, key = files(tmp_path, members)
+    with pytest.raises((ValueError, RuntimeError), match="profile"):
+        launch(
+            client=None, remote=Remote(), source_archive=archive, ssh_key=key,
+            source_commit="a" * 40, profile_digest=profile_hash(digest_for), site_profile=profile,
+            domain="woodkilldev.com", owner_cidr="8.8.4.4/32", run_id="base2-full-20260826-003",
+            probe_username="owner", probe_password="synthetic", state_root=tmp_path / "state",
+            ssh_key_id=77,
+        )
+    assert not list((tmp_path / "state" / "leases").glob("*.json"))
+
+
+@pytest.mark.parametrize("data", [profile_bytes("base2-obsidian"), b" " * 1048577, b"not json"])
+def test_matching_hash_cannot_hide_wrong_identity_or_oversized_profile(tmp_path, data):
+    from digital_ocean.scripts.python.full_preview_live import FullPreviewLaunchError, _checked_archive
+
+    path = tmp_path / "source.tar"
+    with tarfile.open(path, "w") as archive:
+        member = tarfile.TarInfo("site_profiles/ember-studio.json")
+        member.size = len(data)
+        archive.addfile(member, io.BytesIO(data))
+    with pytest.raises(FullPreviewLaunchError, match="profile"):
+        _checked_archive(path, "ember-studio", hashlib.sha256(data).hexdigest())
+
+
+def test_archive_commit_must_match_before_provider_access(tmp_path):
+    from digital_ocean.scripts.python.full_preview_live import FullPreviewLaunchError
+
+    archive, key = files(tmp_path)
+    with pytest.raises(FullPreviewLaunchError, match="commit"):
+        launch(
+            client=None, remote=Remote(), source_archive=archive, ssh_key=key,
+            source_commit="c" * 40, profile_digest=profile_hash("base2-obsidian"),
+            domain="woodkilldev.com", owner_cidr="8.8.4.4/32", run_id="base2-full-20260826-004",
+            probe_username="owner", probe_password="synthetic", state_root=tmp_path / "state",
+            ssh_key_id=77,
+        )

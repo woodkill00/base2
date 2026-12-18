@@ -1,0 +1,110 @@
+{
+  "binding": {
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "environmentHash": "1c91d9118ac05cce76ee0324c67a59594f8125ef2037d2464a56ff11216821ab",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0,
+      "threshold": 0.2
+    },
+    "project": "chromium",
+    "route": "/not-a-real-page",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 739.7108594532001,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 554.7831445899001,
+        "offset": 0,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 0,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1294.7108594532,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 772,
+        "offset": 555,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 555,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1511.7108594532,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 772,
+        "offset": 772,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 772,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "named-route-3ae6406381cdafdc810e",
+    "target": "content-scrollport",
+    "test": "Volcano guest route /not-a-real-page at 390px"
+  },
+  "images": [
+    {
+      "name": "sequence-named-route-3ae6406381cdafdc810e-overview.png",
+      "sha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23"
+    },
+    {
+      "name": "sequence-named-route-3ae6406381cdafdc810e-000.png",
+      "sha256": "732797c6c1d9f31b04ac39e990517e49b96021cbaf7af74318dafc4647ca5b23"
+    },
+    {
+      "name": "sequence-named-route-3ae6406381cdafdc810e-001.png",
+      "sha256": "df0c56a97f9cf8e9b269ad4f19cfa91efe5f8d42541906013f0b8d3c340a6592"
+    },
+    {
+      "name": "sequence-named-route-3ae6406381cdafdc810e-002.png",
+      "sha256": "61880bfc3a54fcd2df226e09e4402e2de73bc77fa53454c4d999b761f100e31e"
+    }
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "1a4183fb40f358d956ae7c8b2ab2ff8ada29c43acb9cf140f1514e8afa64c507"
+  },
+  "schemaVersion": 1
+}

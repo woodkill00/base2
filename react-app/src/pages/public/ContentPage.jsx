@@ -21,8 +21,13 @@ const ContentPage = ({ slug, fallbackTitle, locale, contentType = 'page' }) => {
     };
     load().then(
       (item) => active && setState({ status: item ? 'ready' : 'empty', item }),
-      () =>
-        active && setState({ status: navigator.onLine === false ? 'offline' : 'error', item: null })
+      (error) => {
+        const status = error?.status;
+        const hasHttpError = Number.isInteger(status) && status >= 400 && status <= 599;
+        if (active) {
+          setState({ status: !hasHttpError && navigator.onLine === false ? 'offline' : 'error', item: null });
+        }
+      }
     );
     return () => {
       active = false;

@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "worker": {
+        "architecture": "x86_64",
+        "image": "20261129.29.1",
+        "kernel": "7.0.0-1018-aws",
+        "os": "ubuntu",
+        "osVersion": "24.04"
+      },
+      "authorization": {
+        "approvalRunId": 50267797608,
+        "approvalHeadSha": "fecbfc5c43d4f0c51b0de6773f5124b83a2f88c4",
+        "approvalWorkflowId": 459045160,
+        "bundleSha256": "0c5c0a0a3a9df1ccb4e8e3d36607a894c04b19755ca2c6806ac24cee4cf6de44",
+        "candidateCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+        "candidateTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+        "evidenceAttempt": 1,
+        "evidenceHeadSha": "f74a0ceda7c581fce0c343ed670f354f4045e989",
+        "evidenceJobId": 155034357824,
+        "evidenceRunId": 50262485513
+      }
+    },
+    {
+      "worker": {
+        "architecture": "x86_64",
+        "image": "20261129.29.1",
+        "kernel": "7.0.0-1020-azure",
+        "os": "ubuntu",
+        "osVersion": "24.04"
+      },
+      "authorization": {
+        "approvalRunId": 50270877964,
+        "approvalHeadSha": "b958dc0bd99a1defa6740334cdb68f12dc54dd3b",
+        "approvalWorkflowId": 459064688,
+        "bundleSha256": "27ca00e8ffb20a9462e311bf870e5680f3a319e1886ac88aca1c95fbf076fa40",
+        "candidateCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+        "candidateTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+        "evidenceAttempt": 1,
+        "evidenceHeadSha": "75062df1b4f9b8ad07c6887e93dcc2b247818792",
+        "evidenceJobId": 154941814107,
+        "evidenceRunId": 50237081874
+      }
+    }
+  ]
+}

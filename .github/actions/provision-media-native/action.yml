@@ -1,0 +1,46 @@
+name: Provision the Base2 Media release browser
+description: Install checksum-pinned Media tools before checking out a release candidate
+inputs:
+  review-run:
+    description: Exact authorized review workflow run ID
+    required: false
+  review-workflow:
+    description: Registered numeric review workflow ID
+    required: false
+  review-head:
+    description: Immutable owner-reviewed metadata ref head
+    required: false
+  reviewed-candidate:
+    description: Exact Media candidate observed by the original capture
+    required: false
+  reviewed-tree:
+    description: Git tree captured for the candidate
+    required: false
+  media-evidence-run:
+    description: Exact native evidence run
+    required: false
+  media-evidence-attempt:
+    description: Exact native evidence attempt
+    required: false
+  github-token:
+    description: Repository read-only Actions and Contents token
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Stage the reviewed Media launcher
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/provision.sh"
+    - name: Verify and seal the exact Media reference approval
+      if: inputs.review-run != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        BASE2_REVIEW_RUN: ${{ inputs.review-run }}
+        BASE2_REVIEW_WORKFLOW_ID: ${{ inputs.review-workflow }}
+        BASE2_REVIEW_HEAD: ${{ inputs.review-head }}
+        BASE2_REVIEWED_CANDIDATE: ${{ inputs.reviewed-candidate }}
+        BASE2_REVIEWED_TREE: ${{ inputs.reviewed-tree }}
+        BASE2_MEDIA_EVIDENCE_RUN: ${{ inputs.media-evidence-run }}
+        BASE2_MEDIA_EVIDENCE_ATTEMPT: ${{ inputs.media-evidence-attempt }}
+      run: PYTHONDONTWRITEBYTECODE=1 python3 "$GITHUB_ACTION_PATH/seal-review.py"

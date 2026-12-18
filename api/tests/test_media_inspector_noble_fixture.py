@@ -62,6 +62,36 @@ def test_index_chain_requires_key_suite_digest_and_length(tmp_path, monkeypatch,
         assert seen[1].endswith('/by-hash/SHA256/' + digest(index))
 
 
+@pytest.mark.parametrize('defect', ['missing', 'hash', 'path', 'name', 'version', 'oversized'])
+def test_prepare_reports_only_safe_locked_package_mismatch(tmp_path, monkeypatch, capsys, defect):
+    item = {'name': 'libstdc++6', 'version': '1:14.2.0-4ubuntu2~24.04.1', 'suite': 'noble-security',
+            'architecture': 'amd64', 'archivePath': 'pool/main/g/gcc-14/libstdc++6_14_amd64.deb',
+            'sha256': '1' * 64, 'roles': ['runtime']}
+    if defect in ('name', 'version'):
+        item[defect] += '\ninjected-line'
+    elif defect == 'oversized':
+        item['version'] = '1' * 300
+    record = {'Filename': item['archivePath'], 'SHA256': item['sha256']}
+    if defect == 'hash':
+        record['SHA256'] = '2' * 64
+    if defect == 'path':
+        record['Filename'] = 'untrusted-path'
+    key = (item['name'], item['version'], item['architecture'])
+    records = {key: record} if defect in ('hash', 'path') else {}
+    monkeypatch.setattr(noble, 'signed_records', lambda suite, root: (records, {}))
+    monkeypatch.setattr(noble, 'get_package', lambda *args: pytest.fail('download before authentication'))
+    with pytest.raises(ValueError) as refused:
+        noble.prepare(fixture_lock([item]), tmp_path)
+    captured = capsys.readouterr()
+    assert not captured.out
+    if defect in ('name', 'version', 'oversized'):
+        assert not captured.err
+        assert 'injected-line' not in str(refused.value)
+    else:
+        assert str(refused.value) == 'Exact package missing from signed Ubuntu index: libstdc++6'
+        assert captured.err == 'base2-package-mismatch:libstdc++6 version=1:14.2.0-4ubuntu2~24.04.1\n'
+
+
 def test_download_failure_discards_partial_transfer(tmp_path, monkeypatch):
     path = tmp_path / 'partial'
 

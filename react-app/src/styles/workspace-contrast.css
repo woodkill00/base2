@@ -1,0 +1,36 @@
+/* Keep boundaries visible when forced colors suppress the normal shadows.
+   System colors follow the user's palette; outside forced colors this makes
+   no layout or paint changes. Disabled controls keep native styling. */
+@media (forced-colors: active) {
+  .base2-workspace :is([role='tab'], .base2-button):not(:disabled) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  .base2-workspace :is(input[type='search'], select):not(:disabled) {
+    color: FieldText;
+    background-color: Field;
+    border-color: FieldText;
+  }
+
+  /* A translucent card has no stable contrast surface in a system palette. */
+  .base2-workspace .workspace-schema-field {
+    background-color: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+
+  .base2-workspace .workspace-export-field:has(input[type='checkbox']:enabled) {
+    border-color: CanvasText;
+  }
+
+  .base2-workspace .workspace-export-field:has(input[type='checkbox']:enabled:focus-visible) {
+    outline: 3px solid CanvasText;
+    outline-offset: 2px;
+  }
+
+  .base2-workspace :is([role='tab'], .base2-button, input[type='search'], select):not(:disabled):focus-visible {
+    outline: 3px solid CanvasText;
+    outline-offset: 2px;
+  }
+}
