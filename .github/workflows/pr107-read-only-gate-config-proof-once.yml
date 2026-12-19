@@ -1,0 +1,70 @@
+name: Prove PR 107 release configuration without a browser
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-read-only-gate-config-proof-once.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  config-proof:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '5f12f3ec5e40f96bf4bc679e35a4570f0f12ff1b'
+    environment: base2-media-reference-review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Verify the exact owner decision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | /usr/bin/python3 -c '
+          import json,sys
+          rows=json.load(sys.stdin)
+          expected=[x for x in rows if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in x["environments"])]
+          if len(expected)!=1 or expected[0]["state"]!="approved" or (expected[0]["user"]["id"],expected[0]["user"]["type"])!=(43331523,"User"):
+              raise SystemExit("Protected read-only configuration proof requires the exact owner decision")
+          '
+      - name: Read only the frozen test configuration payload
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          path: proof
+          sparse-checkout: .github/adjacent-review/pr107-release-preflight-config
+          persist-credentials: false
+      - name: Read existing publicly reviewed source and full ancestry
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          path: frozen
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Read published immutable verifier without running its provisioner
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 4bbb502a0d0cfba2dfd9b7543fe66af623610b9d
+          path: verifier
+          sparse-checkout: |
+            .github/actions/provision-media-native
+            .github/tools
+          persist-credentials: false
+      - name: Compare actual early release entrypoints; keep safe typed first failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          proof="$GITHUB_WORKSPACE/proof/.github/adjacent-review/pr107-release-preflight-config"
+          test -f "$proof/config-proof.py" && test ! -L "$proof/config-proof.py"
+          /usr/bin/python3 -B "$proof/config-proof.py" "$GITHUB_WORKSPACE/frozen" "$proof" "$GITHUB_WORKSPACE/verifier" "$RUNNER_TEMP/base2-config-proof.json"
+      - name: Retain bounded config proof only
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: pr107-read-only-gate-config-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/base2-config-proof.json
+          if-no-files-found: warn
+          retention-days: 7
