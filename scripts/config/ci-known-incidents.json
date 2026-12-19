@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "incidents": [
+    {
+      "id": "shared-visual-preflight-omitted",
+      "source": {
+        "run": 50404913578, "attempt": 1, "job": 155516488808,
+        "head": "79dfe99248697c00bb0bb63db31102e12768a2c6",
+        "profile": "provider-neutral", "scope": "frontend-workflow-policy",
+        "evidenceClass": "failed-policy-preflight"
+      },
+      "finding": "The frontend workflow allowed provider-sensitive Operations retention past a failed shared preflight.",
+      "state": "known-local-fix",
+      "fixCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+      "checkPaths": [".github/workflows/ci-frontend.yml", ".github/tools/test_visual_runner_release_wiring.py"],
+      "regression": ".github/tools/test_visual_runner_release_wiring.py",
+      "existingGate": "Base2 required full release verdict"
+    },
+    {
+      "id": "green-config-is-not-native",
+      "source": {
+        "run": 50530379842, "attempt": 1, "job": 155915316616,
+        "head": "bf92ba4b06702df150cb15b392218431f0c44106",
+        "profile": "azure", "scope": "release-configuration-rehearsal",
+        "evidenceClass": "configuration-rehearsal"
+      },
+      "finding": "Seven configuration stages passed, but native browser checks, security scans and the release verdict did not run.",
+      "state": "existing-boundary-native-proof-open",
+      "fixCommit": null,
+      "checkPaths": [],
+      "regression": ".github/tools/test_required_release_verdict_entrypoint.py",
+      "existingGate": "Base2 required full release verdict"
+    },
+    {
+      "id": "aws-only-job-skipped-on-azure",
+      "source": {
+        "run": 50449230801, "attempt": 1, "job": 155664341382,
+        "head": "973dec9df712c85fcc52f6b836f06ba67b72b5d3",
+        "profile": "azure", "scope": "aws-operations-dialog",
+        "evidenceClass": "no-work-on-assigned-runner"
+      },
+      "finding": "The AWS-only Operations job stopped on Azure before checkout; its job success added no AWS Operations coverage.",
+      "state": "provider-proof-open",
+      "fixCommit": null,
+      "checkPaths": [],
+      "regression": "scripts/python/test_ci_known_incidents.py",
+      "existingGate": null
+    }
+  ]
+}
