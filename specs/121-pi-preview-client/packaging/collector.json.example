@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "role": "collector",
+  "enabled": false,
+  "endpoint": null,
+  "scope_pin": null,
+  "peer_pin": null,
+  "identity_pin": null,
+  "issuer_pin": null,
+  "policy_pin": null,
+  "inventory_pin": null
+}

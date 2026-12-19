@@ -131,3 +131,28 @@ def test_cli_enabled_exact_replay(monkeypatch, capsys):
     )
     assert subject.main() == 0
     assert 'active' in capsys.readouterr().out
+
+
+def test_ember_requires_explicit_matching_approval_and_separate_replay_ids(monkeypatch):
+    get = Mock(
+        side_effect=subject.repository.TenantLifecycleRepositoryError('tenant:lifecycle_missing')
+    )
+    provision = Mock(side_effect=lambda **kw: state(operationId=str(kw['operation_id'])))
+    transition = Mock(return_value={'state': 'active'})
+    monkeypatch.setattr(subject.repository, 'get_state', get)
+    monkeypatch.setattr(subject.repository, 'provision', provision)
+    monkeypatch.setattr(subject, 'persist_transition', transition)
+    with pytest.raises(ValueError, match='profile_denied'):
+        subject.ensure(enabled=True, profile='ember-studio')
+    with pytest.raises(ValueError, match='profile_denied'):
+        subject.ensure(enabled=True, profile='unapproved', approved_profile='unapproved')
+    get.assert_not_called()
+    monkeypatch.setenv('SITE_PROFILE', 'ember-studio')
+    monkeypatch.setenv('BASE2_PREVIEW_APPROVED_PROFILE', 'ember-studio')
+    monkeypatch.setenv('BASE2_PREVIEW_LIFECYCLE_ENABLED', 'true')
+    assert subject.main() == 0
+    get.assert_called_once_with(tenant_id='ember-studio')
+    assert provision.call_args.kwargs['tenant_id'] == 'ember-studio'
+    assert transition.call_args.kwargs['tenant_id'] == 'ember-studio'
+    assert provision.call_args.kwargs['operation_id'] != subject.PROVISION_ID
+    assert transition.call_args.kwargs['operation_id'] != subject.ACTIVATE_ID

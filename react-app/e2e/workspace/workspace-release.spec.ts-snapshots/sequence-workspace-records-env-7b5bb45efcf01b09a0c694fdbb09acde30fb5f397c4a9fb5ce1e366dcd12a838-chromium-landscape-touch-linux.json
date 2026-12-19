@@ -1,0 +1,370 @@
+{
+  "binding": {
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "environmentHash": "7b5bb45efcf01b09a0c694fdbb09acde30fb5f397c4a9fb5ce1e366dcd12a838",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-landscape-touch",
+    "route": "/workspace",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 274,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 205.5,
+        "offset": 0,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 0,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 480,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 411.5,
+        "offset": 206,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 206,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 686,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 617.5,
+        "offset": 412,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 412,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 892,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 823.5,
+        "offset": 618,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 618,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 1098,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 1029.5,
+        "offset": 824,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 824,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 1304,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 1235.5,
+        "offset": 1030,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 1030,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 1510,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 1441.5,
+        "offset": 1236,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 1236,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 1716,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 1647.5,
+        "offset": 1442,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 1442,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 1922,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 1853.5,
+        "offset": 1648,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 1648,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 2128,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 2059.5,
+        "offset": 1854,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 1854,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 2334,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 2265.5,
+        "offset": 2060,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 2060,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 2540,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 2355,
+        "offset": 2266,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 2266,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      },
+      {
+        "end": 2629,
+        "extent": 2629,
+        "height": 274,
+        "inset": 0,
+        "max": 2355,
+        "next": 2355,
+        "offset": 2355,
+        "rect": [
+          0,
+          0,
+          844,
+          274
+        ],
+        "scale": 1,
+        "start": 2355,
+        "viewport": [
+          844,
+          390,
+          2
+        ]
+      }
+    ],
+    "state": "workspace-records",
+    "target": "content-scrollport",
+    "test": "workspace records and schema are accessible, responsive, and visually stable"
+  },
+  "images": [
+    {
+      "name": "sequence-workspace-records-overview.png",
+      "sha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f"
+    },
+    {
+      "name": "sequence-workspace-records-000.png",
+      "sha256": "4839a1d1ff7dc31fa51925851d47abdfba451514f0c692e421f2d28eeea0ca0f"
+    },
+    {
+      "name": "sequence-workspace-records-001.png",
+      "sha256": "9a4f794ae885beccc459b89b43d80966f5c93d4516db7c431ae3f403c9ab6047"
+    },
+    {
+      "name": "sequence-workspace-records-002.png",
+      "sha256": "5a7b742f164e7e845d13dcd01a9d28d81d6c97665ea24b3f6608cc804bc272cf"
+    },
+    {
+      "name": "sequence-workspace-records-003.png",
+      "sha256": "fda4b7e13f76ed30b9d4966da8ed7d2743a70715dc19dc6c8e06da019da1bc19"
+    },
+    {
+      "name": "sequence-workspace-records-004.png",
+      "sha256": "78b937f4334b7f335eed7555b4b4ed9bc9a40aadf820ad661d4ff9fbd2c88c62"
+    },
+    {
+      "name": "sequence-workspace-records-005.png",
+      "sha256": "c25306d4a90de2517102e5b723f4c93d0d945be724b539a2057775f857360b19"
+    },
+    {
+      "name": "sequence-workspace-records-006.png",
+      "sha256": "f32881669e2eb764f8c53406b226f2f27aceada02c96141d45f991f749e6b872"
+    },
+    {
+      "name": "sequence-workspace-records-007.png",
+      "sha256": "9e29838f1adc13d5791729d5b8a73dd997c7534ae720f63529776d3824ecc3cc"
+    },
+    {
+      "name": "sequence-workspace-records-008.png",
+      "sha256": "afa973aef75acee3bd8251cef3aff90aafef2c6893a0851ca85ae202cbfe62de"
+    },
+    {
+      "name": "sequence-workspace-records-009.png",
+      "sha256": "817187d5a234def2448a4ce5a84d226351fc7d691d1c153c6318fb0e2aca3f54"
+    },
+    {
+      "name": "sequence-workspace-records-010.png",
+      "sha256": "1552ff2b7af7dd515748b3aefb872ec980b33095fcae2f5f95bd39677afade69"
+    },
+    {
+      "name": "sequence-workspace-records-011.png",
+      "sha256": "446ad93d55e05b6ff812f23fcaaf7f3592542164c2f724268eee7a5ef4ef8e9d"
+    },
+    {
+      "name": "sequence-workspace-records-012.png",
+      "sha256": "33d220edee73d644cfb1fde02ee8ccb25edca843d4d576ba6d242ccd11212967"
+    }
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "476fa7507d78112b80be58a8201fa1c9158d0ac536bbc66ca4186d5384768e56"
+  },
+  "schemaVersion": 1
+}

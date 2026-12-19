@@ -1,5 +1,11 @@
 # Base2 agent instructions
 
+Optional Pi preview client: see `docs/pi-preview-client.md` and
+`specs/121-pi-preview-client/`. Run the dedicated `scripts/bash/pi-preview.sh doctor`
+only for a local configuration check. No setting grants deployment authority;
+only explicit status may use the restricted Feature123 enrollment. Other remote commands are blocked. Never print
+the application `.env`, import its secrets into a chat, or bypass this boundary.
+
 Follow `.specify/memory/constitution.md` and the active feature's spec, plan and tasks.
 This workflow supplements those requirements; it does not waive release gates or grant
 publication, deployment, spending, credential, destructive-action or approval authority.
@@ -90,6 +96,15 @@ preserving merge commit, not squash or rebase. Verify those review commits remai
 ancestors of the merged source and that reviewed source/screenshot members are
 unchanged. Do not edit a pass receipt to compensate for lost history. If squash
 is required, perform a fresh supported review on retained history before release.
+
+### Plan independent fixes and evidence together
+
+Before a run, name the likely failures, the first safe evidence each stage must
+save, and the checks that should stop before expensive setup. Keep one owner per
+independent fix and work in parallel when the changes do not contend for the
+same resources. Test those fixes together after their focused checks pass.
+Put recurring protections in required CI and regression tests, not only in
+disposable diagnostics. See [visual and CI PR checklist](docs/visual-and-ci-pr-checklist.md).
 
 ## Mandatory release process evidence
 

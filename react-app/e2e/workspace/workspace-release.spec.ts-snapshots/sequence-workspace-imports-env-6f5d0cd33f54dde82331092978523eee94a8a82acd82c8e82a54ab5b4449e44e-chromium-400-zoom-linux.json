@@ -9,7 +9,7 @@
     "routeStateHash": "5d82c3f9311b61b83661b0ddddabfcf15f53e512d4c382f13d04840068972153",
     "environmentHash": "6f5d0cd33f54dde82331092978523eee94a8a82acd82c8e82a54ab5b4449e44e",
     "fixtureVersion": "synthetic-v1",
-    "dependencyHash": "1dbd3d757cb899b9102ce7bac9feed15af37205b036ca7eb26086077f74a284b",
+    "dependencyHash": "f88b758874207e116981b2d99d0b70ac9ed42766ce5bca1e18c0b234f3279d20",
     "geometryVersion": 1,
     "pixelPolicy": {
       "maxDiffPixelRatio": 0.01,
@@ -128,11 +128,6 @@
       }
     ]
   },
-  "review": {
-    "sourceCommit": "bbff1876b030bebe3f4083fe2e8ba61802e59f98",
-    "sourceTree": "f0824bb4d1f6324add446710014fbdbc99e1046c",
-    "recordSha256": "583fd0dd32eff7ad42d7441c381bd98c7b777be89b1d57873814f107707cf32a"
-  },
   "images": [
     {
       "name": "sequence-workspace-imports-overview.png",
@@ -158,5 +153,10 @@
       "name": "sequence-workspace-imports-004.png",
       "sha256": "bb2757e5d41f7eb5cb2b12b4e2c4f4a441d9d5dc4a0388de411904b23576e4ec"
     }
-  ]
+  ],
+  "review": {
+    "sourceCommit": "88aa0a061102d1f6e643ab2ba28a97b5d1f3ad56",
+    "sourceTree": "345a04c3f6107258e2bd5eaad36bdda9ac1625d7",
+    "recordSha256": "e0ad72706e7a75c3cc76205168d726a821769c4dbd3bc8213e11230badd8aa1e"
+  }
 }

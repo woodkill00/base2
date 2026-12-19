@@ -184,3 +184,26 @@ def test_remote_bootstrap_accepts_only_the_successful_workspace_role_one_shot():
     )
     assert script.index('stage="api-migrations"') < script.index('stage="django-migrations"')
     assert script.index('stage="django-migrations"') < script.index('stage="compose-up"')
+
+
+@pytest.mark.parametrize("extra,status,expected", [
+    ("", 0, 0), ("", 1, 3), ("api", 0, 3), ("bad/service", 0, 3),
+])
+def test_inventory_rejects_partial_or_ambiguous_results(extra, status, expected):
+    script = (ROOT / "digital_ocean/scripts/bash/full-preview-remote.sh").read_text()
+    block = script[script.index('stage="service-inventory"'):script.index('one_shot_services=')]
+    assert "logs --tail" not in script
+    mock = """
+set -eu
+fail_stage() { exit "$1"; }
+fake_inventory() {
+  echo synthetic-sensitive-error >&2
+  printf '%s\n' react-app api traefik redis postgres "$extra"
+  return "$status"
+}
+compose=(fake_inventory)
+"""
+    result = subprocess.run(["bash", "-c", mock + block], env={"extra":extra,"status":str(status)},
+                            capture_output=True, timeout=3)
+    assert result.returncode == expected
+    assert b"synthetic-sensitive-error" not in result.stderr

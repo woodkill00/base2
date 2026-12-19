@@ -2,6 +2,8 @@
 
 ## Summary
 
+Bind the selected profile to policy and the exact archived JSON digest to the lease, remote rendering and receipt. Keep existing Obsidian-only browser and owner flows separate. Verify with offline simulated launches and tampered archives.
+
 Add a canonical Base2 profile, a separately selected full-preview edge mode, strict owner admission, exact multi-record DNS/lease ownership, safe early teardown, outside-in authenticated probes, and local/live visual parity. Reuse Feature 093 primitives where their contracts are sound; repair the observed premature DNS cleanup and incomplete canary assumptions rather than layering ad-hoc live commands over them.
 
 ## Constitution Check

@@ -20,6 +20,30 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Enforce provider-sensitive visual workflow policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          /usr/bin/python3 -m unittest discover -s .github/tools -p 'test_visual_runner*.py'
+          /usr/bin/python3 .github/tools/visual_workflow_contract.py
+          # After initial adoption, PRs must also pass the policy from their protected base.
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            test "$BASE_SHA" != "" && [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            git cat-file -e "$BASE_SHA^{commit}"
+          fi
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+             git cat-file -e "$BASE_SHA:.github/tools/visual_workflow_contract.py"; then
+            guard=$(mktemp "$RUNNER_TEMP/base2-visual-policy.XXXXXXXX")
+            git show "$BASE_SHA:.github/tools/visual_workflow_contract.py" > "$guard"
+            /usr/bin/python3 "$guard"
+          fi
+
+      - name: Report both runner approvals before visual release work
+        run: PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 .github/tools/visual_runner_readiness.py --head "$(git rev-parse HEAD)" --report-only
+
       - name: Validate compact assurance plan
         if: always() && !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request'
         run: python3 scripts/python/assurance_orchestrator.py plan --tier standard --base '${{ github.event.pull_request.base.sha }}' --json
@@ -51,6 +75,20 @@ jobs:
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
         run: |
           bash scripts/bash/repo_guard.sh
+
+      - name: Pi preview client offline security contracts
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        run: python3 -m unittest scripts.tests.test_pi_preview scripts.tests.test_pi_preview_status scripts.tests.test_pi_preview_health scripts.tests.test_pi_preview_release scripts.tests.test_pi_preview_inspection -v
+
+      - name: Pi preview PowerShell wrapper (synthetic configuration only)
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        shell: pwsh
+        run: |
+          & ./scripts/powershell/pi-preview.ps1 doctor --env-file .env.example
+          if ($LASTEXITCODE -ne 0) { throw 'Disabled preview doctor failed' }
+          & ./scripts/powershell/pi-preview.ps1 request-preview --env-file .env.example
+          if ($LASTEXITCODE -ne 2) { throw 'Disabled preview request did not refuse' }
+          exit 0
 
       - name: Verify CI evidence contract
         if: always() && !cancelled() && steps.checkout.outcome == 'success'

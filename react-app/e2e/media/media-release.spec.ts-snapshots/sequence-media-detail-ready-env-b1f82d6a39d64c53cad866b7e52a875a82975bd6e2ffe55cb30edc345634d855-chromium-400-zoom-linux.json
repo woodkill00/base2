@@ -1,0 +1,84 @@
+{
+  "binding": {
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "environmentHash": "b1f82d6a39d64c53cad866b7e52a875a82975bd6e2ffe55cb30edc345634d855",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-400-zoom",
+    "route": "/media",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 690.9999999999999,
+        "extent": 997,
+        "height": 689,
+        "inset": 0,
+        "max": 308,
+        "next": 308,
+        "offset": 0,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          691.1875
+        ],
+        "scale": 1.0002713458755428,
+        "start": 0,
+        "viewport": [
+          320,
+          720,
+          1
+        ]
+      },
+      {
+        "end": 997,
+        "extent": 997,
+        "height": 689,
+        "inset": 0,
+        "max": 308,
+        "next": 308,
+        "offset": 308,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          691.1875
+        ],
+        "scale": 1.0002713458755428,
+        "start": 308,
+        "viewport": [
+          320,
+          720,
+          1
+        ]
+      }
+    ],
+    "state": "media-detail-ready",
+    "target": "dialog",
+    "test": "media detail preserves safe preview usage and consequence context"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-ready-overview.png",
+      "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"
+    },
+    {
+      "name": "sequence-media-detail-ready-000.png",
+      "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"
+    },
+    {
+      "name": "sequence-media-detail-ready-001.png",
+      "sha256": "93e8bb2f317905b4f547dde3b5b4c2bdeff50c0583b2897e4192ca5d085efcb2"
+    }
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "6969b919d4590b00c8dd040a36a83a9a95d2ac93cddfb8b54cc62cdefaf9dde1"
+  },
+  "schemaVersion": 1
+}

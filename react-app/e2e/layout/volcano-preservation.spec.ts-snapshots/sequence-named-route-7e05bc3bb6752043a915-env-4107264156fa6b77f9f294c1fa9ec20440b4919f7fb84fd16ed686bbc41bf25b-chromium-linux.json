@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+    "environmentHash": "4107264156fa6b77f9f294c1fa9ec20440b4919f7fb84fd16ed686bbc41bf25b",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0,
+      "threshold": 0.2
+    },
+    "project": "chromium",
+    "route": "/about",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 739.7108594532001,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 554.7831445899001,
+        "offset": 0,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 0,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1294.7108594532,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 772,
+        "offset": 555,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 555,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1511.7108594532,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 772,
+        "offset": 772,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 772,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "named-route-7e05bc3bb6752043a915",
+    "target": "content-scrollport",
+    "test": "Volcano guest route /about at 390px"
+  },
+  "review": {
+    "sourceCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+    "sourceTree": "7e722d12e51be117bae501cdfce420f2b3b82945",
+    "recordSha256": "35adcc5cad07aaa40b49631d77a2cbddcbbc38340e325a6feb6149462eb34456"
+  },
+  "images": [
+    {
+      "name": "sequence-named-route-7e05bc3bb6752043a915-overview.png",
+      "sha256": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047"
+    },
+    {
+      "name": "sequence-named-route-7e05bc3bb6752043a915-000.png",
+      "sha256": "95f8810a1c039404d6fc5c7b2d8ba6ecbde16f15b5d7260680ab6158d17c8047"
+    },
+    {
+      "name": "sequence-named-route-7e05bc3bb6752043a915-001.png",
+      "sha256": "71ace6f209c8a135f333108de4b20ef7fce447ee17345fe9ade1ba874d59a54c"
+    },
+    {
+      "name": "sequence-named-route-7e05bc3bb6752043a915-002.png",
+      "sha256": "d31a66bbfc77dc9186e3decca11265b9100c43dac44f7f3d9bca935e3264ae18"
+    }
+  ]
+}

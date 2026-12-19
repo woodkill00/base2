@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ $# != 2 || $1 != --require ]]; then exit 2; fi
+case "$2" in journeys|volcano|workspace) ;; *) exit 2 ;; esac
+exec /usr/bin/python3 -B /var/lib/base2-adjacent-tools/bin/required-adjacent-runner.py --require "$2"

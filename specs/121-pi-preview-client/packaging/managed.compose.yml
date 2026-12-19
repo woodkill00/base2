@@ -1,0 +1,6 @@
+# Inactive overlay for a supervised serving pair.
+services:
+  react-app:
+    restart: "no"
+  api:
+    restart: "no"

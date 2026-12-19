@@ -10,7 +10,7 @@ from digital_ocean.scripts.python.preview_lease_v2 import (
     LeaseV2Conflict,
     teardown_full_preview,
 )
-from digital_ocean.tests.test_full_preview_live import Client, Remote, files
+from digital_ocean.tests.test_full_preview_live import Client, Remote, files, profile_hash
 
 RUN = "base2-full-20261014-001"
 NOW = datetime(2026, 10, 14, tzinfo=UTC)
@@ -28,7 +28,7 @@ def invoke(tmp_path, client, remote, **extra):
         source_archive=archive,
         ssh_key=key,
         source_commit="a" * 40,
-        profile_digest="b" * 64,
+        profile_digest=profile_hash("base2-obsidian"),
         domain="woodkilldev.com",
         owner_cidr="8.8.4.4/32",
         run_id=RUN,
@@ -202,7 +202,7 @@ def test_dns_receipt_is_bound_before_public_probe(tmp_path):
             source_archive=archive,
             ssh_key=key,
             source_commit="a" * 40,
-            profile_digest="b" * 64,
+            profile_digest=profile_hash("base2-obsidian"),
             domain="woodkilldev.com",
             owner_cidr="8.8.4.4/32",
             run_id=RUN,

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import stat
 import sys
-from digital_ocean.scripts.python.full_preview_policy import canonical_digest, full_preview_policy, safe_receipt
+from digital_ocean.scripts.python.full_preview_policy import DEFAULT_PROFILE, SITE_PROFILES, canonical_digest, full_preview_policy, safe_receipt
 from digital_ocean.scripts.python.full_preview_probe import safe_json, verify_full_preview
 
 def _private_text(path: Path, label: str) -> str:
@@ -34,6 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     policy_parser = commands.add_parser("policy")
+    policy_parser.add_argument("--site-profile", choices=SITE_PROFILES, default=DEFAULT_PROFILE)
     policy_parser.add_argument("--domain", required=True)
     policy_parser.add_argument("--owner-cidr", action="append", required=True)
     policy_parser.add_argument("--ttl-minutes", type=int, default=60)
@@ -45,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     probe_parser.add_argument("--password-file", type=Path, required=True)
     args = parser.parse_args(argv)
     if args.command == "policy":
-        policy = full_preview_policy(args.domain, args.owner_cidr, ttl_minutes=args.ttl_minutes)
+        policy = full_preview_policy(args.domain, args.owner_cidr, ttl_minutes=args.ttl_minutes, site_profile=args.site_profile)
         receipt = safe_receipt(policy)
         receipt["policyDigest"] = canonical_digest(policy)
         receipt["status"] = "ready_for_live_approval"

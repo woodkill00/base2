@@ -50,8 +50,8 @@
     },
     {
       "name": "libffi",
-      "version": "3.8.2-r0",
-      "sha256": "626b8ca00072038446b7d3a369fa466e185f1d0de10125c00873768a65eeb368"
+      "version": "3.8.3-r0",
+      "sha256": "b20cb6ad84888133688e3b90e3bf10dcb11d2264e74465bcda9b728f2ffacbe4"
     },
     {
       "name": "libgcc",

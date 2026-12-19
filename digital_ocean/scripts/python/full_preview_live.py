@@ -3,28 +3,39 @@
 from __future__ import annotations
 
 import argparse
-from functools import wraps
-from datetime import UTC, datetime, timedelta
 import hashlib
 import ipaddress
+import tarfile
 import json
 import os
-from pathlib import Path
 import stat
 import sys
 import time
+from datetime import UTC, datetime, timedelta
+from functools import wraps
+from pathlib import Path
 from typing import Callable
 
 from digital_ocean.scripts.python.full_preview_dns import migrate_required_records, restore_migration
 from digital_ocean.scripts.python.full_preview_expire import LeaseDigitalOceanProvider, bounded_inventory
-from digital_ocean.scripts.python.preview_dns_journal import DnsJournal, JournaledDnsProvider
-from digital_ocean.scripts.python.full_preview_policy import canonical_digest, full_preview_policy
+from digital_ocean.scripts.python.full_preview_policy import DEFAULT_PROFILE, SITE_PROFILES, canonical_digest, full_preview_policy
 from digital_ocean.scripts.python.full_preview_probe import verify_full_preview
-from digital_ocean.scripts.python.full_preview_remote import FullPreviewSshBootstrap, FullPreviewRemoteError
-from digital_ocean.scripts.python.live_preview_provider import DigitalOceanHttpClient, LivePreviewConfig
-from digital_ocean.scripts.python.preview_lease_v2 import (
-    DNS_RECONCILIATION_REQUIRED, FullPreviewLeaseStore, LeaseV2Conflict, RUN_ID,
+from digital_ocean.scripts.python.full_preview_remote import (
+    FullPreviewRemoteError,
+    FullPreviewSshBootstrap,
 )
+from digital_ocean.scripts.python.live_preview_provider import (
+    DigitalOceanHttpClient,
+    LivePreviewConfig,
+)
+from digital_ocean.scripts.python.preview_dns_journal import DnsJournal, JournaledDnsProvider
+from digital_ocean.scripts.python.preview_lease_v2 import (
+    DNS_RECONCILIATION_REQUIRED,
+    RUN_ID,
+    FullPreviewLeaseStore,
+    LeaseV2Conflict,
+)
+from digital_ocean.scripts.python.preview_run_events import record
 
 
 class FullPreviewLaunchError(RuntimeError):
@@ -33,6 +44,37 @@ class FullPreviewLaunchError(RuntimeError):
 
 DIRECT_HEALTH_ATTEMPTS = 12
 DIRECT_HEALTH_INTERVAL_SECONDS = 5
+
+
+def _checked_archive(path: Path, site_profile: str, profile_digest: str, *,
+                     source_commit: str | None = None) -> str:
+    """Bind the approved profile and transport digest to the same tar bytes."""
+    if site_profile not in SITE_PROFILES or path.is_symlink() or not path.is_file():
+        raise FullPreviewLaunchError("invalid preview archive or profile")
+    name = f"site_profiles/{site_profile}.json"
+    try:
+        with path.open("rb") as stream:
+            before = os.fstat(stream.fileno())
+            archive_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            stream.seek(0)
+            with tarfile.open(fileobj=stream, mode="r:") as archive:
+                if source_commit is not None and archive.pax_headers.get("comment") != source_commit:
+                    raise FullPreviewLaunchError("archive Git commit mismatch")
+                matches = [m for m in archive if Path(m.name).as_posix() == name]
+                if len(matches) != 1 or not matches[0].isfile() or not 0 < matches[0].size <= 1048576:
+                    raise FullPreviewLaunchError("expected one regular profile in source archive")
+                with archive.extractfile(matches[0]) as member:
+                    raw = member.read(matches[0].size)
+            if os.fstat(stream.fileno()).st_ctime_ns != before.st_ctime_ns:
+                raise FullPreviewLaunchError("source archive changed during validation")
+        if hashlib.sha256(raw).hexdigest() != profile_digest:
+            raise FullPreviewLaunchError("archive profile digest mismatch")
+        profile = json.loads(raw)
+        if not isinstance(profile, dict) or profile.get("siteId") != site_profile:
+            raise FullPreviewLaunchError("archive profile identity mismatch")
+    except (tarfile.TarError, ValueError) as exc:
+        raise FullPreviewLaunchError("invalid source archive profile") from exc
+    return archive_digest
 
 
 def _private(path: Path, label: str) -> str:
@@ -129,7 +171,7 @@ def _exclusive_launch(function):
 @_exclusive_launch
 def launch(
     *, client, remote, source_archive: Path, ssh_key: Path, source_commit: str,
-    profile_digest: str, domain: str, owner_cidr: str, run_id: str,
+    profile_digest: str, site_profile: str = DEFAULT_PROFILE, domain: str, owner_cidr: str, run_id: str,
     probe_username: str, probe_password: str, state_root: Path, ssh_key_id: int,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC), sleep: Callable[[float], None] = time.sleep,
     ttl_minutes: int = 60, maximum_wait_attempts: int = 60,
@@ -140,8 +182,7 @@ def launch(
         raise FullPreviewLaunchError('invalid preview mode')
     if preview_mode == 'restricted' and getattr(remote, 'preview_mode', None) != 'restricted':
         raise FullPreviewLaunchError('restricted remote mode mismatch')
-    policy = full_preview_policy(domain, [owner_cidr], ttl_minutes=ttl_minutes)
-    archive_digest = hashlib.sha256(source_archive.read_bytes()).hexdigest()
+    policy = full_preview_policy(domain, [owner_cidr], ttl_minutes=ttl_minutes, site_profile=site_profile)
     if len(source_commit) != 40 or any(ch not in "0123456789abcdef" for ch in source_commit):
         raise FullPreviewLaunchError("exact source commit is invalid")
     if len(profile_digest) != 64 or any(ch not in "0123456789abcdef" for ch in profile_digest):
@@ -152,7 +193,11 @@ def launch(
         raise FullPreviewLaunchError("existing SSH key ID is required")
     if not 1 <= maximum_wait_attempts <= 60:
         raise FullPreviewLaunchError("wait attempts exceed bounded policy")
+    if site_profile != DEFAULT_PROFILE and getattr(remote, "application_owner", None) is not None:
+        raise FullPreviewLaunchError("owner provisioning requires the reference profile")
+    archive_digest = _checked_archive(source_archive, site_profile, profile_digest, source_commit=source_commit)
     config = LivePreviewConfig(
+        site_profile=site_profile, profile_digest=profile_digest,
         source_commit=source_commit, plan_digest=canonical_digest(policy), archive_sha256=archive_digest,
         source_archive=source_archive, ssh_private_key=ssh_key, ssh_key_id=ssh_key_id,
         droplet_name="base2-full-preview", region="fra1", size="s-2vcpu-4gb", image="ubuntu-24-04-x64",
@@ -172,7 +217,7 @@ def launch(
         "armedAt": started.isoformat().replace("+00:00", "Z"),
         "expiresAt": (started + timedelta(minutes=ttl_minutes)).isoformat().replace("+00:00", "Z"),
         "sourceCommit": source_commit, "sourceArchiveSha256": archive_digest,
-        "profileId": "base2-obsidian", "profileDigest": profile_digest,
+        "profileId": site_profile, "profileDigest": profile_digest,
         "droplet": None, "dnsRecords": [],
         "ownerAdmissionDigest": policy["ownerAdmissionDigest"],
         "certificateMode": "letsencrypt-staging-only", "budgetCeilingUsd": "0.25",
@@ -180,7 +225,13 @@ def launch(
     }
     store.create(lease)
     if schedule is not None:
-        schedule(lease)  # No create is permitted if persistent cleanup cannot arm.
+        record(store.root, run_id, "schedule", "started")
+        try:
+            schedule(lease)
+        except BaseException as exc:
+            record(store.root, run_id, "schedule", "failed", exc)
+            raise
+        record(store.root, run_id, "schedule", "completed")
     droplet = None
     dns_receipt = None
     dns_journal = None
@@ -188,6 +239,8 @@ def launch(
     def require_unexpired():
         if clock().astimezone(UTC) >= started + timedelta(minutes=ttl_minutes):
             raise FullPreviewLaunchError("preview lease expired during launch")
+    stage = "create"
+    record(store.root, run_id, stage, "started")
     try:
         require_unexpired()
         droplet = (client.droplets.create({
@@ -206,6 +259,9 @@ def launch(
         }
         lease["state"] = "compute-bound"
         store.replace(lease)
+        record(store.root, run_id, stage, "completed")
+        stage = "readiness"
+        record(store.root, run_id, stage, "started")
         address = None
         for attempt in range(maximum_wait_attempts):
             droplet = (client.droplets.get(int(provider_id)) or {}).get("droplet") or {}
@@ -216,8 +272,14 @@ def launch(
                 sleep(5)
         if not address:
             raise FullPreviewLaunchError("bounded Droplet readiness wait exhausted")
+        record(store.root, run_id, stage, "completed")
+        stage = "bootstrap"
+        record(store.root, run_id, stage, "started")
         remote.deploy(address, config)
         require_unexpired()
+        record(store.root, run_id, stage, "completed")
+        stage = "health"
+        record(store.root, run_id, stage, "started")
         direct_healthy = False
         for attempt in range(DIRECT_HEALTH_ATTEMPTS):
             if remote.health(address, domain) is True:
@@ -230,6 +292,9 @@ def launch(
         require_unexpired()
         # Fail closed if interrupted anywhere inside the DNS transaction. A
         # compute-only lease must not masquerade as complete cleanup afterward.
+        record(store.root, run_id, stage, "completed")
+        stage = "dns"
+        record(store.root, run_id, stage, "started")
         lease["lastError"] = DNS_RECONCILIATION_REQUIRED
         store.replace(lease)
         dns_journal = DnsJournal(store.root / f"{run_id}.dns-journal", run_id, domain)
@@ -241,6 +306,9 @@ def launch(
         lease["state"] = "dns-bound"
         lease["lastError"] = None
         store.replace(lease)
+        record(store.root, run_id, stage, "completed")
+        stage = "probe"
+        record(store.root, run_id, stage, "started")
         probe_receipt = probe(domain, address, username=probe_username, password=probe_password, owner_cidrs=[owner_cidr])
         require_unexpired()
         lease["dnsRecords"] = dns_receipt["records"]
@@ -250,14 +318,19 @@ def launch(
             'previewMode': preview_mode,
             'mediaAcceptance': 'blocked' if preview_mode == 'restricted' else 'pending',
             "schemaVersion": 1, "ok": True, "status": "live-verified", "runId": run_id,
-            "sourceCommit": source_commit, "profileId": "base2-obsidian", "publicIp": address,
+            "sourceCommit": source_commit, "profileId": site_profile, "profileDigest": profile_digest,
+            "publicIp": address,
             "domain": domain, "expiresAt": lease["expiresAt"], "routeCount": probe_receipt["routeCount"],
             "dnsRecordCount": len(dns_receipt["records"]), "certificateMode": "letsencrypt-staging-only",
             "secretValuesEmitted": 0,
         }
         _write(state_root / "evidence" / f"{run_id}.json", result)
+        record(store.root, run_id, stage, "completed")
+        record(store.root, run_id, "launch", "completed")
         return result
     except Exception as exc:
+        record(store.root, run_id, stage, "failed", exc)
+        record(store.root, run_id, "rollback", "started")
         if isinstance(exc, FullPreviewRemoteError):
             try:
                 _record_remote_failure(state_root, run_id, source_commit, exc)
@@ -297,6 +370,8 @@ def launch(
                 cleanup_errors.append(type(cleanup).__name__)
         elif droplet:
             cleanup_errors.append("UnboundComputeIdentity")
+        unresolved = cleanup_errors or failed_lease["lastError"] == DNS_RECONCILIATION_REQUIRED
+        record(store.root, run_id, "rollback", "reconciliation-required" if unresolved else "requested")
         if cleanup_errors:
             raise FullPreviewLaunchError("launch failed and cleanup requires reconciliation") from exc
         raise
@@ -321,6 +396,7 @@ def _main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pgadmin-email-file", type=Path, required=True)
     parser.add_argument("--pgadmin-password-file", type=Path, required=True)
     parser.add_argument("--source-commit", required=True)
+    parser.add_argument("--site-profile", choices=SITE_PROFILES, default=DEFAULT_PROFILE)
     parser.add_argument("--profile-digest", required=True)
     parser.add_argument("--domain", required=True)
     parser.add_argument("--owner-cidr", required=True)
@@ -332,7 +408,10 @@ def _main(argv: list[str] | None = None) -> int:
     if args.google_client_id_file is not None:
         from digital_ocean.scripts.python.google_preview_config import read_client_id
         read_client_id(args.google_client_id_file)
+    if args.site_profile != DEFAULT_PROFILE and args.application_owner_file is not None:
+        raise FullPreviewLaunchError("owner provisioning requires the reference profile")
     if args.mail_trial_file is not None:
+        _checked_archive(args.source_archive, args.site_profile, args.profile_digest, source_commit=args.source_commit)
         from digital_ocean.scripts.python.mail_trial_config import load_trial
         load_trial(args.mail_trial_file, args.domain, ttl_minutes=args.ttl_minutes)
         from digital_ocean.scripts.python.persistent_mail_dns import main as mail_dns_main
@@ -361,7 +440,8 @@ def _main(argv: list[str] | None = None) -> int:
     )
     result = launch(
         client=client, remote=remote, source_archive=args.source_archive, ssh_key=args.ssh_private_key,
-        source_commit=args.source_commit, profile_digest=args.profile_digest, domain=args.domain,
+        source_commit=args.source_commit, profile_digest=args.profile_digest,
+        site_profile=args.site_profile, domain=args.domain,
         owner_cidr=args.owner_cidr, run_id=args.run_id,
         probe_username=probe_username,
         probe_password=_private(args.probe_password_file, "probe password"),

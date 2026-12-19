@@ -17,6 +17,75 @@ from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
 from pathlib import Path
 
+MEDIA_VISUAL_CHECK_ID = "media-library-visual-release"
+MEDIA_VISUAL_MANIFEST_ARGV = ("npm", "--prefix", "react-app", "run", "test:media-release")
+MEDIA_VISUAL_REQUIRED_ENV = "BASE2_MEDIA_NATIVE_RUNNER_REQUIRED"
+MEDIA_VISUAL_LAUNCHER = Path("/var/lib/base2-release-tools/bin/media-native-launcher")
+
+
+ADJACENT_VISUAL_REQUIRED_ENV = "BASE2_ADJACENT_VISUAL_RUNNER_REQUIRED"
+ADJACENT_VISUAL_LAUNCHER = Path("/var/lib/base2-adjacent-tools/bin/required-adjacent-suite-launcher")
+ADJACENT_VISUAL_ROUTES = {
+    "feature-113-user-journeys": ("journeys", ("npm", "--prefix", "react-app", "exec", "--", "playwright", "test",
+                                                "--config=react-app/playwright.journeys.config.mjs")),
+    "feature-110-volcano": ("volcano", ("npm", "--prefix", "react-app", "exec", "--", "playwright", "test",
+                                         "--config=react-app/playwright.volcano.config.mjs")),
+    "workspace-visual-release": ("workspace", ("npm", "--prefix", "react-app", "run", "test:workspace-release")),
+}
+
+
+def _approved_media_launcher(path: Path) -> bool:
+    """Require a fixed root-owned, protected path; never invoke sudo here."""
+    try:
+        for candidate in (*reversed(path.parents), path):
+            item = candidate.lstat()
+            if item.st_uid != 0 or item.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+                return False
+            if candidate == path:
+                if not stat.S_ISREG(item.st_mode) or item.st_mode & (stat.S_ISUID | stat.S_ISGID):
+                    return False
+            elif not stat.S_ISDIR(item.st_mode):
+                return False
+        return os.access(path, os.X_OK)
+    except (OSError, AttributeError):
+        return False
+
+
+def _media_visual_launch_command(check_id: str, command: list[str], mode: str) -> list[str]:
+    """Apply the native launcher only to the one manifest-owned Media command."""
+    if check_id != MEDIA_VISUAL_CHECK_ID or mode == "":
+        return command
+    if mode != "1":
+        raise OSError("media-native-launcher-mode-invalid")
+    if tuple(command) != MEDIA_VISUAL_MANIFEST_ARGV:
+        raise OSError("media-native-launcher-unexpected-command")
+    if not _approved_media_launcher(MEDIA_VISUAL_LAUNCHER):
+        raise OSError("media-native-launcher-unavailable-or-untrusted")
+    # The launcher runs as the caller; it supplies a fresh endpoint to its Media
+    # child only after its own runtime checks. No shell or repository path is used
+    # to locate the launcher.
+    if not hasattr(os, "geteuid") or os.geteuid() == 0:
+        raise OSError("media-native-launcher-requires-unprivileged-caller")
+    return [str(MEDIA_VISUAL_LAUNCHER), "--", *command]
+
+
+def _adjacent_visual_launch_command(check_id: str, command: list[str], mode: str) -> list[str]:
+    """Route only immutable adjacent visual entries, without exposing a shared WS endpoint."""
+    route = ADJACENT_VISUAL_ROUTES.get(check_id)
+    if route is None or mode == "":
+        return command
+    if mode != "1":
+        raise OSError("adjacent-native-launcher-mode-invalid")
+    suite, manifest_command = route
+    if tuple(command) != manifest_command:
+        raise OSError("adjacent-native-launcher-unexpected-command")
+    if not _approved_media_launcher(ADJACENT_VISUAL_LAUNCHER):
+        raise OSError("adjacent-native-launcher-unavailable-or-untrusted")
+    if not hasattr(os, "geteuid") or os.geteuid() == 0:
+        raise OSError("adjacent-native-launcher-requires-unprivileged-caller")
+    return [str(ADJACENT_VISUAL_LAUNCHER), "--require", suite]
+
+
 # Fixed categories only; never publish a subprocess's error text or paths.
 SAFE_FIRST_FAILURE_REASONS = frozenset({
     "process-launch-failed", "timeout", "process-signal", "nonzero-exit",
@@ -443,6 +512,10 @@ def _run_gate(
     source_guard=None,
 ) -> dict:
     environment = dict(environment or os.environ)
+    # Never let an inherited browser endpoint affect any release gate check.
+    environment.pop("PW_TEST_CONNECT_WS_ENDPOINT", None)
+    media_native_mode = environment.pop(MEDIA_VISUAL_REQUIRED_ENV, "")
+    adjacent_native_mode = environment.pop(ADJACENT_VISUAL_REQUIRED_ENV, "")
     environment["PYTHONHASHSEED"] = "0"
     environment["PYTHONMALLOC"] = "malloc"
     started = now()
@@ -496,8 +569,17 @@ def _run_gate(
                     while attempts < max_attempts:
                         attempts += 1
                         try:
+                            try:
+                                launch_command = _media_visual_launch_command(check_id, command, media_native_mode)
+                                launch_command = _adjacent_visual_launch_command(check_id, launch_command, adjacent_native_mode)
+                            except OSError as exc:
+                                # The helper emits only fixed non-sensitive reason tokens.
+                                launch_error = True
+                                first_failure_reason = "process-launch-failed"
+                                outputs.append(f"=== attempt {attempts} {exc} ===")
+                                break
                             completed = subprocess.run(
-                                command,
+                                launch_command,
                                 cwd=repo_root,
                                 env=environment,
                                 text=True,

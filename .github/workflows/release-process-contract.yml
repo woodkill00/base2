@@ -34,10 +34,16 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           persist-credentials: false
+      - name: Require the visual workflow contract at the release gate
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m unittest discover -s .github/tools -p 'test_visual_runner*.py'
+          PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 .github/tools/visual_workflow_contract.py
       - name: Verify read-only visual diagnosis
         run: |
           python3 -m unittest discover -s .github/tools -p test_visual_evidence_summary.py
+          python3 -m unittest discover -s .github/tools -p test_required_gate_stage_summary.py
           PYTHONPATH="$GITHUB_WORKSPACE" python3 -m unittest discover -s .github/tools -p test_required_visual_failure_details.py
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_first_native_evidence.py
       - name: Verify Grype finding replay contracts
         run: python3 -m unittest discover -s .github/tools -p test_grype_followup.py -v
       - name: Verify real subprocess timeout retains safe Workspace progress
@@ -47,13 +53,14 @@ jobs:
       - name: Verify the bounded retry planner without dispatching
         run: python3 -m unittest discover -s tools/ci-recovery-shadow -v
       - name: Verify process contracts and exercise failure receipts
+        id: process-contract-evidence
         run: |
           python3 -m unittest scripts.tests.test_release_process_evidence scripts.tests.test_compose_start_evidence scripts.tests.test_isolated_compose_evidence
           python3 -m scripts.python.release_process_evidence \
             --source "$(git rev-parse HEAD)" --tree "$(git rev-parse HEAD^{tree})" \
             --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --out "$RUNNER_TEMP/process-contract"
       - name: Retain safe process evidence for this exact attempt
-        if: ${{ always() && !cancelled() }}
+        if: ${{ always() && !cancelled() && steps.process-contract-evidence.outcome != 'skipped' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: release-process-contract-${{ github.run_id }}-${{ github.run_attempt }}
@@ -78,6 +85,11 @@ jobs:
 
   required-complete-execution:
     name: Execute required full release gate
+    outputs:
+      visual-policy-passed: ${{ steps.visual-policy.outputs.passed }}
+    permissions:
+      contents: read
+      actions: read
     if: github.event_name == 'merge_group' || (github.event_name == 'pull_request' && !github.event.pull_request.draft)
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -91,6 +103,7 @@ jobs:
       BASE2_COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
     steps:
       - name: Checkout exact integration candidate
+        id: checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: ${{ github.sha }}
@@ -105,6 +118,56 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
 
+      - name: Verify the actual visual runner profile
+        id: visual-runner-preflight
+        run: python3 .github/tools/visual_runner_route.py --release
+
+      - name: Block visual workflows that omit the shared preflight
+        id: visual-policy
+        env:
+          EXACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          /usr/bin/python3 .github/tools/visual_workflow_contract.py
+          [[ "$EXACT_BASE" =~ ^[0-9a-f]{40}$ ]]
+          git cat-file -e "$EXACT_BASE^{commit}"
+          if git cat-file -e "$EXACT_BASE:.github/tools/visual_workflow_contract.py"; then
+            guard=$(mktemp "$RUNNER_TEMP/base2-visual-policy.XXXXXXXX")
+            git show "$EXACT_BASE:.github/tools/visual_workflow_contract.py" > "$guard"
+            /usr/bin/python3 "$guard"
+          fi
+          printf 'passed=true\n' >> "$GITHUB_OUTPUT"
+
+      - name: Require a protected runner catalog for new scoped Media references
+        id: media-approval
+        env:
+          EXACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          catalog=.github/media-reference-release/authorization.json
+          if [[ -e "$catalog" || -L "$catalog" ]]; then
+            PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_visual_runner_coverage.py
+            PYTHONDONTWRITEBYTECODE=1 python3 .github/tools/visual_runner_readiness.py --head "$(git rev-parse HEAD)"
+            PYTHONDONTWRITEBYTECODE=1 python3 .github/tools/visual_runner_coverage.py --head "$(git rev-parse HEAD)"
+            printf 'ready=1\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ ! "$EXACT_BASE" =~ ^[0-9a-f]{40}$ ]]; then
+            printf '::error::Media runner preflight requires the exact release base. No dependencies or builds started.\n'
+            exit 2
+          fi
+          if ! added=$(git diff --name-only --diff-filter=A "$EXACT_BASE" HEAD -- 'react-app/e2e/media/media-release.spec.ts-snapshots/sequence-*-env-*'); then
+            printf '::error::Unable to verify scoped Media reference changes. No dependencies or builds started.\n'
+            exit 2
+          fi
+          if [[ -n "$added" ]]; then
+            printf '::error::Added runner-specific Media records require a reviewed runner catalog. No dependencies or builds started.\n'
+            exit 2
+          fi
+          printf 'No scoped Media runner catalog changes. Existing native gates remain required.\n'
+
       - name: Check exact integration ancestry before setup
         id: ancestry
         run: |
@@ -113,6 +176,36 @@ jobs:
             echo "::error::Release gate inventory differs from the approved base; qualify the revised policy separately."
             exit 1
           fi
+
+      - name: Check visual change impact before dependency setup
+        id: visual-impact
+        env:
+          EXACT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          ENFORCE_MEDIA_REFERENCES: ${{ steps.media-approval.outputs.ready == '1' && '1' || vars.BASE2_ENFORCE_MEDIA_REFERENCE_PREFLIGHT }}
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_visual_fix_preflight.py
+          set -euo pipefail
+          args=()
+          if [[ "$ENFORCE_MEDIA_REFERENCES" == "1" ]]; then
+            args+=(--require-current-media --require-suite public-journeys --require-suite volcano-layout --require-suite workspace)
+          fi
+          install -d -m 700 "$RUNNER_TEMP/complete-gate-evidence"
+          python3 .github/tools/visual_fix_preflight.py --base "$EXACT_BASE" --head "$(git rev-parse HEAD)" "${args[@]}" \
+            | tee "$RUNNER_TEMP/complete-gate-evidence/visual-preflight.json"
+
+      - name: Check Media staging source guard before dependency setup
+        id: media-source-guard
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/release-tools -p test_stage_protected_sources.py -v
+          bash -n .github/release-tools/media-native-launcher
+          bash -n .github/release-tools/install-media-native-tools
+
+      - name: Verify Media worker eligibility and review before any downloads
+        id: media-protected
+        if: steps.media-approval.outputs.ready == '1'
+        uses: woodkill00/base2/.github/actions/provision-media-native@4bbb502a0d0cfba2dfd9b7543fe66af623610b9d
+        with:
+          github-token: ${{ github.token }}
 
       - name: Set up Python
         id: python
@@ -150,7 +243,7 @@ jobs:
           test "$(npm --version)" = 11.19.0
           # Match the root lock install policy used by both security jobs.
           npm ci --legacy-peer-deps
-          npm ci --prefix react-app --legacy-peer-deps
+          python3 .github/tools/ci_frontend_dependencies.py --receipt "$RUNNER_TEMP/complete-gate-evidence/frontend-npm.json"
           npm ci --prefix e2e
 
       - name: Install each lockfile's browser revisions
@@ -207,14 +300,23 @@ jobs:
         env:
           BASE2_COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
           BASE2_WORKSPACE_COVERAGE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+          BASE2_MEDIA_NATIVE_RUNNER_REQUIRED: ${{ steps.media-protected.outcome == 'success' && '1' || '' }}
+          BASE2_ADJACENT_VISUAL_RUNNER_REQUIRED: ${{ steps.media-protected.outcome == 'success' && '1' || '' }}
         shell: bash .github/tools/required_complete_gate_history.sh {0}
         run: bash scripts/bash/complete-gate.sh
 
       - name: Summarize setup and execution without environment disclosure
         if: always()
         env:
+          CHECKOUT: ${{ steps.checkout.outcome }}
           SOURCE: ${{ steps.source.outcome }}
+          VISUAL_RUNNER_PREFLIGHT: ${{ steps.visual-runner-preflight.outcome }}
+          VISUAL_POLICY: ${{ steps.visual-policy.outcome }}
+          MEDIA_CATALOG: ${{ steps.media-approval.outcome }}
+          MEDIA_PROTECTED: ${{ steps.media-protected.outcome }}
+          MEDIA_SOURCE_GUARD: ${{ steps.media-source-guard.outcome }}
           ANCESTRY: ${{ steps.ancestry.outcome }}
+          VISUAL_IMPACT: ${{ steps.visual-impact.outcome }}
           PYTHON: ${{ steps.python.outcome }}
           NODE: ${{ steps.node.outcome }}
           DEPENDENCIES: ${{ steps.dependencies.outcome }}
@@ -225,14 +327,51 @@ jobs:
           REPETITIONS: ${{ steps.repetitions.outcome }}
           GATE: ${{ steps.gate.outcome }}
         run: |
-          mkdir -m 700 "$RUNNER_TEMP/complete-gate-evidence"
+          install -d -m 700 "$RUNNER_TEMP/complete-gate-evidence"
           summary="$RUNNER_TEMP/complete-gate-evidence/stages.md"
           printf '| Stage | Outcome |\n| --- | --- |\n' > "$summary"
-          for stage in SOURCE ANCESTRY PYTHON NODE DEPENDENCIES BROWSERS FONTS IMAGES CLEAN REPETITIONS GATE; do
-            printf '| %s | %s |\n' "$stage" "${!stage:-not-run}" >> "$summary"
+          first_stage=
+          first_outcome=
+          first_skipped=
+          for stage in CHECKOUT SOURCE VISUAL_RUNNER_PREFLIGHT VISUAL_POLICY MEDIA_CATALOG ANCESTRY VISUAL_IMPACT MEDIA_SOURCE_GUARD MEDIA_PROTECTED PYTHON NODE DEPENDENCIES BROWSERS FONTS IMAGES CLEAN REPETITIONS GATE; do
+            outcome="${!stage:-not-run}"
+            case "$outcome" in
+              success|failure|cancelled|skipped|not-run) ;;
+              *) outcome=unknown ;;
+            esac
+            printf '| %s | %s |\n' "$stage" "$outcome" >> "$summary"
+            if [[ "$outcome" == skipped ]]; then
+              if [[ -z "$first_skipped" ]]; then first_skipped="$stage"; fi
+            elif [[ -z "$first_stage" && "$outcome" != success ]]; then
+              first_stage="$stage"
+              first_outcome="$outcome"
+            fi
           done
+          if [[ -z "$first_stage" && "$GATE" == skipped ]]; then
+            first_stage="$first_skipped"
+            first_outcome=skipped
+          fi
+          if [[ -n "$first_stage" ]]; then
+            printf '\nFirst non-successful stage: %s (%s).\n' "$first_stage" "$first_outcome" >> "$summary"
+          fi
+          if [[ "${GATE:-not-run}" == skipped ]]; then
+            printf '\nVisual browser details: not run (complete gate skipped).\n' >> "$summary"
+          fi
           printf '\nSetup failure or skipped gate is not a complete-gate pass. Whole-database restoration and media-security remain separate release obligations.\n' >> "$summary"
           cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          preflight="$RUNNER_TEMP/complete-gate-evidence/visual-preflight.json"
+          if [[ -s "$preflight" ]]; then
+            python3 - "$preflight" <<'PYTHON' >> "$GITHUB_STEP_SUMMARY"
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as receipt:
+              d = json.load(receipt)
+          print("\nVisual preflight:", d["status"])
+          for blocker in d.get("blockers", []):
+              print("-", blocker)
+          if d.get("failure"):
+              print("-", d["failure"])
+          PYTHON
+          fi
 
       - name: Project validated private receipts onto public fields
         id: package
@@ -254,6 +393,8 @@ jobs:
           name: required-complete-gate-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/complete-gate-evidence/stages.md
+            ${{ runner.temp }}/complete-gate-evidence/visual-preflight.json
+            ${{ runner.temp }}/complete-gate-evidence/frontend-npm.json
             ${{ runner.temp }}/complete-gate-evidence/gate-summary.json
           if-no-files-found: error
           retention-days: 7
@@ -277,12 +418,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Project safe browser failure details for this gate attempt
+      - name: Project safe browser reference and failure evidence
         id: visual-failure-details
-        if: always() && !cancelled() && steps.package.outcome == 'success' && steps.gate.outcome == 'failure'
+        if: always() && !cancelled() && steps.package.outcome == 'success' && steps.gate.outcome != 'skipped'
         run: PYTHONPATH="$GITHUB_WORKSPACE" python3 .github/tools/required_visual_failure_details.py
 
-      - name: Retain read-only browser failure categories
+      - name: Retain read-only browser reference and failure evidence
         if: always() && !cancelled() && steps.visual-failure-details.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -328,12 +469,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Reject a skipped, failed or cancelled gate job
+      - name: Reject a skipped, failed or cancelled gate job or missing policy result
         env:
           GATE_RESULT: ${{ needs.required-complete-execution.result }}
+          VISUAL_POLICY_PASSED: ${{ needs.required-complete-execution.outputs.visual-policy-passed }}
         run: |
           if [ "$GATE_RESULT" != success ]; then
             echo "::error::Required release gate did not succeed. Drafts must be marked ready to qualify."
+            exit 1
+          fi
+          if [ "$VISUAL_POLICY_PASSED" != true ]; then
+            echo "::error::The required visual workflow policy did not record success."
             exit 1
           fi
 
