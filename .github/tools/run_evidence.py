@@ -1,5 +1,6 @@
 """Bounded Linux CI receipts. No raw logs, command arguments, or environment."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -218,6 +219,161 @@ class NativeEvidence:
             pass
 
 
+
+# Keep this diagnostic separate from the command record and its verdict.
+# Playwright output is untrusted; forward only a uniquely paired hash.
+SEQUENCE_STEPS = frozenset({5, 6, 9, 10})
+SEQ_PREFIX = b"sequence-environment-evidence "
+MISMATCH_PREFIX = b"sequence-reference-environment-mismatch "
+SEQ_LINE = 16384
+SEQ_ROWS = 512
+DIGEST = re.compile(r"[0-9a-f]{64}")
+
+
+def sequence_json(src):
+    def unique(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError
+            obj[key] = value
+        return obj
+    def invalid(_):
+        raise ValueError
+    return json.loads(src, object_pairs_hook=unique, parse_constant=invalid)
+
+
+def seq_keys(obj, core, extra=()):
+    if type(obj) is not dict or not set(core) <= set(obj) <= {*core, *extra}:
+        raise ValueError
+
+
+def seq_token(v, pattern, length=96):
+    if type(v) is not str or len(v) > length or not re.fullmatch(pattern, v):
+        raise ValueError
+    return v
+
+
+def sequence_preimage(raw):
+    if type(raw) is not str or len(raw.encode("utf-8")) > 4096:
+        raise ValueError
+    d = sequence_json(raw)
+    opt = ("browser", "locale", "timezone", "touch", "colorScheme", "forcedColors", "deviceScaleFactor")
+    seq_keys(d, ("environment", "runtime"), opt)
+    e, r = d["environment"], d["runtime"]
+    seq_keys(e, ("lang", "dir", "fontSize", "forced", "light", "motion", "layout"))
+    language = r"[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*"
+    seq_token(e["lang"], language, 35)
+    seq_token(e["fontSize"], r"[0-9]{1,4}(?:\.[0-9]{1,8})?px", 20)
+    if (e["dir"] not in ("", "ltr", "rtl") or e["layout"] not in (None, "off", "sides", "bottom")
+            or any(type(e[k]) is not bool for k in ("forced", "light", "motion"))):
+        raise ValueError
+    versions = ("browserVersion", "kernel", "node", "runnerImage", "runnerVersion")
+    seq_keys(r, (*versions, "platform", "architecture", "fontsHash"))
+    for k in versions:
+        seq_token(r[k], r"[A-Za-z0-9][A-Za-z0-9._+-]*")
+    seq_token(r["fontsHash"], DIGEST, 64)
+    if r["platform"] not in ("linux", "darwin", "win32") or r["architecture"] not in ("x64", "arm64"):
+        raise ValueError
+    for k, allowed in (("browser", ("chromium", "firefox", "webkit")), ("timezone", ("UTC",)),
+                       ("colorScheme", ("dark", "light", "no-preference", None)),
+                       ("forcedColors", ("active", "none", None))):
+        if k in d and d[k] not in allowed:
+            raise ValueError
+    if "locale" in d:
+        seq_token(d["locale"], language, 35)
+    if "touch" in d and type(d["touch"]) is not bool:
+        raise ValueError
+    if "deviceScaleFactor" in d and (type(v := d["deviceScaleFactor"]) not in (int, float) or not 0 < v <= 8):
+        raise ValueError
+    # Hash the exact UTF-8 Node emitted, never a JSON reserialization.
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+class SequenceRuntimeEvidence:
+    def __init__(self):
+        self.tail = b""
+        self.discard = False
+        self.bad = False
+        self.count = 0
+        self.preimages = set()
+        self.pairs = set()
+
+    def feed(self, chunk):
+        # Discard the remainder of overlong lines, even if a later chunk
+        # starts with what looks like a legitimate record.
+        parts = chunk.split(b"\n")
+        for i, part in enumerate(parts):
+            final = i < len(parts) - 1
+            if self.discard:
+                if final:
+                    self.discard = False
+                continue
+            line = self.tail + part
+            self.tail = b""
+            if len(line) > SEQ_LINE:
+                if line.lstrip(b" \t").startswith((SEQ_PREFIX, MISMATCH_PREFIX)):
+                    self.bad = True
+                self.discard = not final
+            elif final:
+                self.accept(line)
+            else:
+                self.tail = line
+
+    def accept(self, line):
+        line = line.rstrip(b"\r").lstrip(b" \t")
+        tag = next((mark for mark in (SEQ_PREFIX, MISMATCH_PREFIX) if line.startswith(mark)), None)
+        if tag is None or self.bad:
+            return
+        self.count += 1
+        if self.count > SEQ_ROWS:
+            self.bad = True
+            return
+        try:
+            d = sequence_json(line[len(tag):].decode("utf-8", "strict"))
+            if type(d) is not dict or type(d.get("schemaVersion")) is not int or d["schemaVersion"] != 1:
+                raise ValueError
+            if tag == SEQ_PREFIX:
+                seq_keys(d, ("schemaVersion", "environmentHash", "serializedPreimage"))
+                h = seq_token(d["environmentHash"], DIGEST, 64)
+                if h != sequence_preimage(d["serializedPreimage"]):
+                    raise ValueError
+                self.preimages.add(h)
+            else:
+                seq_keys(d, ("schemaVersion", "state", "expectedEnvironment", "actualEnvironment"))
+                state = seq_token(d["state"], r"[a-z0-9-]{1,90}", 90)
+                expected = seq_token(d["expectedEnvironment"], DIGEST, 64)
+                actual = seq_token(d["actualEnvironment"], DIGEST, 64)
+                if expected == actual:
+                    raise ValueError
+                self.pairs.add((state, expected, actual))
+        except (ValueError, TypeError, RecursionError):
+            self.bad = True
+
+    def report(self, step, env):
+        self.feed(b"\n")
+        try:
+            source = seq_token(env.get("GITHUB_SHA"), r"[0-9a-f]{40}", 40)
+            run = seq_token(env.get("GITHUB_RUN_ID"), r"[1-9][0-9]{0,19}", 20)
+            attempt = seq_token(env.get("GITHUB_RUN_ATTEMPT"), r"[1-9][0-9]{0,8}", 9)
+        except ValueError:
+            return {"step": step, "status": "unavailable-source"}
+        row = dict(step=step, source=source, run=run, attempt=attempt)
+        if self.bad:
+            return dict(row, status="invalid-or-over-budget")
+        if len(self.pairs) > 1:
+            return dict(row, status="ambiguous")
+        if not self.pairs:
+            return dict(row, status="mismatch-not-observed")
+        _, expected, actual = next(iter(self.pairs))
+        if actual not in self.preimages:
+            return dict(row, status="actual-preimage-unavailable")
+        # A suite-level observation only, not association with the first
+        # failing case or proof the expected hash belongs to an approval.
+        return dict(row, status="observed-suite-environment-mismatch",
+                    expectedEnvironment=expected, actualEnvironment=actual)
+
+
 def execute(folder, step, command, timeout, lane):
     if not command or not 1 <= step <= MAX_STEPS or not 1 <= timeout <= 21600:
         raise ValueError
@@ -237,6 +393,7 @@ def execute(folder, step, command, timeout, lane):
     proc = None
     output = bytearray()
     native = NativeEvidence(workspace=lane == "frontend" and LABELS["frontend"][step-1:step] == ("workspace",)) if lane in {"frontend", "visual"} else None
+    sequence = SequenceRuntimeEvidence() if lane == "frontend" and step in SEQUENCE_STEPS else None
     marker_tail = b""
     first_visual = None
     truncated = False
@@ -268,6 +425,8 @@ def execute(folder, step, command, timeout, lane):
                         sel.unregister(proc.stdout)
                     if native is not None:
                         native.feed(chunk)
+                    if sequence is not None:
+                        sequence.feed(chunk)
                     if lane in ("frontend","visual") and not first_visual:
                         window = marker_tail + chunk
                         match = VISUAL_PATTERN.search(window)
@@ -310,6 +469,12 @@ def execute(folder, step, command, timeout, lane):
     status = reason or {0:"success",124:"timed_out",130:"cancelled",143:"cancelled"}.get(code,"failure")
     if native is not None and code:
         native.publish(step, code, reason, proc.returncode)
+    if sequence is not None and code:
+        try:
+            print("base2-sequence-runtime " + json.dumps(sequence.report(step, os.environ),
+                                                        separators=(",", ":")), flush=True)
+        except OSError:
+            pass
     if not writable:
         unavailable(step,code)
         return code
