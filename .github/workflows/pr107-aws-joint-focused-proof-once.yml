@@ -1,0 +1,189 @@
+name: Exact AWS Operations and non-Chromium proof
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-aws-joint-focused-proof-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  operations:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '0434c8a5f0b65104b49351b757db888f96c30f98'
+    environment: base2-media-reference-review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Verify owner decision and assigned provider before setup
+        id: admission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          rows=json.load(sys.stdin)
+          found=[r for r in rows if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in r["environments"])]
+          if len(found)!=1 or found[0]["state"]!="approved" or found[0]["user"]["id"]!=43331523 or found[0]["user"]["type"]!="User":
+              raise SystemExit("Exact Operations workflow lacks owner approval")
+          '
+          . /etc/os-release
+          case "$ID/$VERSION_ID/$(uname -m)/${ImageOS:-}/${ImageVersion:-}/$(uname -r)" in
+            ubuntu/24.04/x86_64/ubuntu24/20261129.29.1/7.0.0-1018-aws) IFS=' .' read -r admitted _ < /proc/uptime; printf 'BASE2_JOINT_JOB_START=%s\n' "$admitted" >> "$GITHUB_ENV"; echo 'aws=true' >> "$GITHUB_OUTPUT" ;;
+            ubuntu/24.04/x86_64/ubuntu24/20261129.29.1/7.0.0-1020-azure)
+              printf '%s\n' '{"stage":"admission","provider":"azure","status":"no-work","nativeVerdict":"not-run"}'
+              echo 'aws=false' >> "$GITHUB_OUTPUT"; exit 0 ;;
+            *) printf '%s\n' '{"stage":"admission","status":"unsupported-worker","nativeVerdict":"not-run"}'; exit 2 ;;
+          esac
+          printf '%s\n' '{"stage":"aws-operations-admission","status":"ready","provider":"aws"}'
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        if: steps.admission.outputs.aws == 'true'
+        with:
+          ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind exact source and qualified worker
+        if: steps.admission.outputs.aws == 'true'
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$head" = 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          test "$tree" = 7e722d12e51be117bae501cdfce420f2b3b82945
+          test "$(git rev-parse --is-shallow-repository)" = false
+          test -z "$(git status --porcelain --untracked-files=all)"
+          printf 'Operations target head=%s tree=%s run=%s attempt=%s\n' "$head" "$tree" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          python3 .github/tools/visual_runner_route.py --release
+      - name: Assert protected install destinations do not preexist
+        if: steps.admission.outputs.aws == 'true'
+        id: pristine
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_TEMP" == /home/runner/work/_temp ]]
+          snapshot="$RUNNER_TEMP/base2-visual-history.git"
+          [[ ! -e "$snapshot" && ! -L "$snapshot" ]]
+          for root in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools; do
+            sudo -n test ! -e "$root"
+            sudo -n test ! -L "$root"
+          done
+      - name: Stage protected single-case launcher
+        if: steps.admission.outputs.aws == 'true'
+        uses: woodkill00/base2/.github/actions/provision-operations-native@c7e2d4f8ad84322f41872c5402396493de2512e6
+      - name: Verify protected comparator before dependency installation or browser start
+        if: steps.admission.outputs.aws == 'true'
+        run: |
+          set -euo pipefail
+          if ! env -i PATH=/usr/bin:/bin LANG=C /var/lib/base2-release-tools/node/bin/node -e '
+            const core="/var/lib/base2-adjacent-tools/playwright-core";
+            if (process.version!=="v24.20.0" || require(core+"/package.json").version!=="1.58.2" ||
+                typeof require(core+"/lib/utils.js").getComparator("image/png")!=="function") process.exit(2)
+          ' >/dev/null 2>&1; then
+            printf '::error::Operations preflight failed: stage=protected-playwright-comparator\n' >&2
+            exit 2
+          fi
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.admission.outputs.aws == 'true'
+        with:
+          node-version: '24.20.0'
+      - name: Install locked frontend dependencies
+        if: steps.admission.outputs.aws == 'true'
+        working-directory: react-app
+        run: npm ci --legacy-peer-deps
+      - name: Install approved-reference fonts
+        if: steps.admission.outputs.aws == 'true'
+        run: |
+          sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+          dpkg-query -W fonts-ubuntu
+      - name: Verify immutable supervisor bundle and prepare independent roots
+        id: bundle
+        if: steps.admission.outputs.aws == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$RUNNER_TEMP" == /home/runner/work/_temp ]]
+          d=$(mktemp -d "$RUNNER_TEMP/base2-aws-joint.XXXXXXXX")
+          [[ "$(realpath -e -- "$d")" == "$d" ]]
+          trap 'code=$?; trap - ERR; if [[ -d "$d/out" && ! -L "$d/out" ]]; then printf "{\"stage\":\"setup\",\"status\":\"not-run\",\"cause\":\"immutable-bundle-setup-failed\",\"nativeVerdict\":\"not-run\"}\n" >> "$d/out/supervisor.jsonl"; fi; exit "$code"' ERR
+          printf 'joint=%s\n' "$d" >> "$GITHUB_OUTPUT"
+          install -d -m 0700 "$d/bundle" "$d/out" "$d/cache" "$d/cache/contact" "$d/cache/workspace"
+          prefix=.github/adjacent-review/pr107-aws-joint
+          git show "$GITHUB_SHA:$prefix/bundle.sha256" > "$d/bundle.sha256"
+          printf '%s  %s\n' bee51eec31e3d8bb9c8d271cb3040f48fd9ce9a7b21b00f9aa6a36649118c7c4 "$d/bundle.sha256" | sha256sum -c -
+          while read -r sum path rest; do
+            [[ -z "${rest:-}" && "$sum" =~ ^[0-9a-f]{64}$ && "$path" =~ ^[a-zA-Z0-9._/-]+$ && "$path" != /* && "$path" != *..* ]]
+            install -d -m 0700 "$d/bundle/$(dirname -- "$path")"
+            git show "$GITHUB_SHA:$prefix/payload/$path" > "$d/bundle/$path"
+            chmod 0400 "$d/bundle/$path"
+          done < "$d/bundle.sha256"
+          (cd "$d/bundle"; sha256sum -c --strict "$d/bundle.sha256")
+          # Shared immutable version check only; browser downloads belong to each post-Operations lane.
+          test "$(/var/lib/base2-release-tools/node/bin/node --version)" = v24.20.0
+          /var/lib/base2-release-tools/node/bin/node -e 'if(require("./react-app/node_modules/playwright-core/package.json").version!=="1.58.2")process.exit(2)'
+      - name: Execute exact independently bounded stages without swallowing native exits
+        if: steps.admission.outputs.aws == 'true'
+        env:
+          JOINT: ${{ steps.bundle.outputs.joint }}
+        run: |
+          set -euo pipefail
+          [[ "$JOINT" == "$RUNNER_TEMP"/base2-aws-joint.* && $(realpath -e -- "$JOINT") == "$JOINT" ]]
+          export BASE2_NONCHROM_CACHE_ROOT="$JOINT/cache"
+          IFS=' .' read -r now _ < /proc/uptime
+          [[ "${BASE2_JOINT_JOB_START:-}" =~ ^[0-9]{1,12}$ ]]
+          # Reserve at least 60 sec for final upload/outer cleanup, and refuse setup overruns before browser launch.
+          (( now + 1220 + 60 <= BASE2_JOINT_JOB_START + 1800 )) || { printf '%s\n' '{"stage":"joint","status":"not-run","cause":"setup-exhausted-worker-budget","nativeVerdict":"not-run"}' | tee "$JOINT/out/supervisor.jsonl"; exit 124; }
+          native_rc=0
+          /usr/bin/bash "$JOINT/bundle/joint-supervisor.sh" ubuntu24/20261129.29.1/7.0.0-1018-aws "$JOINT/bundle" "$JOINT/out" "$((now+1220))" 1a554ac93b7cc56b7db255724feac635d8648f7950604763359422907f197324 || native_rc=$?
+          if [[ ! -e "$JOINT/out/supervisor.jsonl" && ! -L "$JOINT/out/supervisor.jsonl" ]]; then
+            printf '{"stage":"joint","status":"not-run","nativeVerdict":"not-run","cause":"no-supervisor-report","originalExit":%d}\n' "$native_rc" > "$JOINT/out/supervisor.jsonl"
+            (( native_rc != 0 )) || native_rc=2
+          fi
+          exit "$native_rc"
+      - name: Upload bounded terminal receipts before private cleanup
+        if: always() && !cancelled() && steps.admission.outputs.aws == 'true' && steps.bundle.outputs.joint != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-pr107-aws-joint-safe
+          path: |
+            ${{ steps.bundle.outputs.joint }}/out/supervisor.jsonl
+            ${{ steps.bundle.outputs.joint }}/out/operations/safe.json
+            ${{ steps.bundle.outputs.joint }}/out/contact/safe.json
+            ${{ steps.bundle.outputs.joint }}/out/workspace/safe.json
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Remove the owned joint scratch
+        if: always() && !cancelled() && steps.bundle.outputs.joint != ''
+        env:
+          JOINT: ${{ steps.bundle.outputs.joint }}
+        run: |
+          set -euo pipefail
+          [[ "$JOINT" == "$RUNNER_TEMP"/base2-aws-joint.* && ! -L "$JOINT" && $(realpath -e -- "$JOINT") == "$JOINT" ]]
+          [[ $(stat -c %u -- "$JOINT") == "$(id -u)" ]]
+          find -P "$JOINT" -xdev -depth -delete
+          [[ ! -e "$JOINT" && ! -L "$JOINT" ]]
+      - name: Verify cleanup of fresh protected launcher directories
+        if: always() && !cancelled() && steps.pristine.outcome == 'success'
+        run: |
+          set -euo pipefail
+          for root in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools; do
+            if sudo -n test -L "$root"; then exit 2; fi
+            if sudo -n test -e "$root"; then
+              test "$(sudo -n realpath -e -- "$root")" = "$root"
+              test "$(sudo -n stat -c %u -- "$root")" = 0
+              sudo -n rm -r --one-file-system -- "$root"
+              sudo -n test ! -e "$root"
+            fi
+          done
+          snapshot="$RUNNER_TEMP/base2-visual-history.git"
+          [[ "$RUNNER_TEMP" == /home/runner/work/_temp && ! -L "$snapshot" ]]
+          if [[ -e "$snapshot" ]]; then
+            [[ -d "$snapshot" && "$(realpath -e -- "$snapshot")" == "$snapshot" ]]
+            [[ "$(stat -c %u -- "$snapshot")" == "$(id -u)" ]]
+            rm -r --one-file-system -- "$snapshot"
+            [[ ! -e "$snapshot" ]]
+          fi
+          echo "Fresh isolated Git history cleaned"
+          echo "Fresh protected launcher roots cleaned"
