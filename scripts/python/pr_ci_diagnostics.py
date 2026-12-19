@@ -92,7 +92,8 @@ def matches(run, pr, allow_branch_fallback=True):
                 and (run.get("head_repository") or {}).get("full_name") == head_repo)
 
 
-def run_report(repo, run, all_attempts=False, requested_attempt=None):
+def run_report(repo, run, all_attempts=False, requested_attempt=None, *, fetch=None):
+    fetch = fetch or api
     ident = int(run["id"])
     latest = int(run["run_attempt"])
     root = f"https://github.com/{repo}/actions/runs/{ident}"
@@ -109,7 +110,7 @@ def run_report(repo, run, all_attempts=False, requested_attempt=None):
     for number in range(1 if all_attempts else selected, selected + 1):
         attempt = {"number": number, "url": f"{root}/attempts/{number}", "jobs": None}
         try:
-            jobs = api(repo, f"actions/runs/{ident}/attempts/{number}/jobs?per_page=100", "jobs")
+            jobs = fetch(repo, f"actions/runs/{ident}/attempts/{number}/jobs?per_page=100", "jobs")
             attempt["jobs"] = []
             for job in jobs:
                 jid = int(job["id"])
@@ -126,7 +127,7 @@ def run_report(repo, run, all_attempts=False, requested_attempt=None):
             report["evidence_incomplete"] = True
         report["attempts"].append(attempt)
     try:
-        artifacts = api(repo, f"actions/runs/{ident}/artifacts?per_page=100", "artifacts")
+        artifacts = fetch(repo, f"actions/runs/{ident}/artifacts?per_page=100", "artifacts")
         report["artifacts"] = [{"id": int(a["id"]), "expired": bool(a["expired"]),
                                 "url": f"{root}/artifacts/{int(a['id'])}"}
                                for a in artifacts]

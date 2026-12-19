@@ -56,6 +56,7 @@ jobs:
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
         run: |
           python3 -m unittest discover -s scripts/python -p 'test_ci_evidence.py'
+          python3 -m unittest discover -s scripts/python -p 'test_ci_observer.py'
           python3 -m unittest discover -s scripts/python -p 'test_ci_report_projection.py'
 
       - name: Write job evidence receipt

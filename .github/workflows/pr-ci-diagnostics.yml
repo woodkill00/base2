@@ -32,24 +32,31 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout trusted default-branch observer
+        id: trusted-checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      - name: Index original run and attempt
-        if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'success'
+      - name: Project both reports from one exact metadata fetch
+        if: always() && !cancelled() && steps.trusted-checkout.outcome == 'success'
+        id: collect
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          scripts/bash/pr-ci-diagnostics.sh --repo "$GITHUB_REPOSITORY" \
+          rc=0
+          python3 -m scripts.python.ci_observer --repo "$GITHUB_REPOSITORY" \
             --event "$GITHUB_EVENT_PATH" --artifact-dir "$RUNNER_TEMP/base2-pr-ci" \
-            >> "$GITHUB_STEP_SUMMARY"
+            --output "$RUNNER_TEMP/base2-ci-evidence/index.json" >> "$GITHUB_STEP_SUMMARY" || rc=$?
+          if [[ -f "$RUNNER_TEMP/base2-pr-ci/summary.md" && -f "$RUNNER_TEMP/base2-pr-ci/diagnostics.json" ]]; then
+            echo 'pr_diagnostics=true' >> "$GITHUB_OUTPUT"
+          fi
+          exit "$rc"
 
       - name: Upload metadata-only diagnostics
-        if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'success'
+        if: always() && !cancelled() && steps.collect.outputs.pr_diagnostics == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: pr-ci-${{ github.event.workflow_run.id }}-attempt-${{ github.event.workflow_run.run_attempt }}
@@ -58,17 +65,6 @@ jobs:
             ${{ runner.temp }}/base2-pr-ci/diagnostics.json
           if-no-files-found: error
           retention-days: 7
-
-      - name: Classify execution and retained evidence on this attempt
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ github.event.workflow_run.id }}
-          SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-        run: |
-          set -euo pipefail
-          python3 scripts/python/ci_evidence.py --repo "$GITHUB_REPOSITORY" --run "$SOURCE_RUN_ID" \
-            --attempt "$SOURCE_RUN_ATTEMPT" --output "$RUNNER_TEMP/base2-ci-evidence/index.json" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Retain classified run evidence
         if: always()

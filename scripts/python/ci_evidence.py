@@ -119,8 +119,9 @@ def collect(repo, run, attempt, rules, jobs, artifacts):
     return report
 
 
-def retrieve(repo, rid, attempt):
-    run = api(repo, f"actions/runs/{rid}")
+def retrieve(repo, rid, attempt, *, fetch=None):
+    fetch = fetch or api
+    run = fetch(repo, f"actions/runs/{rid}")
     if uint(run["id"]) != rid:
         raise ValueError("run identity mismatch")
     path = run["path"].split("@", 1)[0]
@@ -129,11 +130,11 @@ def retrieve(repo, rid, attempt):
         raise ValueError("workflow is unregistered")
     selected = attempt or uint(run["run_attempt"])
     try:
-        jobs = api(repo, f"actions/runs/{rid}/attempts/{selected}/jobs?per_page=100", "jobs")
+        jobs = fetch(repo, f"actions/runs/{rid}/attempts/{selected}/jobs?per_page=100", "jobs")
     except EvidenceUnavailable:
         jobs = None
     try:
-        artifacts = api(repo, f"actions/runs/{rid}/artifacts?per_page=100", "artifacts")
+        artifacts = fetch(repo, f"actions/runs/{rid}/artifacts?per_page=100", "artifacts")
     except EvidenceUnavailable:
         artifacts = None
     return collect(repo, run, selected, rules, jobs, artifacts)
@@ -285,6 +286,20 @@ def receipt(output, stage_file=None, expected_stage=None, compose_file=None):
     write(output, payload)
 
 
+def print_result(result):
+    state = result.get("receiptCoverage", {}).get("status", result.get("status", "observed"))
+    print(f"Base2 CI evidence: {state}. See diagnostic artifact for classified steps and links.")
+    if "sourceState" in result:
+        print(f"GitHub result: {result['sourceState']}; jobs: {result['jobsState']}; artifact inventory: {result['artifactState']}.")
+        rows = [s for j in result["jobs"] for s in j["steps"]
+                if s["state"] in {"failure", "timed_out", "startup_failure", "cancelled"}
+                or s.get("evidence") == "missing"]
+        for step in rows[:12]:
+            print(f"- [Step {step['step']}]({step['url']}): {step['state']}; evidence {step.get('evidence','see job')}.")
+        if len(rows) > 12:
+            print(f"- {len(rows)-12} additional affected steps in the artifact.")
+
+
 def main():
     p = argparse.ArgumentParser()
     mode = p.add_mutually_exclusive_group(required=True)
@@ -306,17 +321,7 @@ def main():
             raise ValueError("invalid repository")
         result = retrieve(a.repo, a.run, a.attempt) if a.run else expected_pr(a.repo, a.expect_pr)
         write(a.output, result)
-        state = result.get("receiptCoverage", {}).get("status", "observed")
-        print(f"Base2 CI evidence: {state}. See diagnostic artifact for classified steps and links.")
-        if "sourceState" in result:
-            print(f"GitHub result: {result['sourceState']}; jobs: {result['jobsState']}; artifact inventory: {result['artifactState']}.")
-            rows = [s for j in result["jobs"] for s in j["steps"]
-                    if s["state"] in {"failure", "timed_out", "startup_failure", "cancelled"}
-                    or s.get("evidence") == "missing"]
-            for step in rows[:12]:
-                print(f"- [Step {step['step']}]({step['url']}): {step['state']}; evidence {step.get('evidence','see job')}.")
-            if len(rows) > 12:
-                print(f"- {len(rows)-12} additional affected steps in the artifact.")
+        print_result(result)
     except (EvidenceUnavailable, ValueError, KeyError, TypeError, OSError):
         if not a.receipt:
             write(a.output, {"status": "unavailable", "reason": "invalid-or-unavailable-github-metadata"})
