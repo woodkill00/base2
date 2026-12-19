@@ -252,6 +252,21 @@ def read_current_aws_shared_profile(worker, registration):
 
 
 def read_profile(worker, registration):
+    import verify_pr107_7029_media_catalog as exact_current
+    from verify_aws_shared import proof_lines
+    def current_log(stage, job, label):
+        raw = command(stage, ["gh","run","view","--repo",REPO,"--job",str(job),"--log"],
+                      timeout=40,env={**os.environ,"GH_DEBUG":"","GH_FORCE_TTY":"","NO_COLOR":"1"})
+        return normalize_sanitized_job_log(raw,label)
+    try:
+        exact = exact_current.dispatch(worker, registration, api=api, immutable=immutable_batch_content,
+                                       proof_lines=proof_lines, logs=current_log, assets=Path(__file__).parent)
+    except (ValueError,KeyError,TypeError,AttributeError,UnicodeError,OSError) as exc:
+        reason = str(exc)
+        category = reason if re.fullmatch(r"[a-z0-9-]{1,100}", reason) else type(exc).__name__
+        raise ReviewRejected("pr107-7029-catalog: " + category) from exc
+    if exact is not None:
+        return exact
     import verify_pr107_candidate as candidate
     if registration["approvalRunId"] in candidate.PROFILES:
         def logged(stage, job, label):
