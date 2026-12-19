@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+    "environmentHash": "038e577a4f05e5ce89f2fefdba7fda9b471f3fd2b5043c4546e07b3e68b07d85",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0,
+      "threshold": 0.2
+    },
+    "project": "chromium",
+    "route": "/ar/about",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 739.7108594532001,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 554.7831445899001,
+        "offset": 0,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 0,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1294.7108594532,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 772,
+        "offset": 555,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 555,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1511.7108594532,
+        "extent": 1511.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 772,
+        "next": 772,
+        "offset": 772,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 772,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "named-route-ce5dbdee604655ff1766",
+    "target": "content-scrollport",
+    "test": "Volcano guest route /ar/about at 390px"
+  },
+  "review": {
+    "sourceCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+    "sourceTree": "7e722d12e51be117bae501cdfce420f2b3b82945",
+    "recordSha256": "6d40ab9492c2ee80cc63c9c6c7aa265fe1d81f39f20284e833be7b04f3bff6cb"
+  },
+  "images": [
+    {
+      "name": "sequence-named-route-ce5dbdee604655ff1766-overview.png",
+      "sha256": "13758fc6f32088a0fc157ee5c1cc538e00e15ae67f2e1794b91dbdf0178ad038"
+    },
+    {
+      "name": "sequence-named-route-ce5dbdee604655ff1766-000.png",
+      "sha256": "13758fc6f32088a0fc157ee5c1cc538e00e15ae67f2e1794b91dbdf0178ad038"
+    },
+    {
+      "name": "sequence-named-route-ce5dbdee604655ff1766-001.png",
+      "sha256": "32884f45b2bb5702cf35f6f3abab42134b55740752fb20abf16f7c7b48d45af7"
+    },
+    {
+      "name": "sequence-named-route-ce5dbdee604655ff1766-002.png",
+      "sha256": "d8a5c0d7c3cf36eca66001d06261df2d0ebd007053405a3a054b4f27b0e91c48"
+    }
+  ]
+}
