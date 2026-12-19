@@ -1,0 +1,743 @@
+name: "Base2 PR 107: qualify missing AWS visual evidence"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-qualify-missing-aws-visual-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admission:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '46bcf63ee2076c48b26ae7f2e675d8bc5fafdade'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/tree/7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+    steps:
+      - name: Verify actual owner approval for both evidence lanes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          data=json.load(sys.stdin)
+          rows=[x for x in data if any(y.get("id")==30904031875 and y.get("name")=="base2-media-reference-review" for y in x.get("environments",[]))]
+          assert len(rows)==1 and rows[0]["state"]=="approved"
+          assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
+          '
+  adjacent:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '46bcf63ee2076c48b26ae7f2e675d8bc5fafdade'
+    needs: admission
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      BASE2_EVIDENCE_SOURCE: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+      BASE2_EVIDENCE_TREE: 7e722d12e51be117bae501cdfce420f2b3b82945
+      BASE2_APPROVED_REFERENCE_BASE: 79dfe99248697c00bb0bb63db31102e12768a2c6
+    steps:
+      - name: Confirm exact owner decision and eligible worker before setup
+        id: route
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          test "$ID" = ubuntu && test "$VERSION_ID" = 24.04 && test "$(uname -m)" = x86_64
+          test "$(id -u)" -ne 0
+          test "$GITHUB_REF" = refs/heads/base2-media-reference-approval
+          IFS=' .' read -r clock _ < /proc/uptime
+          [[ "$clock" =~ ^[0-9]{1,10}$ ]]
+          printf 'BASE2_ADJACENT_DEADLINE=%s\n' "$((clock+3000))" >> "$GITHUB_ENV"
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          data=json.load(sys.stdin)
+          rows=[x for x in data if any(y.get("id")==30904031875 and y.get("name")=="base2-media-reference-review" for y in x.get("environments",[]))]
+          assert len(rows)==1 and rows[0]["state"]=="approved"
+          assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
+          '
+          printf 'runnerImage=%s kernel=%s\n' "$ImageVersion" "$(uname -r)"
+          case "$ImageVersion/$(uname -r)" in
+            20261129.29.1/7.0.0-1018-aws) echo 'lane=aws' >> "$GITHUB_OUTPUT" ;;
+            20261129.29.1/7.0.0-1020-azure) echo 'lane=azure' >> "$GITHUB_OUTPUT"; echo 'No missing AWS work performed on Azure.' ;;
+            *) echo '::error::Adjacent preflight refused an unmatched worker. No dependencies installed.'; exit 2 ;;
+          esac
+      - if: steps.route.outputs.lane == 'aws'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify frozen source and baseline before starting tools
+        if: steps.route.outputs.lane == 'aws'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BASE2_EVIDENCE_SOURCE"
+          test "$(git rev-parse HEAD^{tree})" = "$BASE2_EVIDENCE_TREE"
+          git merge-base --is-ancestor "$BASE2_APPROVED_REFERENCE_BASE" HEAD
+          git merge-base --is-ancestor 43ec87c543b741ce3e47207d10df2ceb08b799d9 HEAD
+          git merge-base --is-ancestor cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3 HEAD
+          python3 - <<'APPROVED_STILLS'
+          import hashlib,pathlib,subprocess
+          pins={'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-high-contrast-chromium-high-contrast-linux.png': 'c090bf936f9bc7416c52c8edfc83a158587e9bec7993bdf0caa52cb357b0d864', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-high-contrast-chromium-high-contrast-linux.png': '43ff4ec7eb1bab34c2595db5068fa46c57dea680fd1359322cab92399191f3d0', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-high-contrast-chromium-high-contrast-linux.png': 'f6993a216ff435bb530df9a8b53373a9d4b5fdcfd7a74d1951b4f1119c935721', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-high-contrast-chromium-high-contrast-linux.png': 'f3a30c776cf17a0d7ae0b273a5a038745e0ff5d5de1fbb6f489d84823b8cdc4a'}
+          paths=subprocess.check_output(['git','diff','--name-only','-z','cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3','43ec87c543b741ce3e47207d10df2ceb08b799d9','--','react-app/e2e']).decode().strip(chr(0)).split(chr(0))
+          assert sorted(paths)==sorted(pins),'unexpected-historical-approved-still-paths'
+          for path,digest in pins.items():
+              assert hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()==digest,'approved-still-digest-mismatch'
+          APPROVED_STILLS
+          git diff --exit-code "$BASE2_APPROVED_REFERENCE_BASE" HEAD -- scripts/config/complete-gate-v1.json
+          git diff --exit-code "$BASE2_APPROVED_REFERENCE_BASE" HEAD -- react-app/e2e/layout/volcano-preservation.spec.ts-snapshots react-app/e2e/workspace/workspace-release.spec.ts-snapshots
+          # The exact source/tree already binds approved Contact additions.
+          git diff --exit-code "$BASE2_APPROVED_REFERENCE_BASE" HEAD -- react-app/e2e/journeys/public-journeys.spec.ts-snapshots
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+          python3 .github/tools/visual_fix_preflight.py --base "$BASE2_APPROVED_REFERENCE_BASE" --head "$(git rev-parse HEAD)" > "$RUNNER_TEMP/adjacent-source.json"
+          python3 - "$RUNNER_TEMP/adjacent-source.json" <<'CHECK_SOURCE'
+          import json, sys
+          o=json.load(open(sys.argv[1]))
+          assert o["lockedGateChanged"] is False
+          assert o["dependencyHash"]=="e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2"
+          wanted={"public-journeys.spec.ts-snapshots":3,"volcano-preservation.spec.ts-snapshots":22,"workspace-release.spec.ts-snapshots":24}
+          actual={k.rsplit("/",1)[-1]:v["stale"] for k,v in o["suites"].items()}
+          assert all(actual[k]==n for k,n in wanted.items())
+          print("Frozen candidate and stale inventory verified: Journeys=3 Volcano=22 Workspace=24")
+          CHECK_SOURCE
+      - name: Provision the previously verified test-only toolchain bytes
+        if: steps.route.outputs.lane == 'aws'
+        id: media_tool_bytes
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage=platform
+          trap 'rc=$?; printf "::error::Adjacent tool setup failed: stage=%s line=%s exit=%s\n" "$stage" "$LINENO" "$rc"' ERR
+          stage=stock-browser-policy
+          test "$(cat /sys/module/apparmor/parameters/enabled)" = Y
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+          sudo -n grep -E '^chrome \([a-z]+\)$' /sys/kernel/security/apparmor/profiles
+          test -d /opt && test ! -L /opt
+          stat -c 'host tool parent %n owner=%u mode=%a' /opt /var /var/lib
+          stage=exact-tooling-digests
+          launcher=b3c66c44bb93ebc57920161d54e057db1566da7a95433ef92d2295ad102d997e
+          guard=a7cf7adad9696599fa18fa5934a056acbb932f31a9403fcae6d6c26ed03b1664
+          installer=26bd1425c3aa2ef2c52817ebfd700b3c51d2df4cdc8faebbbc7507b66d7fd091
+          selector=e34d0fbfbedd26ede79b7f4e5d0662d0b55115e2ad11c239910c5b813c281701
+          d=$(mktemp -d "$RUNNER_TEMP/base2-media-qualify.XXXXXXXX")
+          root=''
+          cleanup() {
+            local rc=$? bad=0
+            if [[ "$root" == /var/lib/.base2-media-qualification.* && ! -L "$root" ]]; then
+              sudo -n rm -rf -- "$root" || bad=1
+              test ! -e "$root" || bad=1
+            fi
+            [[ "$d" == "$RUNNER_TEMP"/base2-media-qualify.* && ! -L "$d" ]] && rm -rf -- "$d" || bad=1
+            printf 'setup cleanup exit=%s\n' "$bad"
+            if (( rc == 0 && bad != 0 )); then exit 2; fi
+          }
+          trap cleanup EXIT
+          printf '%s  %s\n' "$installer" .github/release-tools/install-media-native-tools "$selector" .github/release-tools/stage_protected_sources.py | sha256sum -c -
+          # Test-only ref is approved by the owner for this exact run; the executable
+          # digests here are independently pinned from the isolated reviewed candidate.
+          # This is not authorization to stage tools from a production PR checkout.
+          python3 .github/release-tools/stage_protected_sources.py --repo "$PWD" --base-sha "$(git rev-parse HEAD)" --output "$d/source"
+          printf '%s  %s\n' "$launcher" "$d/source/media-native-launcher" "$guard" "$d/source/media-native-guard.cjs" | sha256sum -c -
+          stage=download-exact-chrome
+          code=$(curl --proto '=https' --fail --silent --show-error --max-time 60 --max-filesize 151925020 -o "$d/chrome.deb" -w '%{http_code}' 'https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_159.0.8154.58-1_amd64.deb')
+          printf 'Chrome download: HTTP %s\n' "$code"
+          test "$code" = 200
+          stage=download-exact-node
+          code=$(curl --proto '=https' --fail --silent --show-error --max-time 60 --max-filesize 75000000 -o "$d/node.tar.xz" -w '%{http_code}' 'https://nodejs.org/dist/v24.20.0/node-v24.20.0-linux-x64.tar.xz')
+          printf 'Node download: HTTP %s\n' "$code"
+          test "$code" = 200
+          stage=protect-and-install-reviewed-bytes
+          root=$(sudo -n mktemp -d /var/lib/.base2-media-qualification.XXXXXXXX)
+          sudo -n install -m 0600 -- "$d/source/media-native-launcher" "$d/source/media-native-guard.cjs" "$d/chrome.deb" "$d/node.tar.xz" .github/release-tools/install-media-native-tools "$root/"
+          printf '%s  %s\n' "$installer" "$root/install-media-native-tools" | sudo -n sha256sum -c -
+          sudo -n bash "$root/install-media-native-tools" "$root" "$root/node.tar.xz" "$root/chrome.deb" "$launcher" "$guard"
+          printf "installed=true\n" >> "$GITHUB_OUTPUT"
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          test "$(node --version)" = v24.20.0 && test "$(npm --version)" = 11.19.0
+      - name: Verify and install the separate adjacent launcher only
+        if: steps.route.outputs.lane == 'aws'
+        id: adjacent_setup
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          stage=extract-verified-payload
+          trap 'rc=$?; printf "::error::Adjacent setup stopped: stage=%s exit=%s. No native visual suite ran.\n" "$stage" "$rc"' ERR
+          p="$RUNNER_TEMP/base2-adjacent-payload"
+          d="$RUNNER_TEMP/base2-adjacent-receipts"
+          install -m 0700 -d "$p" "$d"
+          git show "$GITHUB_SHA:.github/adjacent-review/patched-batched-payload.sha256" > "$p/payload.sha256"
+          printf '%s  %s\n' b741a5eab07e8bf1133678c56fb9c37b8f9b9ba285f1d9a656c773ce165cb771 "$p/payload.sha256" | sha256sum -c -
+          while read -r digest file; do
+            [[ "$digest" =~ ^[0-9a-f]{64}$ && "$file" =~ ^[.]github/(tools|release-tools)/[A-Za-z0-9._-]+$ ]]
+            install -m 0700 -d "$p/$(dirname "$file")"
+            source=f30223f5ba5e62a96f574643be2fde09f11eeb44
+            if [[ "$file" == .github/tools/adjacent-sequence-evidence.cjs ]]; then
+              git show "$GITHUB_SHA:.github/adjacent-review/patched-adjacent-sequence-evidence.cjs" > "$p/$file"
+            else
+              git show "$source:$file" > "$p/$file"
+            fi
+          done < "$p/payload.sha256"
+          (cd "$p"; sha256sum -c payload.sha256)
+          git show "$GITHUB_SHA:.github/adjacent-review/patched-forms-pins.json" > "$p/forms-pins.json"
+          printf '%s  %s\n' c2d7c239ca8ac4023477675151db149d8a06a1575131827c2caf43b0ef47be14 "$p/forms-pins.json" | sha256sum -c -
+          stage=locked-playwright-core-source
+          curl --proto '=https' -fsS --max-time 60 --max-filesize 33554432             https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz > "$p/playwright-core.tgz"
+          dest=/var/lib/base2-adjacent-tools
+          test ! -e "$dest" && test ! -L "$dest"
+          sudo -n mkdir -m 0755 -- "$dest"
+          printf 'created=1\n' >> "$GITHUB_OUTPUT"
+          sudo -n install -d -m 0755 -- "$dest/bin"
+          sudo -n install -m 0600 -- "$p/playwright-core.tgz" "$p/.github/release-tools/adjacent-core-stage.py" "$dest/"
+          stage=protected-digest-and-extract
+          printf '%s  %s\n' 2355b1a472cb1af21d35e2187e8caac3b0ec1c2497b9ec8280d5f5587b8398aa "$dest/adjacent-core-stage.py" | sudo -n sha256sum -c -
+          sudo -n python3 "$dest/adjacent-core-stage.py" "$dest/playwright-core.tgz" "$dest/playwright-core"
+          for file in adjacent-native-launcher adjacent-native-guard.cjs adjacent-native-plan.cjs; do
+            mode=0644
+            if [[ $file = adjacent-native-launcher ]]; then mode=0755; fi
+            sudo -n install -m "$mode" -- "$p/.github/release-tools/$file" "$dest/bin/$file"
+            digest=$(awk -v name=".github/release-tools/$file" '$2==name{print $1}' "$p/payload.sha256")
+            printf '%s  %s\n' "$digest" "$dest/bin/$file" | sudo -n sha256sum -c -
+          done
+          stage=locked-frontend-dependencies
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          node --version
+          npm --version
+          npm_config_audit=false npm_config_fund=false python3 .github/tools/ci_frontend_dependencies.py --receipt "$d/frontend-npm.json"
+          stage=required-browser-fonts
+          code=0
+          sudo -n apt-get install -y --no-install-recommends fonts-ubuntu=0.869+git20240321-0ubuntu1 > "$p/font.private" 2>&1 || code=$?
+          if (( code )); then
+            reason=font-install-error-unclassified
+            if grep -qi 'unable to locate package\|has no installation candidate' "$p/font.private"; then reason=font-package-unavailable
+            elif grep -qi 'could not resolve\|failed to fetch' "$p/font.private"; then reason=font-repository-unreachable
+            elif grep -qi 'permission denied\|could not open lock file' "$p/font.private"; then reason=font-package-manager-access
+            fi
+            printf '::error::Adjacent font setup: cause=%s exit=%s. No browser ran.\n' "$reason" "$code"
+            exit "$code"
+          fi
+          test "$(dpkg-query -W -f='${Version}' fonts-ubuntu)" = 0.869+git20240321-0ubuntu1
+      - name: Run only the affected browser scopes and retain first safe evidence
+        if: steps.route.outputs.lane == 'aws'
+        id: adjacent_visuals
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          p="$RUNNER_TEMP/base2-adjacent-payload"
+          d="$RUNNER_TEMP/base2-adjacent-receipts"
+          export PATH="/var/lib/base2-release-tools/node/bin:$PATH"
+          checkout="$PWD"
+          export BASE2_EXACT_FORM_PINS="$p/forms-pins.json"
+          status=0
+          one() {
+            local suite=$1 engine=$2 code=0 dst log compare=0
+            log="$p/$suite-$engine.private"
+            IFS=' .' read -r clock _ < /proc/uptime
+            # The outer launcher, including its kill grace, is the bound.
+            local cap=485
+            if (( clock + cap + 100 > BASE2_ADJACENT_DEADLINE )); then
+              echo "::error::Visual lane not started: suite=$suite engine=$engine reason=insufficient-time-with-cleanup-reserve"
+              printf '{"suite":"%s","engine":"%s","status":"not-run-budget"}\n' "$suite" "$engine" > "$d/$suite-$engine.json"
+              status=1
+              return 0
+            fi
+            dst="$checkout/.artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/$suite/case-files"
+            /usr/bin/timeout --kill-after=5s 480s /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture "$suite" > "$log" 2>&1 || code=$?
+            grep -E '^\{"lane":"adjacent-chromium","suite":"(journeys|volcano|workspace)","key":"(isolated-browser-preflight|native-result|actual-test-renderer-proof|guarded-run-blocked|native-forced-stop)"' "$log" | head -8 || true
+            printf 'adjacent native: suite=%s engine=%s exit=%s\n' "$suite" "$engine" "$code"
+            local native_log="$log"
+            if [[ "$engine" == chromium ]]; then native_log="$(dirname "$dst")/native.private.log"; fi
+            PYTHONPATH="$checkout/.github/tools" PYTHONDONTWRITEBYTECODE=1 \
+              python3 "$p/.github/tools/adjacent-host-proof.py" "$suite" "$engine" "$native_log" "$code" > "$d/$suite-$engine-host.json" ||
+              echo "::notice::Runtime evidence summary unavailable for $suite/$engine; native result above retained."
+            if [[ ! -d $dst || -L $dst ]]; then
+              printf '{"suite":"%s","engine":"%s","nativeExit":%s,"status":"capture-directory-missing"}\n'                 "$suite" "$engine" "$code" | tee "$d/$suite-$engine.json"
+              status=1
+              return 0
+            fi
+            local evidence="$d/$suite-$engine.json"
+            node "$p/.github/tools/adjacent-sequence-evidence.cjs" "$suite" "$checkout" "$dst" "[$code]" "$engine" > "$evidence" || compare=$?
+            if ! python3 - "$evidence" "$suite" "$engine" <<'PYTHON'
+          import json,os,sys
+          try:
+              with open(sys.argv[1],encoding="utf8") as f:
+                  if os.fstat(f.fileno()).st_size > 8*1024*1024:
+                      raise ValueError("bounded evidence")
+                  data=json.load(f)
+              if not isinstance(data,dict) or (data.get("suite"),data.get("engine"))!=tuple(sys.argv[2:]):
+                  raise ValueError("incorrect evidence scope")
+              result={k:data[k] for k in ("scopeCount","expectedScopes","frameCount","frameMatches") if k in data}
+              if any(type(v) is not int or not 0<=v<=10000 for v in result.values()):
+                  raise ValueError("invalid evidence counts")
+              print(json.dumps(result,sort_keys=True),flush=True)
+          except (OSError,UnicodeError,TypeError,ValueError,RecursionError):
+              sys.exit(2)
+          PYTHON
+            then
+              printf '::error::Adjacent comparison evidence invalid: suite=%s engine=%s nativeExit=%s comparatorExit=%s\n' "$suite" "$engine" "$code" "$compare"
+              printf '{"suite":"%s","engine":"%s","status":"comparison-evidence-invalid","nativeExit":%s,"comparatorExit":%s}\n' "$suite" "$engine" "$code" "$compare" > "$evidence" ||
+                echo '::error::Adjacent fallback artifact could not be written; error retained in job log.'
+              status=1
+              return 0
+            fi
+            printf 'Adjacent comparison: suite=%s engine=%s nativeExit=%s comparatorExit=%s\n' "$suite" "$engine" "$code" "$compare"
+            if (( code || compare )); then status=1; fi
+          }
+          one journeys chromium
+          one volcano chromium
+          one workspace chromium
+          git diff --exit-code -- react-app/e2e
+          exit "$status"
+      - name: Retain only bounded safe evidence before cleanup
+        timeout-minutes: 1
+        if: always() && steps.route.outputs.lane == 'aws' && steps.adjacent_setup.outcome != 'skipped'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-pr107-aws-adjacent-safe
+          path: ${{ runner.temp }}/base2-adjacent-receipts/*.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Verify test-only protected tools and scratch cleanup
+        timeout-minutes: 1
+        if: always() && steps.route.outputs.lane == 'aws' && steps.media_tool_bytes.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for p in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools /var/lib/base2-media-approval; do
+            test ! -L "$p"
+            sudo -n rm -rf -- "$p"
+            test ! -e "$p"
+          done
+          for p in "$RUNNER_TEMP/base2-adjacent-payload" "$RUNNER_TEMP/base2-adjacent-receipts"; do
+            test ! -L "$p"
+            rm -rf -- "$p"
+            test ! -e "$p"
+          done
+          if [[ -d "$GITHUB_WORKSPACE/.artifacts" ]]; then
+            test ! -L "$GITHUB_WORKSPACE/.artifacts"
+            for p in "$GITHUB_WORKSPACE/.artifacts/adjacent-native-chromium" "$GITHUB_WORKSPACE/.artifacts/adjacent-native-other" "$GITHUB_WORKSPACE/.artifacts/adjacent-browsers"; do
+              test ! -L "$p"
+              rm -rf -- "$p"
+              test ! -e "$p"
+            done
+          fi
+          echo 'Adjacent test-only tools, browser assets and private capture scratch cleanup verified.'
+  operations:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '46bcf63ee2076c48b26ae7f2e675d8bc5fafdade'
+    needs: admission
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Confirm exact owner decision and eligible worker before setup
+        id: route
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          test "$ID" = ubuntu && test "$VERSION_ID" = 24.04 && test "$(uname -m)" = x86_64
+          test "$(id -u)" -ne 0
+          test "$GITHUB_REF" = refs/heads/base2-media-reference-approval
+          IFS=' .' read -r clock _ < /proc/uptime
+          [[ "$clock" =~ ^[0-9]{1,10}$ ]]
+          printf 'BASE2_ADJACENT_DEADLINE=%s\n' "$((clock+3240))" >> "$GITHUB_ENV"
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          data=json.load(sys.stdin)
+          rows=[x for x in data if any(y.get("id")==30904031875 and y.get("name")=="base2-media-reference-review" for y in x.get("environments",[]))]
+          assert len(rows)==1 and rows[0]["state"]=="approved"
+          assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
+          '
+          printf 'runnerImage=%s kernel=%s\n' "$ImageVersion" "$(uname -r)"
+          case "$ImageVersion/$(uname -r)" in
+            20261129.29.1/7.0.0-1018-aws) echo 'lane=aws' >> "$GITHUB_OUTPUT" ;;
+            20261129.29.1/7.0.0-1020-azure) echo 'lane=azure' >> "$GITHUB_OUTPUT"; echo 'No missing AWS work performed on Azure.' ;;
+            *) echo '::error::Adjacent preflight refused an unmatched worker. No dependencies installed.'; exit 2 ;;
+          esac
+      - if: steps.route.outputs.lane == 'aws'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind exact source and qualified worker
+        if: steps.route.outputs.lane == 'aws'
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$head" = 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          test "$tree" = 7e722d12e51be117bae501cdfce420f2b3b82945
+          test "$(git rev-parse --is-shallow-repository)" = false
+          test -z "$(git status --porcelain --untracked-files=all)"
+          printf 'Operations target head=%s tree=%s run=%s attempt=%s\n' "$head" "$tree" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          python3 .github/tools/visual_runner_route.py --release
+      - name: Assert protected install destinations do not preexist
+        if: steps.route.outputs.lane == 'aws'
+        id: pristine
+        run: |
+          set -euo pipefail
+          [[ "$RUNNER_TEMP" == /home/runner/work/_temp ]]
+          snapshot="$RUNNER_TEMP/base2-visual-history.git"
+          [[ ! -e "$snapshot" && ! -L "$snapshot" ]]
+          for root in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools; do
+            sudo -n test ! -e "$root"
+            sudo -n test ! -L "$root"
+          done
+      - name: Stage protected single-case launcher
+        if: steps.route.outputs.lane == 'aws'
+        uses: woodkill00/base2/.github/actions/provision-operations-native@c7e2d4f8ad84322f41872c5402396493de2512e6
+      - name: Verify protected comparator before dependency installation or browser start
+        if: steps.route.outputs.lane == 'aws'
+        run: |
+          set -euo pipefail
+          if ! env -i PATH=/usr/bin:/bin LANG=C /var/lib/base2-release-tools/node/bin/node -e '
+            const core="/var/lib/base2-adjacent-tools/playwright-core";
+            if (process.version!=="v24.20.0" || require(core+"/package.json").version!=="1.58.2" ||
+                typeof require(core+"/lib/utils.js").getComparator("image/png")!=="function") process.exit(2)
+          ' >/dev/null 2>&1; then
+            printf '::error::Operations preflight failed: stage=protected-playwright-comparator\n' >&2
+            exit 2
+          fi
+      - if: steps.route.outputs.lane == 'aws'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Install locked frontend dependencies
+        if: steps.route.outputs.lane == 'aws'
+        working-directory: react-app
+        run: npm ci --legacy-peer-deps
+      - name: Install approved-reference fonts
+        if: steps.route.outputs.lane == 'aws'
+        run: |
+          sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+          dpkg-query -W fonts-ubuntu
+      - name: Prepare and verify launcher-required isolated Git history
+        if: steps.route.outputs.lane == 'aws'
+        run: |
+          set -Eeuo pipefail
+          stage=history-path
+          trap 'rc=$?; printf "::error::Operations early preflight failed: stage=%s exit=%s\n" "$stage" "$rc"' ERR
+          [[ "$PWD" == "$GITHUB_WORKSPACE" && "$RUNNER_TEMP" == /home/runner/work/_temp ]]
+          snapshot="$RUNNER_TEMP/base2-visual-history.git"
+          [[ ! -e "$snapshot" && ! -L "$snapshot" ]]
+          stage=exact-checkout
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          [[ "$head" == 7029f5b8ea823f53f56b48bdc2985401a4ea6f54 && "$tree" == 7e722d12e51be117bae501cdfce420f2b3b82945 ]]
+          [[ "$(git rev-parse --is-shallow-repository)" == false ]]
+          stage=clone-full-visual-history
+          git clone --bare --no-local --no-tags "$GITHUB_WORKSPACE" "$snapshot"
+          [[ ! -e "$snapshot/objects/info/alternates" && ! -e "$snapshot/shallow" && ! -e "$snapshot/visual-review-shallow" ]]
+          git --git-dir="$snapshot" update-ref --no-deref HEAD "$head"
+          git --git-dir="$snapshot" config core.bare false
+          cp "$(git rev-parse --git-path index)" "$snapshot/index"
+          stage=history-index-binding
+          actual_index="$(git ls-files -s -z | sha256sum)"
+          snapshot_index="$(GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" git ls-files -s -z | sha256sum)"
+          [[ "$actual_index" == "$snapshot_index" ]]
+          stage=protected-cli-dependencies
+          [[ -f react-app/node_modules/@playwright/test/cli.js && ! -L react-app/node_modules/@playwright/test/cli.js ]]
+          [[ -f .github/operations-chrome159.config.mjs && "$(fc-match -f '%{family}' Ubuntu)" == Ubuntu ]]
+          stage=create-scratch-home
+          scratch="$(mktemp -d "$RUNNER_TEMP/base2-operations-env.XXXXXXXX")"
+          operations_scratch_cleanup() {
+            local target=$1 temp=$2 leaf
+            [[ -d "$temp" && ! -L "$temp" && "$(realpath -e -- "$temp")" == "$temp" ]] || return 1
+            leaf="${target##*/}"
+            [[ "$leaf" =~ ^base2-operations-env\.[a-zA-Z0-9]+$ && "$target" == "$temp/$leaf" ]] || return 1
+            [[ -d "$target" && ! -L "$target" && "$(realpath -e -- "$target")" == "$target" ]] || return 1
+            [[ "$(stat -c %u -- "$target")" == "$(id -u)" && "$(stat -c %a -- "$target")" == 700 ]] || return 1
+            find -P "$target" -xdev -depth -delete || return 1
+            [[ ! -e "$target" && ! -L "$target" ]]
+          }
+          operations_scratch_finish() {
+            local original=$?
+            trap - EXIT ERR
+            if ! operations_scratch_cleanup "$scratch" "$RUNNER_TEMP"; then
+              printf '::error::Operations early preflight failed: stage=cleanup-scratch-home original-exit=%s\n' "$original" >&2
+              (( original != 0 )) || original=2
+            fi
+            exit "$original"
+          }
+          trap operations_scratch_finish EXIT
+          stage=launcher-contract-under-cleared-environment
+          env -i PATH="/var/lib/base2-release-tools/node/bin:/usr/bin:/bin" HOME="$scratch" TMPDIR="$scratch" \
+            CI=1 NO_COLOR=1 HUSKY=0 GITHUB_ACTIONS=true GITHUB_RUN_ID="$GITHUB_RUN_ID" \
+            GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" ImageOS="$ImageOS" ImageVersion="$ImageVersion" \
+            GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" GIT_NO_REPLACE_OBJECTS=1 \
+            GIT_COMMON_DIR="$snapshot" GIT_OBJECT_DIRECTORY="$snapshot/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES= \
+            GIT_INDEX_FILE="$snapshot/index" GIT_SHALLOW_FILE="$snapshot/visual-review-shallow" \
+            bash -ec '
+              [[ $EUID != 0 && "$(node --version)" == v24.20.0 && "$(npm --version)" == 11.19.0 ]]
+              [[ "$(git rev-parse HEAD)" == "$1" && "$(git rev-parse HEAD^{tree})" == "$2" ]]
+              [[ "$(git rev-parse --show-toplevel)" == "$GIT_WORK_TREE" ]]
+              [[ "$(git rev-parse --is-shallow-repository)" == false ]]
+              [[ -d "$GIT_DIR" && ! -L "$GIT_DIR" && -f "$GIT_INDEX_FILE" && ! -L "$GIT_INDEX_FILE" && -d "$GIT_OBJECT_DIRECTORY" && ! -L "$GIT_OBJECT_DIRECTORY" ]]
+            ' bash "$head" "$tree"
+          stage=dedicated-reviewed-operations-ancestry
+          GIT_DIR="$snapshot" GIT_WORK_TREE="$GITHUB_WORKSPACE" GIT_NO_REPLACE_OBJECTS=1 \
+            GIT_COMMON_DIR="$snapshot" GIT_OBJECT_DIRECTORY="$snapshot/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES= \
+            GIT_INDEX_FILE="$snapshot/index" GIT_SHALLOW_FILE="$snapshot/visual-review-shallow" python3 - "$head" <<'OPS_HISTORY'
+          import json,pathlib,re,subprocess,sys
+          def need(cond):
+              if not cond: raise SystemExit("Operations metadata history preflight failed")
+          refs=sorted(pathlib.Path(".github/visual-references/operations-chrome159").glob("sequence-operations-cancel-env-*.review.json"))
+          need(len(refs)==2)
+          for p in refs:
+              need(p.is_file() and not p.is_symlink() and 0<p.stat().st_size<=32768)
+              data=json.loads(p.read_bytes())
+              source,tree=(data[k] for k in ("sourceCommit","sourceTree"))
+              need(all(isinstance(v,str) and re.fullmatch("[0-9a-f]{40}",v) for v in (source,tree)))
+              need(subprocess.check_output(["git","rev-parse",source+"^{tree}"],text=True).strip()==tree)
+              subprocess.run(["git","merge-base","--is-ancestor",source,sys.argv[1]],check=True)
+          OPS_HISTORY
+          echo "Operations launcher preflight passed: cwd, pinned tools, full isolated history, exact index and two reviewed source trees"
+
+      - name: Verify the exact Operations case with no snapshot writes
+        if: steps.route.outputs.lane == 'aws'
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/base2-operations-chrome159.jsonl"
+          receipt=specs/106-production-readiness-program/operations-visual-runner.json
+          before="$(sha256sum -- "$receipt")"
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
+          out=".artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/operations"
+          cleanup() {
+            local intended=".artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/operations"
+            if [[ "$out" != "$intended" || -L "$out" ]]; then
+              printf '::error::Operations local cleanup path refused\n' >&2
+              return 1
+            fi
+            if [[ -d "$out" ]]; then
+              local resolved root
+              resolved=$(realpath -e -- "$out") || return 1
+              root=$(pwd -P) || return 1
+              [[ "$resolved" == "$root/$intended" ]] || return 1
+              find -P "$out" -depth -mindepth 1 -delete || return 1
+              rmdir -- "$out" || return 1
+            fi
+            printf 'Operations local private outputs cleaned\n'
+          }
+          finish() {
+            local original=$?
+            trap - EXIT
+            if ! cleanup; then
+              printf '::error::Operations local evidence cleanup failed\n' >&2
+              if (( original == 0 )); then original=2; fi
+            fi
+            exit "$original"
+          }
+          trap finish EXIT
+          rc=0
+          /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture operations-frontend | tee "$report" || rc=$?
+          summary_rc=0
+          python3 .github/tools/operations_native_summary.py "$out/results.private.json" | tee -a "$report" || summary_rc=$?
+          binding_rc=0
+          python3 - "$out" <<'DIALOG_BINDING' | tee -a "$report" || binding_rc=$?
+          import hashlib,json,os,pathlib,platform,re,subprocess,sys
+          def need(ok):
+              if not ok: raise ValueError("incomplete-or-invalid-dialog-binding")
+          def sha(raw): return hashlib.sha256(raw).hexdigest()
+          def digest(v): return isinstance(v,str) and re.fullmatch(r"[a-f0-9]{64}",v)
+          def pairs(ls):
+              result={}
+              for k,v in ls:
+                  need(k not in result)
+                  result[k]=v
+              return result
+          def parse(x): return json.loads(x,object_pairs_hook=pairs,parse_constant=lambda _:need(False))
+          def read(p,cap,root):
+              need(p.resolve()==p and root in p.parents and p.is_file())
+              with p.open("rb") as f: data=f.read(cap+1)
+              need(0<len(data)<=cap)
+              return data
+          try:
+              root=pathlib.Path(sys.argv[1]).absolute()
+              need(root.resolve()==root and root.is_dir())
+              hit=list((root/"case-files").glob("**/sequence-operations-cancel.json"))
+              need(len(hit)==1)
+              raw=read(hit[0],2_000_000,root); rec=parse(raw)
+              need(rec["schemaVersion"]==1 and rec["kind"]=="sequence-comparison")
+              head,tree=(subprocess.check_output(("git","rev-parse",r),text=True).strip() for r in ("HEAD","HEAD^{tree}"))
+              run,attempt=(os.environ[k] for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT"))
+              need((rec["sourceCommit"],rec["sourceTree"],rec["runId"],rec["attempt"])==(head,tree,run,attempt))
+              binding=rec["binding"]
+              need((binding["project"],binding["state"],binding["target"],binding["fixtureVersion"])==
+                   ("chromium-high-contrast","operations-cancel","dialog","synthetic-v1"))
+              names=("routeStateHash","environmentHash","dependencyHash")
+              hashes={k:binding[k] for k in names}
+              need(all(digest(v) for v in hashes.values()))
+              need(hashes["dependencyHash"]=="e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2")
+              need(binding["pixelPolicy"]=={"threshold":0.2,"maxDiffPixelRatio":0.02})
+              need(type(binding["schedule"]) is list and 0<len(binding["schedule"])<=256)
+              log=read(root/"native.private.log",4_000_000,root)
+              found=set()
+              for ln in log.splitlines():
+                  m=re.search(rb'sequence-environment-evidence (\{.*\})(?:\x1b\[[0-9;]*m)?$',ln)
+                  if not m: continue
+                  need(len(m[1])<=8192)
+                  val=parse(m[1])
+                  if val["environmentHash"]!=hashes["environmentHash"]: continue
+                  need(val["schemaVersion"]==1 and set(val)=={"schemaVersion","environmentHash","serializedPreimage"})
+                  pre=val["serializedPreimage"].encode()
+                  need(len(pre)<=4096 and sha(pre)==hashes["environmentHash"])
+                  found.add(pre)
+              need(len(found)==1)
+              runtime=parse(found.pop())["runtime"]
+              expect={"kernel":platform.release(),"runnerImage":os.environ["ImageOS"],
+                      "runnerVersion":os.environ["ImageVersion"],"architecture":"x64",
+                      "platform":"linux","browserVersion":"159.0.8154.58"}
+              need(all(runtime[k]==v for k,v in expect.items()) and digest(runtime["fontsHash"]))
+              need(runtime["kernel"] in {"7.0.0-1018-aws","7.0.0-1020-azure"} and expect["runnerVersion"]=="20261129.29.1")
+              need(re.fullmatch(r"v?24\.20\.0",runtime["node"]) is not None)
+              manifest=rec["referenceManifestSha256"]
+              need(manifest is None or digest(manifest))
+              reason=rec["manifestError"]
+              need(reason in {None,"invalid-reference-set","missing-reference-set"})
+              need(type(rec["complete"]) is bool)
+              # Compare to the existing exact-provider reference, without changing the
+              # native result or claiming a pixel-tolerance pass on a non-identical PNG.
+              need(reason in {None,"invalid-reference-set"} and rec["complete"] is True)
+              workspace=pathlib.Path.cwd().resolve()
+              refs=workspace/".github/visual-references/operations-chrome159"
+              key=f"sequence-operations-cancel-env-{hashes['environmentHash']}-chromium-high-contrast-linux"
+              manifest_path=refs/(key+".json")
+              review_path=refs/(key+".review.json")
+              expected_path="../.github/visual-references/operations-chrome159/"+key+".json"
+              need(rec["referenceManifest"]==expected_path)
+              manifest_bytes=read(manifest_path,32768,workspace)
+              review_bytes=read(review_path,32768,workspace)
+              need(sha(manifest_bytes)==manifest)
+              approved=parse(manifest_bytes)
+              review=parse(review_bytes)
+              canonical=lambda v: json.dumps(v,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+              ab=approved["binding"]
+              need(ab["pixelPolicy"]==binding["pixelPolicy"])
+              delta=sorted(k for k in set(ab)|set(binding) if k not in ab or k not in binding or ab[k]!=binding[k])
+              need(delta==(["dependencyHash"] if reason else []))
+              need(review["schemaVersion"]==approved["schemaVersion"]==1 and review["decision"]=="approved-sequence")
+              need(review["bindingSha256"]==sha(canonical(ab)) and review["imagesSha256"]==sha(canonical(approved["images"])))
+              need(approved["review"]["recordSha256"]==sha(review_bytes))
+              need(all(approved["review"][k]==review[k] for k in ("sourceCommit","sourceTree")))
+              need(review["limitations"]=="captured neutral state only; unrelated overlays and states excluded")
+              # The same immutable Playwright Core matcher used by native toMatchSnapshot.
+              # Input bytes stay inside the worker; comparator text and diff never leave memory.
+              node=r"""
+              const fs = require('node:fs');
+              const root = '/var/lib/base2-adjacent-tools/playwright-core';
+              try {
+                if (process.version !== 'v24.20.0' ||
+                    require(root + '/package.json').version !== '1.58.2') process.exit(4);
+                const input = fs.readFileSync(0);
+                const len = input.readUInt32BE(0);
+                if (len < 24 || len > 28*1024*1024 || input.length-len-4 < 24 ||
+                    input.length-len-4 > 28*1024*1024) process.exit(4);
+                const compare = require(root + '/lib/utils.js').getComparator('image/png');
+                const result = compare(input.subarray(4, 4+len), input.subarray(4+len),
+                    {threshold: 0.2, maxDiffPixelRatio: 0.02});
+                process.stdout.write(result === null ? 'within' : 'outside');
+              } catch { process.exit(4); }
+              """
+              def image(p,root,want):
+                  data=read(p,28*1024*1024,root)
+                  need(len(data)>=24 and data[:16]==b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR" and sha(data)==want)
+                  width=int.from_bytes(data[16:20],"big")
+                  height=int.from_bytes(data[20:24],"big")
+                  need(1<=width<=4096 and 1<=height<=4096 and width*height<=4_194_304)
+                  return data
+              def compare_png(a,b):
+                  p=subprocess.run(("/var/lib/base2-release-tools/node/bin/node","--eval",node),
+                       input=len(a).to_bytes(4,"big")+a+b,
+                       stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+                       env={"PATH":"/usr/bin:/bin","LANG":"C"},timeout=20,check=True)
+                  need(p.stdout in {b"within",b"outside"})
+                  return p.stdout==b"within"
+              labels=("overview","000")
+              need(type(rec["results"]) is list and type(approved["images"]) is list and len(rec["results"])==len(approved["images"])==2)
+              frame_evidence=[]
+              for i,label in enumerate(labels):
+                  name=f"sequence-operations-cancel-{label}"
+                  actual=rec["results"][i]["actual"]
+                  item=rec["results"][i]
+                  reference=approved["images"][i]
+                  need(item["label"]==label and type(item["index"]) is int and item["index"]==i)
+                  need(actual["file"]==name+"-actual.png" and reference["name"]==name+".png")
+                  need(type(actual["bytes"]) is int and 24<=actual["bytes"]<=28*1024*1024)
+                  need(digest(actual["sha256"]) and digest(reference["sha256"]))
+                  need(item["status"] in ({reason} if reason else {"matched","mismatch"}))
+                  actual_bytes=image(hit[0].parent/actual["file"],root,actual["sha256"])
+                  approved_bytes=image(refs/(name+"-chromium-high-contrast-linux.png"),workspace,reference["sha256"])
+                  need(len(actual_bytes)==actual["bytes"])
+                  within=compare_png(actual_bytes,approved_bytes)
+                  frame_evidence.append({"label":label,"actualSha256":actual["sha256"],
+                      "approvedSha256":reference["sha256"],"byteIdentical":actual["sha256"]==reference["sha256"],
+                      "withinUnchangedTolerance":within})
+              comparison="within-unchanged-tolerance" if all(row["withinUnchangedTolerance"] for row in frame_evidence) else "outside-unchanged-tolerance"
+              schedule=json.dumps(binding["schedule"],sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+              print(json.dumps(dict(stage="operations-dialog-binding",sourceCommit=head,sourceTree=tree,runId=run,
+                  attempt=attempt,project="chromium-high-contrast",state="operations-cancel",target="dialog",
+                  sequenceReceiptSha256=sha(raw),nativeLogSha256=sha(log),scheduleSha256=sha(schedule),
+                  scheduleRows=len(binding["schedule"]),referenceManifestSha256=manifest,manifestError=reason,
+                  complete=rec["complete"],runtime={**expect,"node":runtime["node"],"fontsHash":runtime["fontsHash"]},
+                  bindingSha256=sha(canonical(binding)),referenceBindingDrift=delta,
+                  approvedImageComparison=comparison,frames=frame_evidence,
+                  **hashes),separators=(",",":")))
+              if comparison!="within-unchanged-tolerance" or any(row["status"]=="mismatch" for row in rec["results"]):
+                  raise SystemExit(3)
+          except (KeyError,ValueError,TypeError,OSError,AttributeError,UnicodeError,RecursionError,subprocess.SubprocessError):
+              print('{"stage":"operations-dialog-binding","status":"evidence-missing-or-invalid"}')
+              raise SystemExit(2) from None
+          DIALOG_BINDING
+          if (( summary_rc == 0 && binding_rc != 0 )); then summary_rc=$binding_rc; fi
+          after="$(sha256sum -- "$receipt")"
+          test "$before" = "$after"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git diff --quiet HEAD -- .github/visual-references react-app/e2e/operations "$receipt"
+          if (( rc != 0 )); then exit "$rc"; fi
+          exit "$summary_rc"
+      - name: Verify cleanup of fresh protected launcher directories
+        if: always() && !cancelled() && steps.route.outputs.lane == 'aws' && steps.pristine.outcome == 'success'
+        run: |
+          set -euo pipefail
+          for root in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools; do
+            if sudo -n test -L "$root"; then exit 2; fi
+            if sudo -n test -e "$root"; then
+              test "$(sudo -n realpath -e -- "$root")" = "$root"
+              test "$(sudo -n stat -c %u -- "$root")" = 0
+              sudo -n rm -r --one-file-system -- "$root"
+              sudo -n test ! -e "$root"
+            fi
+          done
+          snapshot="$RUNNER_TEMP/base2-visual-history.git"
+          [[ "$RUNNER_TEMP" == /home/runner/work/_temp && ! -L "$snapshot" ]]
+          if [[ -e "$snapshot" ]]; then
+            [[ -d "$snapshot" && "$(realpath -e -- "$snapshot")" == "$snapshot" ]]
+            [[ "$(stat -c %u -- "$snapshot")" == "$(id -u)" ]]
+            rm -r --one-file-system -- "$snapshot"
+            [[ ! -e "$snapshot" ]]
+          fi
+          echo "Fresh isolated Git history cleaned"
+          echo "Fresh protected launcher roots cleaned"
+      - name: Retain safe Operations evidence only
+        if: always() && !cancelled() && steps.route.outputs.lane == 'aws'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-operations-dialog-runtime
+          path: ${{ runner.temp }}/base2-operations-chrome159.jsonl
+          if-no-files-found: warn
+          retention-days: 7
