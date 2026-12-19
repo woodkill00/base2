@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   operations:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'e7a880e212f959a7e69723c384adc223a9e27c2b'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'd3b9c14f8b4f8192ae8017434c786c158bbd4a76'
     environment: base2-media-reference-review
     runs-on: ubuntu-24.04
     timeout-minutes: 18
@@ -95,8 +95,28 @@ jobs:
           stage=protected-cli-dependencies
           [[ -f react-app/node_modules/@playwright/test/cli.js && ! -L react-app/node_modules/@playwright/test/cli.js ]]
           [[ -f .github/operations-chrome159.config.mjs && "$(fc-match -f '%{family}' Ubuntu)" == Ubuntu ]]
+          stage=create-scratch-home
           scratch="$(mktemp -d "$RUNNER_TEMP/base2-operations-env.XXXXXXXX")"
-          trap 'rmdir -- "$scratch"' EXIT
+          operations_scratch_cleanup() {
+            local target=$1 temp=$2 leaf
+            [[ -d "$temp" && ! -L "$temp" && "$(realpath -e -- "$temp")" == "$temp" ]] || return 1
+            leaf="${target##*/}"
+            [[ "$leaf" =~ ^base2-operations-env\.[a-zA-Z0-9]+$ && "$target" == "$temp/$leaf" ]] || return 1
+            [[ -d "$target" && ! -L "$target" && "$(realpath -e -- "$target")" == "$target" ]] || return 1
+            [[ "$(stat -c %u -- "$target")" == "$(id -u)" && "$(stat -c %a -- "$target")" == 700 ]] || return 1
+            find -P "$target" -xdev -depth -delete || return 1
+            [[ ! -e "$target" && ! -L "$target" ]]
+          }
+          operations_scratch_finish() {
+            local original=$?
+            trap - EXIT ERR
+            if ! operations_scratch_cleanup "$scratch" "$RUNNER_TEMP"; then
+              printf '::error::Operations early preflight failed: stage=cleanup-scratch-home original-exit=%s\n' "$original" >&2
+              (( original != 0 )) || original=2
+            fi
+            exit "$original"
+          }
+          trap operations_scratch_finish EXIT
           stage=launcher-contract-under-cleared-environment
           env -i PATH="/var/lib/base2-release-tools/node/bin:/usr/bin:/bin" HOME="$scratch" TMPDIR="$scratch" \
             CI=1 NO_COLOR=1 HUSKY=0 GITHUB_ACTIONS=true GITHUB_RUN_ID="$GITHUB_RUN_ID" \
