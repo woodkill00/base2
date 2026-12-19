@@ -6,13 +6,13 @@ import subprocess
 import sys
 import zipfile
 
-SOURCE = '43ec87c543b741ce3e47207d10df2ceb08b799d9'
-TREE = 'f81eece7d58ef73ceed1887fb92e3e6ac156c276'
-RUN = '50247853405'
-ARCHIVE_SHA = '6cc1dd35188cf7e2af2de8c5b7fe8e332f9100f395e0c97ac5a0773431a8fede'
+SOURCE = '7029f5b8ea823f53f56b48bdc2985401a4ea6f54'
+TREE = '7e722d12e51be117bae501cdfce420f2b3b82945'
+RUN = '50427875565'
+ARCHIVE_SHA = 'f9a0d14fa4357f119934b742ebcf4c51c5b974acc9af7599e2d900d22bd55933'
 ENV = '24b8887945226fb0fa876016008d917aee139a184836a32f9205bac612e66197'
-OLD_DEP = '7324a51bb803bfa5439a6256e52179dc101b4a301de98f40602da957c2789e2f'
-DEP = '30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372'
+OLD_DEP = '30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372'
+DEP = 'e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2'
 COUNTS = {'workspace-records':6,'workspace-schema':9,'workspace-exports':6,'workspace-imports':5}
 REF = 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/'
 PROFILE = {'architecture':'x64','browserVersion':'26.0',
@@ -44,8 +44,15 @@ def build(path):
          'wrong-route')
     need(b=={'provider':'azure','stage':'webkit-runtime-binding','status':'complete','matchedFrames':26,'missingRuntimeBindings':0},
          'incomplete-runtime-join')
-    need(h['runtimeEvidence']==[{'engine':'webkit','environmentHash':ENV,'runtimeFields':PROFILE}]
-         and h['firstObservedCause']=='sequence-binding' and h['wrapperExit']==1,'wrong-runtime-proof')
+    need(h['firstObservedCause']=='sequence-binding' and h['wrapperExit']==1
+         and h['runtimeProofStatus']=='verified-runtime-records' and len(h['runtimeEvidence'])==1,'wrong-runtime-proof')
+    proof=h['runtimeEvidence'][0]
+    need(set(proof)=={'engine','environmentHash','runtimeFields','serializedPreimage'}
+         and (proof['engine'],proof['environmentHash'],proof['runtimeFields'])==('webkit',ENV,PROFILE),
+         'wrong-runtime-profile')
+    preimage=proof['serializedPreimage']
+    need(isinstance(preimage,str) and len(preimage.encode())<=4096 and sha(preimage.encode())==ENV
+         and json.loads(preimage)['runtime']==PROFILE,'wrong-runtime-preimage')
     need((s['source'],s['tree'],s['run'],s['attempt'],s['suite'],s['engine'],s['blockers'],s['nativeExits'])==
          (SOURCE,TREE,RUN,'1','workspace','webkit',[],[1]),'wrong-source-proof')
     need((s['scopeCount'],s['expectedScopes'],s['frameMatches'],s['frameCount'])==(4,4,26,26),'wrong-counts')
