@@ -1,0 +1,93 @@
+name: "Base2 #107: review AWS Media and Azure adjacent metadata only"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-dec19-aws-azure-metadata-review-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '26f5abc81cf2f7308b58cd55838a8ff65abfaebc'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/50413293753
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Check out exact reviewed source (no dependency install)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate exact owner decision and signed-off evidence inventory
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          stage=owner-decision
+          trap 'rc=$?; printf "::error::Metadata review stopped: stage=%s exit=%s\n" "$stage" "$rc"' ERR
+          work=$(mktemp -d "$RUNNER_TEMP/base2-review.XXXXXXXX")
+          trap 'test ! -L "$work" && rm -r -- "$work"' EXIT
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" > "$work/review-approval.json"
+          gh api repos/woodkill00/base2/actions/runs/50413293753/approvals > "$work/source-approval.json"
+          gh api repos/woodkill00/base2/actions/runs/50406833868/approvals > "$work/aws-approval.json"
+          python3 - "$work" <<'OWNER'
+          import json,pathlib,sys
+          d=pathlib.Path(sys.argv[1])
+          for f in ('review-approval.json','source-approval.json','aws-approval.json'):
+            rows=json.loads((d/f).read_text())
+            decisions=[r for r in rows if any(e.get('id')==30904031875 and e.get('name')=='base2-media-reference-review' for e in r['environments'])]
+            assert len(decisions)==1 and decisions[0]['state']=='approved'
+            assert decisions[0]['user']['id']==43331523 and decisions[0]['user']['type']=='User'
+          OWNER
+          stage=exact-evidence-source
+          gh api repos/woodkill00/base2/actions/runs/50413293753 > "$work/source-run.json"
+          gh api repos/woodkill00/base2/actions/runs/50413293753/attempts/1/jobs > "$work/source-jobs.json"
+          gh api repos/woodkill00/base2/actions/runs/50406833868 > "$work/aws-run.json"
+          gh api repos/woodkill00/base2/actions/runs/50406833868/attempts/1/jobs > "$work/aws-jobs.json"
+          python3 - "$work" <<'RUN'
+          import json,pathlib,sys
+          d=pathlib.Path(sys.argv[1]);r=json.loads((d/"source-run.json").read_text());j=json.loads((d/"source-jobs.json").read_text())
+          assert (r["id"],r["workflow_id"],r["run_attempt"],r["head_sha"],r["event"],r["status"],r["conclusion"])==(50413293753,459875060,1,"7377c6ee2557662ea72ace4cb7b8f54dab5f65ca","push","completed","failure")
+          expected={155544878982:("admission","success"),155568100053:("media","failure"),155568100148:("adjacent","failure")}
+          assert len(j["jobs"])==len(expected) and all((x["name"],x["conclusion"])==expected[x["id"]] for x in j["jobs"])
+          for x in j["jobs"]:
+              if x["name"]!="admission":
+                  assert any(s["name"].startswith("Retain") and s["conclusion"]=="success" for s in x["steps"])
+                  assert any(("cleanup" in s["name"].lower() or s["name"].startswith("Clean")) and s["conclusion"]=="success" for s in x["steps"])
+          r=json.loads((d/"aws-run.json").read_text());j=json.loads((d/"aws-jobs.json").read_text())
+          assert (r["id"],r["workflow_id"],r["run_attempt"],r["head_sha"],r["event"],r["status"],r["conclusion"])==(50406833868,459840438,1,"630124d328845ff0a75eaec163343692920e8a3a","push","completed","failure")
+          expected={155523089280:("admission","success"),155530431861:("media","failure"),155530431773:("adjacent","failure")}
+          assert len(j["jobs"])==len(expected) and all((x["name"],x["conclusion"])==expected[x["id"]] for x in j["jobs"])
+          x,=(x for x in j["jobs"] if x["name"]=="media")
+          assert any(s["name"].startswith("Retain") and s["conclusion"]=="success" for s in x["steps"])
+          assert any(("cleanup" in s["name"].lower() or s["name"].startswith("Clean")) and s["conclusion"]=="success" for s in x["steps"])
+          RUN
+          stage=download-exact-receipts
+          gh api repos/woodkill00/base2/actions/artifacts/17275503428/zip > "$work/aws.zip"
+          gh api repos/woodkill00/base2/actions/artifacts/17282135793/zip > "$work/adjacent.zip"
+          stage=pin-review-payload
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-aws-azure-metadata/adjacent-group.json" > "$work/adjacent-group.json"
+          printf '%s  %s\n' "3cf294c12a83b6fd13338b782147a797e6d33853b310143f25300aa96d685f51" "$work/adjacent-group.json" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-aws-azure-metadata/adjacent-proposal.json" > "$work/adjacent-proposal.json"
+          printf '%s  %s\n' "e4c0d055542a93681837e315e3e3666ff5817b94e78fb3c2556a166ad14ce4d6" "$work/adjacent-proposal.json" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-aws-azure-metadata/media-group.json" > "$work/media-group.json"
+          printf '%s  %s\n' "4d008befa6a6b921a3d1797105d6fb2bc7337d9212d7cc7f8163e9d9283c2a6d" "$work/media-group.json" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-aws-azure-metadata/media-proposal.json" > "$work/media-proposal.json"
+          printf '%s  %s\n' "382e4392fea0eab56e9672ad489e58cbe12da38feda291ef0bc4497ead05bc2a" "$work/media-proposal.json" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-aws-azure-metadata/verify-adjacent.py" > "$work/verify-adjacent.py"
+          printf '%s  %s\n' "8b1e8f3e510a6212773ac518d5842e7d4d170d863def3e035e616e31bbf1dbda" "$work/verify-adjacent.py" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-aws-azure-metadata/verify-media.py" > "$work/verify-media.py"
+          printf '%s  %s\n' "720fe030d90cfcff2813cbee62d41ef1df69b4742fe76dfca44486fe0d02f10b" "$work/verify-media.py" | sha256sum -c --strict -
+          stage=replay-validation
+          test "$(git rev-parse HEAD)" = 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          for lane in media adjacent; do
+            PYTHONDONTWRITEBYTECODE=1 python3 "$work/verify-$lane.py" "$work" "$work/$lane-group.json" > "$work/replayed-$lane.json"
+            cmp "$work/replayed-$lane.json" "$work/$lane-proposal.json"
+          done
+          test -z "$(git status --porcelain)"
+          printf '%s\n' 'Protected metadata review: 34 AWS Media scopes / 124 frames, 44 Azure adjacent scopes / 266 frames. No special AWS landscape copy; no approved images changed; no references applied; no browser or full gate ran.'

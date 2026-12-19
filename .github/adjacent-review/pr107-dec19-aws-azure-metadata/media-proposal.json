@@ -1,0 +1,4141 @@
+{
+  "artifact": 17275503428,
+  "artifactZipSha256": "577c216d8ef8b2b70da35fc7a907de43e886518a363e4c7b7548eeb8122c04ef",
+  "attempt": "1",
+  "decision": "unsigned-proposal-not-approval",
+  "excludedScope": "chromium-landscape-touch/media-library",
+  "imagesChanged": false,
+  "nativeVerdict": "failed-runner-reference-mismatch",
+  "provider": "aws",
+  "requiresExactOwnerApproval": true,
+  "rows": [
+    {
+      "comparison": [
+        {
+          "actualSha256": "72e95209aead9d1e9518ff60959efc357379a9aec71db897717a128d349e9ab4",
+          "approvedSha256": "de8e1925264209ac09e3cf00f26249e13a5443aca61176e8ace9aa71c9154ca6",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "72e95209aead9d1e9518ff60959efc357379a9aec71db897717a128d349e9ab4",
+          "approvedSha256": "de8e1925264209ac09e3cf00f26249e13a5443aca61176e8ace9aa71c9154ca6",
+          "label": "000"
+        },
+        {
+          "actualSha256": "88bdfb3d99976b0fd1ae8ccfd29e405ee4f61d3b3206676a7516d09a5b93618d",
+          "approvedSha256": "3d3a310657c4291a57161e0f048ae5070f11c388316c9edd5d68bf111aaf65ed",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-deleted-overview.png",
+          "sha256": "de8e1925264209ac09e3cf00f26249e13a5443aca61176e8ace9aa71c9154ca6"
+        },
+        {
+          "name": "sequence-media-detail-deleted-000.png",
+          "sha256": "de8e1925264209ac09e3cf00f26249e13a5443aca61176e8ace9aa71c9154ca6"
+        },
+        {
+          "name": "sequence-media-detail-deleted-001.png",
+          "sha256": "3d3a310657c4291a57161e0f048ae5070f11c388316c9edd5d68bf111aaf65ed"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-400-zoom-linux.json",
+      "priorManifestSha256": "249c1291d91cf6483dcdb5bcb202dae74507bc5bae7e21fa7c9b701be170b5e6",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-400-zoom-linux.review.json",
+      "priorReviewSha256": "5e67b97a37a98294cd86d8c2fd1157c98e789b9468e42a99a8ecb8b44cd0f52d",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-400-zoom",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 690.9999999999999,
+            "extent": 1018,
+            "height": 689,
+            "inset": 0,
+            "max": 329,
+            "next": 329,
+            "offset": 0,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              691.1875
+            ],
+            "scale": 1.0002713458755428,
+            "start": 0,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 1018,
+            "extent": 1018,
+            "height": 689,
+            "inset": 0,
+            "max": 329,
+            "next": 329,
+            "offset": 329,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              691.1875
+            ],
+            "scale": 1.0002713458755428,
+            "start": 329,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-deleted",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "5377bb2164112987bbf5e6508f32b89548e6b6083ba64a9cc4c804837fd62fc6",
+          "approvedSha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "5377bb2164112987bbf5e6508f32b89548e6b6083ba64a9cc4c804837fd62fc6",
+          "approvedSha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120",
+          "label": "000"
+        },
+        {
+          "actualSha256": "bf4a518b781ad37d4ebc3f04ec73130010cfc16d956f0923b467ee4732b4b797",
+          "approvedSha256": "71f8078285b9ae484b9da30f947f918f17a2585dd5225b25edc1cc285fe11dd4",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-pending-overview.png",
+          "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"
+        },
+        {
+          "name": "sequence-media-detail-pending-000.png",
+          "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"
+        },
+        {
+          "name": "sequence-media-detail-pending-001.png",
+          "sha256": "71f8078285b9ae484b9da30f947f918f17a2585dd5225b25edc1cc285fe11dd4"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-400-zoom-linux.json",
+      "priorManifestSha256": "0b2cfe5af5453e0ad22dfc3c5807fa48e87d5953e3206383e4421e368495450c",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-400-zoom-linux.review.json",
+      "priorReviewSha256": "f65b1872e1a8350fcc49342ff5c797ac301f349a60907beb910cf1eba8613bf9",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-400-zoom",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 690.9999999999999,
+            "extent": 1192,
+            "height": 689,
+            "inset": 0,
+            "max": 503,
+            "next": 503,
+            "offset": 0,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              691.1875
+            ],
+            "scale": 1.0002713458755428,
+            "start": 0,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 1192,
+            "extent": 1192,
+            "height": 689,
+            "inset": 0,
+            "max": 503,
+            "next": 503,
+            "offset": 503,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              691.1875
+            ],
+            "scale": 1.0002713458755428,
+            "start": 503,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-pending",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "5377bb2164112987bbf5e6508f32b89548e6b6083ba64a9cc4c804837fd62fc6",
+          "approvedSha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "5377bb2164112987bbf5e6508f32b89548e6b6083ba64a9cc4c804837fd62fc6",
+          "approvedSha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120",
+          "label": "000"
+        },
+        {
+          "actualSha256": "e41f395de7d1be7fc482de199f84a19623579aca8a38942365ff8e2e4e3660b0",
+          "approvedSha256": "93e8bb2f317905b4f547dde3b5b4c2bdeff50c0583b2897e4192ca5d085efcb2",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-ready-overview.png",
+          "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"
+        },
+        {
+          "name": "sequence-media-detail-ready-000.png",
+          "sha256": "31dfcf8878e0c05930c9ca26408510c534677872c4c86e1921006e748f5cf120"
+        },
+        {
+          "name": "sequence-media-detail-ready-001.png",
+          "sha256": "93e8bb2f317905b4f547dde3b5b4c2bdeff50c0583b2897e4192ca5d085efcb2"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-400-zoom-linux.json",
+      "priorManifestSha256": "04eac062852df38bccce2ff75e2d01d1309c808392eb3df8a70d4ceccf931dc9",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-400-zoom-linux.review.json",
+      "priorReviewSha256": "ba973d407852811b52b73297e1b4ad8fa22c6ae423c92f821f721ed392be2c4f",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-400-zoom",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 690.9999999999999,
+            "extent": 997,
+            "height": 689,
+            "inset": 0,
+            "max": 308,
+            "next": 308,
+            "offset": 0,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              691.1875
+            ],
+            "scale": 1.0002713458755428,
+            "start": 0,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 997,
+            "extent": 997,
+            "height": 689,
+            "inset": 0,
+            "max": 308,
+            "next": 308,
+            "offset": 308,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              691.1875
+            ],
+            "scale": 1.0002713458755428,
+            "start": 308,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-ready",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "a5a2cfa3a2947807cbfc23560ecada9637dea59a114079024f51229529b7f216",
+          "approvedSha256": "0d9845f09d4d46319e283474870bc3d9868d8cd2c8d4fd3a77787bf07cd89116",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "a5a2cfa3a2947807cbfc23560ecada9637dea59a114079024f51229529b7f216",
+          "approvedSha256": "0d9845f09d4d46319e283474870bc3d9868d8cd2c8d4fd3a77787bf07cd89116",
+          "label": "000"
+        },
+        {
+          "actualSha256": "d589eb450e9de5a5e3334593bac6d1452ae2fe5921239e6e4dc4a93306a90e07",
+          "approvedSha256": "6d4a05cb744ebb03b35fae45b3fe7c63718a9cdf0833b8f3ec679a387a52e62c",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-restored-overview.png",
+          "sha256": "0d9845f09d4d46319e283474870bc3d9868d8cd2c8d4fd3a77787bf07cd89116"
+        },
+        {
+          "name": "sequence-media-detail-restored-000.png",
+          "sha256": "0d9845f09d4d46319e283474870bc3d9868d8cd2c8d4fd3a77787bf07cd89116"
+        },
+        {
+          "name": "sequence-media-detail-restored-001.png",
+          "sha256": "6d4a05cb744ebb03b35fae45b3fe7c63718a9cdf0833b8f3ec679a387a52e62c"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-400-zoom-linux.json",
+      "priorManifestSha256": "c14b06c8f07084c3b209ae1383feded320fb1447e5eddc6cd2503d4da3aa6fdf",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-400-zoom-linux.review.json",
+      "priorReviewSha256": "df209bb6882bbfad1a17e32facf8affba7fd8309e87c6edbbd578607c48a1a3d",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-400-zoom",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 690.9999999999999,
+            "extent": 1018,
+            "height": 689,
+            "inset": 0,
+            "max": 329,
+            "next": 329,
+            "offset": 0,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              691.1875
+            ],
+            "scale": 1.0002713458755428,
+            "start": 0,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 1018,
+            "extent": 1018,
+            "height": 689,
+            "inset": 0,
+            "max": 329,
+            "next": 329,
+            "offset": 329,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              691.1875
+            ],
+            "scale": 1.0002713458755428,
+            "start": 329,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-restored",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "df5ba724de40b371f822ef100745aab6102c00b7c739c8f44e1aec7de9776513",
+          "approvedSha256": "88ad0aea71003b6b3e5db77708d8d3ea11e406a1d59d06d58baf523de50b2f60",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "df5ba724de40b371f822ef100745aab6102c00b7c739c8f44e1aec7de9776513",
+          "approvedSha256": "88ad0aea71003b6b3e5db77708d8d3ea11e406a1d59d06d58baf523de50b2f60",
+          "label": "000"
+        },
+        {
+          "actualSha256": "172819d7f22acc955ca36e085441ee00148c19a351a749f57fbced99b8001747",
+          "approvedSha256": "2815c5a2e4f5a885a306f163c11f883716cb90665ca909f24296a1f188b5af8c",
+          "label": "001"
+        },
+        {
+          "actualSha256": "e826a02311618491e7eec77beb8e54e0823776a57bda783cf3ab91485ef1c324",
+          "approvedSha256": "20d660965bf196202fe7c9a1814624c3e8b6e4d1d7c91b547c226c85cbc44dfc",
+          "label": "002"
+        },
+        {
+          "actualSha256": "d21aff466a83e564367e057f203e837fdcdb9f4491eccd45cb848d19fa97ddd7",
+          "approvedSha256": "fbf31ce3edc8abef83337f98b2c7ec60c2481649024894fb08ec6342183ad380",
+          "label": "003"
+        },
+        {
+          "actualSha256": "b2d92cb79f58079284a86928aa15227220cb1be8aeb4e81586eef32e9ef3f30d",
+          "approvedSha256": "b35068fde45f20af988fddbdf2cc388323649883f11134f648365a655292cc00",
+          "label": "004"
+        },
+        {
+          "actualSha256": "385b8648d18ed999fd69eae5a3a96443add93a4edb501c00d5fdf688ee5f4d9c",
+          "approvedSha256": "d09cd84f42aced697d101527e3411bef0a2f54e98991ecde9afbb9588b30cfca",
+          "label": "005"
+        },
+        {
+          "actualSha256": "443af566b01bc27441390701eb430cca3128a7e808d507b17a1fe734594fe385",
+          "approvedSha256": "6d663c0964954a8f1afca29cae5a4f9244a05dfee47cd55b88d702637a9db4a0",
+          "label": "006"
+        },
+        {
+          "actualSha256": "684104241349d95de354377e5f05755242c62087ea05b039d6fde65535e425d9",
+          "approvedSha256": "2083c446cbde0311b8e12e05cc1f50adf1425606e696d1a2358cf7b5b7d163d2",
+          "label": "007"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-library-overview.png",
+          "sha256": "88ad0aea71003b6b3e5db77708d8d3ea11e406a1d59d06d58baf523de50b2f60"
+        },
+        {
+          "name": "sequence-media-library-000.png",
+          "sha256": "88ad0aea71003b6b3e5db77708d8d3ea11e406a1d59d06d58baf523de50b2f60"
+        },
+        {
+          "name": "sequence-media-library-001.png",
+          "sha256": "2815c5a2e4f5a885a306f163c11f883716cb90665ca909f24296a1f188b5af8c"
+        },
+        {
+          "name": "sequence-media-library-002.png",
+          "sha256": "20d660965bf196202fe7c9a1814624c3e8b6e4d1d7c91b547c226c85cbc44dfc"
+        },
+        {
+          "name": "sequence-media-library-003.png",
+          "sha256": "fbf31ce3edc8abef83337f98b2c7ec60c2481649024894fb08ec6342183ad380"
+        },
+        {
+          "name": "sequence-media-library-004.png",
+          "sha256": "b35068fde45f20af988fddbdf2cc388323649883f11134f648365a655292cc00"
+        },
+        {
+          "name": "sequence-media-library-005.png",
+          "sha256": "d09cd84f42aced697d101527e3411bef0a2f54e98991ecde9afbb9588b30cfca"
+        },
+        {
+          "name": "sequence-media-library-006.png",
+          "sha256": "6d663c0964954a8f1afca29cae5a4f9244a05dfee47cd55b88d702637a9db4a0"
+        },
+        {
+          "name": "sequence-media-library-007.png",
+          "sha256": "2083c446cbde0311b8e12e05cc1f50adf1425606e696d1a2358cf7b5b7d163d2"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-chromium-400-zoom-linux.json",
+      "priorManifestSha256": "2acda02ee6a1e08aea113228f28378643fb6bb54d431eaaccfdd054ccfa9808a",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-chromium-400-zoom-linux.review.json",
+      "priorReviewSha256": "f57169b54f4424fde4995135c8e8b4541b7e4fb055eb6e9de88caadc61308c18",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-400-zoom",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 572.5939284640817,
+            "extent": 3500.5939284640817,
+            "height": 624,
+            "inset": 51.406071535918244,
+            "max": 2928,
+            "next": 429.4454463480613,
+            "offset": 0,
+            "rect": [
+              0,
+              0,
+              320,
+              623.8125
+            ],
+            "scale": 0.9996995192307693,
+            "start": 0,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 1001.5939284640817,
+            "extent": 3500.5939284640817,
+            "height": 624,
+            "inset": 51.406071535918244,
+            "max": 2928,
+            "next": 858.4454463480613,
+            "offset": 429,
+            "rect": [
+              0,
+              0,
+              320,
+              623.8125
+            ],
+            "scale": 0.9996995192307693,
+            "start": 429,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 1430.5939284640817,
+            "extent": 3500.5939284640817,
+            "height": 624,
+            "inset": 51.406071535918244,
+            "max": 2928,
+            "next": 1287.4454463480613,
+            "offset": 858,
+            "rect": [
+              0,
+              0,
+              320,
+              623.8125
+            ],
+            "scale": 0.9996995192307693,
+            "start": 858,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 1859.5939284640817,
+            "extent": 3500.5939284640817,
+            "height": 624,
+            "inset": 51.406071535918244,
+            "max": 2928,
+            "next": 1716.4454463480613,
+            "offset": 1287,
+            "rect": [
+              0,
+              0,
+              320,
+              623.8125
+            ],
+            "scale": 0.9996995192307693,
+            "start": 1287,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 2288.5939284640817,
+            "extent": 3500.5939284640817,
+            "height": 624,
+            "inset": 51.406071535918244,
+            "max": 2928,
+            "next": 2145.4454463480615,
+            "offset": 1716,
+            "rect": [
+              0,
+              0,
+              320,
+              623.8125
+            ],
+            "scale": 0.9996995192307693,
+            "start": 1716,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 2717.5939284640817,
+            "extent": 3500.5939284640817,
+            "height": 624,
+            "inset": 51.406071535918244,
+            "max": 2928,
+            "next": 2574.4454463480615,
+            "offset": 2145,
+            "rect": [
+              0,
+              0,
+              320,
+              623.8125
+            ],
+            "scale": 0.9996995192307693,
+            "start": 2145,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 3146.5939284640817,
+            "extent": 3500.5939284640817,
+            "height": 624,
+            "inset": 51.406071535918244,
+            "max": 2928,
+            "next": 2928,
+            "offset": 2574,
+            "rect": [
+              0,
+              0,
+              320,
+              623.8125
+            ],
+            "scale": 0.9996995192307693,
+            "start": 2574,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          },
+          {
+            "end": 3500.5939284640817,
+            "extent": 3500.5939284640817,
+            "height": 624,
+            "inset": 51.406071535918244,
+            "max": 2928,
+            "next": 2928,
+            "offset": 2928,
+            "rect": [
+              0,
+              0,
+              320,
+              623.8125
+            ],
+            "scale": 0.9996995192307693,
+            "start": 2928,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          }
+        ],
+        "state": "media-library",
+        "target": "content-scrollport",
+        "test": "media library is accessible responsive and visually reviewed"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "c4b627df0edf60c3118e2b3fc37cb6a9adedaab5f1ed8ff7280cff63296692ba",
+          "approvedSha256": "7bce695ac98f3bbe7e363f4864b82c5d5cd16bd11c04e5401bec5da2317aee30",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "c4b627df0edf60c3118e2b3fc37cb6a9adedaab5f1ed8ff7280cff63296692ba",
+          "approvedSha256": "7bce695ac98f3bbe7e363f4864b82c5d5cd16bd11c04e5401bec5da2317aee30",
+          "label": "000"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-picker-overview.png",
+          "sha256": "7bce695ac98f3bbe7e363f4864b82c5d5cd16bd11c04e5401bec5da2317aee30"
+        },
+        {
+          "name": "sequence-media-picker-000.png",
+          "sha256": "7bce695ac98f3bbe7e363f4864b82c5d5cd16bd11c04e5401bec5da2317aee30"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-400-zoom-linux.json",
+      "priorManifestSha256": "2a86dbf0ed411b1163c48b51469e5b284f3c850e45c8de1e1f12bd5d9f1a59c0",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-400-zoom-linux.review.json",
+      "priorReviewSha256": "fcef702171b9b118da587b33e4a91655f46868fcbf103c96d464eed2f56b530f",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-400-zoom",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 667,
+            "extent": 667,
+            "height": 667,
+            "inset": 0,
+            "max": 0,
+            "next": 0,
+            "offset": 0,
+            "rect": [
+              10.796875,
+              25.546875,
+              298.40625,
+              668.890625
+            ],
+            "scale": 0.999836509715994,
+            "start": 0,
+            "viewport": [
+              320,
+              720,
+              1
+            ]
+          }
+        ],
+        "state": "media-picker",
+        "target": "dialog",
+        "test": "media picker is visually and keyboard contained in a real workflow"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-400-zoom-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "e58c1c7ec8f99dacdf94f1ee71ba447ff5a4f4d414f2d62ac1acdb776bc5ee13",
+          "approvedSha256": "97ce1b6018e50e2778a9df76238706750eafeb7be6bebcce6f15e6a90d943cb1",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "e58c1c7ec8f99dacdf94f1ee71ba447ff5a4f4d414f2d62ac1acdb776bc5ee13",
+          "approvedSha256": "97ce1b6018e50e2778a9df76238706750eafeb7be6bebcce6f15e6a90d943cb1",
+          "label": "000"
+        },
+        {
+          "actualSha256": "e9ac63988cdd4b352a61198f87644a41c60ec45ec10514621a785699ffc47c25",
+          "approvedSha256": "65321af44062a77150009b274bdac5325b0a6d306ac3d276f64d4ed75f1f30b4",
+          "label": "001"
+        },
+        {
+          "actualSha256": "f153c78c82d7cf1acb1df6f46fd9b6af83daafbe92ed37ef06d47424fc32ce6c",
+          "approvedSha256": "f478bd7517b30ebcc7b7149fc71798bcde9912716bac8f404a8667bea18f27a9",
+          "label": "002"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-deleted-overview.png",
+          "sha256": "97ce1b6018e50e2778a9df76238706750eafeb7be6bebcce6f15e6a90d943cb1"
+        },
+        {
+          "name": "sequence-media-detail-deleted-000.png",
+          "sha256": "97ce1b6018e50e2778a9df76238706750eafeb7be6bebcce6f15e6a90d943cb1"
+        },
+        {
+          "name": "sequence-media-detail-deleted-001.png",
+          "sha256": "65321af44062a77150009b274bdac5325b0a6d306ac3d276f64d4ed75f1f30b4"
+        },
+        {
+          "name": "sequence-media-detail-deleted-002.png",
+          "sha256": "f478bd7517b30ebcc7b7149fc71798bcde9912716bac8f404a8667bea18f27a9"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-compact-linux.json",
+      "priorManifestSha256": "7e2872f909c59b8516d32f03f4188e76ec77868ce3792f812bc084d38b310605",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-compact-linux.review.json",
+      "priorReviewSha256": "ea26218044fbf79082060a95b30aa30124c51b6b09ae0e4c5ecb71e2711550cd",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-compact",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 539,
+            "extent": 1018,
+            "height": 537,
+            "inset": 0,
+            "max": 481,
+            "next": 404.25,
+            "offset": 0,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 0,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 943,
+            "extent": 1018,
+            "height": 537,
+            "inset": 0,
+            "max": 481,
+            "next": 481,
+            "offset": 404,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 404,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 1018,
+            "extent": 1018,
+            "height": 537,
+            "inset": 0,
+            "max": 481,
+            "next": 481,
+            "offset": 481,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 481,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-deleted",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "62b84da4415f0ac16dc50bd57073dc3622703cbed5b8fc59e03d133a7726458c",
+          "approvedSha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "62b84da4415f0ac16dc50bd57073dc3622703cbed5b8fc59e03d133a7726458c",
+          "approvedSha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c",
+          "label": "000"
+        },
+        {
+          "actualSha256": "d35fbc18717398a96cc0d7cda2e2b742c17bb79df3aa246c16d1835af0aa6da1",
+          "approvedSha256": "455cd4c2e096d6f4fe86d2c356e85872ed72c971cc1c5aaaa4a0eb17508d4f17",
+          "label": "001"
+        },
+        {
+          "actualSha256": "1684c02175198ffd8d61f883e10e5f8d8b56622ae3095c871c27c173328ae282",
+          "approvedSha256": "8ac50d16fc01ffc76c1175ac5e42d0a7340f9cb3b41c85ec7a274e1253bef004",
+          "label": "002"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-pending-overview.png",
+          "sha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c"
+        },
+        {
+          "name": "sequence-media-detail-pending-000.png",
+          "sha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c"
+        },
+        {
+          "name": "sequence-media-detail-pending-001.png",
+          "sha256": "455cd4c2e096d6f4fe86d2c356e85872ed72c971cc1c5aaaa4a0eb17508d4f17"
+        },
+        {
+          "name": "sequence-media-detail-pending-002.png",
+          "sha256": "8ac50d16fc01ffc76c1175ac5e42d0a7340f9cb3b41c85ec7a274e1253bef004"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-compact-linux.json",
+      "priorManifestSha256": "2f518b7994acff18c0d5bd9e07a2367e8aca76a2917c81169717056fa4f3ee52",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-compact-linux.review.json",
+      "priorReviewSha256": "a60f6d86f29b5efa2d6ca350a2f4466c49a3ef1685372eb8bf30656aef8e3df7",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-compact",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 539,
+            "extent": 1192,
+            "height": 537,
+            "inset": 0,
+            "max": 655,
+            "next": 404.25,
+            "offset": 0,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 0,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 943,
+            "extent": 1192,
+            "height": 537,
+            "inset": 0,
+            "max": 655,
+            "next": 655,
+            "offset": 404,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 404,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 1192,
+            "extent": 1192,
+            "height": 537,
+            "inset": 0,
+            "max": 655,
+            "next": 655,
+            "offset": 655,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 655,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-pending",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "62b84da4415f0ac16dc50bd57073dc3622703cbed5b8fc59e03d133a7726458c",
+          "approvedSha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "62b84da4415f0ac16dc50bd57073dc3622703cbed5b8fc59e03d133a7726458c",
+          "approvedSha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c",
+          "label": "000"
+        },
+        {
+          "actualSha256": "4a9f0cb995ba90be4030886f167b97cadebb875ea87a45d61708f312129c8982",
+          "approvedSha256": "9e415b7302643c0b01122056a4cd46dd668e7a6829fc48b0af5ae4a5298d4266",
+          "label": "001"
+        },
+        {
+          "actualSha256": "ce7f08d72fa614ac8b7cbc309722679c882e917929baa24c48bb1e9d7178be11",
+          "approvedSha256": "77ae415be1222b38faca4d4cbb2e6fe10b439ab72b21627e359a12a359bbbc4e",
+          "label": "002"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-ready-overview.png",
+          "sha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c"
+        },
+        {
+          "name": "sequence-media-detail-ready-000.png",
+          "sha256": "0ed1b5d5eb85583af97a9f9a31c652df938b13ea432031b803da37e69715c39c"
+        },
+        {
+          "name": "sequence-media-detail-ready-001.png",
+          "sha256": "9e415b7302643c0b01122056a4cd46dd668e7a6829fc48b0af5ae4a5298d4266"
+        },
+        {
+          "name": "sequence-media-detail-ready-002.png",
+          "sha256": "77ae415be1222b38faca4d4cbb2e6fe10b439ab72b21627e359a12a359bbbc4e"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-compact-linux.json",
+      "priorManifestSha256": "680a89fc695b2daef13f50b6a27791ed0a3157a86194c3009eb3f49b469b73b9",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-compact-linux.review.json",
+      "priorReviewSha256": "2769ca0564c33788e02206aec16b927202f1f63ac26c96a7906d83ae18873e4d",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-compact",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 539,
+            "extent": 997,
+            "height": 537,
+            "inset": 0,
+            "max": 460,
+            "next": 404.25,
+            "offset": 0,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 0,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 943,
+            "extent": 997,
+            "height": 537,
+            "inset": 0,
+            "max": 460,
+            "next": 460,
+            "offset": 404,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 404,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 997,
+            "extent": 997,
+            "height": 537,
+            "inset": 0,
+            "max": 460,
+            "next": 460,
+            "offset": 460,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 460,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-ready",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "b63900edf21a02335a4af36d4456013483997717fdea9a53cce9f2b2865ede90",
+          "approvedSha256": "af9e94ceac7e2f43630431341b7dab6a0d9affba72cd0ef920bcf315851ab953",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "b63900edf21a02335a4af36d4456013483997717fdea9a53cce9f2b2865ede90",
+          "approvedSha256": "af9e94ceac7e2f43630431341b7dab6a0d9affba72cd0ef920bcf315851ab953",
+          "label": "000"
+        },
+        {
+          "actualSha256": "b79ff2ebb2e5fff5211d40f7063d09e2e6ab24a111c5d31ac2b735bccfd52438",
+          "approvedSha256": "7437a511dd4742bbace7a3f2a57e203b29fcedb8c5a9b022860f008dc716a622",
+          "label": "001"
+        },
+        {
+          "actualSha256": "bab32fef1f0bc66ad6f7392d9069f54db7da097d6ed5adf3e9787d065444a330",
+          "approvedSha256": "2f51d9401ac5fab10ed022d0c3d4969ce5ef41e2bf1144f2df0c55b1ff86aab5",
+          "label": "002"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-restored-overview.png",
+          "sha256": "af9e94ceac7e2f43630431341b7dab6a0d9affba72cd0ef920bcf315851ab953"
+        },
+        {
+          "name": "sequence-media-detail-restored-000.png",
+          "sha256": "af9e94ceac7e2f43630431341b7dab6a0d9affba72cd0ef920bcf315851ab953"
+        },
+        {
+          "name": "sequence-media-detail-restored-001.png",
+          "sha256": "7437a511dd4742bbace7a3f2a57e203b29fcedb8c5a9b022860f008dc716a622"
+        },
+        {
+          "name": "sequence-media-detail-restored-002.png",
+          "sha256": "2f51d9401ac5fab10ed022d0c3d4969ce5ef41e2bf1144f2df0c55b1ff86aab5"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-compact-linux.json",
+      "priorManifestSha256": "4c32da5726bca851f0082894f59b8e3309fa8e38fb7426adc67081e91b78a6a4",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-compact-linux.review.json",
+      "priorReviewSha256": "26a4aa04ed009ce2a8128ac95a9e6249f3e1c06647821a0ce5d4a365ed5f2728",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-compact",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 539,
+            "extent": 1018,
+            "height": 537,
+            "inset": 0,
+            "max": 481,
+            "next": 404.25,
+            "offset": 0,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 0,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 943,
+            "extent": 1018,
+            "height": 537,
+            "inset": 0,
+            "max": 481,
+            "next": 481,
+            "offset": 404,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 404,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 1018,
+            "extent": 1018,
+            "height": 537,
+            "inset": 0,
+            "max": 481,
+            "next": 481,
+            "offset": 481,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 481,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-restored",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "5c3ccba63e93ac0823734479eda1e1dd5aaf5441454a6d38e425c6d81548141a",
+          "approvedSha256": "1de4c78ad3a84253339e70a8a233c7ee5f204dd02924a1104d9db34b8ab35850",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "5c3ccba63e93ac0823734479eda1e1dd5aaf5441454a6d38e425c6d81548141a",
+          "approvedSha256": "1de4c78ad3a84253339e70a8a233c7ee5f204dd02924a1104d9db34b8ab35850",
+          "label": "000"
+        },
+        {
+          "actualSha256": "91134925b84be38df7d430fd08e7e0398f70ce3343e84c665fb27ebd5a2b4230",
+          "approvedSha256": "65a8ece4116c59c7b2cccacc660ea005fb35bcc7c578959526415b6b31737c0c",
+          "label": "001"
+        },
+        {
+          "actualSha256": "119b9b6fb9071c0cd204e58d4e739cbd55ba096da0f3d858af0b11d25435581f",
+          "approvedSha256": "f657c1ec6f85f8aba3afdc6a2d6bbde7e1ee799934753f6e02b213da946dc683",
+          "label": "002"
+        },
+        {
+          "actualSha256": "edba2a5c73b75f59101a0b88005f9373e3de54581e294e6f526679371a9d5f9b",
+          "approvedSha256": "ca00a818b5012cd10515b95953f2c099a640844d018a7d6a6f0e7626194c3b19",
+          "label": "003"
+        },
+        {
+          "actualSha256": "a17589ca0dc712ca4f6aef20ccea55b991b25edb60088d3916199f3f174fa7fc",
+          "approvedSha256": "b953a76cb690469646a5866835fa034df6d3d3b68707f94ccfdd16bfd70659ee",
+          "label": "004"
+        },
+        {
+          "actualSha256": "aba3a097f668e769349d5c43f75448aea939bedfd5d7f072f5a5d44793eb4099",
+          "approvedSha256": "113027c9ee1845bc14a865df2a00754ef76f612ce81d13d4c51009febaaff54f",
+          "label": "005"
+        },
+        {
+          "actualSha256": "8e1dac676bd82a6851818004e7a79cd4793a4b36cc2e0ae7b2803c257c9e61b7",
+          "approvedSha256": "8bfa604422497215909460b60a40de46b643e94ce84ec145462dbbc943dd8530",
+          "label": "006"
+        },
+        {
+          "actualSha256": "0bca5c10e57c9a6c1abf82e7ecf0cb0d5e424c32b3b5d38ee059cd531ab575ae",
+          "approvedSha256": "d3233ea57b2d03e36c13c75e353f5942f3573d2e41d488b9f82a90e5573c4a00",
+          "label": "007"
+        },
+        {
+          "actualSha256": "99e9bdfc5d4256f5caed65d33cb1dfb45fc5c1215507fea2339331f845cb7133",
+          "approvedSha256": "e213833c51bb3ed54bcb7fa06b8a2bd971cc94fb87e5d2efcf48f5bd0d00e75b",
+          "label": "008"
+        },
+        {
+          "actualSha256": "7a6d028237003671568efb7a4d42a8743dcfcd78ee4407e2060e740ef26c82ff",
+          "approvedSha256": "5dabd6f9a7a18a385370246608122c02d31e565b2a2c7dad1f2248dfef247c1b",
+          "label": "009"
+        },
+        {
+          "actualSha256": "fc1e2c43ebf92d649b2ae46501804c31083191cdce208edf2ee57d9e2e01112f",
+          "approvedSha256": "8fc1e5f926aece8675301833a425f06436ae50c78820256edc4a74b20e811271",
+          "label": "010"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-library-overview.png",
+          "sha256": "1de4c78ad3a84253339e70a8a233c7ee5f204dd02924a1104d9db34b8ab35850"
+        },
+        {
+          "name": "sequence-media-library-000.png",
+          "sha256": "1de4c78ad3a84253339e70a8a233c7ee5f204dd02924a1104d9db34b8ab35850"
+        },
+        {
+          "name": "sequence-media-library-001.png",
+          "sha256": "65a8ece4116c59c7b2cccacc660ea005fb35bcc7c578959526415b6b31737c0c"
+        },
+        {
+          "name": "sequence-media-library-002.png",
+          "sha256": "f657c1ec6f85f8aba3afdc6a2d6bbde7e1ee799934753f6e02b213da946dc683"
+        },
+        {
+          "name": "sequence-media-library-003.png",
+          "sha256": "ca00a818b5012cd10515b95953f2c099a640844d018a7d6a6f0e7626194c3b19"
+        },
+        {
+          "name": "sequence-media-library-004.png",
+          "sha256": "b953a76cb690469646a5866835fa034df6d3d3b68707f94ccfdd16bfd70659ee"
+        },
+        {
+          "name": "sequence-media-library-005.png",
+          "sha256": "113027c9ee1845bc14a865df2a00754ef76f612ce81d13d4c51009febaaff54f"
+        },
+        {
+          "name": "sequence-media-library-006.png",
+          "sha256": "8bfa604422497215909460b60a40de46b643e94ce84ec145462dbbc943dd8530"
+        },
+        {
+          "name": "sequence-media-library-007.png",
+          "sha256": "d3233ea57b2d03e36c13c75e353f5942f3573d2e41d488b9f82a90e5573c4a00"
+        },
+        {
+          "name": "sequence-media-library-008.png",
+          "sha256": "e213833c51bb3ed54bcb7fa06b8a2bd971cc94fb87e5d2efcf48f5bd0d00e75b"
+        },
+        {
+          "name": "sequence-media-library-009.png",
+          "sha256": "5dabd6f9a7a18a385370246608122c02d31e565b2a2c7dad1f2248dfef247c1b"
+        },
+        {
+          "name": "sequence-media-library-010.png",
+          "sha256": "8fc1e5f926aece8675301833a425f06436ae50c78820256edc4a74b20e811271"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-chromium-compact-linux.json",
+      "priorManifestSha256": "bb616dedfd2a4a5f68abc79115a3e51828d1205ce29dea0458c9fe6143bceeb7",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-chromium-compact-linux.review.json",
+      "priorReviewSha256": "8466d7b86627ac132fef352e2f9ab2d8a5493ab480b2bffd775e1d6cb7ce004c",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-compact",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 420.58895217909657,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 315.4417141343224,
+            "offset": 0,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 0,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 735.5889521790966,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 630.4417141343224,
+            "offset": 315,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 315,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 1050.5889521790966,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 945.4417141343224,
+            "offset": 630,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 630,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 1365.5889521790966,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 1260.4417141343224,
+            "offset": 945,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 945,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 1680.5889521790966,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 1575.4417141343224,
+            "offset": 1260,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 1260,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 1995.5889521790966,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 1890.4417141343224,
+            "offset": 1575,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 1575,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 2310.5889521790964,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 2205.4417141343224,
+            "offset": 1890,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 1890,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 2625.5889521790964,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 2520.4417141343224,
+            "offset": 2205,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 2205,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 2940.5889521790964,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 2835.4417141343224,
+            "offset": 2520,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 2520,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 3255.5889521790964,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 3080,
+            "offset": 2835,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 2835,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 3500.5889521790964,
+            "extent": 3500.5889521790964,
+            "height": 472,
+            "inset": 51.41104782090343,
+            "max": 3080,
+            "next": 3080,
+            "offset": 3080,
+            "rect": [
+              0,
+              0,
+              320,
+              471.8125
+            ],
+            "scale": 0.9996027542372882,
+            "start": 3080,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          }
+        ],
+        "state": "media-library",
+        "target": "content-scrollport",
+        "test": "media library is accessible responsive and visually reviewed"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "b0ce5e895e81e58705b5f3b257dd5fa8f18edf561760a71054ec7c0d7b102225",
+          "approvedSha256": "e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "b0ce5e895e81e58705b5f3b257dd5fa8f18edf561760a71054ec7c0d7b102225",
+          "approvedSha256": "e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82",
+          "label": "000"
+        },
+        {
+          "actualSha256": "01ec75736a56bd3305790b2485d06c05fd83a5bb5063b71409451b6ef7350477",
+          "approvedSha256": "d2a6ecc6afa7ca957d3c4bd8d8a8ff8f8660d605e7917b421da252ec7a4809f7",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-picker-overview.png",
+          "sha256": "e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82"
+        },
+        {
+          "name": "sequence-media-picker-000.png",
+          "sha256": "e0ace751758216ad980638a8a57fbbed3c9dd38a1c64de7adc4b6aac907c7d82"
+        },
+        {
+          "name": "sequence-media-picker-001.png",
+          "sha256": "d2a6ecc6afa7ca957d3c4bd8d8a8ff8f8660d605e7917b421da252ec7a4809f7"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-compact-linux.json",
+      "priorManifestSha256": "9ca972e804260776c806c035af46ddd426cca3d2f29905b3e0063ad720f1260c",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-compact-linux.review.json",
+      "priorReviewSha256": "0bee40c5374c24b9989179e0cb24161ae4882f317ae72f8d5164e813bfe366bf",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-compact",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 539,
+            "extent": 667,
+            "height": 537,
+            "inset": 0,
+            "max": 130,
+            "next": 130,
+            "offset": 0,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 0,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          },
+          {
+            "end": 667,
+            "extent": 667,
+            "height": 537,
+            "inset": 0,
+            "max": 130,
+            "next": 130,
+            "offset": 130,
+            "rect": [
+              10.796875,
+              14.40625,
+              298.40625,
+              539.1875
+            ],
+            "scale": 1.000347866419295,
+            "start": 130,
+            "viewport": [
+              320,
+              568,
+              1
+            ]
+          }
+        ],
+        "state": "media-picker",
+        "target": "dialog",
+        "test": "media picker is visually and keyboard contained in a real workflow"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-1ff8756fbb66eaf4b205cfc6b9e5e69859867802bba90a0a79d06e1d447fa1e5-chromium-compact-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "a926d636128f1d9d75558ea077d35191063ddc2d6ad58af63029b89bb7a6ac65",
+          "approvedSha256": "c2c06f38beee062e1c29ea3f2efe75ee4975a261acba2799213a1676b607a5c1",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "a926d636128f1d9d75558ea077d35191063ddc2d6ad58af63029b89bb7a6ac65",
+          "approvedSha256": "c2c06f38beee062e1c29ea3f2efe75ee4975a261acba2799213a1676b607a5c1",
+          "label": "000"
+        },
+        {
+          "actualSha256": "ccf89212e822b23bebe3f6c3bdcea1d0f1716e061f822c9ac001e86d333befff",
+          "approvedSha256": "dac36d2d869911daa60a761af33fec5994b58e1f134eef9d24af475ba394e05a",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-deleted-overview.png",
+          "sha256": "c2c06f38beee062e1c29ea3f2efe75ee4975a261acba2799213a1676b607a5c1"
+        },
+        {
+          "name": "sequence-media-detail-deleted-000.png",
+          "sha256": "c2c06f38beee062e1c29ea3f2efe75ee4975a261acba2799213a1676b607a5c1"
+        },
+        {
+          "name": "sequence-media-detail-deleted-001.png",
+          "sha256": "dac36d2d869911daa60a761af33fec5994b58e1f134eef9d24af475ba394e05a"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-desktop-linux.json",
+      "priorManifestSha256": "5204d91854aa0ab48d26937c4ffaa8edf517e5c9da1e1cbae68a1b5b5a4fb402",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-desktop-linux.review.json",
+      "priorReviewSha256": "9a7171b31a31d3c4483d612f7e5d8769131647c61d0074b5bf04e4f375e989d3",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-desktop",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 964,
+            "extent": 1247,
+            "height": 962,
+            "inset": 0,
+            "max": 285,
+            "next": 285,
+            "offset": 0,
+            "rect": [
+              252,
+              18,
+              936,
+              964
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1440,
+              1000,
+              1
+            ]
+          },
+          {
+            "end": 1247,
+            "extent": 1247,
+            "height": 962,
+            "inset": 0,
+            "max": 285,
+            "next": 285,
+            "offset": 285,
+            "rect": [
+              252,
+              18,
+              936,
+              964
+            ],
+            "scale": 1,
+            "start": 285,
+            "viewport": [
+              1440,
+              1000,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-deleted",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "b56a344cd8a12b0e2b5a9bd1b9d63f9110c398fd0d5dd99dbdf126d1955a45e5",
+          "approvedSha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "b56a344cd8a12b0e2b5a9bd1b9d63f9110c398fd0d5dd99dbdf126d1955a45e5",
+          "approvedSha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3",
+          "label": "000"
+        },
+        {
+          "actualSha256": "da0b43bcd8eb9405be598ca222764f3e0d234c4f833849378be6db3de714f2af",
+          "approvedSha256": "cedf7cc0a10a202dba55e01cc0762468330933985e3b51bf71b90c6af2147ea7",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-pending-overview.png",
+          "sha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3"
+        },
+        {
+          "name": "sequence-media-detail-pending-000.png",
+          "sha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3"
+        },
+        {
+          "name": "sequence-media-detail-pending-001.png",
+          "sha256": "cedf7cc0a10a202dba55e01cc0762468330933985e3b51bf71b90c6af2147ea7"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-desktop-linux.json",
+      "priorManifestSha256": "6bdd89e34c3a517e2de24c603c647daf262fa45ee286514a848bb43a00949b3f",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-desktop-linux.review.json",
+      "priorReviewSha256": "16cb8817998bffef6c0536aa2f2ffb870638b89406624280b6c7b08a3247b86a",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-desktop",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 964,
+            "extent": 1427,
+            "height": 962,
+            "inset": 0,
+            "max": 465,
+            "next": 465,
+            "offset": 0,
+            "rect": [
+              252,
+              18,
+              936,
+              964
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1440,
+              1000,
+              1
+            ]
+          },
+          {
+            "end": 1427,
+            "extent": 1427,
+            "height": 962,
+            "inset": 0,
+            "max": 465,
+            "next": 465,
+            "offset": 465,
+            "rect": [
+              252,
+              18,
+              936,
+              964
+            ],
+            "scale": 1,
+            "start": 465,
+            "viewport": [
+              1440,
+              1000,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-pending",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "38c8648af32d78e8843496eb1d5919e21e1b0e862ef0a89a3b0588e568cff60f",
+          "approvedSha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "38c8648af32d78e8843496eb1d5919e21e1b0e862ef0a89a3b0588e568cff60f",
+          "approvedSha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3",
+          "label": "000"
+        },
+        {
+          "actualSha256": "d38db501bd2e3639c6620d272607398bf37155fa75bc7b23bd6023b375326024",
+          "approvedSha256": "a1978bde1a251b13f3dedaf98579b0316611db6a751ed9fc35130f20d740ba9b",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-ready-overview.png",
+          "sha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3"
+        },
+        {
+          "name": "sequence-media-detail-ready-000.png",
+          "sha256": "a995ad60f94832bba2578ae1e6c23b68c168f5bd6dd19e0b9e16514c842bdbd3"
+        },
+        {
+          "name": "sequence-media-detail-ready-001.png",
+          "sha256": "a1978bde1a251b13f3dedaf98579b0316611db6a751ed9fc35130f20d740ba9b"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-desktop-linux.json",
+      "priorManifestSha256": "a8666f8d33f9f519df4e869abde5427228826d89f643491898f6c92dd05000d1",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-desktop-linux.review.json",
+      "priorReviewSha256": "f8454679303a2acc4eac6cae6ce0fddec3e5391d2a783a5f882827a9e9724d29",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-desktop",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 964,
+            "extent": 1216,
+            "height": 962,
+            "inset": 0,
+            "max": 254,
+            "next": 254,
+            "offset": 0,
+            "rect": [
+              252,
+              18,
+              936,
+              964
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1440,
+              1000,
+              1
+            ]
+          },
+          {
+            "end": 1216,
+            "extent": 1216,
+            "height": 962,
+            "inset": 0,
+            "max": 254,
+            "next": 254,
+            "offset": 254,
+            "rect": [
+              252,
+              18,
+              936,
+              964
+            ],
+            "scale": 1,
+            "start": 254,
+            "viewport": [
+              1440,
+              1000,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-ready",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "527f4e691d1c2e655a6dafb91cc7d223c71586ddb7d51193ca02a3fe7b228a1a",
+          "approvedSha256": "7d3c6377fb61a481534a3a9eba22086dc362ad20bdfd4c28abd02192b6dd6070",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "527f4e691d1c2e655a6dafb91cc7d223c71586ddb7d51193ca02a3fe7b228a1a",
+          "approvedSha256": "7d3c6377fb61a481534a3a9eba22086dc362ad20bdfd4c28abd02192b6dd6070",
+          "label": "000"
+        },
+        {
+          "actualSha256": "d03734e243f49567eef3267263b6eca319a3a30ea741164618d426212b940b71",
+          "approvedSha256": "2d794c2fcd91e33bdaa482bdb203ab388c04ea44e9ba1cb3e6f496cec7ead442",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-restored-overview.png",
+          "sha256": "7d3c6377fb61a481534a3a9eba22086dc362ad20bdfd4c28abd02192b6dd6070"
+        },
+        {
+          "name": "sequence-media-detail-restored-000.png",
+          "sha256": "7d3c6377fb61a481534a3a9eba22086dc362ad20bdfd4c28abd02192b6dd6070"
+        },
+        {
+          "name": "sequence-media-detail-restored-001.png",
+          "sha256": "2d794c2fcd91e33bdaa482bdb203ab388c04ea44e9ba1cb3e6f496cec7ead442"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-desktop-linux.json",
+      "priorManifestSha256": "0c8e7cc731273c593369fca02d8ca288a0ee96e06a9557cd7ac1f4346303f3a0",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-desktop-linux.review.json",
+      "priorReviewSha256": "017c437435014de67da375ca1ba1b853a938f061737a9c86b1266c326eaca016",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-desktop",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 964,
+            "extent": 1247,
+            "height": 962,
+            "inset": 0,
+            "max": 285,
+            "next": 285,
+            "offset": 0,
+            "rect": [
+              252,
+              18,
+              936,
+              964
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1440,
+              1000,
+              1
+            ]
+          },
+          {
+            "end": 1247,
+            "extent": 1247,
+            "height": 962,
+            "inset": 0,
+            "max": 285,
+            "next": 285,
+            "offset": 285,
+            "rect": [
+              252,
+              18,
+              936,
+              964
+            ],
+            "scale": 1,
+            "start": 285,
+            "viewport": [
+              1440,
+              1000,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-restored",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "c6c4d7b9bb2dabffe95b2d0fb054a7a86d44432a279d88a54d1ed9ae118bcf9f",
+          "approvedSha256": "b320b727033a5937c5525bfb469950d1c386ff1c27ac70cb894fbbf158793fee",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "c6c4d7b9bb2dabffe95b2d0fb054a7a86d44432a279d88a54d1ed9ae118bcf9f",
+          "approvedSha256": "b320b727033a5937c5525bfb469950d1c386ff1c27ac70cb894fbbf158793fee",
+          "label": "000"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-picker-overview.png",
+          "sha256": "b320b727033a5937c5525bfb469950d1c386ff1c27ac70cb894fbbf158793fee"
+        },
+        {
+          "name": "sequence-media-picker-000.png",
+          "sha256": "b320b727033a5937c5525bfb469950d1c386ff1c27ac70cb894fbbf158793fee"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-desktop-linux.json",
+      "priorManifestSha256": "101a4f69b4ae1aca4bf22dc62cb96758d0c1ed94ea4f89afbfcc6b8110b88767",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-desktop-linux.review.json",
+      "priorReviewSha256": "5e66ea9d96091ada336d88e7f8f3528b83b591671e9022a6f5d28a5d7706c188",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-desktop",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 818,
+            "extent": 818,
+            "height": 818,
+            "inset": 0,
+            "max": 0,
+            "next": 0,
+            "offset": 0,
+            "rect": [
+              342,
+              90.25,
+              756,
+              819.5
+            ],
+            "scale": 0.999390243902439,
+            "start": 0,
+            "viewport": [
+              1440,
+              1000,
+              1
+            ]
+          }
+        ],
+        "state": "media-picker",
+        "target": "dialog",
+        "test": "media picker is visually and keyboard contained in a real workflow"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-6f2536f843905a0ca7750679ae8285e2b60528b13c1e9e01cffc9cacf35a1b57-chromium-desktop-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "5d0b01e6eaa35019e5c52e4cc91a6717ad995356aab0e3175778ebae2e1c15db",
+          "approvedSha256": "005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "5d0b01e6eaa35019e5c52e4cc91a6717ad995356aab0e3175778ebae2e1c15db",
+          "approvedSha256": "005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3",
+          "label": "000"
+        },
+        {
+          "actualSha256": "21f5612f7f4d21771fd39234878abc3a96560e10651c9dcbdf12d377bf3cfdc6",
+          "approvedSha256": "690e8fd0fdf868457a0c634b98879c6aafbe9f0076b49e1d31c5d9d6d90cd8e7",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-deleted-overview.png",
+          "sha256": "005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3"
+        },
+        {
+          "name": "sequence-media-detail-deleted-000.png",
+          "sha256": "005fc40bb72d92aba8d06a8a4209e2ce2a14532eb27f46d857e390ca6f188de3"
+        },
+        {
+          "name": "sequence-media-detail-deleted-001.png",
+          "sha256": "690e8fd0fdf868457a0c634b98879c6aafbe9f0076b49e1d31c5d9d6d90cd8e7"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544-chromium-high-contrast-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-high-contrast-linux.json",
+      "priorManifestSha256": "a50457295b8f44a97e597d726d8e74144b4e5170f3370f7d2729747e5b544678",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-high-contrast-linux.review.json",
+      "priorReviewSha256": "8b4dac7be24e8bf85acc5ca87d7724d04cba859ecc60bb8b7021138814804a25",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-high-contrast",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1245,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 383,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 383,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-deleted",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544-chromium-high-contrast-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "dd793f184a12ece4538c300df87722afbcefac03e95e44f39b6c089e77077da6",
+          "approvedSha256": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "dd793f184a12ece4538c300df87722afbcefac03e95e44f39b6c089e77077da6",
+          "approvedSha256": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf",
+          "label": "000"
+        },
+        {
+          "actualSha256": "570c7be5716e6fd589c20b4962dd7c0ae0b8ebaaa627c3f866375dec33a87d41",
+          "approvedSha256": "a96408ed24b6cb5d088e548b7c9bb297655c6cb26fdc8835c61fdc2ee619b026",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-pending-overview.png",
+          "sha256": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf"
+        },
+        {
+          "name": "sequence-media-detail-pending-000.png",
+          "sha256": "766551d00b93aee2d163f5ecaed591184472ccf55b64dbbdce50b8b4807893cf"
+        },
+        {
+          "name": "sequence-media-detail-pending-001.png",
+          "sha256": "a96408ed24b6cb5d088e548b7c9bb297655c6cb26fdc8835c61fdc2ee619b026"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544-chromium-high-contrast-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-high-contrast-linux.json",
+      "priorManifestSha256": "1ce870239543e7a965ab3288e323fc03998119dee510cceb02266133ba3744a6",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-high-contrast-linux.review.json",
+      "priorReviewSha256": "52d177eeb3f90066d9a6b32f77508d61b4dc968ef8eb3a1b998601b0766027dd",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-high-contrast",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1425,
+            "height": 862,
+            "inset": 0,
+            "max": 563,
+            "next": 563,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1425,
+            "extent": 1425,
+            "height": 862,
+            "inset": 0,
+            "max": 563,
+            "next": 563,
+            "offset": 563,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 563,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-pending",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544-chromium-high-contrast-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "66c21292e3102da27df9ae45c54fe16a523e852e9a737253574d5347a3a9660f",
+          "approvedSha256": "ef1f2e7f4105192bf3832f5b8a99aad76cffba3b22a0e31478e285ebc001f141",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "66c21292e3102da27df9ae45c54fe16a523e852e9a737253574d5347a3a9660f",
+          "approvedSha256": "ef1f2e7f4105192bf3832f5b8a99aad76cffba3b22a0e31478e285ebc001f141",
+          "label": "000"
+        },
+        {
+          "actualSha256": "0cc833d273ad721b1d66334f52e9d85d0147005f207d7fa59f91f70bff2fa330",
+          "approvedSha256": "34347e700ba597a84e62fa5a90486b0f3645712fdda2b8a1f60e1763957fa790",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-ready-overview.png",
+          "sha256": "ef1f2e7f4105192bf3832f5b8a99aad76cffba3b22a0e31478e285ebc001f141"
+        },
+        {
+          "name": "sequence-media-detail-ready-000.png",
+          "sha256": "ef1f2e7f4105192bf3832f5b8a99aad76cffba3b22a0e31478e285ebc001f141"
+        },
+        {
+          "name": "sequence-media-detail-ready-001.png",
+          "sha256": "34347e700ba597a84e62fa5a90486b0f3645712fdda2b8a1f60e1763957fa790"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544-chromium-high-contrast-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-high-contrast-linux.json",
+      "priorManifestSha256": "a950aed4b787b304ea807a5b94cb4fab4a3e4fd6de40fddd4d7c21bf768dbabc",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-high-contrast-linux.review.json",
+      "priorReviewSha256": "baa699bca9d60cdccccef20ea37ad683c77684b2fe822b708a30913144e43c9d",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-high-contrast",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1214,
+            "height": 862,
+            "inset": 0,
+            "max": 352,
+            "next": 352,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1214,
+            "extent": 1214,
+            "height": 862,
+            "inset": 0,
+            "max": 352,
+            "next": 352,
+            "offset": 352,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 352,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-ready",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544-chromium-high-contrast-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "84c788a5649b8dff56e650ebe16492e173d98e87d4354439272fb224cffa3457",
+          "approvedSha256": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "84c788a5649b8dff56e650ebe16492e173d98e87d4354439272fb224cffa3457",
+          "approvedSha256": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1",
+          "label": "000"
+        },
+        {
+          "actualSha256": "776f574b53a7b7abd3e5b2c790eb134b883ad4d139a2e510023df75bd45e61dd",
+          "approvedSha256": "ae0ada0d66a56ba86f364a69b01f4dedcf05bccecf6627136ee962610e981549",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-restored-overview.png",
+          "sha256": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1"
+        },
+        {
+          "name": "sequence-media-detail-restored-000.png",
+          "sha256": "ca15304bf62790e0e1ee6d4b1412d1e37a6ed46a0f697c539ad30cc9a6cd96f1"
+        },
+        {
+          "name": "sequence-media-detail-restored-001.png",
+          "sha256": "ae0ada0d66a56ba86f364a69b01f4dedcf05bccecf6627136ee962610e981549"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544-chromium-high-contrast-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-high-contrast-linux.json",
+      "priorManifestSha256": "4657146d22d6a7e7c42f2e345040131014dafa156c27f3ca0f6b038acac2bcc2",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-high-contrast-linux.review.json",
+      "priorReviewSha256": "a1fcd9a8ae584c8d3a0cbc488e61c0fde0359e7e2d5dd59cd17e52d7b198b1f0",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-high-contrast",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1245,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 383,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 383,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-restored",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544-chromium-high-contrast-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "31308fdb72edd4c1a85285c4993f06de0b7d8d3adf0e170b96a42f02677f889f",
+          "approvedSha256": "fcfea6aa08005ee9d91220b9d4b4f9247bfd288e03cda95ffb65661d4d034b60",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "31308fdb72edd4c1a85285c4993f06de0b7d8d3adf0e170b96a42f02677f889f",
+          "approvedSha256": "fcfea6aa08005ee9d91220b9d4b4f9247bfd288e03cda95ffb65661d4d034b60",
+          "label": "000"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-picker-overview.png",
+          "sha256": "fcfea6aa08005ee9d91220b9d4b4f9247bfd288e03cda95ffb65661d4d034b60"
+        },
+        {
+          "name": "sequence-media-picker-000.png",
+          "sha256": "fcfea6aa08005ee9d91220b9d4b4f9247bfd288e03cda95ffb65661d4d034b60"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544-chromium-high-contrast-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-high-contrast-linux.json",
+      "priorManifestSha256": "a15a651e40bf4c950cae209636491e1fd7830d8525a849fde96d648e0aa8cf9f",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-high-contrast-linux.review.json",
+      "priorReviewSha256": "cf422ee9db3cbfa6349e0aa24f87a38160b07abd35ed55b3226f445043aacb4a",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-high-contrast",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 818,
+            "extent": 818,
+            "height": 818,
+            "inset": 0,
+            "max": 0,
+            "next": 0,
+            "offset": 0,
+            "rect": [
+              262,
+              40.25,
+              756,
+              819.5
+            ],
+            "scale": 0.999390243902439,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-picker",
+        "target": "dialog",
+        "test": "media picker is visually and keyboard contained in a real workflow"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-099360a9959ee25205f3b4de1a038e61209de930ab4f999ccbed60b8b9770544-chromium-high-contrast-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "e844f3a6b15d519dc34d2cd1d12b8e20971a044775e2da1681edf80ca1cbdba6",
+          "approvedSha256": "7ad6249d6237f27c42be0320dc4f82086b3371b5bd3edfc67c3ada486bc7f19f",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "e844f3a6b15d519dc34d2cd1d12b8e20971a044775e2da1681edf80ca1cbdba6",
+          "approvedSha256": "7ad6249d6237f27c42be0320dc4f82086b3371b5bd3edfc67c3ada486bc7f19f",
+          "label": "000"
+        },
+        {
+          "actualSha256": "e82e2bec09f8b81e9fbb7f078c6878249c774d24966774034a9dbda9aaefb20d",
+          "approvedSha256": "d24edd1834e38234b02a4560648ff290ac27c4a00004bd7f440e13cfef3a15c9",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-deleted-overview.png",
+          "sha256": "7ad6249d6237f27c42be0320dc4f82086b3371b5bd3edfc67c3ada486bc7f19f"
+        },
+        {
+          "name": "sequence-media-detail-deleted-000.png",
+          "sha256": "7ad6249d6237f27c42be0320dc4f82086b3371b5bd3edfc67c3ada486bc7f19f"
+        },
+        {
+          "name": "sequence-media-detail-deleted-001.png",
+          "sha256": "d24edd1834e38234b02a4560648ff290ac27c4a00004bd7f440e13cfef3a15c9"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7-chromium-light-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-light-linux.json",
+      "priorManifestSha256": "c8505e29dcb7aad3f1ca2a2697af9003bcc95a62bf2e13b9845ff3a3d8e1354c",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-light-linux.review.json",
+      "priorReviewSha256": "bd5fbab607c3414f08f9b2ea4a38fdfff68057c7c90c9e794e2a0d7b6d336810",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-light",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1245,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 383,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 383,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-deleted",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7-chromium-light-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "2121f99a8f7a24ef2f0cdb6d75dc31d4eb53334b3f0d4e7d56db65639521d8f9",
+          "approvedSha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "2121f99a8f7a24ef2f0cdb6d75dc31d4eb53334b3f0d4e7d56db65639521d8f9",
+          "approvedSha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f",
+          "label": "000"
+        },
+        {
+          "actualSha256": "1b5c110ca896f8acfd3ef30b12bcb72ad2ff13cba1b53c61b4c2d0f4fcbda29b",
+          "approvedSha256": "225f6420c09df910166ddc32a24b508d0dcc44f676d2c0329b37d09b9f63af3f",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-pending-overview.png",
+          "sha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f"
+        },
+        {
+          "name": "sequence-media-detail-pending-000.png",
+          "sha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f"
+        },
+        {
+          "name": "sequence-media-detail-pending-001.png",
+          "sha256": "225f6420c09df910166ddc32a24b508d0dcc44f676d2c0329b37d09b9f63af3f"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7-chromium-light-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-light-linux.json",
+      "priorManifestSha256": "7985f4f4815f44ef812a93b2d1451b1667cc893616cae9631344fb6463200da4",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-light-linux.review.json",
+      "priorReviewSha256": "d64c2c7a46cc62c2daba45a5ec0192c8404429a1be65b5f6c712e34ff06a1b27",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-light",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1425,
+            "height": 862,
+            "inset": 0,
+            "max": 563,
+            "next": 563,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1425,
+            "extent": 1425,
+            "height": 862,
+            "inset": 0,
+            "max": 563,
+            "next": 563,
+            "offset": 563,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 563,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-pending",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7-chromium-light-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "e9a89e5827134f5c288ca2240c4bf856212e4cf94c0e1ea172f621278f7c9c37",
+          "approvedSha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "e9a89e5827134f5c288ca2240c4bf856212e4cf94c0e1ea172f621278f7c9c37",
+          "approvedSha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f",
+          "label": "000"
+        },
+        {
+          "actualSha256": "8cc0a546503672cdbaf9760db599d46d166993dc4ccd35731c5064caee0da8f7",
+          "approvedSha256": "74c74a3718a26842cc80119adadef25cfb8a7fc4198a0eeb080dd212ed5a9e94",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-ready-overview.png",
+          "sha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f"
+        },
+        {
+          "name": "sequence-media-detail-ready-000.png",
+          "sha256": "8e7c420f1718e9a40c6cf3ffc920c3c10d5729b6258f46fec9c2b61d2f91d34f"
+        },
+        {
+          "name": "sequence-media-detail-ready-001.png",
+          "sha256": "74c74a3718a26842cc80119adadef25cfb8a7fc4198a0eeb080dd212ed5a9e94"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7-chromium-light-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-light-linux.json",
+      "priorManifestSha256": "42346913c863ee9ad62c4d08fed4032e1d03e3054a1a54c27f1e7afa4562f1b1",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-light-linux.review.json",
+      "priorReviewSha256": "f8c26f510ae0c00e16cd0b0720756ed8ba78b4e532e8a3ec0dbb23f469d31709",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-light",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1214,
+            "height": 862,
+            "inset": 0,
+            "max": 352,
+            "next": 352,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1214,
+            "extent": 1214,
+            "height": 862,
+            "inset": 0,
+            "max": 352,
+            "next": 352,
+            "offset": 352,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 352,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-ready",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7-chromium-light-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "81e2371b75dd7a665de5d5e7980407662c1dec82a4e61419f49cf83a6fea7990",
+          "approvedSha256": "e5459cf5ab09610bc7695abd15cf463aab10bd6fa9aefd6399d394cfc4d4083b",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "81e2371b75dd7a665de5d5e7980407662c1dec82a4e61419f49cf83a6fea7990",
+          "approvedSha256": "e5459cf5ab09610bc7695abd15cf463aab10bd6fa9aefd6399d394cfc4d4083b",
+          "label": "000"
+        },
+        {
+          "actualSha256": "b79fd28578907d14cd5dd4233ff8e17b9dc7f9de32ec2506356a052cad84a52e",
+          "approvedSha256": "0154885a36449c7f149496b9b07299815cfadace2a6d3e2980301d3bffaf4290",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-restored-overview.png",
+          "sha256": "e5459cf5ab09610bc7695abd15cf463aab10bd6fa9aefd6399d394cfc4d4083b"
+        },
+        {
+          "name": "sequence-media-detail-restored-000.png",
+          "sha256": "e5459cf5ab09610bc7695abd15cf463aab10bd6fa9aefd6399d394cfc4d4083b"
+        },
+        {
+          "name": "sequence-media-detail-restored-001.png",
+          "sha256": "0154885a36449c7f149496b9b07299815cfadace2a6d3e2980301d3bffaf4290"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7-chromium-light-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-light-linux.json",
+      "priorManifestSha256": "45057101670cc6c5caa857323aef1d0d3711142928be2a47c01cd59354605aa9",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-light-linux.review.json",
+      "priorReviewSha256": "9d93e753761b2d775e807cb4f44dbb1fdf8b8bce6f9a09dfe9c4f4ef7de47c52",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-light",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1245,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 383,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 383,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-restored",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7-chromium-light-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "cc769169029844cb7d29062787bc2bc49ff908edddd31e49d80d40502d05186e",
+          "approvedSha256": "5f842a6fd82ed7c666918444a2082c0f761fdbb68d04f239efb4bd5c3b6d42f2",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "cc769169029844cb7d29062787bc2bc49ff908edddd31e49d80d40502d05186e",
+          "approvedSha256": "5f842a6fd82ed7c666918444a2082c0f761fdbb68d04f239efb4bd5c3b6d42f2",
+          "label": "000"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-picker-overview.png",
+          "sha256": "5f842a6fd82ed7c666918444a2082c0f761fdbb68d04f239efb4bd5c3b6d42f2"
+        },
+        {
+          "name": "sequence-media-picker-000.png",
+          "sha256": "5f842a6fd82ed7c666918444a2082c0f761fdbb68d04f239efb4bd5c3b6d42f2"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7-chromium-light-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-light-linux.json",
+      "priorManifestSha256": "7077df139838640a4cf0819b9187321e4c9d23a35270cc30511c30776b83e402",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-light-linux.review.json",
+      "priorReviewSha256": "11309d0366bf1f3b4e0bf7d9fe2b9050fd10c163d763915fdc0986c565f609fd",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-light",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 818,
+            "extent": 818,
+            "height": 818,
+            "inset": 0,
+            "max": 0,
+            "next": 0,
+            "offset": 0,
+            "rect": [
+              262,
+              40.25,
+              756,
+              819.5
+            ],
+            "scale": 0.999390243902439,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-picker",
+        "target": "dialog",
+        "test": "media picker is visually and keyboard contained in a real workflow"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-db4265a428199487e32ea4c18b6b24c4f533577074a064094eea57401421dbf7-chromium-light-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "0447fbf8a73811f63b809a85ecd5c04d6123746bfdb757a081dbad76e08e8b71",
+          "approvedSha256": "f80cb28a0442df09cb0aab23d6275c962ea446647be888895b3b122b0fe38257",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "0447fbf8a73811f63b809a85ecd5c04d6123746bfdb757a081dbad76e08e8b71",
+          "approvedSha256": "f80cb28a0442df09cb0aab23d6275c962ea446647be888895b3b122b0fe38257",
+          "label": "000"
+        },
+        {
+          "actualSha256": "77d2a8cac6b0e028a589ae1211ed84a4ea44e56e10a5f5a56bf15d7c2d3d30ab",
+          "approvedSha256": "ffffa6226d40f64fb14d2699fb8355bc8059c3aa45f7a0297b83be95c4dec802",
+          "label": "001"
+        },
+        {
+          "actualSha256": "64bbce9732af031b55a5d67c596be2e79b9abb8ffce8885747ac55df20b2fec6",
+          "approvedSha256": "0b77ed7b52fc81b6e35ecba3bed36e41f2ca4b720a1b8d28539047a6338820bb",
+          "label": "002"
+        },
+        {
+          "actualSha256": "7ea18acc3142cd6370237a4a224edabd043eed6b1db8474e545b98a17c3d8b87",
+          "approvedSha256": "baa9d9918324c4c3960091d9d83d706c31839cbb4202650b29de88ad8c4fe1a5",
+          "label": "003"
+        },
+        {
+          "actualSha256": "2c8675b5a749adb7f8095a4fd5280c83f5ad802a120258f6479d462a69d2c9a4",
+          "approvedSha256": "c7f59a622769449252dbbbd30ad7c457c335e577a549c0fe7c505ebd263da9e8",
+          "label": "004"
+        },
+        {
+          "actualSha256": "cc0018e9a08d081af001e964a1d1aecc198191b7f9dce000b31d107d9a467e6b",
+          "approvedSha256": "d6a652d7686d1eb4dea682ab83ae1c7c71898bd2d72e7146970b5d77d9435f95",
+          "label": "005"
+        },
+        {
+          "actualSha256": "7cff2a867f46b2e6102e310c7c75e8fc2c4747b86115f6a8058a80f5b3a2a411",
+          "approvedSha256": "a21eb48c423c3edd287d2b5fb4021649d4d96adc07c1dc1832c7ef030c9d0dfa",
+          "label": "006"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-library-overview.png",
+          "sha256": "f80cb28a0442df09cb0aab23d6275c962ea446647be888895b3b122b0fe38257"
+        },
+        {
+          "name": "sequence-media-library-000.png",
+          "sha256": "f80cb28a0442df09cb0aab23d6275c962ea446647be888895b3b122b0fe38257"
+        },
+        {
+          "name": "sequence-media-library-001.png",
+          "sha256": "ffffa6226d40f64fb14d2699fb8355bc8059c3aa45f7a0297b83be95c4dec802"
+        },
+        {
+          "name": "sequence-media-library-002.png",
+          "sha256": "0b77ed7b52fc81b6e35ecba3bed36e41f2ca4b720a1b8d28539047a6338820bb"
+        },
+        {
+          "name": "sequence-media-library-003.png",
+          "sha256": "baa9d9918324c4c3960091d9d83d706c31839cbb4202650b29de88ad8c4fe1a5"
+        },
+        {
+          "name": "sequence-media-library-004.png",
+          "sha256": "c7f59a622769449252dbbbd30ad7c457c335e577a549c0fe7c505ebd263da9e8"
+        },
+        {
+          "name": "sequence-media-library-005.png",
+          "sha256": "d6a652d7686d1eb4dea682ab83ae1c7c71898bd2d72e7146970b5d77d9435f95"
+        },
+        {
+          "name": "sequence-media-library-006.png",
+          "sha256": "a21eb48c423c3edd287d2b5fb4021649d4d96adc07c1dc1832c7ef030c9d0dfa"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-env-9ff108a7314b1f7989705f3b710b37dfa5cd9f00dc465c9e2f7f109916cc36c4-chromium-phone-dpr3-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-chromium-phone-dpr3-linux.json",
+      "priorManifestSha256": "0c022f16b3107b90c2d4c97c16eb89df7d917aa2a44f92af79af942d39dbe6ad",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-chromium-phone-dpr3-linux.review.json",
+      "priorReviewSha256": "a71889312073859bd51c50aedf2ad3190ff940307e1cc2ac6369f0a0a5b7d258",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "9ff108a7314b1f7989705f3b710b37dfa5cd9f00dc465c9e2f7f109916cc36c4",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-phone-dpr3",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 683.7114446766736,
+            "extent": 3387.7114446766736,
+            "height": 740,
+            "inset": 56.288555323326364,
+            "max": 2704,
+            "next": 512.7835835075052,
+            "offset": 0,
+            "rect": [
+              0,
+              0,
+              390,
+              740.109375
+            ],
+            "scale": 1.0001478040540541,
+            "start": 0,
+            "viewport": [
+              390,
+              844,
+              3
+            ]
+          },
+          {
+            "end": 1196.7114446766736,
+            "extent": 3387.7114446766736,
+            "height": 740,
+            "inset": 56.288555323326364,
+            "max": 2704,
+            "next": 1025.7835835075052,
+            "offset": 513,
+            "rect": [
+              0,
+              0,
+              390,
+              740.109375
+            ],
+            "scale": 1.0001478040540541,
+            "start": 513,
+            "viewport": [
+              390,
+              844,
+              3
+            ]
+          },
+          {
+            "end": 1709.7114446766736,
+            "extent": 3387.7114446766736,
+            "height": 740,
+            "inset": 56.288555323326364,
+            "max": 2704,
+            "next": 1538.7835835075052,
+            "offset": 1026,
+            "rect": [
+              0,
+              0,
+              390,
+              740.109375
+            ],
+            "scale": 1.0001478040540541,
+            "start": 1026,
+            "viewport": [
+              390,
+              844,
+              3
+            ]
+          },
+          {
+            "end": 2222.7114446766736,
+            "extent": 3387.7114446766736,
+            "height": 740,
+            "inset": 56.288555323326364,
+            "max": 2704,
+            "next": 2051.783583507505,
+            "offset": 1539,
+            "rect": [
+              0,
+              0,
+              390,
+              740.109375
+            ],
+            "scale": 1.0001478040540541,
+            "start": 1539,
+            "viewport": [
+              390,
+              844,
+              3
+            ]
+          },
+          {
+            "end": 2735.7114446766736,
+            "extent": 3387.7114446766736,
+            "height": 740,
+            "inset": 56.288555323326364,
+            "max": 2704,
+            "next": 2564.783583507505,
+            "offset": 2052,
+            "rect": [
+              0,
+              0,
+              390,
+              740.109375
+            ],
+            "scale": 1.0001478040540541,
+            "start": 2052,
+            "viewport": [
+              390,
+              844,
+              3
+            ]
+          },
+          {
+            "end": 3248.7114446766736,
+            "extent": 3387.7114446766736,
+            "height": 740,
+            "inset": 56.288555323326364,
+            "max": 2704,
+            "next": 2704,
+            "offset": 2565,
+            "rect": [
+              0,
+              0,
+              390,
+              740.109375
+            ],
+            "scale": 1.0001478040540541,
+            "start": 2565,
+            "viewport": [
+              390,
+              844,
+              3
+            ]
+          },
+          {
+            "end": 3387.7114446766736,
+            "extent": 3387.7114446766736,
+            "height": 740,
+            "inset": 56.288555323326364,
+            "max": 2704,
+            "next": 2704,
+            "offset": 2704,
+            "rect": [
+              0,
+              0,
+              390,
+              740.109375
+            ],
+            "scale": 1.0001478040540541,
+            "start": 2704,
+            "viewport": [
+              390,
+              844,
+              3
+            ]
+          }
+        ],
+        "state": "media-library",
+        "target": "content-scrollport",
+        "test": "media library is accessible responsive and visually reviewed"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-env-9ff108a7314b1f7989705f3b710b37dfa5cd9f00dc465c9e2f7f109916cc36c4-chromium-phone-dpr3-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "40be7f23ee69e7264ec4b8012d8091edd1010412ce295ee1c138585e8ca866c5",
+          "approvedSha256": "057570e04f5099512c6566816ae33dfea6fb53ee3380f47d8760611a2e74c7d7",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "40be7f23ee69e7264ec4b8012d8091edd1010412ce295ee1c138585e8ca866c5",
+          "approvedSha256": "057570e04f5099512c6566816ae33dfea6fb53ee3380f47d8760611a2e74c7d7",
+          "label": "000"
+        },
+        {
+          "actualSha256": "4d74182915f85140d36fd4fb9e2b0eb0a00f6e0f6c42042cf177243355bb5aa7",
+          "approvedSha256": "e1c3fde19f86e00a9e67d34bc2a39a575fdcd82b549b7877124be0bb00c7cbcb",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-deleted-overview.png",
+          "sha256": "057570e04f5099512c6566816ae33dfea6fb53ee3380f47d8760611a2e74c7d7"
+        },
+        {
+          "name": "sequence-media-detail-deleted-000.png",
+          "sha256": "057570e04f5099512c6566816ae33dfea6fb53ee3380f47d8760611a2e74c7d7"
+        },
+        {
+          "name": "sequence-media-detail-deleted-001.png",
+          "sha256": "e1c3fde19f86e00a9e67d34bc2a39a575fdcd82b549b7877124be0bb00c7cbcb"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5-chromium-rtl-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-rtl-linux.json",
+      "priorManifestSha256": "f92b07e2c779c3a4a9b6d00cf468dfe03d68ecfd68edccb2c8eec808bb9c9d52",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-chromium-rtl-linux.review.json",
+      "priorReviewSha256": "1c916e38c2c388b8dea72be90e42366470ac81572e1bd21c8205b35d2e58629d",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-rtl",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1245,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 383,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 383,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-deleted",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-deleted-env-fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5-chromium-rtl-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "9c3ca1f43dd0b8557e26109b649c6914c73b7405622de10954254e1c485feb8e",
+          "approvedSha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "9c3ca1f43dd0b8557e26109b649c6914c73b7405622de10954254e1c485feb8e",
+          "approvedSha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60",
+          "label": "000"
+        },
+        {
+          "actualSha256": "a9c0a63765c79048400f4509057328ab5631e5c3ce5f0f75c1e61d155c0f6997",
+          "approvedSha256": "ebb661f133836eb2d457ebe486935fadb45c4289b8de811d518cd6d7e8a555dd",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-pending-overview.png",
+          "sha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60"
+        },
+        {
+          "name": "sequence-media-detail-pending-000.png",
+          "sha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60"
+        },
+        {
+          "name": "sequence-media-detail-pending-001.png",
+          "sha256": "ebb661f133836eb2d457ebe486935fadb45c4289b8de811d518cd6d7e8a555dd"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5-chromium-rtl-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-rtl-linux.json",
+      "priorManifestSha256": "b48e8a54f8b24ca6bcb34e42f5125158b9e01f519a0eb5ad8cae2032cf7e861f",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-chromium-rtl-linux.review.json",
+      "priorReviewSha256": "adb8b9ffce487addd14926160c68b43336ed71ffca587dd3e6eb9493d35c94ae",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-rtl",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1425,
+            "height": 862,
+            "inset": 0,
+            "max": 563,
+            "next": 563,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1425,
+            "extent": 1425,
+            "height": 862,
+            "inset": 0,
+            "max": 563,
+            "next": 563,
+            "offset": 563,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 563,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-pending",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-pending-env-fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5-chromium-rtl-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "49b678d1276d67ac54932b1a281d912f646a0f1cd5f8f9078eb73bd14daba5fd",
+          "approvedSha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "49b678d1276d67ac54932b1a281d912f646a0f1cd5f8f9078eb73bd14daba5fd",
+          "approvedSha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60",
+          "label": "000"
+        },
+        {
+          "actualSha256": "b353bc3b47560f29628452962966f3316f44e28b1a1bb4ce4ee649cdf8e0e50e",
+          "approvedSha256": "c73ff7fa68c45ca23422ffefc9d81b5d59c8ad3b0e3f3d6756a3ffc7cb4622a3",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-ready-overview.png",
+          "sha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60"
+        },
+        {
+          "name": "sequence-media-detail-ready-000.png",
+          "sha256": "1baf66898c45dda9e63ccb04fbe4565581d105e596020fe6640a89475c22ab60"
+        },
+        {
+          "name": "sequence-media-detail-ready-001.png",
+          "sha256": "c73ff7fa68c45ca23422ffefc9d81b5d59c8ad3b0e3f3d6756a3ffc7cb4622a3"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5-chromium-rtl-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-rtl-linux.json",
+      "priorManifestSha256": "df426ad4569a544426c44c1c1726c1e2e408db51d20a76d17cb7556bcd9ed709",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-chromium-rtl-linux.review.json",
+      "priorReviewSha256": "bd99d737af0e198ec971dfb8eecad86e4a256578b193060107614da36208b152",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-rtl",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1214,
+            "height": 862,
+            "inset": 0,
+            "max": 352,
+            "next": 352,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1214,
+            "extent": 1214,
+            "height": 862,
+            "inset": 0,
+            "max": 352,
+            "next": 352,
+            "offset": 352,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 352,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-ready",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-ready-env-fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5-chromium-rtl-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "0afcd35e9475965f2e2ac909ff4f6741ece24dbc696d55f517675cd647e455f4",
+          "approvedSha256": "9b44e60b62ef08fc0f7cea71c08742373f0441d45f5375f6d55c6ac306a21330",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "0afcd35e9475965f2e2ac909ff4f6741ece24dbc696d55f517675cd647e455f4",
+          "approvedSha256": "9b44e60b62ef08fc0f7cea71c08742373f0441d45f5375f6d55c6ac306a21330",
+          "label": "000"
+        },
+        {
+          "actualSha256": "537f524f0b5b452aee06871414ad44327cb48bdddc6612ee300f311eaf843e71",
+          "approvedSha256": "4ac7613882dbcf0cf04c8506f2981b2dee041d6d2f5ed2b7ba379afd841437f2",
+          "label": "001"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-detail-restored-overview.png",
+          "sha256": "9b44e60b62ef08fc0f7cea71c08742373f0441d45f5375f6d55c6ac306a21330"
+        },
+        {
+          "name": "sequence-media-detail-restored-000.png",
+          "sha256": "9b44e60b62ef08fc0f7cea71c08742373f0441d45f5375f6d55c6ac306a21330"
+        },
+        {
+          "name": "sequence-media-detail-restored-001.png",
+          "sha256": "4ac7613882dbcf0cf04c8506f2981b2dee041d6d2f5ed2b7ba379afd841437f2"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5-chromium-rtl-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-rtl-linux.json",
+      "priorManifestSha256": "d7b65d6c71a965b679b4ca043934c020af790134552f1fde9c8b60c403bce3e9",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-chromium-rtl-linux.review.json",
+      "priorReviewSha256": "952c88abf91422ad8b69975818e6f757aca8d6039d805bf73afd957779e6f4b5",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-rtl",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 864,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 0,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          },
+          {
+            "end": 1245,
+            "extent": 1245,
+            "height": 862,
+            "inset": 0,
+            "max": 383,
+            "next": 383,
+            "offset": 383,
+            "rect": [
+              172,
+              18,
+              936,
+              864
+            ],
+            "scale": 1,
+            "start": 383,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-detail-restored",
+        "target": "dialog",
+        "test": "media detail preserves safe preview usage and consequence context"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-detail-restored-env-fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5-chromium-rtl-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "4014fb24b9c44986a767e60bc40bd2c242d46dc0e32d312a1c8b5886ed787d1f",
+          "approvedSha256": "c7b9529a89f36abebe1b16b912e090b11aefe3b6e3d464e58e5bc1fb741a1ffa",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "4014fb24b9c44986a767e60bc40bd2c242d46dc0e32d312a1c8b5886ed787d1f",
+          "approvedSha256": "c7b9529a89f36abebe1b16b912e090b11aefe3b6e3d464e58e5bc1fb741a1ffa",
+          "label": "000"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-picker-overview.png",
+          "sha256": "c7b9529a89f36abebe1b16b912e090b11aefe3b6e3d464e58e5bc1fb741a1ffa"
+        },
+        {
+          "name": "sequence-media-picker-000.png",
+          "sha256": "c7b9529a89f36abebe1b16b912e090b11aefe3b6e3d464e58e5bc1fb741a1ffa"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5-chromium-rtl-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-rtl-linux.json",
+      "priorManifestSha256": "b05bb9b32470f49b599e587aac38a06fcc769eb01691fee866e09e9ba718fddd",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-chromium-rtl-linux.review.json",
+      "priorReviewSha256": "ca506171c5eb0d1f55bc8f1e204d7836a7151e9e83f993214e86c1d5cac0ed66",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-rtl",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 818,
+            "extent": 818,
+            "height": 818,
+            "inset": 0,
+            "max": 0,
+            "next": 0,
+            "offset": 0,
+            "rect": [
+              262,
+              40.25,
+              756,
+              819.5
+            ],
+            "scale": 0.999390243902439,
+            "start": 0,
+            "viewport": [
+              1280,
+              900,
+              1
+            ]
+          }
+        ],
+        "state": "media-picker",
+        "target": "dialog",
+        "test": "media picker is visually and keyboard contained in a real workflow"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-picker-env-fd5ec2cd1d43c79c20707e6ae140b234c99aabc40275237b978422e1ecce8ea5-chromium-rtl-linux.review.json"
+    },
+    {
+      "comparison": [
+        {
+          "actualSha256": "6f0ba01f9cb11d02f388abe3cccc1fa43862d26f42161aa3d8276fadda3b1f6d",
+          "approvedSha256": "adc9caab8070c70683f9730264df141824cefd75af07244e8b5835bcfea7133f",
+          "label": "overview"
+        },
+        {
+          "actualSha256": "6f0ba01f9cb11d02f388abe3cccc1fa43862d26f42161aa3d8276fadda3b1f6d",
+          "approvedSha256": "adc9caab8070c70683f9730264df141824cefd75af07244e8b5835bcfea7133f",
+          "label": "000"
+        },
+        {
+          "actualSha256": "f91f7acc240869c3fd1eebbb081cd72ce8a10c189f5c740e05cdfe071d5dd538",
+          "approvedSha256": "1e9b7f242be5180fd07cdad0979a619904f39ece9dcfc38fcf8db5da4e92b362",
+          "label": "001"
+        },
+        {
+          "actualSha256": "651e663671b8e0ac59c738d12aa97994304ff03bd61d550b8d53968af16c1972",
+          "approvedSha256": "decc65bb56a0c38b192a8399104e11b962f7f99611a2c072713a82b533089f19",
+          "label": "002"
+        },
+        {
+          "actualSha256": "fffaf0ba83d1f55e0776a88846cb541bccbae062b208a30eb0d60557e503b092",
+          "approvedSha256": "ad4cc41c735734e20c9e0f8d914323d30943f8df86173e8569e9cab32db53730",
+          "label": "003"
+        },
+        {
+          "actualSha256": "4e89537195f06d7e2336fce38fdab9d34a2f6293f2f268b45a4408b5508d0486",
+          "approvedSha256": "dc0a970b6476356c263c89bd7c7df6ed998e3fc6499ab229884d62b98cf8d839",
+          "label": "004"
+        }
+      ],
+      "immutableImages": [
+        {
+          "name": "sequence-media-library-overview.png",
+          "sha256": "adc9caab8070c70683f9730264df141824cefd75af07244e8b5835bcfea7133f"
+        },
+        {
+          "name": "sequence-media-library-000.png",
+          "sha256": "adc9caab8070c70683f9730264df141824cefd75af07244e8b5835bcfea7133f"
+        },
+        {
+          "name": "sequence-media-library-001.png",
+          "sha256": "1e9b7f242be5180fd07cdad0979a619904f39ece9dcfc38fcf8db5da4e92b362"
+        },
+        {
+          "name": "sequence-media-library-002.png",
+          "sha256": "decc65bb56a0c38b192a8399104e11b962f7f99611a2c072713a82b533089f19"
+        },
+        {
+          "name": "sequence-media-library-003.png",
+          "sha256": "ad4cc41c735734e20c9e0f8d914323d30943f8df86173e8569e9cab32db53730"
+        },
+        {
+          "name": "sequence-media-library-004.png",
+          "sha256": "dc0a970b6476356c263c89bd7c7df6ed998e3fc6499ab229884d62b98cf8d839"
+        }
+      ],
+      "manifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-env-4cd4e3589a375e21bb615353efbb2b27b6565624bd66063ca273a058f3b7b668-chromium-tablet-linux.json",
+      "priorManifestPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-chromium-tablet-linux.json",
+      "priorManifestSha256": "db9cb0af828eacde1741b35955c7db2edf6ba9b7ff503558c6a2ac4845b66334",
+      "priorReviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-chromium-tablet-linux.review.json",
+      "priorReviewSha256": "e36a6fdaf87e6be7f7bfed3670e197b508ce3d1fff9c5db9f62ece998ee1782d",
+      "proposedBinding": {
+        "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+        "environmentHash": "4cd4e3589a375e21bb615353efbb2b27b6565624bd66063ca273a058f3b7b668",
+        "fixtureVersion": "synthetic-v1",
+        "geometryVersion": 1,
+        "pixelPolicy": {
+          "maxDiffPixelRatio": 0.01,
+          "threshold": 0.2
+        },
+        "project": "chromium-tablet",
+        "route": "/media",
+        "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "schedule": [
+          {
+            "end": 588,
+            "extent": 2087,
+            "height": 652,
+            "inset": 64,
+            "max": 1499,
+            "next": 441,
+            "offset": 0,
+            "rect": [
+              0,
+              0,
+              1024,
+              652
+            ],
+            "scale": 1,
+            "start": 0,
+            "viewport": [
+              1024,
+              768,
+              1
+            ]
+          },
+          {
+            "end": 1029,
+            "extent": 2087,
+            "height": 652,
+            "inset": 64,
+            "max": 1499,
+            "next": 882,
+            "offset": 441,
+            "rect": [
+              0,
+              0,
+              1024,
+              652
+            ],
+            "scale": 1,
+            "start": 441,
+            "viewport": [
+              1024,
+              768,
+              1
+            ]
+          },
+          {
+            "end": 1470,
+            "extent": 2087,
+            "height": 652,
+            "inset": 64,
+            "max": 1499,
+            "next": 1323,
+            "offset": 882,
+            "rect": [
+              0,
+              0,
+              1024,
+              652
+            ],
+            "scale": 1,
+            "start": 882,
+            "viewport": [
+              1024,
+              768,
+              1
+            ]
+          },
+          {
+            "end": 1911,
+            "extent": 2087,
+            "height": 652,
+            "inset": 64,
+            "max": 1499,
+            "next": 1499,
+            "offset": 1323,
+            "rect": [
+              0,
+              0,
+              1024,
+              652
+            ],
+            "scale": 1,
+            "start": 1323,
+            "viewport": [
+              1024,
+              768,
+              1
+            ]
+          },
+          {
+            "end": 2087,
+            "extent": 2087,
+            "height": 652,
+            "inset": 64,
+            "max": 1499,
+            "next": 1499,
+            "offset": 1499,
+            "rect": [
+              0,
+              0,
+              1024,
+              652
+            ],
+            "scale": 1,
+            "start": 1499,
+            "viewport": [
+              1024,
+              768,
+              1
+            ]
+          }
+        ],
+        "state": "media-library",
+        "target": "content-scrollport",
+        "test": "media library is accessible responsive and visually reviewed"
+      },
+      "reviewPath": "react-app/e2e/media/media-release.spec.ts-snapshots/sequence-media-library-env-4cd4e3589a375e21bb615353efbb2b27b6565624bd66063ca273a058f3b7b668-chromium-tablet-linux.review.json"
+    }
+  ],
+  "run": "50406833868",
+  "runtimeHostProof": {
+    "chrome": "159.0.8154.58",
+    "exactSandboxAttested": true,
+    "expectedRunId": "50406833868",
+    "image": "20261129.29.1",
+    "jobId": 155530431861,
+    "kernel": "7.0.0-1018-aws"
+  },
+  "schemaVersion": 1,
+  "sourceCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+  "sourceTree": "7e722d12e51be117bae501cdfce420f2b3b82945"
+}
