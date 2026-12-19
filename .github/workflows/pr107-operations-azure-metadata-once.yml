@@ -1,0 +1,198 @@
+name: Replay exact Azure Operations dialog metadata
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-operations-azure-metadata-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  azure-only:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '861b4fa4f081df7f6cb4de231120b3fb46b643b5'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: base2-media-reference-review
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Replay exact retained Azure evidence; do not launch anything
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/base2-operations-azure-replay"
+          [[ -d "$RUNNER_TEMP" && ! -L "$RUNNER_TEMP" && "$(realpath -e "$RUNNER_TEMP")" == "$RUNNER_TEMP" ]]
+          mkdir -- "$work"
+          api=repos/woodkill00/base2/actions
+          gh api "$api/runs/$GITHUB_RUN_ID/approvals" > "$work/current-approvals.json"
+          gh api "$api/runs/50447300725/approvals" > "$work/proof-approvals.json"
+          gh api "$api/runs/50447300725" > "$work/run.json"
+          gh api "$api/jobs/155657203290" > "$work/job.json"
+          gh api "$api/artifacts/17292299997" > "$work/artifact.json"
+          gh api "$api/artifacts/17292299997/zip" > "$work/safe.zip"
+          python3 - "$work/safe.zip" "$work/run.json" "$work/job.json" "$work/artifact.json" "$work/proof-approvals.json" "$work/current-approvals.json" "$work/proposal" <<'AZURE_OPERATIONS_REPLAY' | tee "$work/receipt.json"
+          import copy,hashlib,io,json,pathlib,re,stat,subprocess,sys,zipfile
+          REPO=1101624274
+          RUN=50447300725
+          JOB=155657203290
+          ARTIFACT=17292299997
+          ZIP_SHA="eb33042352f8b25acd32d3a7d4d08c6ab0b48775df32b1ccfc18266a820e48af"
+          PROOF_HEAD="861b4fa4f081df7f6cb4de231120b3fb46b643b5"
+          SOURCE="7029f5b8ea823f53f56b48bdc2985401a4ea6f54"
+          TREE="7e722d12e51be117bae501cdfce420f2b3b82945"
+          ENV="850b6e2c343d030ec1a78492175476fa5481b2601e029de36e52cead5d3069bf"
+          DEP="e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2"
+          ALLOWED="captured neutral state only; unrelated overlays and states excluded"
+          OLD_SHA="c3b85c9f866df9ff79d016738caee7e2b75e0906d80757854025c9f9b17f1177"
+          OLD_REVIEW_SHA="b7b74f3959aff36ba9ac6bc0ed2d6a8e50506efa4b158e167f503598e28d3d44"
+          ACTUAL="3b445e8eff3efd0c49f13616f65d2eba5dee96811026777b9d9c5d24df7f57b7"
+          BRANCH="base2-media-reference-approval"
+          NAME="sequence-operations-cancel-env-"+ENV+"-chromium-high-contrast-linux"
+          FOLDER=pathlib.Path(".github/visual-references/operations-chrome159")
+          SCOPE="operations-cancel"
+          def require(test,stage):
+              if not test: raise ValueError(stage)
+          def sha(b): return hashlib.sha256(b).hexdigest()
+          def pairs(seq):
+              d={}
+              for k,v in seq:
+                  require(k not in d,"duplicate-json-key")
+                  d[k]=v
+              return d
+          def parse(x): return json.loads(x,object_pairs_hook=pairs,parse_constant=lambda _:require(False,"nonfinite-json"))
+          def canonical(x): return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+          def serialized(x): return (json.dumps(x,indent=2,allow_nan=False)+"\n").encode()
+          def bounded(path,limit):
+              path=pathlib.Path(path).absolute()
+              require(path.resolve()==path and path.is_file(),"unsafe-input-path")
+              with path.open("rb") as f: raw=f.read(limit+1)
+              require(0<len(raw)<=limit,"input-size")
+              return raw
+          def owner(rows):
+              selected=[x for x in rows if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in x["environments"])]
+              require(len(selected)==1 and selected[0]["state"]=="approved" and
+                      selected[0]["user"]["id"]==43331523 and selected[0]["user"]["type"]=="User","owner-approval")
+          def identify(run,job,artifact,approvals):
+              owner(approvals)
+              require((run["id"],run["run_attempt"],run["repository"]["id"],run["head_repository"]["id"],
+                       run["head_branch"],run["head_sha"],run["event"],run["status"],run["conclusion"])==
+                       (RUN,1,REPO,REPO,BRANCH,PROOF_HEAD,"push","completed","failure"),"run-identity")
+              require(run["path"].split("@")[0]==".github/workflows/pr107-operations-dialog-runtime-once.yml","workflow-path")
+              require((job["id"],job["name"],job["run_id"],job["run_attempt"],job["head_sha"],job["status"],job["conclusion"])==
+                      (JOB,"operations",RUN,1,PROOF_HEAD,"completed","failure"),"job-identity")
+              for name,expected in [
+                  ("Verify exact owner decision before any privileged step","success"),
+                  ("Bind exact source and qualified worker","success"),
+                  ("Verify protected comparator before dependency installation or browser start","success"),
+                  ("Prepare and verify launcher-required isolated Git history","success"),
+                  ("Verify the exact Operations case with no snapshot writes","failure"),
+                  ("Verify cleanup of fresh protected launcher directories","success"),
+                  ("Retain safe Operations evidence only","success")]:
+                  require([s["conclusion"] for s in job["steps"] if s["name"]==name]==[expected],"job-step-"+name)
+              require((artifact["id"],artifact["name"],artifact["size_in_bytes"],artifact["expired"],artifact["digest"])==
+                      (ARTIFACT,"base2-operations-dialog-runtime",1449,False,"sha256:"+ZIP_SHA),"artifact-identity")
+              info=artifact["workflow_run"]
+              require((info["id"],info["repository_id"],info["head_repository_id"],info["head_branch"],info["head_sha"])==
+                      (RUN,REPO,REPO,BRANCH,PROOF_HEAD),"artifact-run-identity")
+          def unzip(raw):
+              require(len(raw)==1449 and sha(raw)==ZIP_SHA,"artifact-byte-digest")
+              with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                  files=z.infolist()
+                  require(len(files)==1 and files[0].filename=="base2-operations-chrome159.jsonl" and
+                          0<files[0].file_size<=16384 and not files[0].flag_bits&1 and
+                          not stat.S_ISLNK(files[0].external_attr>>16),"artifact-member")
+                  data=z.read(files[0])
+              require(len(data)==files[0].file_size,"artifact-member-size")
+              return [parse(line) for line in data.splitlines()]
+          def replay(rows,manifest,review):
+              require(len(rows)==7,"record-count")
+              expected=[
+                  ("operations-provider","azure"),
+                  ("isolated-browser-preflight",{"result":"passed","chrome":"159.0.8154.58","image":"20261129.29.1","kernel":"7.0.0-1020-azure"}),
+                  ("native-result",{"exit":1,"signal":None}),
+                  ("operations-full-matrix-receipt",{"unchanged":True})]
+              for row,(key,value) in zip(rows[:4],expected,strict=True):
+                  require(row=={"lane":"adjacent-chromium","suite":"operations","key":key,"value":value},"native-"+key)
+              sandbox=rows[4]
+              require((sandbox["lane"],sandbox["suite"],sandbox["key"])==
+                      ("adjacent-chromium","operations","actual-test-renderer-proof"),"sandbox-record")
+              v=sandbox["value"]; engine=v["engine"]; renderer=v["renderer"]
+              require(v["exactBrowserProcess"] is True and engine["uid"]==renderer["uid"]>0 and
+                      renderer["ns"]>engine["ns"] and renderer["seccomp"]==2 and renderer["filters"]>0,"sandbox")
+              require(rows[5]=={"stage":"operations-case","project":"chromium-high-contrast","status":"failed",
+                               "failureCategories":["operations-cancel-dialog-sequence"],"firstFailure":"operations-cancel-dialog-sequence"},"native-first-failure")
+              b=rows[6]
+              require((b["stage"],b["sourceCommit"],b["sourceTree"],b["runId"],b["attempt"],b["project"],b["state"],b["target"])==
+                      ("operations-dialog-binding",SOURCE,TREE,str(RUN),"1","chromium-high-contrast",SCOPE,"dialog"),"exact-binding-identity")
+              require(b["complete"] is True and b["manifestError"]=="invalid-reference-set" and
+                      b["referenceBindingDrift"]==["dependencyHash"] and b["approvedImageComparison"]=="within-unchanged-tolerance","binding-qualification")
+              require(b["runtime"]=={"kernel":"7.0.0-1020-azure","runnerImage":"ubuntu24","runnerVersion":"20261129.29.1",
+                                     "architecture":"x64","platform":"linux","browserVersion":"159.0.8154.58","node":"v24.20.0",
+                                     "fontsHash":"713558651814b97a8fc1e15b8c208d4acd82b8fa1f2f314b6e2c57d8f4ce8e4a"},"exact-azure-runtime")
+              require(b["sequenceReceiptSha256"]=="598e6fc2b243eea052a07eaa4548ef45f0f03f172b5f84a57ed9f216e869503f" and
+                      b["nativeLogSha256"]=="4d124aa0d62903aaba78901756febdb86fa3c6bef0c878c1029c802b6d41fd80","exact-native-receipts")
+              require(sha(manifest)==b["referenceManifestSha256"]==OLD_SHA and sha(review)==OLD_REVIEW_SHA,"exact-prior-metadata")
+              old=parse(manifest); prior=parse(review); binding=old["binding"]
+              require(old["review"]["recordSha256"]==sha(review) and prior["decision"]=="approved-sequence" and
+                      prior["schemaVersion"]==old["schemaVersion"]==1 and prior["limitations"]==ALLOWED and
+                      all(old["review"][k]==prior[k] for k in ("sourceCommit","sourceTree")) and
+                      prior["bindingSha256"]==sha(canonical(binding)) and
+                      prior["imagesSha256"]==sha(canonical(old["images"])),"historical-review-binding")
+              require(binding["pixelPolicy"]=={"maxDiffPixelRatio":0.02,"threshold":0.2} and
+                      b["scheduleRows"]==len(binding["schedule"])==1 and
+                      b["scheduleSha256"]==sha(canonical(binding["schedule"])) and
+                      binding["environmentHash"]==b["environmentHash"]==ENV and
+                      binding["routeStateHash"]==b["routeStateHash"],"unchanged-schedule-policy-runtime")
+              require(len(b["frames"])==len(old["images"])==2,"frame-inventory")
+              for label,frame,approved in zip(("overview","000"),b["frames"],old["images"],strict=True):
+                  require(frame["label"]==label and approved["name"]==f"sequence-operations-cancel-{label}.png" and
+                          frame["actualSha256"]==ACTUAL and frame["approvedSha256"]==approved["sha256"] and
+                          frame["byteIdentical"] is False and frame["withinUnchangedTolerance"] is True,"frame-identity-and-tolerance")
+              new=copy.deepcopy(old)
+              require(binding["dependencyHash"]!=b["dependencyHash"]==DEP,"dependency-drift")
+              new["binding"]["dependencyHash"]=DEP
+              require(sha(canonical(new["binding"]))==b["bindingSha256"],"new-binding-digest")
+              next_review={**prior,"sourceCommit":SOURCE,"sourceTree":TREE,"bindingSha256":b["bindingSha256"]}
+              next_review_bytes=serialized(next_review)
+              new["review"]={"sourceCommit":SOURCE,"sourceTree":TREE,"recordSha256":sha(next_review_bytes)}
+              return serialized(new),next_review_bytes
+          def main(argv):
+              z,run,job,artifact,proof_approvals,current_approvals,out=map(pathlib.Path,argv)
+              owner(parse(bounded(current_approvals,16384)))
+              identify(parse(bounded(run,65536)),parse(bounded(job,65536)),parse(bounded(artifact,16384)),
+                       parse(bounded(proof_approvals,16384)))
+              source,tree=(subprocess.check_output(["git","rev-parse",ref],text=True,timeout=10).strip() for ref in ("HEAD","HEAD^{tree}"))
+              require((source,tree)==(SOURCE,TREE),"exact-source-checkout")
+              manifest,review=replay(unzip(bounded(z,4096)),bounded(FOLDER/(NAME+".json"),32768),
+                                     bounded(FOLDER/(NAME+".review.json"),32768))
+              out.mkdir(mode=0o700)
+              for name,data in [(NAME+".json",manifest),(NAME+".review.json",review)]:
+                  with (out/name).open("xb") as f: f.write(data)
+              print(json.dumps({"stage":"operations-azure-metadata-replay","disposition":"proposal-only","provider":"azure",
+                                "proofRun":RUN,"proofAttempt":1,"proofJob":JOB,"artifact":ARTIFACT,"artifactSha256":ZIP_SHA,
+                                "sourceCommit":SOURCE,"sourceTree":TREE,"environmentHash":ENV,
+                                "manifestSha256":sha(manifest),"reviewSha256":sha(review),
+                                "nativeGatePassed":False,"awsCovered":False},sort_keys=True))
+          if __name__=="__main__":
+              try: main(sys.argv[1:])
+              except (OSError,TypeError,ValueError,KeyError,IndexError,zipfile.BadZipFile,subprocess.SubprocessError) as e:
+                  reason=str(e) if type(e) is ValueError and re.fullmatch(r"[a-z-]{3,60}",str(e)) else type(e).__name__
+                  print(json.dumps({"stage":"operations-azure-metadata-replay","status":"blocked","reason":reason}))
+                  raise SystemExit(2) from None
+          AZURE_OPERATIONS_REPLAY
+      - name: Retain the Azure metadata proposal only
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: operations-azure-metadata-proposal-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/base2-operations-azure-replay/proposal/*.json
+            ${{ runner.temp }}/base2-operations-azure-replay/receipt.json
+          if-no-files-found: error
+          retention-days: 7
