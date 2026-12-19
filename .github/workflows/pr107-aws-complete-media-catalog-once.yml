@@ -1,0 +1,272 @@
+name: Replay exact AWS Media catalog evidence
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-aws-complete-media-catalog-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  aws-complete-media-catalog:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f4962dcd2660a9cfcb68ea23ab04f45fda6c3897'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    environment: base2-media-reference-review
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify owner identity and replay 34 existing plus 17 scoped AWS landscape frames
+        id: replay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          stage=create-private-replay-dir
+          trap 'rc=$?; printf "::error::AWS Media catalog replay blocked: stage=%s exit=%s\n" "$stage" "$rc" >&2' ERR
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ -d "$RUNNER_TEMP" && ! -L "$RUNNER_TEMP" && "$(realpath -e "$RUNNER_TEMP")" == "$RUNNER_TEMP" ]]
+          work="$(mktemp -d "$RUNNER_TEMP/base2-aws-media-catalog.XXXXXXXX")"
+          printf 'scratch=%s\n' "$work" >> "$GITHUB_OUTPUT"
+          api=repos/woodkill00/base2/actions
+          stage=authenticated-owner-decisions
+          gh api "$api/runs/$GITHUB_RUN_ID/approvals" > "$work/current-owner.json"
+          gh api "$api/runs/50406833868/approvals" > "$work/capture-owner.json"
+          gh api "$api/runs/50446644251/approvals" > "$work/review34-owner.json"
+          stage=immutable-evidence-api
+          gh api "$api/runs/50406833868" > "$work/capture-run.json"
+          gh api "$api/jobs/155530431861" > "$work/capture-job.json"
+          gh api "$api/runs/50446644251" > "$work/review34-run.json"
+          gh api "$api/jobs/155655097371" > "$work/review34-job.json"
+          gh api "$api/artifacts/17275503428" > "$work/artifact.json"
+          gh api "$api/artifacts/17275503428/zip" > "$work/aws-safe.zip"
+          gh api 'repos/woodkill00/base2/contents/.github/adjacent-review/pr107-dec19-aws-azure-metadata/media-group.json?ref=75c978517d6c0f1a4eacabfc26207702edf45d12' > "$work/review34-group.json"
+          stage=exact-35-scope-protected-replay
+          python3 -B - "$work" "$GITHUB_RUN_ID" <<'AWS_COMPLETE_MEDIA_CATALOG'
+          """Deterministic projection of already independently authenticated Media evidence.
+          No network, browser, authorization decisions or signing occur here."""
+          import copy,hashlib,io,json,pathlib,re,subprocess,zipfile
+          SOURCE="7029f5b8ea823f53f56b48bdc2985401a4ea6f54"
+          TREE="7e722d12e51be117bae501cdfce420f2b3b82945"
+          DEP="e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2"
+          AWS_ZIP="577c216d8ef8b2b70da35fc7a907de43e886518a363e4c7b7548eeb8122c04ef"
+          AZ_ZIP="a1d28293463b8c0a6289083aa664fde97ced5e545eca27e266796fe3ded60ea3"
+          AWS_GROUP="4d008befa6a6b921a3d1797105d6fb2bc7337d9212d7cc7f8163e9d9283c2a6d"
+          AZ_GROUP="e75a102a2bcccc8e45491fdb2108c9fbe8eb691b63e67065555f11b1a23b1642"
+          SPECIAL=("chromium-landscape-touch","media-library")
+          SCOPE_DIR="react-app/e2e/media/media-release.spec.ts-snapshots/"
+          AWS_ENV="e632e0092a8bef0d602a4cd190056c9db954d264fd8a9e4257a8941bce09a194"
+          NEW="78bc1e4fa7986e5957511b686e69a5f6026a33cbae1fe6d98fdf7a8d83580191"
+          OLD="f41ab4b26180e4779da41e8b9222c8e166d95641942d5c808e1985fb7c6e2545"
+          HEX=re.compile(r"[0-9a-f]{64}")
+          def need(ok,msg):
+              if not ok: raise ValueError(msg)
+          def sha(raw):return hashlib.sha256(raw).hexdigest()
+          def canon(x):return json.dumps(x,sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+          def pairs(x):
+              d={}
+              for k,v in x:
+                  need(k not in d,"duplicate-key")
+                  d[k]=v
+              return d
+          def parse(x):return json.loads(x,object_pairs_hook=pairs,parse_constant=lambda _:need(False,"nonfinite-json"))
+          def special(archive):
+              need(0<len(archive)<=512_000 and sha(archive)==AWS_ZIP,"aws-archive-digest")
+              with zipfile.ZipFile(io.BytesIO(archive)) as z:
+                  names=[x.filename for x in z.infolist()]
+                  need(len(set(names))==len(names) and len(names)==6,"aws-archive-inventory")
+                  def member(name):
+                      i=z.getinfo(name)
+                      need(0<i.file_size<=100_000 and not i.flag_bits&1,"aws-member-bound")
+                      return parse(z.read(i))
+                  matrix,proof=member("sequence-summary.json"),member("bindings.json")
+              need(matrix["kind"]=="media-full-matrix-evidence" and matrix["nativeExit"]==1 and
+                   matrix["scopeCount"]==35 and matrix["usedApproved003"]==1 and matrix["passedFrames"]==141 and
+                   not matrix["failedFrames"],"aws-sequence-matrix")
+              sx=matrix["sandbox"]; e=sx["engine"]; r=sx["renderer"]
+              need(sx["exactBrowserProcess"] is True and e["uid"]==r["uid"]>0 and r["ns"]>e["ns"]
+                   and r["seccomp"]==2 and r["filters"]>e["filters"],"aws-sandbox-proof")
+              expected_scope={"scope":"/".join(SPECIAL),"refusal":"invalid-reference-set","total":17,"passed":17,
+                              "failed":[],"bindingDiff":["dependencyHash","environmentHash"]}
+              need([x for x in matrix["scopeResults"] if x["scope"]=="/".join(SPECIAL)]==[expected_scope],"aws-landscape-comparison")
+              need((proof["source"],proof["tree"],proof["run"],proof["attempt"],proof["invalid"],proof["unavailable"],proof["truncated"])==
+                   (SOURCE,TREE,"50406833868","1",0,0,False),"aws-landscape-source")
+              rows=[x for x in proof["bindings"] if (x["project"],x["caseId"])==SPECIAL]
+              need(len(rows)==1,"aws-landscape-binding")
+              x=rows[0]
+              need(x["environmentHash"]==AWS_ENV and x["dependencyHash"]==DEP and
+                   x["actualBindingSha256"]=="4a0352d66d7ae359bb478b9287f07cc0868bfa54eb9758de64d9bcfc16fa1785" and
+                   x["scheduleSha256"]=="edcfb42e663749feac1fd8e6877984817e349111840e0167e3260935d8d6e6b9" and
+                   x["differingFields"]==["dependencyHash","environmentHash"],"aws-landscape-known-binding")
+              need(len(x["frames"])==17 and x["frames"][4]["label"]=="003" and x["frames"][4]["actualSha256"]==NEW,
+                   "aws-landscape-approved-003-digest")
+              return dict(artifact=17275503428,attempt="1",bindingSha256=x["actualBindingSha256"],
+                          dependencyHash=DEP,environmentHash=AWS_ENV,fields=x["differingFields"],frames=x["frames"],
+                          project=SPECIAL[0],state=SPECIAL[1],provider="aws",reference="react-app/"+x["reference"],
+                          referenceSha256=x["referenceManifestSha256"],run="50406833868",
+                          scheduleSha256=x["scheduleSha256"],source=SOURCE,tree=TREE,suite="media")
+          def project(profile,root,group_bytes,archive=None):
+              need(profile in {"aws","azure"},"unknown-profile")
+              aws=profile=="aws"
+              group_sha,zip_sha,run,artifact,count=(AWS_GROUP,AWS_ZIP,"50406833868",17275503428,34) if aws else (
+                      AZ_GROUP,AZ_ZIP,"50413293753",17281178723,35)
+              need(sha(group_bytes)==group_sha,"immutable-reviewed-group-digest")
+              data=parse(group_bytes)
+              rows=data["rows"]
+              need(set(data)=={"rows"} and len(rows)==count,"reviewed-group-inventory")
+              need(sum((x["project"],x["state"])==SPECIAL for x in rows)==(0 if aws else 1),
+                   "special-scope-must-be-exactly-once")
+              if aws:
+                  need(archive is not None,"aws-landscape-artifact-required")
+                  rows=rows+[special(archive)]
+              git=lambda obj:subprocess.check_output(["git","-C",str(root),"show",SOURCE+":"+obj],timeout=20)
+              src=dict(sourceCommit=SOURCE,sourceTree=TREE,runId=run,attempt="1")
+              native=[]; seen=set()
+              for row in sorted(rows,key=lambda x:(x["project"],x["state"])):
+                  scope=(project_name,state)=(row["project"],row["state"])
+                  is_special=scope==SPECIAL
+                  need(scope not in seen and re.fullmatch("[a-z0-9-]{1,60}",project_name) and
+                        re.fullmatch("media-(?:detail-(?:ready|pending|deleted|restored)|picker|library)",state),"scope-identity")
+                  seen.add(scope)
+                  need((row["suite"],row["provider"],row["source"],row["tree"],row["run"],row["attempt"],row["artifact"],row["dependencyHash"])==
+                       ("media",profile,SOURCE,TREE,run,"1",artifact,DEP) and HEX.fullmatch(row["environmentHash"]),"scope-provenance")
+                  default=SCOPE_DIR+f"sequence-{state}-{project_name}-linux.json"
+                  actual_reference=row["reference"]
+                  if actual_reference.startswith("e2e/"): actual_reference="react-app/"+actual_reference
+                  need(re.fullmatch(re.escape(SCOPE_DIR+f"sequence-{state}")+
+                                    f"(?:-env-[0-9a-f]{{64}})?-{re.escape(project_name)}-linux.json",actual_reference),"reference-path")
+                  original=git(default); observed=git(actual_reference)
+                  need(sha(observed)==row["referenceSha256"],"reviewed-prior-reference-digest")
+                  prior=parse(original)
+                  baseline=parse(observed)
+                  binding={**baseline["binding"],"dependencyHash":DEP,"environmentHash":row["environmentHash"]}
+                  need(sorted(k for k in binding if binding[k]!=baseline["binding"][k])==sorted(row["fields"]) and
+                       sha(canon(binding))==row["bindingSha256"] and sha(canon(binding["schedule"]))==row["scheduleSha256"],
+                       "exact-captured-binding")
+                  images=copy.deepcopy(prior["images"])
+                  need([i["name"] for i in images]==[i["name"] for i in baseline["images"]] and
+                       len(images)==len(row["frames"]),"exact-frame-inventory")
+                  for i,(item,frame) in enumerate(zip(images,row["frames"],strict=True)):
+                      label="overview" if i==0 else f"{i-1:03d}"
+                      name=f"sequence-{state}-{label}.png"
+                      need(item["name"]==name and frame["label"]==label and HEX.fullmatch(frame["actualSha256"]),
+                           "exact-frame-label")
+                      if is_special and label=="003":
+                          need(item["sha256"]==OLD and frame["actualSha256"]==NEW,"exact-approved-003-only")
+                          item["sha256"]=NEW
+                      if not (aws and is_special):
+                          need(frame["approvedSha256"]==item["sha256"],"reviewed-frame-digest")
+                      # The other 16 AWS landscape expected images are the immutable default
+                      # image digests used by the exact original diagnostic; only 003 is routed.
+                  native.append(dict(candidateSource=src,binding=binding,bindingSha256=sha(canon(binding)),
+                                     images=images,imagesSha256=sha(canon(images)),priorManifestSha256=sha(original)))
+              need(len(native)==35 and sum(len(x["images"]) for x in native)==141,"release-coverage")
+              return canon(dict(kind="unsigned-media-review-bundle",approvalRequired=True,source=src,
+                                archiveSha256=zip_sha,records=native,scopeCount=35,frameCount=141))+b"\n"
+          REPOSITORY=1101624274
+          BRANCH="base2-media-reference-approval"
+          EXPECTED_BUNDLE="71ece23e41b12db854b3009b7ce0d22d5204fca0267ab6905548fdace1e63cf2"
+          CAPTURE=(50406833868,459840438,"630124d328845ff0a75eaec163343692920e8a3a",
+                   ".github/workflows/pr107-patched-dependencies-visual-proof-once.yml","failure",155530431861,"media")
+          REVIEW34=(50446644251,460054301,"75c978517d6c0f1a4eacabfc26207702edf45d12",
+                    ".github/workflows/pr107-dec19-aws-azure-metadata-review-once.yml","success",155655097371,"review")
+          def owner(rows,phase):
+              matched=[r for r in rows if any((e.get("id"),e.get("name"))==(30904031875,"base2-media-reference-review")
+                                             for e in r["environments"])]
+              need(len(matched)==1 and matched[0]["state"]=="approved" and
+                   (matched[0]["user"]["id"],matched[0]["user"]["type"])==(43331523,"User"),phase+"-owner")
+          def identity(run,job,pin,steps):
+              runid,workflow,head,path,result,jid,name=pin
+              need((run["id"],run["workflow_id"],run["run_attempt"],run["head_sha"],run["path"].split("@")[0],
+                    run["repository"]["id"],run["head_repository"]["id"],run["head_branch"],run["event"],
+                    run["status"],run["conclusion"])==
+                   (runid,workflow,1,head,path,REPOSITORY,REPOSITORY,BRANCH,"push","completed",result),"proof-run-identity")
+              need((job["id"],job["run_id"],job["run_attempt"],job["head_sha"],job["name"],job["status"],job["conclusion"])==
+                   (jid,runid,1,head,name,"completed",result),"proof-job-identity")
+              for step,outcome in steps:
+                  need([s["conclusion"] for s in job["steps"] if s["name"]==step]==[outcome],"proof-step-"+outcome)
+          def replay_workdir(work,root,current_run):
+              import base64
+              def bytes_of(name,limit):
+                  p=work/name
+                  need(p.resolve()==p and p.is_file(),"unsafe-input")
+                  with p.open("rb") as f:b=f.read(limit+1)
+                  need(0<len(b)<=limit,"input-size")
+                  return b
+              def read(name):return parse(bytes_of(name,100_000))
+              owner(read("current-owner.json"),"new-aws-review")
+              owner(read("capture-owner.json"),"capture")
+              owner(read("review34-owner.json"),"review34")
+              identity(read("capture-run.json"),read("capture-job.json"),CAPTURE,[
+                ("Verify exact owner approval and select one bounded runner lane","success"),
+                ("Check out the exact frozen source for evidence only","success"),
+                ("Stage exact protected tooling before any candidate program runs","success"),
+                ("Run the normal Media entry point with one sandboxed worker","success"),
+                ("Retain safe still and sequence evidence separately","success"),
+                ("Clean isolated trial tools and private captures","success"),
+                ("Preserve native status; evidence is not approval","failure")])
+              identity(read("review34-run.json"),read("review34-job.json"),REVIEW34,[
+                ("Validate exact owner decision and signed-off evidence inventory","success")])
+              artifact=read("artifact.json")
+              need((artifact["id"],artifact["name"],artifact["size_in_bytes"],artifact["expired"],artifact["digest"])==
+                   (17275503428,"base2-pr107-batched-media-safe",11250,False,"sha256:"+AWS_ZIP),"aws-artifact-identity")
+              info=artifact["workflow_run"]
+              need((info["id"],info["repository_id"],info["head_repository_id"],info["head_branch"],info["head_sha"])==
+                   (CAPTURE[0],REPOSITORY,REPOSITORY,BRANCH,CAPTURE[2]),"aws-artifact-run-identity")
+              group_file=read("review34-group.json")
+              need(group_file["encoding"]=="base64" and group_file["path"]==".github/adjacent-review/pr107-dec19-aws-azure-metadata/media-group.json",
+                   "aws-group-file-identity")
+              group=base64.b64decode("".join(group_file["content"].splitlines()),validate=True)
+              need(group_file["size"]==len(group) and len(group)<100_000,"aws-group-file-size")
+              git=lambda ref:subprocess.check_output(["git","-C",str(root),"rev-parse",ref],text=True,timeout=15).strip()
+              need((git("HEAD"),git("HEAD^{tree}"))==(SOURCE,TREE),"exact-source-tree")
+              archive=bytes_of("aws-safe.zip",512_000)
+              need(len(archive)==11250,"archive-byte-count")
+              bundle=project("aws",root,group,archive)
+              need(sha(bundle)==EXPECTED_BUNDLE,"complete-canonical-bundle-digest")
+              return bundle,dict(stage="protected-media-catalog-replay",provider="aws",scopeCount=35,frameCount=141,
+                 priorScopes=34,awsLandscapeFrames=17,ownerApprovedRun=int(current_run),approvalAttempt=1,
+                 evidenceRunId=CAPTURE[0],evidenceJobId=CAPTURE[5],evidenceAttempt=1,
+                 priorMetadataReview=REVIEW34[0],sourceCommit=SOURCE,sourceTree=TREE,dependencyHash=DEP,
+                 bundleSha256=EXPECTED_BUNDLE,evidenceZipSha256=AWS_ZIP,nativeGatePassed=False,productionPromotion=False)
+          if __name__=="__main__":
+              import sys
+              try:
+                  work=pathlib.Path(sys.argv[1]).absolute()
+                  need(work.resolve()==work and work.is_dir(),"unsafe-workdir")
+                  bundle,receipt=replay_workdir(work,pathlib.Path.cwd(),sys.argv[2])
+                  out=work/"out";out.mkdir(mode=0o700)
+                  for n,b in [("complete-aws-media-bundle.json",bundle),("replay-receipt.json",canon(receipt)+b"\n")]:
+                      with (out/n).open("xb") as f:f.write(b)
+                  print(canon(receipt).decode())
+              except (OSError,ValueError,TypeError,KeyError,zipfile.BadZipFile,subprocess.SubprocessError) as exc:
+                  reason=str(exc) if type(exc) is ValueError and re.fullmatch(r"[a-z-]{3,80}",str(exc)) else type(exc).__name__
+                  print(canon(dict(stage="protected-media-catalog-replay",provider="aws",status="blocked",reason=reason)).decode())
+                  raise SystemExit(2) from None
+          AWS_COMPLETE_MEDIA_CATALOG
+      - name: Retain AWS-only exact Media catalog replay records
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: aws-complete-media-catalog-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.replay.outputs.scratch }}/out/*.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Remove exact AWS catalog replay scratch
+        if: always() && steps.replay.outputs.scratch != ''
+        env:
+          SCRATCH: ${{ steps.replay.outputs.scratch }}
+        run: |
+          set -euo pipefail
+          leaf="${SCRATCH##*/}"
+          [[ "$leaf" =~ ^base2-aws-media-catalog\.[A-Za-z0-9]{8}$ && "$SCRATCH" == "$RUNNER_TEMP/$leaf" ]]
+          [[ -d "$SCRATCH" && ! -L "$SCRATCH" && "$(realpath -e -- "$SCRATCH")" == "$SCRATCH" ]]
+          [[ "$(stat -c %u -- "$SCRATCH")" == "$(id -u)" && "$(stat -c %a -- "$SCRATCH")" == 700 ]]
+          find -P "$SCRATCH" -xdev -depth -delete
+          [[ ! -e "$SCRATCH" && ! -L "$SCRATCH" ]]
+          echo '{"stage":"aws-catalog-replay-cleanup","status":"passed"}'
