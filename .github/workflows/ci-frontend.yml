@@ -772,6 +772,14 @@ jobs:
           SHELL_OPERATIONS_HC_OUTCOME: ${{ steps.operations_hc_acceptance.outcome }}
         run: python3 -m scripts.python.shell_png_evidence
 
+      - name: Report safe shell PNG packaging categories
+        if: always() && !cancelled() && steps.visual-runner-preflight.outcome == 'success' && steps.shell_png.outcome == 'failure'
+        working-directory: .
+        shell: bash
+        env:
+          SHELL_REQUESTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 .github/tools/shell_packaging_summary.py
+
       - name: Retain bounded shell PNG parts
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.shell_png.outputs.upload_ready == 'true'
         uses: ./.artifacts/shell-upload-action
