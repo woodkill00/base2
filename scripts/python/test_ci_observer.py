@@ -52,10 +52,10 @@ class Observer(unittest.TestCase):
         return subprocess.run([sys.executable,"-m",module,*map(str,args)],
                               cwd=ROOT,env=self.env,capture_output=True,text=True,timeout=15)
 
-    def observer(self):
+    def observer(self, *args):
         (self.d/"api.json").write_text(json.dumps(self.api))
         r=self.run_module("scripts.python.ci_observer","--repo",REPO,"--event",self.d/"event.json",
-                          "--output",self.d/"index.json","--artifact-dir",self.d/"diagnostics")
+                          "--output",self.d/"index.json","--artifact-dir",self.d/"diagnostics", *args)
         self.assertNotIn("not-a-private-token",r.stdout+r.stderr)
         return r
 
@@ -81,6 +81,56 @@ class Observer(unittest.TestCase):
                         ("diagnostics/diagnostics.json","legacy/diagnostics.json")]:
             self.assertEqual((self.d/lhs).read_bytes(),(self.d/rhs).read_bytes())
         self.assertEqual([a["state"] for a in self.load("index.json")["artifacts"]],["expired","origin-unverified"])
+
+    def test_trusted_advisory_exact_match_without_report_or_fetch_changes(self):
+        run = "actions/runs/50404913578"
+        jobs = run + "/attempts/1/jobs?per_page=100"
+        artifacts = run + "/artifacts?per_page=100"
+        event = copy.deepcopy(EVENT)
+        event["workflow_run"].update(id=50404913578,
+                                     head_sha="79dfe99248697c00bb0bb63db31102e12768a2c6",
+                                     # Attempt and profile are never sourced from arbitrary event fields.
+                                     profile="DO-NOT-PUBLISH-EVENT-DETAILS",
+                                     trusted_catalog_ref="a"*40)
+        (self.d/"event.json").write_text(json.dumps(event))
+        self.api = {
+            run: copy.deepcopy(event["workflow_run"]),
+            jobs: {"jobs": [{"id":155516488808, "status":"completed", "conclusion":"failure",
+                              "steps":[{"name":"DO-NOT-PUBLISH-STEP-DETAILS","number":1,
+                                        "status":"completed","conclusion":"failure"}]}]},
+            artifacts: {"artifacts":[]},
+        }
+        ref = subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
+        workflow = (ROOT/".github/workflows/pr-ci-diagnostics.yml").read_text()
+        self.assertIn("ref: ${{ github.sha }}",workflow)
+        self.assertIn("TRUSTED_CATALOG_REF: ${{ github.sha }}",workflow)
+        self.assertIn('--trusted-catalog-ref "$TRUSTED_CATALOG_REF"',workflow)
+        baseline = self.observer()
+        self.assertEqual(baseline.returncode,0,baseline.stderr)
+        files = ("index.json","diagnostics/summary.md","diagnostics/diagnostics.json")
+        before = [(self.d/name).read_bytes() for name in files]
+        (self.d/"calls").unlink()
+        observed = self.observer("--trusted-catalog-ref",ref)
+        self.assertEqual(observed.returncode,baseline.returncode)
+        self.assertIn("recorded provider-neutral policy failure",observed.stdout)
+        self.assertNotIn("DO-NOT-PUBLISH",observed.stdout+observed.stderr)
+        self.assertEqual([(self.d/name).read_bytes() for name in files],before)
+        self.assertCountEqual(self.calls(),[run,jobs,artifacts])
+
+        wrong = self.observer("--trusted-catalog-ref","a"*40)
+        self.assertIn("advisory: unknown",wrong.stdout)
+        self.api[run]["run_attempt"] = 2
+        earlier = self.observer("--trusted-catalog-ref",ref)
+        self.assertIn("advisory: unknown",earlier.stdout)
+        self.api[run]["run_attempt"] = 1
+        self.api[jobs] = None
+        denied = self.observer("--trusted-catalog-ref",ref)
+        self.assertIn("advisory: unknown",denied.stdout)
+
+        self.api[run]["head_sha"] = "b"*40
+        conflict = self.observer("--trusted-catalog-ref",ref)
+        self.assertEqual(conflict.returncode,2)
+        self.assertIn("advisory: unknown",conflict.stdout)
 
     def test_denied_jobs_and_artifacts_fetched_once_and_remain_unavailable(self):
         self.api[JOBS]=self.api[ARTIFACTS]=None

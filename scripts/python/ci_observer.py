@@ -4,12 +4,56 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import subprocess
 
 from . import ci_evidence as evidence
+from . import ci_known_incidents as incidents
 from . import pr_ci_diagnostics as diagnostics
 
 
-def observe(repo, event, output, diagnostics_dir):
+# Exact archived source annotations only. These labels are not an independent
+# runtime/profile measurement or a classification of any newly observed run.
+ADVISORIES = {
+    ("failed-policy-preflight", "provider-neutral", "failure"):
+        "recorded provider-neutral policy failure; review the known fix before rerunning",
+    ("configuration-rehearsal", "azure", "success"):
+        "recorded Azure config-only success; native release proof is still required",
+    ("no-work-on-assigned-runner", "azure", "success"):
+        "recorded AWS-only job skipped on Azure; no AWS coverage was added",
+}
+UNKNOWN = "Known CI incident advisory: unknown; no exact trusted historical match established."
+
+
+def advisory(result, ref, repo):
+    if (result.get("jobsState") != "observed" or
+            result.get("sourceState") not in {"success", "failure"}):
+        return UNKNOWN
+    try:
+        if incidents.git(repo, "rev-parse", "HEAD").stdout.strip() != ref.encode("ascii"):
+            return UNKNOWN
+        rows = incidents.catalog(repo, ref)
+        observed = {key: result[other] for key, other in
+                    (("run", "runId"), ("attempt", "runAttempt"), ("head", "headSha"))}
+        matches = []
+        for row in rows:
+            src = row["source"]
+            if any(src[key] != value for key, value in observed.items()):
+                continue
+            jobs = [job for job in result["jobs"] if job["jobId"] == src["job"]]
+            if len(jobs) != 1:
+                continue
+            match = ADVISORIES.get((src["evidenceClass"], src["profile"], jobs[0]["state"]))
+            if match:
+                matches.append(match)
+        if len(matches) == 1:
+            return f"Known CI incident advisory ({ref[:12]}): {matches[0]}."
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError,
+            subprocess.SubprocessError):
+        pass
+    return UNKNOWN
+
+
+def observe(repo, event, output, diagnostics_dir, trusted_catalog_ref=None):
     run = event["workflow_run"]
     rid, attempt = evidence.uint(run["id"]), evidence.uint(run["run_attempt"])
     path = run["path"].split("@", 1)[0]
@@ -71,6 +115,8 @@ def observe(repo, event, output, diagnostics_dir):
             print(formatted)
         except (diagnostics.EvidenceUnavailable, OSError, ValueError, TypeError, KeyError):
             aggregate_error = True
+    if trusted_catalog_ref is not None:
+        print(advisory(classified, trusted_catalog_ref, Path(__file__).resolve().parents[2]))
     if aggregate_error:
         raise ValueError("one or more metadata reports unavailable")
 
@@ -81,14 +127,19 @@ def main():
     parser.add_argument("--event", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--artifact-dir", type=Path, required=True)
+    parser.add_argument("--trusted-catalog-ref", help="Exact trusted observer checkout, never PR head")
     args = parser.parse_args()
     try:
         if not evidence.SAFE_REPO.fullmatch(args.repo):
             raise ValueError("invalid repo")
-        observe(args.repo, json.loads(args.event.read_text(encoding="utf-8")), args.output, args.artifact_dir)
+        observe(args.repo, json.loads(args.event.read_text(encoding="utf-8")), args.output, args.artifact_dir,
+                trusted_catalog_ref=args.trusted_catalog_ref)
     except (diagnostics.EvidenceUnavailable, OSError, ValueError, TypeError, KeyError):
-        if not args.output.exists():
+        missing_output = not args.output.exists()
+        if missing_output:
             evidence.write(args.output, {"status": "unavailable", "reason": "invalid-or-unavailable-github-metadata"})
+        if args.trusted_catalog_ref is not None and missing_output:
+            print(UNKNOWN)
         print("CI observation incomplete; see available evidence. No successful result inferred.", file=sys.stderr)
         return 2
     return 0

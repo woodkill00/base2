@@ -44,11 +44,13 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TRUSTED_CATALOG_REF: ${{ github.sha }}
         run: |
           set -euo pipefail
           rc=0
           python3 -m scripts.python.ci_observer --repo "$GITHUB_REPOSITORY" \
             --event "$GITHUB_EVENT_PATH" --artifact-dir "$RUNNER_TEMP/base2-pr-ci" \
+            --trusted-catalog-ref "$TRUSTED_CATALOG_REF" \
             --output "$RUNNER_TEMP/base2-ci-evidence/index.json" >> "$GITHUB_STEP_SUMMARY" || rc=$?
           if [[ -f "$RUNNER_TEMP/base2-pr-ci/summary.md" && -f "$RUNNER_TEMP/base2-pr-ci/diagnostics.json" ]]; then
             echo 'pr_diagnostics=true' >> "$GITHUB_OUTPUT"
