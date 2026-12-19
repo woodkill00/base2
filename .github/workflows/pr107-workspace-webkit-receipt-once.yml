@@ -10,7 +10,7 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '7377c6ee2557662ea72ace4cb7b8f54dab5f65ca'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'a6ba2367c5c91e41b7bf30480b0a2a3688ce5d9d'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
@@ -31,7 +31,7 @@ jobs:
         assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
         '
   adjacent:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '7377c6ee2557662ea72ace4cb7b8f54dab5f65ca'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'a6ba2367c5c91e41b7bf30480b0a2a3688ce5d9d'
     needs: admission
     runs-on: ubuntu-24.04
     timeout-minutes: 27
@@ -76,7 +76,7 @@ jobs:
         install -m 0700 -d "$d" "$r"
         git show "$GITHUB_SHA:.github/tools/visual_runner_route.py" > "$d/visual_runner_route.py"
         git show "$GITHUB_SHA:.github/adjacent-review/pr107-workspace-webkit-plan.json" > "$d/plan.json"
-        printf '%s  %s\n' 6aceaeb41ec3971b7cd24f4edf6661bb6b70eaa4bedfbe2d539a713f0fa12d21 "$d/visual_runner_route.py" 593fe87d31f86bd3e8ce29badedf04f47af6f451af15a068911c28f0ae60088d "$d/plan.json" | sha256sum -c -
+        printf '%s  %s\n' 6aceaeb41ec3971b7cd24f4edf6661bb6b70eaa4bedfbe2d539a713f0fa12d21 "$d/visual_runner_route.py" c6226ea59502831c17f815e94aa132c0a281c05bfa6c0b837140ee85ec9be6b2 "$d/plan.json" | sha256sum -c -
         result=0
         python3 "$d/visual_runner_route.py" --focused-plan "$d/plan.json" > "$r/route.json" || result=$?
         cat -- "$r/route.json"
