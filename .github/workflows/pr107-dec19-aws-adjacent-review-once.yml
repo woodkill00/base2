@@ -1,0 +1,76 @@
+name: "Base2 #107: review 43 AWS adjacent metadata scopes only"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-dec19-aws-adjacent-review-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '973dec9df712c85fcc52f6b836f06ba67b72b5d3'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/50449230801
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Check out exact reviewed source (no dependency install)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate exact owner decision and signed-off evidence inventory
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          stage=owner-decision
+          trap 'rc=$?; printf "::error::Metadata review stopped: stage=%s exit=%s\n" "$stage" "$rc"' ERR
+          work=$(mktemp -d "$RUNNER_TEMP/base2-review.XXXXXXXX")
+          trap 'test ! -L "$work" && rm -r -- "$work"' EXIT
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" > "$work/review-approval.json"
+          gh api repos/woodkill00/base2/actions/runs/50449230801/approvals > "$work/source-approval.json"
+          gh api repos/woodkill00/base2/actions/runs/49988022423/approvals > "$work/historical-forms-approval.json"
+          python3 - "$work" <<'OWNER'
+          import json,pathlib,sys
+          d=pathlib.Path(sys.argv[1])
+          for f in ('review-approval.json','source-approval.json','historical-forms-approval.json'):
+            rows=json.loads((d/f).read_text())
+            decisions=[r for r in rows if any(e.get('id')==30904031875 and e.get('name')=='base2-media-reference-review' for e in r['environments'])]
+            assert len(decisions)==1 and decisions[0]['state']=='approved'
+            assert decisions[0]['user']['id']==43331523 and decisions[0]['user']['type']=='User'
+          OWNER
+          stage=exact-source-run
+          gh api repos/woodkill00/base2/actions/runs/50449230801 > "$work/source-run.json"
+          gh api repos/woodkill00/base2/actions/runs/50449230801/attempts/1/jobs > "$work/source-jobs.json"
+          gh api repos/woodkill00/base2/actions/artifacts/17293914673 > "$work/source-artifact.json"
+          python3 - "$work" <<'RUN'
+          import json,pathlib,sys
+          d=pathlib.Path(sys.argv[1])
+          def load(p): return json.loads((d/p).read_text())
+          r=load("source-run.json"); j=load("source-jobs.json"); a=load("source-artifact.json")
+          head="973dec9df712c85fcc52f6b836f06ba67b72b5d3"
+          assert (r["id"],r["workflow_id"],r["run_attempt"],r["head_sha"],r["event"],r["status"],r["conclusion"])==(50449230801,460072976,1,head,"push","completed","failure")
+          expected={155663324174:("admission","success"),155664341253:("adjacent","failure"),155664341382:("operations","success")}
+          assert len(j["jobs"])==len(expected) and all((x["name"],x["conclusion"])==expected[x["id"]] for x in j["jobs"])
+          row,=(x for x in j["jobs"] if x["id"]==155664341253)
+          for name in ("Retain only bounded safe evidence before cleanup","Verify test-only protected tools and scratch cleanup"):
+              assert sum(x["name"]==name and x["conclusion"]=="success" for x in row["steps"])==1
+          assert (a["id"],a["name"],a["digest"],a["expired"],a["workflow_run"]["id"],a["workflow_run"]["head_sha"])==(17293914673,"base2-pr107-aws-adjacent-safe","sha256:c08e117aac8581b3ea817ccbca0de9d9b1a6a489e5eaa1904552bbf4dd3eb0ee",False,50449230801,head)
+          RUN
+          stage=download-exact-receipt
+          gh api repos/woodkill00/base2/actions/artifacts/17293914673/zip > "$work/aws-adjacent.zip"
+          stage=pin-review-payload
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-aws-adjacent/proposal.json" > "$work/proposal.json"
+          printf '%s  %s\n' "8f5899e8b3d45cdbd6eb58d6d69a8e98269250e85ea2a92766a442f2866b917e" "$work/proposal.json" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-aws-adjacent/verify.py" > "$work/verify.py"
+          printf '%s  %s\n' "9093bf381f3a3dd4877671da332cbe732dd493643ee7fb048540cd54c33cb787" "$work/verify.py" | sha256sum -c --strict -
+          stage=replay-validation
+          PYTHONDONTWRITEBYTECODE=1 python3 "$work/verify.py" "$work/aws-adjacent.zip" > "$work/replayed.json"
+          cmp "$work/replayed.json" "$work/proposal.json"
+          test -z "$(git status --porcelain)"
+          printf '%s\n' 'Protected AWS adjacent review: 43 scopes / 262 frames; four exact historical form relinks. No reference application, PNG changes, native pass, browser, or full gate.'
