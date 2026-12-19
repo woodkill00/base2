@@ -1,6 +1,7 @@
 {
+  "schemaVersion": 1,
   "binding": {
-    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
     "environmentHash": "d8dc21d83bc8160d8607efaaf89a9708aa4b172a0c4b82c2d2d97d1d755773fb",
     "fixtureVersion": "synthetic-v1",
     "geometryVersion": 1,
@@ -83,6 +84,11 @@
     "target": "dialog",
     "test": "media detail preserves safe preview usage and consequence context"
   },
+  "review": {
+    "sourceCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+    "sourceTree": "7e722d12e51be117bae501cdfce420f2b3b82945",
+    "recordSha256": "1b8302c43381ecd55f0e5877d8035e217843dff7c717ff4756bb8b74b20a28fd"
+  },
   "images": [
     {
       "name": "sequence-media-detail-restored-overview.png",
@@ -100,11 +106,5 @@
       "name": "sequence-media-detail-restored-002.png",
       "sha256": "2f51d9401ac5fab10ed022d0c3d4969ce5ef41e2bf1144f2df0c55b1ff86aab5"
     }
-  ],
-  "review": {
-    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
-    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
-    "recordSha256": "73f381b097624de90a4dd0cf6ef13487a27d70e7ca32236c1d96d710d534889d"
-  },
-  "schemaVersion": 1
+  ]
 }

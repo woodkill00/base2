@@ -1,6 +1,7 @@
 {
+  "schemaVersion": 1,
   "binding": {
-    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
     "environmentHash": "65f3169bd02bdc98191e3667a1cf1f170b50aca431f6e2189a8fe5c34c69c08d",
     "fixtureVersion": "synthetic-v1",
     "geometryVersion": 1,
@@ -171,6 +172,11 @@
     "target": "content-scrollport",
     "test": "media library is accessible responsive and visually reviewed"
   },
+  "review": {
+    "sourceCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+    "sourceTree": "7e722d12e51be117bae501cdfce420f2b3b82945",
+    "recordSha256": "c7d4303cecca78721ee88059bad7a24899286f79f560ca1c4775f5372dae37b8"
+  },
   "images": [
     {
       "name": "sequence-media-library-overview.png",
@@ -204,11 +210,5 @@
       "name": "sequence-media-library-006.png",
       "sha256": "a21eb48c423c3edd287d2b5fb4021649d4d96adc07c1dc1832c7ef030c9d0dfa"
     }
-  ],
-  "review": {
-    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
-    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
-    "recordSha256": "6fd80ee35e35c666e0dfa4bf5671aec52a22862e799db0e6b5e748e94a7f3cdc"
-  },
-  "schemaVersion": 1
+  ]
 }

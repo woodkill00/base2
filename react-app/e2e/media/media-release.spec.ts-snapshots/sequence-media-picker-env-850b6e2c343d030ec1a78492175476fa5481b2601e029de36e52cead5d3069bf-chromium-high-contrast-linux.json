@@ -1,6 +1,7 @@
 {
+  "schemaVersion": 1,
   "binding": {
-    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
     "environmentHash": "850b6e2c343d030ec1a78492175476fa5481b2601e029de36e52cead5d3069bf",
     "fixtureVersion": "synthetic-v1",
     "geometryVersion": 1,
@@ -39,6 +40,11 @@
     "target": "dialog",
     "test": "media picker is visually and keyboard contained in a real workflow"
   },
+  "review": {
+    "sourceCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+    "sourceTree": "7e722d12e51be117bae501cdfce420f2b3b82945",
+    "recordSha256": "c1b7471ec76d48f1ef5822d1a2a0b2ca80491cf5f7eba2eafdd24f11c6fea506"
+  },
   "images": [
     {
       "name": "sequence-media-picker-overview.png",
@@ -48,11 +54,5 @@
       "name": "sequence-media-picker-000.png",
       "sha256": "fcfea6aa08005ee9d91220b9d4b4f9247bfd288e03cda95ffb65661d4d034b60"
     }
-  ],
-  "review": {
-    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
-    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
-    "recordSha256": "5abef7f7130eb53e5a3e4034b2b1d8f8925990f6046656a1b8ae76a87253fbea"
-  },
-  "schemaVersion": 1
+  ]
 }
