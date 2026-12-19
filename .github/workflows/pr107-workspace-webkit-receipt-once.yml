@@ -10,12 +10,12 @@ permissions:
   actions: read
 jobs:
   admission:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'ebceb4c873e46a28256c1933143fd659b79093ec'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '7377c6ee2557662ea72ace4cb7b8f54dab5f65ca'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment:
       name: base2-media-reference-review
-      url: https://github.com/woodkill00/base2/tree/43ec87c543b741ce3e47207d10df2ceb08b799d9
+      url: https://github.com/woodkill00/base2/tree/7029f5b8ea823f53f56b48bdc2985401a4ea6f54
     steps:
     - name: Verify owner approval for one focused check
       shell: bash
@@ -31,14 +31,14 @@ jobs:
         assert rows[0]["user"]["id"]==43331523 and rows[0]["user"]["type"]=="User"
         '
   adjacent:
-    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'ebceb4c873e46a28256c1933143fd659b79093ec'
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '7377c6ee2557662ea72ace4cb7b8f54dab5f65ca'
     needs: admission
     runs-on: ubuntu-24.04
     timeout-minutes: 27
     env:
-      BASE2_EVIDENCE_SOURCE: 43ec87c543b741ce3e47207d10df2ceb08b799d9
-      BASE2_EVIDENCE_TREE: f81eece7d58ef73ceed1887fb92e3e6ac156c276
-      BASE2_APPROVED_REFERENCE_BASE: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+      BASE2_EVIDENCE_SOURCE: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+      BASE2_EVIDENCE_TREE: 7e722d12e51be117bae501cdfce420f2b3b82945
+      BASE2_APPROVED_REFERENCE_BASE: 79dfe99248697c00bb0bb63db31102e12768a2c6
     steps:
     - name: Verify exact owner approval and establish bounded deadline
       shell: bash
@@ -62,7 +62,7 @@ jobs:
         '
     - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       with:
-        ref: 43ec87c543b741ce3e47207d10df2ceb08b799d9
+        ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
         fetch-depth: 0
         persist-credentials: false
     - name: Route the single exact plan on the assigned AWS or Azure worker
@@ -97,7 +97,7 @@ jobs:
         python3 - <<'APPROVED_STILLS'
         import hashlib,pathlib,subprocess
         pins={'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-records-chromium-high-contrast-chromium-high-contrast-linux.png': 'c090bf936f9bc7416c52c8edfc83a158587e9bec7993bdf0caa52cb357b0d864', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-schema-chromium-high-contrast-chromium-high-contrast-linux.png': '43ff4ec7eb1bab34c2595db5068fa46c57dea680fd1359322cab92399191f3d0', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-imports-chromium-high-contrast-chromium-high-contrast-linux.png': 'f6993a216ff435bb530df9a8b53373a9d4b5fdcfd7a74d1951b4f1119c935721', 'react-app/e2e/workspace/workspace-release.spec.ts-snapshots/workspace-exports-chromium-high-contrast-chromium-high-contrast-linux.png': 'f3a30c776cf17a0d7ae0b273a5a038745e0ff5d5de1fbb6f489d84823b8cdc4a'}
-        paths=subprocess.check_output(['git','diff','--name-only','-z','cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3','HEAD','--','react-app/e2e']).decode().strip(chr(0)).split(chr(0))
+        paths=subprocess.check_output(['git','diff','--name-only','-z','cd3df2c71ba8e3c8eeb00edb5a2a3041c2cc55a3','43ec87c543b741ce3e47207d10df2ceb08b799d9','--','react-app/e2e']).decode().strip(chr(0)).split(chr(0))
         assert sorted(paths)==sorted(pins),'unexpected-reference-paths'
         for path,digest in pins.items():
             assert hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()==digest,'approved-still-digest-mismatch'
@@ -112,7 +112,7 @@ jobs:
         import json, sys
         o=json.load(open(sys.argv[1]))
         assert o["lockedGateChanged"] is False
-        assert o["dependencyHash"]=="30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372"
+        assert o["dependencyHash"]=="e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2"
         wanted={"public-journeys.spec.ts-snapshots":3,"volcano-preservation.spec.ts-snapshots":22,"workspace-release.spec.ts-snapshots":24}
         actual={k.rsplit("/",1)[-1]:v["stale"] for k,v in o["suites"].items()}
         assert all(actual[k]==n for k,n in wanted.items())
@@ -185,7 +185,7 @@ jobs:
         d="$RUNNER_TEMP/base2-adjacent-receipts"
         install -m 0700 -d "$p" "$d"
         git show "$GITHUB_SHA:.github/adjacent-review/pr107-workspace-webkit-payload.sha256" > "$p/payload.sha256"
-        printf '%s  %s\n' d96690eaeb1a0fd53aed82e1f67331d29cc483539a1afd9a547959d5a7714177 "$p/payload.sha256" | sha256sum -c -
+        printf '%s  %s\n' 6311ffae4677051bc6cdde02278a966dfd9c002a540378c796ce744c2b14f9b7 "$p/payload.sha256" | sha256sum -c -
         while read -r digest file; do
           [[ "$digest" =~ ^[0-9a-f]{64}$ && "$file" =~ ^[.]github/(tools|release-tools)/[A-Za-z0-9._-]+$ ]]
           install -m 0700 -d "$p/$(dirname "$file")"

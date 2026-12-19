@@ -10,7 +10,7 @@ AWS = "7.0.0-1018-aws"
 AZURE = "7.0.0-1020-azure"
 
 def marker(kernel=AWS, browser=None, version="26.0", forged=False):
-    pre = {"runtime": {"browserVersion": version, "platform": "linux",
+    pre = {"environment": {"lang":"en","dir":"ltr","fontSize":"16px","forced":False,"light":True,"motion":False,"layout":None}, "runtime": {"browserVersion": version, "platform": "linux",
         "architecture": "x64", "kernel": kernel, "node": "v24.20.0",
         "runnerImage": "ubuntu24", "runnerVersion": "20261129.29.1", "fontsHash": "f"*64}}
     if browser is not None:
@@ -31,7 +31,7 @@ class WebKitProof(unittest.TestCase):
             self.assertEqual(got["runtimeFields"]["kernel"], kernel)
             self.assertEqual(json.loads(raw.split(b" ",1)[1])["environmentHash"],
                              got["environmentHash"])
-            self.assertEqual(set(got), {"engine", "runtimeFields", "environmentHash"})
+            self.assertEqual(set(got), {"engine", "runtimeFields", "environmentHash", "serializedPreimage"})
 
     def test_wrong_kernel_version_explicit_browser_and_forgery_rejected(self):
         for raw in (marker(AZURE),marker(browser="firefox"),marker(version="99"),marker(forged=True)):
