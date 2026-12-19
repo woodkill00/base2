@@ -118,6 +118,22 @@ class RequiredReleaseVerdictEntrypoint(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("ineligible event type", r.stderr)
 
+    def test_green_config_only_cannot_satisfy_native_verdict(self):
+        # A real config rehearsal may pass seven stages without running any
+        # native check. Its status and exit code are not native gate evidence.
+        config = {"status": "passed", "exitCode": 0, "completedStages": 7}
+        claimed_counts = {**self.good, **config, "gateStepOutcome": "skipped",
+                          "repetitionsStepOutcome": "skipped"}
+        prior_source = {**self.good, **config, "headCommit": self.base}
+        self.assertEqual(self.git("rev-parse", self.base + "^{tree}"), self.tree)
+        for event in ("pull_request", "merge_group"):
+            for source, receipt in [("config-only", config), ("counts-with-no-native", claimed_counts),
+                                    ("known-prior-head-same-tree", prior_source)]:
+                with self.subTest(event=event, source=source):
+                    result = self.verify(receipt, event)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("source, run, manifest or execution outcome mismatch", result.stderr)
+
     def test_missing_wrong_head_wrong_attempt_and_skipped_native_rejected(self):
         cases = [(None, "missing or invalid gate artifact"),
                  ({**self.good, "headCommit": self.base}, "source, run, manifest or execution outcome mismatch"),
