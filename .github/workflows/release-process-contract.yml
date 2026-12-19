@@ -41,6 +41,7 @@ jobs:
       - name: Verify read-only visual diagnosis
         run: |
           python3 -m unittest discover -s .github/tools -p test_visual_evidence_summary.py
+          python3 -m unittest discover -s .github/tools -p test_required_gate_stage_summary.py
           PYTHONPATH="$GITHUB_WORKSPACE" python3 -m unittest discover -s .github/tools -p test_required_visual_failure_details.py
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s .github/tools -p test_first_native_evidence.py
       - name: Verify Grype finding replay contracts
@@ -102,6 +103,7 @@ jobs:
       BASE2_COVERAGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
     steps:
       - name: Checkout exact integration candidate
+        id: checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           ref: ${{ github.sha }}
@@ -201,7 +203,7 @@ jobs:
       - name: Verify Media worker eligibility and review before any downloads
         id: media-protected
         if: steps.media-approval.outputs.ready == '1'
-        uses: woodkill00/base2/.github/actions/provision-media-native@f8bf5840ed411f7e4ef576b57f3ebdde018ff60c
+        uses: woodkill00/base2/.github/actions/provision-media-native@4bbb502a0d0cfba2dfd9b7543fe66af623610b9d
         with:
           github-token: ${{ github.token }}
 
@@ -306,7 +308,10 @@ jobs:
       - name: Summarize setup and execution without environment disclosure
         if: always()
         env:
+          CHECKOUT: ${{ steps.checkout.outcome }}
           SOURCE: ${{ steps.source.outcome }}
+          VISUAL_RUNNER_PREFLIGHT: ${{ steps.visual-runner-preflight.outcome }}
+          VISUAL_POLICY: ${{ steps.visual-policy.outcome }}
           MEDIA_CATALOG: ${{ steps.media-approval.outcome }}
           MEDIA_PROTECTED: ${{ steps.media-protected.outcome }}
           MEDIA_SOURCE_GUARD: ${{ steps.media-source-guard.outcome }}
@@ -325,9 +330,33 @@ jobs:
           install -d -m 700 "$RUNNER_TEMP/complete-gate-evidence"
           summary="$RUNNER_TEMP/complete-gate-evidence/stages.md"
           printf '| Stage | Outcome |\n| --- | --- |\n' > "$summary"
-          for stage in SOURCE MEDIA_CATALOG MEDIA_PROTECTED ANCESTRY VISUAL_IMPACT MEDIA_SOURCE_GUARD PYTHON NODE DEPENDENCIES BROWSERS FONTS IMAGES CLEAN REPETITIONS GATE; do
-            printf '| %s | %s |\n' "$stage" "${!stage:-not-run}" >> "$summary"
+          first_stage=
+          first_outcome=
+          first_skipped=
+          for stage in CHECKOUT SOURCE VISUAL_RUNNER_PREFLIGHT VISUAL_POLICY MEDIA_CATALOG ANCESTRY VISUAL_IMPACT MEDIA_SOURCE_GUARD MEDIA_PROTECTED PYTHON NODE DEPENDENCIES BROWSERS FONTS IMAGES CLEAN REPETITIONS GATE; do
+            outcome="${!stage:-not-run}"
+            case "$outcome" in
+              success|failure|cancelled|skipped|not-run) ;;
+              *) outcome=unknown ;;
+            esac
+            printf '| %s | %s |\n' "$stage" "$outcome" >> "$summary"
+            if [[ "$outcome" == skipped ]]; then
+              if [[ -z "$first_skipped" ]]; then first_skipped="$stage"; fi
+            elif [[ -z "$first_stage" && "$outcome" != success ]]; then
+              first_stage="$stage"
+              first_outcome="$outcome"
+            fi
           done
+          if [[ -z "$first_stage" && "$GATE" == skipped ]]; then
+            first_stage="$first_skipped"
+            first_outcome=skipped
+          fi
+          if [[ -n "$first_stage" ]]; then
+            printf '\nFirst non-successful stage: %s (%s).\n' "$first_stage" "$first_outcome" >> "$summary"
+          fi
+          if [[ "${GATE:-not-run}" == skipped ]]; then
+            printf '\nVisual browser details: not run (complete gate skipped).\n' >> "$summary"
+          fi
           printf '\nSetup failure or skipped gate is not a complete-gate pass. Whole-database restoration and media-security remain separate release obligations.\n' >> "$summary"
           cat "$summary" >> "$GITHUB_STEP_SUMMARY"
           preflight="$RUNNER_TEMP/complete-gate-evidence/visual-preflight.json"
@@ -391,7 +420,7 @@ jobs:
 
       - name: Project safe browser reference and failure evidence
         id: visual-failure-details
-        if: always() && !cancelled() && steps.package.outcome == 'success'
+        if: always() && !cancelled() && steps.package.outcome == 'success' && steps.gate.outcome != 'skipped'
         run: PYTHONPATH="$GITHUB_WORKSPACE" python3 .github/tools/required_visual_failure_details.py
 
       - name: Retain read-only browser reference and failure evidence
