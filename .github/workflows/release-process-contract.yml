@@ -243,7 +243,37 @@ jobs:
           test "$(npm --version)" = 11.19.0
           # Match the root lock install policy used by both security jobs.
           npm ci --legacy-peer-deps
-          python3 .github/tools/ci_frontend_dependencies.py --receipt "$RUNNER_TEMP/complete-gate-evidence/frontend-npm.json"
+          (
+            npm_scratch="$(mktemp -d "$RUNNER_TEMP/base2-frontend-npm.XXXXXXXX")"
+            trap 'rc=$?; trap - EXIT; if ! rm -f -- "$npm_scratch/sample.json" || ! rmdir -- "$npm_scratch"; then printf "::error::Frontend dependency evidence scratch cleanup failed.\n" >&2; if (( rc == 0 )); then rc=2; fi; fi; exit "$rc"' EXIT
+            set +e
+            timeout --preserve-status --signal=TERM --kill-after=10s 20m npm ci --prefix react-app --legacy-peer-deps 2>&1 | (
+              capture_result=0
+              if python3 .github/tools/ci_frontend_dependencies.py --capture "$npm_scratch/sample.json"; then
+                :
+              else
+                capture_result=$?
+                # Keep the pipe open even if the collector dies so npm can finish.
+                /bin/cat >/dev/null
+              fi
+              exit "$capture_result"
+            )
+            npm_pipeline=("${PIPESTATUS[@]}")
+            set -e
+            npm_result="${npm_pipeline[0]}"
+            npm_collector="${npm_pipeline[1]}"
+            projection_result=0
+            if python3 .github/tools/ci_frontend_dependencies.py --finalize "$npm_scratch/sample.json" \
+                 --receipt "$RUNNER_TEMP/complete-gate-evidence/frontend-npm.json" \
+                 --npm-exit "$npm_result" --collector-exit "$npm_collector"; then
+              :
+            else
+              projection_result=$?
+              printf 'Frontend dependency projection returned %s; preserved npm exit %s.\n' "$projection_result" "$npm_result"
+            fi
+            if (( npm_result != 0 )); then exit "$npm_result"; fi
+            exit "$projection_result"
+          )
           npm ci --prefix e2e
 
       - name: Install each lockfile's browser revisions
@@ -358,6 +388,16 @@ jobs:
             printf '\nVisual browser details: not run (complete gate skipped).\n' >> "$summary"
           fi
           printf '\nSetup failure or skipped gate is not a complete-gate pass. Whole-database restoration and media-security remain separate release obligations.\n' >> "$summary"
+          npm_summary_status=0
+          npm_receipt="$RUNNER_TEMP/complete-gate-evidence/frontend-npm.json"
+          if [[ -e "$npm_receipt" || -L "$npm_receipt" ]]; then
+            if python3 .github/tools/ci_frontend_dependencies.py --render-summary "$npm_receipt" >> "$summary"; then
+              :
+            else
+              npm_summary_status=2
+              printf '\nFrontend dependency evidence unavailable: invalid sanitized receipt.\n' >> "$summary"
+            fi
+          fi
           cat "$summary" >> "$GITHUB_STEP_SUMMARY"
           preflight="$RUNNER_TEMP/complete-gate-evidence/visual-preflight.json"
           if [[ -s "$preflight" ]]; then
@@ -372,6 +412,7 @@ jobs:
               print("-", d["failure"])
           PYTHON
           fi
+          exit "$npm_summary_status"
 
       - name: Project validated private receipts onto public fields
         id: package
