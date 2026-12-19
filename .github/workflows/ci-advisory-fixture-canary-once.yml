@@ -1,0 +1,39 @@
+name: CI advisory fixture canary 9f6bf745
+on:
+  push:
+    branches: [review/base2-ci-advisory-canary-9f6bf745]
+    paths: [.github/workflows/ci-advisory-fixture-canary-once.yml]
+permissions:
+  contents: read
+jobs:
+  advisory-fixture:
+    if: >-
+      github.repository == 'woodkill00/base2' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/review/base2-ci-advisory-canary-9f6bf745' &&
+      github.run_attempt == 1 &&
+      github.actor_id == '43331523'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Checkout only reviewed observer fixture source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 9f6bf7453d7344ad20a8e2de094321c2138da00b
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Rehearse trusted observer fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "${GITHUB_REPOSITORY:-}" = woodkill00/base2
+          test "${GITHUB_EVENT_NAME:-}" = push
+          test "${GITHUB_REF:-}" = refs/heads/review/base2-ci-advisory-canary-9f6bf745
+          test "${GITHUB_RUN_ATTEMPT:-}" = 1
+          test "${GITHUB_ACTOR_ID:-}" = 43331523
+          test "$(git rev-parse HEAD)" = 9f6bf7453d7344ad20a8e2de094321c2138da00b
+          test "$(git rev-parse 'HEAD^{tree}')" = d8e54ea9a403dd03305fb32a9024aebdac78b5c5
+          test -z "$(git status --porcelain)"
+          export PYTHONDONTWRITEBYTECODE=1
+          python3 -m unittest scripts.python.test_ci_observer -q
+          printf '%s\n' 'Fixture-only proof: exact incident, unknown on unavailable evidence, unchanged reports and requests. Not live observer or release proof.' >> "$GITHUB_STEP_SUMMARY"
