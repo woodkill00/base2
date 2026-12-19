@@ -72,7 +72,9 @@ def verify(profile,p,worker,registration,*,api,immutable,proof_lines,logs,bundle
     cap=CAPTURE[profile]
     session=run_and_job(api,p,"success")
     job_step(session,p["proof_step"],"success")
-    if profile=="aws": job_step(session,"Remove exact AWS catalog replay scratch","success")
+    if profile=="aws":
+        job_step(session,"Retain AWS-only exact Media catalog replay records","success")
+        job_step(session,"Remove exact AWS catalog replay scratch","success")
     immutable(p["path"],p["head"],p["workflow_sha"])
     if profile=="azure": immutable(p["group_path"],p["head"],p["group_sha"])
     cap_job=run_and_job(api,cap,"failure")
@@ -85,6 +87,8 @@ def verify(profile,p,worker,registration,*,api,immutable,proof_lines,logs,bundle
     if profile=="azure":
         need([l for l in lines if l.startswith("Protected Azure review:")]==[p["marker"]],"media-catalog-azure-marker")
     else:
+        cleanup='{"stage":"aws-catalog-replay-cleanup","status":"passed"}'
+        need(lines.count(cleanup)==1,"media-catalog-aws-cleanup-marker")
         accepted=[json.loads(l) for l in lines if l.startswith('{"approvalAttempt":') and
                   '"stage":"protected-media-catalog-replay"' in l]
         need(accepted==[dict(stage="protected-media-catalog-replay",provider="aws",scopeCount=35,frameCount=141,
@@ -103,8 +107,9 @@ def verify(profile,p,worker,registration,*,api,immutable,proof_lines,logs,bundle
                 bundleText=bundle.decode("utf-8"))
 
 # Only hard-coded owned registrations in this immutable action are eligible.
-# Insert the AWS row and canonical asset only after separately hosted success.
-OWNED_REGISTRY = {AZURE_BASE["run"]: ("azure", AZURE_BASE)}
+# AWS row and asset are anchored to the separately successful hosted replay.
+AWS_EXACT_APPROVED = {'capture_workflow_sha': 'b788c4fd442b9498aaf3eb1215b02862b09ac9cd91f71682d0a698f766b874a5', 'head': '0434c8a5f0b65104b49351b757db888f96c30f98', 'job': 155680155124, 'job_name': 'aws-complete-media-catalog', 'path': '.github/workflows/pr107-aws-complete-media-catalog-once.yml', 'proof_step': 'Verify owner identity and replay 34 existing plus 17 scoped AWS landscape frames', 'run': 50454570815, 'workflow': 460108122, 'workflow_sha': '5cf2d714a6c007ae50a088c1afee39e9aaa269456a85bedfcfbead4d9a08f316'}
+OWNED_REGISTRY = {AZURE_BASE["run"]: ("azure", AZURE_BASE), AWS_EXACT_APPROVED["run"]: ("aws", AWS_EXACT_APPROVED)}
 PENDING_AWS = (SRC,TREE,CAPTURE["aws"]["run"],CAPTURE["aws"]["job"])
 def dispatch(worker,registration,*,api,immutable,proof_lines,logs,assets):
     row=OWNED_REGISTRY.get(registration.get("approvalRunId"))
