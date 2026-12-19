@@ -1,0 +1,80 @@
+name: "Base2 #107: review Azure Media and Firefox metadata only"
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-dec19-azure-metadata-review-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == '077a622cbab8642ec2be09e0ec1d73a3966fc0d4'
+    environment:
+      name: base2-media-reference-review
+      url: https://github.com/woodkill00/base2/actions/runs/50413293753
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - name: Check out exact reviewed source (no dependency install)
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate exact owner decision and signed-off evidence inventory
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          umask 077
+          stage=owner-decision
+          trap 'rc=$?; printf "::error::Metadata review stopped: stage=%s exit=%s\n" "$stage" "$rc"' ERR
+          work=$(mktemp -d "$RUNNER_TEMP/base2-review.XXXXXXXX")
+          trap 'test ! -L "$work" && rm -r -- "$work"' EXIT
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" > "$work/review-approval.json"
+          gh api repos/woodkill00/base2/actions/runs/50413293753/approvals > "$work/source-approval.json"
+          python3 - "$work" <<'OWNER'
+          import json,pathlib,sys
+          d=pathlib.Path(sys.argv[1])
+          for f in ('review-approval.json','source-approval.json'):
+            rows=json.loads((d/f).read_text())
+            decisions=[r for r in rows if any(e.get('id')==30904031875 and e.get('name')=='base2-media-reference-review' for e in r['environments'])]
+            assert len(decisions)==1 and decisions[0]['state']=='approved'
+            assert decisions[0]['user']['id']==43331523 and decisions[0]['user']['type']=='User'
+          OWNER
+          stage=exact-evidence-source
+          gh api repos/woodkill00/base2/actions/runs/50413293753 > "$work/source-run.json"
+          gh api repos/woodkill00/base2/actions/runs/50413293753/attempts/1/jobs > "$work/source-jobs.json"
+          python3 - "$work" <<'RUN'
+          import json,pathlib,sys
+          d=pathlib.Path(sys.argv[1]);r=json.loads((d/"source-run.json").read_text());j=json.loads((d/"source-jobs.json").read_text())
+          assert (r["id"],r["workflow_id"],r["run_attempt"],r["head_sha"],r["event"],r["status"],r["conclusion"])==(50413293753,459875060,1,"7377c6ee2557662ea72ace4cb7b8f54dab5f65ca","push","completed","failure")
+          expected={155544878982:("admission","success"),155568100053:("media","failure"),155568100148:("adjacent","failure")}
+          assert len(j["jobs"])==len(expected) and all((x["name"],x["conclusion"])==expected[x["id"]] for x in j["jobs"])
+          for x in j["jobs"]:
+              if x["name"]!="admission":
+                  assert any(s["name"].startswith("Retain") and s["conclusion"]=="success" for s in x["steps"])
+                  assert any(("cleanup" in s["name"].lower() or s["name"].startswith("Clean")) and s["conclusion"]=="success" for s in x["steps"])
+          RUN
+          stage=download-exact-receipts
+          gh api repos/woodkill00/base2/actions/artifacts/17281178723/zip > "$work/azure.zip"
+          gh api repos/woodkill00/base2/actions/artifacts/17282135793/zip > "$work/adjacent.zip"
+          stage=pin-review-payload
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-azure-metadata/journeys-proposal.json" > "$work/journeys-proposal.json"
+          printf '%s  %s\n' "e363d15347ab9b8256f83bc607fcfb05c6a54367161ecd6cb50b038214b64c63" "$work/journeys-proposal.json" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-azure-metadata/media-group.json" > "$work/media-group.json"
+          printf '%s  %s\n' "e75a102a2bcccc8e45491fdb2108c9fbe8eb691b63e67065555f11b1a23b1642" "$work/media-group.json" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-azure-metadata/media-proposal.json" > "$work/media-proposal.json"
+          printf '%s  %s\n' "ecef0acf0baa4b278fc7453469d24cc7015c497ce1b39e5dcc4d959b394e01ee" "$work/media-proposal.json" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-azure-metadata/verify-journeys.py" > "$work/verify-journeys.py"
+          printf '%s  %s\n' "407d96d60198b25b7f8d6cf0c622bc8117f517f54b8f178f8072214792ff00dd" "$work/verify-journeys.py" | sha256sum -c --strict -
+          git show "$GITHUB_SHA:.github/adjacent-review/pr107-dec19-azure-metadata/verify-media.py" > "$work/verify-media.py"
+          printf '%s  %s\n' "529e23d4550a99d964c67521e667b062243989d471be44e026deff1280fa999c" "$work/verify-media.py" | sha256sum -c --strict -
+          stage=replay-validation
+          PYTHONDONTWRITEBYTECODE=1 python3 "$work/verify-media.py" "$work" "$work/media-group.json" > "$work/replayed-media.json"
+          PYTHONDONTWRITEBYTECODE=1 python3 "$work/verify-journeys.py" "$work/adjacent.zip" > "$work/replayed-journeys.json"
+          cmp "$work/replayed-media.json" "$work/media-proposal.json"
+          cmp "$work/replayed-journeys.json" "$work/journeys-proposal.json"
+          test -z "$(git status --porcelain)"
+          printf '%s\n' 'Protected Azure review: 35 Media scopes within existing tolerance, 141 frames and 12 stills; 1 Firefox scope and 4 identical frames. No approved images changed; no references applied; no browser or full gate ran.'
