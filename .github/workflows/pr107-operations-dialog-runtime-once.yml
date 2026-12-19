@@ -1,0 +1,209 @@
+name: Exact Operations dialog diagnostic
+on:
+  push:
+    branches: [base2-media-reference-approval]
+    paths: [.github/workflows/pr107-operations-dialog-runtime-once.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  operations:
+    if: github.repository == 'woodkill00/base2' && github.run_attempt == 1 && github.event.before == 'f982274ead9b2affeca7433e70a5e0736329680f'
+    environment: base2-media-reference-review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Verify exact owner decision before any privileged step
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/woodkill00/base2/actions/runs/$GITHUB_RUN_ID/approvals" | python3 -c '
+          import json,sys
+          rows=json.load(sys.stdin)
+          found=[r for r in rows if any(e.get("id")==30904031875 and e.get("name")=="base2-media-reference-review" for e in r["environments"])]
+          if len(found)!=1 or found[0]["state"]!="approved" or found[0]["user"]["id"]!=43331523 or found[0]["user"]["type"]!="User":
+              raise SystemExit("Exact Operations workflow lacks owner approval")
+          '
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Bind exact source and qualified worker
+        run: |
+          set -euo pipefail
+          head=$(git rev-parse HEAD)
+          tree=$(git rev-parse 'HEAD^{tree}')
+          test "$head" = 7029f5b8ea823f53f56b48bdc2985401a4ea6f54
+          test "$tree" = 7e722d12e51be117bae501cdfce420f2b3b82945
+          test "$(git rev-parse --is-shallow-repository)" = false
+          test -z "$(git status --porcelain --untracked-files=all)"
+          printf 'Operations target head=%s tree=%s run=%s attempt=%s\n' "$head" "$tree" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+          python3 .github/tools/visual_runner_route.py --release
+      - name: Assert protected install destinations do not preexist
+        id: pristine
+        run: |
+          set -euo pipefail
+          for root in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools; do
+            sudo -n test ! -e "$root"
+            sudo -n test ! -L "$root"
+          done
+      - name: Stage protected single-case launcher
+        uses: woodkill00/base2/.github/actions/provision-operations-native@c7e2d4f8ad84322f41872c5402396493de2512e6
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.20.0'
+      - name: Install locked frontend dependencies
+        working-directory: react-app
+        run: npm ci --legacy-peer-deps
+      - name: Install approved-reference fonts
+        run: |
+          sudo apt-get install --no-install-recommends -y fonts-ubuntu=0.869+git20240321-0ubuntu1
+          fc-cache -f
+          test "$(fc-match -f '%{family}' Ubuntu)" = Ubuntu
+          dpkg-query -W fonts-ubuntu
+      - name: Verify the exact Operations case with no snapshot writes
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/base2-operations-chrome159.jsonl"
+          receipt=specs/106-production-readiness-program/operations-visual-runner.json
+          before="$(sha256sum -- "$receipt")"
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
+          out=".artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/operations"
+          cleanup() {
+            local intended=".artifacts/adjacent-native-chromium/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/operations"
+            if [[ "$out" != "$intended" || -L "$out" ]]; then
+              printf '::error::Operations local cleanup path refused\n' >&2
+              return 1
+            fi
+            if [[ -d "$out" ]]; then
+              local resolved root
+              resolved=$(realpath -e -- "$out") || return 1
+              root=$(pwd -P) || return 1
+              [[ "$resolved" == "$root/$intended" ]] || return 1
+              find -P "$out" -depth -mindepth 1 -delete || return 1
+              rmdir -- "$out" || return 1
+            fi
+            printf 'Operations local private outputs cleaned\n'
+          }
+          finish() {
+            local original=$?
+            trap - EXIT
+            if ! cleanup; then
+              printf '::error::Operations local evidence cleanup failed\n' >&2
+              if (( original == 0 )); then original=2; fi
+            fi
+            exit "$original"
+          }
+          trap finish EXIT
+          rc=0
+          /var/lib/base2-adjacent-tools/bin/adjacent-native-launcher --capture operations-frontend | tee "$report" || rc=$?
+          summary_rc=0
+          python3 .github/tools/operations_native_summary.py "$out/results.private.json" | tee -a "$report" || summary_rc=$?
+          binding_rc=0
+          python3 - "$out" <<'DIALOG_BINDING' | tee -a "$report" || binding_rc=$?
+          import hashlib,json,os,pathlib,platform,re,subprocess,sys
+          def need(ok):
+              if not ok: raise ValueError("incomplete-or-invalid-dialog-binding")
+          def sha(raw): return hashlib.sha256(raw).hexdigest()
+          def digest(v): return isinstance(v,str) and re.fullmatch(r"[a-f0-9]{64}",v)
+          def pairs(ls):
+              result={}
+              for k,v in ls:
+                  need(k not in result)
+                  result[k]=v
+              return result
+          def parse(x): return json.loads(x,object_pairs_hook=pairs,parse_constant=lambda _:need(False))
+          def read(p,cap,root):
+              need(p.resolve()==p and root in p.parents and p.is_file())
+              with p.open("rb") as f: data=f.read(cap+1)
+              need(0<len(data)<=cap)
+              return data
+          try:
+              root=pathlib.Path(sys.argv[1]).absolute()
+              need(root.resolve()==root and root.is_dir())
+              hit=list((root/"case-files").glob("**/sequence-operations-cancel.json"))
+              need(len(hit)==1)
+              raw=read(hit[0],2_000_000,root); rec=parse(raw)
+              need(rec["schemaVersion"]==1 and rec["kind"]=="sequence-comparison")
+              head,tree=(subprocess.check_output(("git","rev-parse",r),text=True).strip() for r in ("HEAD","HEAD^{tree}"))
+              run,attempt=(os.environ[k] for k in ("GITHUB_RUN_ID","GITHUB_RUN_ATTEMPT"))
+              need((rec["sourceCommit"],rec["sourceTree"],rec["runId"],rec["attempt"])==(head,tree,run,attempt))
+              binding=rec["binding"]
+              need((binding["project"],binding["state"],binding["target"],binding["fixtureVersion"])==
+                   ("chromium-high-contrast","operations-cancel","dialog","synthetic-v1"))
+              names=("routeStateHash","environmentHash","dependencyHash")
+              hashes={k:binding[k] for k in names}
+              need(all(digest(v) for v in hashes.values()))
+              need(hashes["dependencyHash"]=="e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2")
+              need(binding["pixelPolicy"]=={"threshold":0.2,"maxDiffPixelRatio":0.02})
+              need(type(binding["schedule"]) is list and 0<len(binding["schedule"])<=256)
+              log=read(root/"native.private.log",4_000_000,root)
+              found=set()
+              for ln in log.splitlines():
+                  m=re.search(rb'sequence-environment-evidence (\{.*\})(?:\x1b\[[0-9;]*m)?$',ln)
+                  if not m: continue
+                  need(len(m[1])<=8192)
+                  val=parse(m[1])
+                  if val["environmentHash"]!=hashes["environmentHash"]: continue
+                  need(val["schemaVersion"]==1 and set(val)=={"schemaVersion","environmentHash","serializedPreimage"})
+                  pre=val["serializedPreimage"].encode()
+                  need(len(pre)<=4096 and sha(pre)==hashes["environmentHash"])
+                  found.add(pre)
+              need(len(found)==1)
+              runtime=parse(found.pop())["runtime"]
+              expect={"kernel":platform.release(),"runnerImage":os.environ["ImageOS"],
+                      "runnerVersion":os.environ["ImageVersion"],"architecture":"x64",
+                      "platform":"linux","browserVersion":"159.0.8154.58"}
+              need(all(runtime[k]==v for k,v in expect.items()) and digest(runtime["fontsHash"]))
+              need(runtime["kernel"] in {"7.0.0-1018-aws","7.0.0-1020-azure"} and expect["runnerVersion"]=="20261129.29.1")
+              need(re.fullmatch(r"v?24\.20\.0",runtime["node"]) is not None)
+              manifest=rec["referenceManifestSha256"]
+              need(manifest is None or digest(manifest))
+              reason=rec["manifestError"]
+              need(reason in {None,"invalid-reference-set","missing-reference-set"})
+              need(type(rec["complete"]) is bool)
+              schedule=json.dumps(binding["schedule"],sort_keys=True,separators=(",",":"),allow_nan=False).encode()
+              print(json.dumps(dict(stage="operations-dialog-binding",sourceCommit=head,sourceTree=tree,runId=run,
+                  attempt=attempt,project="chromium-high-contrast",state="operations-cancel",target="dialog",
+                  sequenceReceiptSha256=sha(raw),nativeLogSha256=sha(log),scheduleSha256=sha(schedule),
+                  scheduleRows=len(binding["schedule"]),referenceManifestSha256=manifest,manifestError=reason,
+                  complete=rec["complete"],runtime={**expect,"node":runtime["node"],"fontsHash":runtime["fontsHash"]},
+                  **hashes),separators=(",",":")))
+          except (KeyError,ValueError,TypeError,OSError,AttributeError,UnicodeError,RecursionError,subprocess.SubprocessError):
+              print('{"stage":"operations-dialog-binding","status":"evidence-missing-or-invalid"}')
+              raise SystemExit(2) from None
+          DIALOG_BINDING
+          if (( summary_rc == 0 && binding_rc != 0 )); then summary_rc=$binding_rc; fi
+          after="$(sha256sum -- "$receipt")"
+          test "$before" = "$after"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          git diff --quiet HEAD -- .github/visual-references react-app/e2e/operations "$receipt"
+          if (( rc != 0 )); then exit "$rc"; fi
+          exit "$summary_rc"
+      - name: Verify cleanup of fresh protected launcher directories
+        if: always() && !cancelled() && steps.pristine.outcome == 'success'
+        run: |
+          set -euo pipefail
+          for root in /var/lib/base2-adjacent-tools /var/lib/base2-release-tools; do
+            if sudo -n test -L "$root"; then exit 2; fi
+            if sudo -n test -e "$root"; then
+              test "$(sudo -n realpath -e -- "$root")" = "$root"
+              test "$(sudo -n stat -c %u -- "$root")" = 0
+              sudo -n rm -r --one-file-system -- "$root"
+              sudo -n test ! -e "$root"
+            fi
+          done
+          echo "Fresh protected launcher roots cleaned"
+      - name: Retain safe Operations evidence only
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-operations-dialog-runtime
+          path: ${{ runner.temp }}/base2-operations-chrome159.jsonl
+          if-no-files-found: warn
+          retention-days: 7
