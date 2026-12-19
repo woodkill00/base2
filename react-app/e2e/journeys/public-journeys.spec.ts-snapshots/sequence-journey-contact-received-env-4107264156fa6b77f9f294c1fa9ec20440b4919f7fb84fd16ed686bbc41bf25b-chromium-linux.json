@@ -1,6 +1,7 @@
 {
+  "schemaVersion": 1,
   "binding": {
-    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
     "environmentHash": "4107264156fa6b77f9f294c1fa9ec20440b4919f7fb84fd16ed686bbc41bf25b",
     "fixtureVersion": "synthetic-v1",
     "geometryVersion": 1,
@@ -83,6 +84,11 @@
     "target": "content-scrollport",
     "test": "contact missing service fails visibly and retry sends exactly once"
   },
+  "review": {
+    "sourceCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+    "sourceTree": "7e722d12e51be117bae501cdfce420f2b3b82945",
+    "recordSha256": "da561c1d9dbe706add24e5d2c835f694d2a5364790a35e52fd35629da6f2769b"
+  },
   "images": [
     {
       "name": "sequence-journey-contact-received-overview.png",
@@ -100,11 +106,5 @@
       "name": "sequence-journey-contact-received-002.png",
       "sha256": "e93c88889b537856824661ca7f6b5b0cf918d9ee03bd40eeb35f648d6f0a187b"
     }
-  ],
-  "review": {
-    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
-    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
-    "recordSha256": "f325852f80278887e7d2592b287b909cb80cd2059a1ce99fc6ef08aafc6f209b"
-  },
-  "schemaVersion": 1
+  ]
 }

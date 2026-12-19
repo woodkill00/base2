@@ -1,6 +1,7 @@
 {
+  "schemaVersion": 1,
   "binding": {
-    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
     "environmentHash": "503b42d335a0508fb38b3ae2d143732ddf1c11c7d099bc3a102053d105c60f32",
     "fixtureVersion": "synthetic-v1",
     "geometryVersion": 1,
@@ -149,6 +150,11 @@
     "target": "content-scrollport",
     "test": "workspace imports and exports are accessible, responsive, and visually stable"
   },
+  "review": {
+    "sourceCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+    "sourceTree": "7e722d12e51be117bae501cdfce420f2b3b82945",
+    "recordSha256": "08406ed463f04cd4c825a6a41fef948d65ac76c83932ecc3f64318f9439efc3e"
+  },
   "images": [
     {
       "name": "sequence-workspace-imports-overview.png",
@@ -178,11 +184,5 @@
       "name": "sequence-workspace-imports-005.png",
       "sha256": "7eb8c7bd4d9b8dc4eaacc0a2c8a8d02401f1eae42204919392196b1d8f74703a"
     }
-  ],
-  "review": {
-    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
-    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
-    "recordSha256": "00cef37340b26a60fe1dbdc4db44000c808f5eee5219f3f4d1d0e2f4c7218587"
-  },
-  "schemaVersion": 1
+  ]
 }

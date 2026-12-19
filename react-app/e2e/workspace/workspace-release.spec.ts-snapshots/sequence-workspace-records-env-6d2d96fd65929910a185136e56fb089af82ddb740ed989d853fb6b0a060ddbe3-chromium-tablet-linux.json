@@ -1,6 +1,7 @@
 {
+  "schemaVersion": 1,
   "binding": {
-    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
     "environmentHash": "6d2d96fd65929910a185136e56fb089af82ddb740ed989d853fb6b0a060ddbe3",
     "fixtureVersion": "synthetic-v1",
     "geometryVersion": 1,
@@ -127,6 +128,11 @@
     "target": "content-scrollport",
     "test": "workspace records and schema are accessible, responsive, and visually stable"
   },
+  "review": {
+    "sourceCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+    "sourceTree": "7e722d12e51be117bae501cdfce420f2b3b82945",
+    "recordSha256": "650c531ce92ce8cf6dc2b602b89535419462f1dd0a464bd62a43f9e013977b27"
+  },
   "images": [
     {
       "name": "sequence-workspace-records-overview.png",
@@ -152,11 +158,5 @@
       "name": "sequence-workspace-records-004.png",
       "sha256": "dc2708a1bff14eee53bb2c48a285c0929b5b8c5e9bac9df223ef23f619633cf2"
     }
-  ],
-  "review": {
-    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
-    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
-    "recordSha256": "e02eef42e3b56ed3600f8a2a69a709c2b4a2597d6591318387344e02990785d6"
-  },
-  "schemaVersion": 1
+  ]
 }
