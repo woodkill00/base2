@@ -11,7 +11,19 @@ import sys
 DIR = Path('/usr/local/share/base2')
 BOM = DIR / 'alpine-native.bom.json'
 RECIPE = '54dd164c0c41e3ab5fee306d48ee398433b421be9ce543908f4de8a2c72bdfbb'
+BACKPORT_RECIPE = 'd6796662217df5c988716a5612c23b768f1aca4cfa122fbf89278be35f83e7be'
+BACKPORT_SOURCE_RECEIPT = '4bbb54fddb04fc07777bfb4875953f0cfb52fb13f05085424fd8cfbd1ec07ed3'
 APK_DB = Path('/lib/apk/db/installed')
+
+
+def verify_recipe(parity):
+    recipe = parity['recipeSha256']
+    assert recipe in (RECIPE, BACKPORT_RECIPE), 'Unrecognized FFmpeg recipe'
+    if recipe == BACKPORT_RECIPE:
+        assert parity.get('sourceBackportReceiptSha256') == BACKPORT_SOURCE_RECEIPT, 'Missing exact FFmpeg source binding'
+    else:
+        assert 'sourceBackportReceiptSha256' not in parity, 'Unexpected backport evidence for stock FFmpeg'
+    return recipe
 
 
 def digest(path):
@@ -61,7 +73,8 @@ def write():
     proof_path = DIR / 'ffmpeg-static-xml.json'
     parity = read(DIR / 'ffmpeg-codec-parity.json')
     versions = read(versions_path)
-    assert parity['recipeSha256'] == RECIPE and len(parity['externalSwitches']) == 52
+    recipe = verify_recipe(parity)
+    assert len(parity['externalSwitches']) == 52
     assert parity['builderVersionsSha256'] == digest(versions_path)
     assert parity['staticXmlReceiptSha256'] == digest(proof_path)
     assert read(proof_path) == {'backend': 'libxml2', 'ffmpegNoExpatSymbols': True, 'ffprobeNoExpatSymbols': True}
@@ -80,7 +93,7 @@ def write():
     wheel_module = importlib.import_module('cryptography.hazmat.bindings._rust')
     wheel_elf = Path(wheel_module.__file__)
     ffmpeg_ref = {'base2:ffmpeg:versionsSha256': digest(versions_path),
-                  'base2:ffmpeg:recipeSha256': RECIPE,
+                  'base2:ffmpeg:recipeSha256': recipe,
                   'base2:ffmpeg:sha256': parity['binaries']['ffmpeg']['sha256'],
                   'base2:ffprobe:sha256': parity['binaries']['ffprobe']['sha256']}
     components = [

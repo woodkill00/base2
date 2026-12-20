@@ -52,6 +52,7 @@ jobs:
         env:
           BASE2_FFMPEG_VARIANT: fontconfig-link-verified
           BASE2_FFMPEG_RELEASE: "9.1"
+          BASE2_FFMPEG_BACKPORT: exact-source
         run: |
           bash scripts/ffmpeg-parity/observed.sh build "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
             timeout --signal=TERM --kill-after=20s 112m bash scripts/ffmpeg-parity/build.sh \
@@ -62,6 +63,7 @@ jobs:
         run: |
           bash scripts/ffmpeg-parity/observed.sh runtime "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
             python3 scripts/ffmpeg-parity/parity_validator.py \
+              --require-exact-91-backport \
               --recipe "$RUNNER_TEMP/base2-ffmpeg-receipts/Dockerfile.candidate" \
               --bin-dir "$RUNNER_TEMP/base2-ffmpeg-bin" \
               --encoder-evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/candidate-encoder-fixtures.json" \

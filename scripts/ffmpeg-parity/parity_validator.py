@@ -24,7 +24,10 @@ RECIPE_SHA256 = "0943114cc3b3e2d44d0c1ec8e6d8bfd86dc5dfb8243e6a087c105284be9ea0a
 FONTCONFIG_LIBXML2_RECIPE_SHA = "9b1cecbb806b505067733c767ceecf8107b16500fec115a50a8e40dd727db59f"
 FONTCONFIG_LINK_VERIFIED_RECIPE_SHA = "d7edadc00d583a633495c3591e5659c4abc5d61303b19454c63dc2f898c150c8"
 FFMPEG_91_RECIPE_SHA = "54dd164c0c41e3ab5fee306d48ee398433b421be9ce543908f4de8a2c72bdfbb"
-LINK_VERIFIED_RECIPES = {FONTCONFIG_LINK_VERIFIED_RECIPE_SHA, FFMPEG_91_RECIPE_SHA}
+from ffmpeg_91_backport_variant import PATCHED as FFMPEG_91_BACKPORT_RECIPE_SHA, RECEIPT as FFMPEG_91_BACKPORT_RECEIPT_SHA
+
+FFMPEG_91_RECIPES = {FFMPEG_91_RECIPE_SHA, FFMPEG_91_BACKPORT_RECIPE_SHA}
+LINK_VERIFIED_RECIPES = {FONTCONFIG_LINK_VERIFIED_RECIPE_SHA} | FFMPEG_91_RECIPES
 FONTCONFIG_RECIPES = {FONTCONFIG_LIBXML2_RECIPE_SHA} | LINK_VERIFIED_RECIPES
 ACCEPTED_RECIPES = {RECIPE_SHA256} | FONTCONFIG_RECIPES
 OPENSSL_VERSION = "OpenSSL 3.5.10 1 Dec 2026"
@@ -392,12 +395,16 @@ def main():
     parser.add_argument("--encoder-only", type=Path)
     parser.add_argument("--stock-encoder-fixtures", action="store_true")
     parser.add_argument("--check-recipe-only", action="store_true")
+    parser.add_argument("--require-exact-91-backport", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         self_test()
         print("Parity validator fixtures passed")
         return
+    if args.require_exact_91_backport:
+        require(args.recipe is not None and sha(args.recipe) == FFMPEG_91_BACKPORT_RECIPE_SHA,
+                "required exact FFmpeg 9.1 backport recipe was not selected")
     if args.check_recipe_only:
         if not args.recipe:
             parser.error("--recipe is required")
@@ -433,7 +440,16 @@ def main():
     require(not args.evidence.exists(), "evidence destination already exists")
     exact_recipe = sha(args.recipe)
     require(exact_recipe in ACCEPTED_RECIPES, "unverified parity recipe")
-    version = "9.1" if exact_recipe == FFMPEG_91_RECIPE_SHA else "9.0.3"
+    version = "9.1" if exact_recipe in FFMPEG_91_RECIPES else "9.0.3"
+    source_receipt = args.bin_dir / "ffmpeg-source-provenance.json"
+    if exact_recipe == FFMPEG_91_BACKPORT_RECIPE_SHA:
+        require(source_receipt.is_file() and not source_receipt.is_symlink()
+                and source_receipt.stat().st_size <= 1024
+                and sha(source_receipt) == FFMPEG_91_BACKPORT_RECEIPT_SHA,
+                "missing or invalid exact backport source receipt")
+    else:
+        require(not source_receipt.exists() and not source_receipt.is_symlink(),
+                "unexpected source backport receipt for stock recipe")
     flags = recipe_flags(args.recipe.read_text())
     ffmpeg, ffprobe = (args.bin_dir.resolve() / name for name in ("ffmpeg", "ffprobe"))
     require(all(path.is_file() and not path.is_symlink() for path in (ffmpeg, ffprobe)),
@@ -469,6 +485,8 @@ def main():
                 "builderVersionsSha256": sha(versions),
                 "externalSwitches": sorted(f for f in flags if f.startswith("--enable-lib")),
                 "binaries": binaries}
+    if exact_recipe == FFMPEG_91_BACKPORT_RECIPE_SHA:
+        evidence["sourceBackportReceiptSha256"] = FFMPEG_91_BACKPORT_RECEIPT_SHA
     errors = []
     encoder_trace = Trace(args.encoder_evidence, args.private_encoder_dir)
     with tempfile.TemporaryDirectory(prefix="base2-parity-") as scratch:

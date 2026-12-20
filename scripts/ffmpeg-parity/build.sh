@@ -66,6 +66,13 @@ case "$ffmpeg_release" in
     ffmpeg_sha=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433 ;;
   *) echo 'Unknown FFmpeg source pin' >&2; exit 2 ;;
 esac
+backport=${BASE2_FFMPEG_BACKPORT:-stock}
+case "$backport:$ffmpeg_release:$mode" in
+  stock:*) build_target=parity-export ;;
+  exact-source:9.1:--font-stack-only) echo 'Backport cannot build only the font stack' >&2; exit 2 ;;
+  exact-source:9.1:*) build_target=source-release-candidate-export ;;
+  *) echo 'Unsupported FFmpeg backport selection' >&2; exit 2 ;;
+esac
 ffmpeg_archive="ffmpeg-$ffmpeg_release.tar.xz"
 progress verify-ffmpeg-source started
 signed "https://ffmpeg.org/releases/$ffmpeg_archive" "$ffmpeg_archive" https://ffmpeg.org/ffmpeg-devel.asc FCF986EA15E6E293A5644F10B4322F04D67658D8 "$ffmpeg_sha"
@@ -128,6 +135,12 @@ fi
 if [[ "$ffmpeg_release" == 9.1 ]]; then
   python3 "$scripts/ffmpeg_91_variant.py" context/Dockerfile
 fi
+if [[ "$backport" == exact-source ]]; then
+  cp "$scripts/ffmpeg_91_backport.patch" context/verified/ffmpeg-base2-backport.patch
+  cp "$scripts/ffmpeg_91_backport_source.sh" context/apply-backport.sh
+  python3 "$scripts/ffmpeg_91_backport_variant.py" context/Dockerfile \
+    context/verified/ffmpeg-base2-backport.patch context/apply-backport.sh
+fi
 cp context/Dockerfile "$evidence/Dockerfile.candidate"
 (cd context && sha256sum Dockerfile checkelf checkdupsym check-cargo-lock.py patch-xavs2.py project_configure_failure.py) > "$evidence/build-context.sha256"
 python3 "$scripts/parity_validator.py" --check-recipe-only --recipe "$evidence/Dockerfile.candidate"
@@ -140,13 +153,18 @@ fi
 # No server credentials, auth builds, registry operations, or remote caches.
 progress container-build started
 docker buildx version
-docker buildx build --platform linux/amd64 --target parity-export --progress plain \
+docker buildx build --platform linux/amd64 --target "$build_target" --progress plain \
   --provenance=false --output "type=local,dest=$bin" \
   "$d/context" 2>&1
 progress container-build completed
 progress record-local-binaries started
 test -x "$bin/ffmpeg" && test -x "$bin/ffprobe"
 cp "$bin/versions.json" "$evidence/"
+if [[ "$backport" == exact-source ]]; then
+  cp "$bin/ffmpeg-source-provenance.json" "$evidence/"
+  (cd context && sha256sum apply-backport.sh verified/ffmpeg-base2-backport.patch) \
+    >> "$evidence/build-context.sha256"
+fi
 if [[ ${BASE2_FFMPEG_VARIANT:-baseline} != baseline ]]; then
   cp "$bin/ffmpeg-static-xml.json" "$evidence/"
 fi
