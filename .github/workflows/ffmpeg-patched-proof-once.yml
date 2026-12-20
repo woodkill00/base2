@@ -11,7 +11,7 @@ env:
   GRYPE_CHECK_FOR_APP_UPDATE: 'false'
 jobs:
   candidate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 160
     defaults:
       run:
@@ -24,19 +24,27 @@ jobs:
         persist-credentials: false
     - id: admission
       name: Verify event, exact checkout, runner and headroom
-      run: |-
+      run: |
         set -euo pipefail
-        test "$GITHUB_REPOSITORY/$GITHUB_EVENT_NAME" = woodkill00/base2/push
-        test "$GITHUB_REF" = refs/heads/diagnostics/ffmpeg-stock-vs-patched-08a943e5-once
-        test "$RUNNER_OS/$RUNNER_ARCH/$ImageOS" = Linux/X64/ubuntu24
-        test "$(git rev-parse HEAD)" = 08a943e56a268abb6fb1e4e5520670d4b59e0aee
-        test "$(git rev-parse HEAD^{tree})" = ee23815ba5aa44472a56019480c027b980fb94ba
-        test "$(git rev-parse "$GITHUB_SHA^")" = 5f52d34bf69f6f65ff6ae01f038e6fee1d639f86
-        test "$(git rev-parse "5f52d34bf69f6f65ff6ae01f038e6fee1d639f86^")" = 08a943e56a268abb6fb1e4e5520670d4b59e0aee
-        test "$(git diff --name-only 08a943e56a268abb6fb1e4e5520670d4b59e0aee "$GITHUB_SHA")" = .github/workflows/ffmpeg-patched-proof-once.yml
-        test "$(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA")" = .github/workflows/ffmpeg-patched-proof-once.yml
-        docker buildx version >/dev/null
-        test "$(df -B1 --output=avail "$RUNNER_TEMP"|tail -1)" -ge 12884901888
+        fail(){ printf 'admission stage=%s status=blocked\n' "$1"; exit 2; }
+        observed_os=${ImageOS:-unknown}
+        case "$observed_os" in ubuntu24|ubuntu26|ubuntu22) ;; *) observed_os=unknown ;; esac
+        printf "admission runnerImageFamily=%s\n" "$observed_os"
+        test "$GITHUB_REPOSITORY/$GITHUB_EVENT_NAME" = woodkill00/base2/push || fail event
+        test "$GITHUB_REF" = refs/heads/diagnostics/ffmpeg-stock-vs-patched-08a943e5-once || fail ref
+        test "$RUNNER_OS/$RUNNER_ARCH/$observed_os" = Linux/X64/ubuntu24 || fail runner-image
+        test "$(git rev-parse HEAD)" = 08a943e56a268abb6fb1e4e5520670d4b59e0aee || fail checkout-source
+        test "$(git rev-parse HEAD^{tree})" = ee23815ba5aa44472a56019480c027b980fb94ba || fail checkout-tree
+        test "$(git rev-parse "$GITHUB_SHA^")" = 7625bfee0fd78715aab2bbc0e7b3d90db4eedde1 || fail current-parent
+        test "$(git rev-parse "7625bfee0fd78715aab2bbc0e7b3d90db4eedde1^")" = 5f52d34bf69f6f65ff6ae01f038e6fee1d639f86 || fail previous-parent
+        test "$(git rev-parse "5f52d34bf69f6f65ff6ae01f038e6fee1d639f86^")" = 08a943e56a268abb6fb1e4e5520670d4b59e0aee || fail original-parent
+        test "$(git diff --name-only 08a943e56a268abb6fb1e4e5520670d4b59e0aee "$GITHUB_SHA")" = .github/workflows/ffmpeg-patched-proof-once.yml || fail net-workflow-scope
+        test "$(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA")" = .github/workflows/ffmpeg-patched-proof-once.yml || fail tip-workflow-scope
+        docker buildx version >/dev/null || fail buildx-unavailable
+        free=$(df -B1 --output=avail "$RUNNER_TEMP" | tail -1 | tr -d " ") || fail disk-probe
+        [[ "$free" =~ ^[0-9]{1,16}$ ]] || fail disk-probe
+        printf "admission availableBytes=%s requiredBytes=12884901888\n" "$free"
+        (( free >= 12884901888 )) || fail disk-headroom
         printf "Historical database diagnostic only. Event %s, source %s\n" "$GITHUB_SHA" "$DIAGNOSTIC_SOURCE" >> "$GITHUB_STEP_SUMMARY"
     - name: Test inspector exception boundaries
       id: security3
