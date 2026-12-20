@@ -7,7 +7,6 @@ permissions:
   contents: read
 env:
   DIAGNOSTIC_SOURCE: 08a943e56a268abb6fb1e4e5520670d4b59e0aee
-  GRYPE_DB_CACHE_DIR: ${{ runner.temp }}/ffmpeg-fixed-db
   GRYPE_DB_AUTO_UPDATE: 'false'
   GRYPE_CHECK_FOR_APP_UPDATE: 'false'
 jobs:
@@ -32,7 +31,9 @@ jobs:
         test "$RUNNER_OS/$RUNNER_ARCH/$ImageOS" = Linux/X64/ubuntu24
         test "$(git rev-parse HEAD)" = 08a943e56a268abb6fb1e4e5520670d4b59e0aee
         test "$(git rev-parse HEAD^{tree})" = ee23815ba5aa44472a56019480c027b980fb94ba
-        test "$(git rev-parse "$GITHUB_SHA^")" = 08a943e56a268abb6fb1e4e5520670d4b59e0aee
+        test "$(git rev-parse "$GITHUB_SHA^")" = 5f52d34bf69f6f65ff6ae01f038e6fee1d639f86
+        test "$(git rev-parse "5f52d34bf69f6f65ff6ae01f038e6fee1d639f86^")" = 08a943e56a268abb6fb1e4e5520670d4b59e0aee
+        test "$(git diff --name-only 08a943e56a268abb6fb1e4e5520670d4b59e0aee "$GITHUB_SHA")" = .github/workflows/ffmpeg-patched-proof-once.yml
         test "$(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA")" = .github/workflows/ffmpeg-patched-proof-once.yml
         docker buildx version >/dev/null
         test "$(df -B1 --output=avail "$RUNNER_TEMP"|tail -1)" -ge 12884901888
@@ -191,6 +192,18 @@ jobs:
         "$RUNNER_TEMP/base2-media-grype/grype" version -o json > media-inspector-grype-version.json
         python -c "import json, sys; value = json.load(sys.stdin); assert value['application'] == 'grype' and value['version'] == '0.121.0' and value['platform'] == 'linux/amd64'" < media-inspector-grype-version.json
         sha256sum "$RUNNER_TEMP/base2-media-grype/grype.tar.gz" "$RUNNER_TEMP/base2-media-grype/grype" > media-inspector-grype-checksums.txt
+    - name: Establish isolated scanner cache from runner runtime
+      run: |
+        set -euo pipefail
+        [[ "$RUNNER_TEMP" != / && "$RUNNER_TEMP" =~ ^/[A-Za-z0-9._/-]+$ ]]
+        [[ -d "$RUNNER_TEMP" && ! -L "$RUNNER_TEMP" && -O "$RUNNER_TEMP" && -w "$RUNNER_TEMP" ]]
+        [[ "$(realpath -e -- "$RUNNER_TEMP")" = "$RUNNER_TEMP" ]]
+        tmpdev=$(findmnt -no FSTYPE --target "$RUNNER_TEMP")
+        case "$tmpdev" in ext4|xfs) ;; *) exit 2 ;; esac
+        cache="$RUNNER_TEMP/ffmpeg-fixed-db"
+        umask 077
+        mkdir -- "$cache"
+        printf 'GRYPE_DB_CACHE_DIR=%s\n' "$cache" >> "$GITHUB_ENV"
     - id: historical_db
       name: Import exact authenticated historical database
       run: |
