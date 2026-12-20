@@ -1,0 +1,291 @@
+name: FFmpeg patched historical DB diagnostic once
+'on':
+  push:
+    branches:
+    - diagnostics/ffmpeg-stock-vs-patched-08a943e5-once
+permissions:
+  contents: read
+env:
+  DIAGNOSTIC_SOURCE: 08a943e56a268abb6fb1e4e5520670d4b59e0aee
+  GRYPE_DB_CACHE_DIR: ${{ runner.temp }}/ffmpeg-fixed-db
+  GRYPE_DB_AUTO_UPDATE: 'false'
+  GRYPE_CHECK_FOR_APP_UPDATE: 'false'
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      with:
+        ref: 08a943e56a268abb6fb1e4e5520670d4b59e0aee
+        fetch-depth: 0
+        persist-credentials: false
+    - id: admission
+      name: Verify event, exact checkout, runner and headroom
+      run: |-
+        set -euo pipefail
+        test "$GITHUB_REPOSITORY/$GITHUB_EVENT_NAME" = woodkill00/base2/push
+        test "$GITHUB_REF" = refs/heads/diagnostics/ffmpeg-stock-vs-patched-08a943e5-once
+        test "$RUNNER_OS/$RUNNER_ARCH/$ImageOS" = Linux/X64/ubuntu24
+        test "$(git rev-parse HEAD)" = 08a943e56a268abb6fb1e4e5520670d4b59e0aee
+        test "$(git rev-parse HEAD^{tree})" = ee23815ba5aa44472a56019480c027b980fb94ba
+        test "$(git rev-parse "$GITHUB_SHA^")" = 08a943e56a268abb6fb1e4e5520670d4b59e0aee
+        test "$(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA")" = .github/workflows/ffmpeg-patched-proof-once.yml
+        docker buildx version >/dev/null
+        test "$(df -B1 --output=avail "$RUNNER_TEMP"|tail -1)" -ge 12884901888
+        printf "Historical database diagnostic only. Event %s, source %s\n" "$GITHUB_SHA" "$DIAGNOSTIC_SOURCE" >> "$GITHUB_STEP_SUMMARY"
+    - name: Test inspector exception boundaries
+      id: security3
+      run: python3 -m unittest discover -s scripts/python -p test_inspector_grype_exception_gate.py
+    - name: Prepare the independent FFmpeg fixture decoder
+      id: security4
+      run: |
+        mkdir -m 0700 "$RUNNER_TEMP/base2-ffmpeg-receipts"
+        if [ ! -x /usr/bin/ffmpeg ] || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
+          sudo apt-get update -qq
+          sudo apt-get -q -y --no-install-recommends install ffmpeg fonts-dejavu-core
+        fi
+    - name: Build the authenticated Expat-free FFmpeg in the same runner
+      id: security5
+      env:
+        BASE2_FFMPEG_VARIANT: fontconfig-link-verified
+        BASE2_FFMPEG_RELEASE: '9.1'
+        BASE2_FFMPEG_BACKPORT: exact-source
+      run: |
+        set -euo pipefail
+        status=0
+        (
+          ulimit -f 65536
+          export GITHUB_STEP_SUMMARY=/dev/null
+          bash scripts/ffmpeg-parity/observed.sh build "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
+            timeout --signal=TERM --kill-after=20s 112m bash scripts/ffmpeg-parity/build.sh \
+            "$RUNNER_TEMP/base2-ffmpeg-receipts" "$RUNNER_TEMP/base2-ffmpeg-bin"
+        ) > "$RUNNER_TEMP/ffmpeg-proof-security5.log" 2>&1 || status=$?
+        printf "diagnostic stage security5 exit %s\n" "$status"
+        exit "$status"
+    - name: Bind the FFmpeg runtime verdict to its exact binaries
+      id: security6
+      run: |
+        set -euo pipefail
+        status=0
+        (
+          ulimit -f 65536
+          export GITHUB_STEP_SUMMARY=/dev/null
+          bash scripts/ffmpeg-parity/observed.sh runtime "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
+            python3 scripts/ffmpeg-parity/parity_validator.py \
+              --require-exact-91-backport \
+              --recipe "$RUNNER_TEMP/base2-ffmpeg-receipts/Dockerfile.candidate" \
+              --bin-dir "$RUNNER_TEMP/base2-ffmpeg-bin" \
+              --encoder-evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/candidate-encoder-fixtures.json" \
+              --evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
+        ) > "$RUNNER_TEMP/ffmpeg-proof-security6.log" 2>&1 || status=$?
+        printf "diagnostic stage security6 exit %s\n" "$status"
+        exit "$status"
+    - name: Stage verified FFmpeg media inspector inputs
+      id: inspector-context
+      run: |
+        set -euo pipefail
+        input=api/base2-generated-ffmpeg
+        test ! -e "$input"
+        mkdir -m 0755 "$input"
+        install -m 0755 "$RUNNER_TEMP/base2-ffmpeg-bin/"{ffmpeg,ffprobe} "$input/"
+        install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-bin/"{versions.json,ffmpeg-static-xml.json,linked-origins.json} "$input/"
+        install -m 0644 "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json" "$input/"
+    - name: Build immutable production media inspector image
+      id: inspector-production
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled() && steps.inspector-context.outcome == 'success') }}
+      run: |
+        set -euo pipefail
+        status=0
+        (
+          ulimit -f 65536
+          export GITHUB_STEP_SUMMARY=/dev/null
+          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-production --tag base2-media-inspector:security api
+        ) > "$RUNNER_TEMP/ffmpeg-proof-inspector-production.log" 2>&1 || status=$?
+        printf "diagnostic stage inspector-production exit %s\n" "$status"
+        exit "$status"
+    - name: Bind inspector diagnostics to the production image
+      id: inspector-image-id
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled() && steps.inspector-production.outcome == 'success') }}
+      run: |
+        image="$(docker image inspect --format '{{.Id}}' base2-media-inspector:security)"
+        [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+        printf 'BASE2_INSPECTOR_IMAGE_ID=%s\n' "$image" >> "$GITHUB_ENV"
+        printf '%s\n' "$image" > media-inspector-image-id.txt
+    - name: Remove generated FFmpeg staging files
+      id: security11
+      if: ${{ steps.admission.outcome == 'success' && (always()) }}
+      run: rm -rf -- api/base2-generated-ffmpeg
+    - name: Prepare hash-verified media Syft
+      id: inspector-syft
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled() && steps.inspector-image-id.outcome == 'success') }}
+      env:
+        SYFT_CHECK_FOR_APP_UPDATE: 'false'
+      run: |
+        mkdir -p "$RUNNER_TEMP/base2-media-syft"
+        curl --fail --location --proto '=https' --proto-redir '=https' \
+          --output "$RUNNER_TEMP/base2-media-syft/syft.tar.gz" \
+          https://github.com/anchore/syft/releases/download/v1.55.0/syft_1.55.0_linux_amd64.tar.gz
+        printf '%s  %s\n' \
+          'bb65249542db5fedeeb4d3f9b018b75e7264dbfbbb10486f044581a92f90490d' \
+          "$RUNNER_TEMP/base2-media-syft/syft.tar.gz" | sha256sum -c -
+        tar --no-same-owner -xzf "$RUNNER_TEMP/base2-media-syft/syft.tar.gz" \
+          --directory "$RUNNER_TEMP/base2-media-syft" syft
+        "$RUNNER_TEMP/base2-media-syft/syft" version -o json > media-inspector-syft-version.json
+        python -c "import json, sys; value = json.load(sys.stdin); assert value['application'] == 'syft' and value['version'] == '1.55.0' and value['platform'] == 'linux/amd64'" < media-inspector-syft-version.json
+        sha256sum "$RUNNER_TEMP/base2-media-syft/syft.tar.gz" "$RUNNER_TEMP/base2-media-syft/syft" > media-inspector-syft-checksums.txt
+    - name: Preserve default media inspector image SBOM
+      id: inspector-raw-sbom
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled() && steps.inspector-syft.outcome == 'success') }}
+      env:
+        SYFT_CHECK_FOR_APP_UPDATE: 'false'
+      run: '"$RUNNER_TEMP/base2-media-syft/syft" scan "docker:$BASE2_INSPECTOR_IMAGE_ID" -o cyclonedx-json > media-inspector-sbom.raw.cdx.json'
+    - name: Generate media inspector image SBOM
+      id: inspector-enriched-sbom
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled() && steps.inspector-syft.outcome == 'success') }}
+      env:
+        SYFT_CHECK_FOR_APP_UPDATE: 'false'
+      run: '"$RUNNER_TEMP/base2-media-syft/syft" scan "docker:$BASE2_INSPECTOR_IMAGE_ID" --config api/media-inspector-syft.yaml -o cyclonedx-json
+        > media-inspector-sbom.cdx.json'
+    - name: Export executed scanner and native build provenance
+      id: inspector-native-provenance
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled() && steps.inspector-image-id.outcome == 'success') }}
+      run: |
+        for name in alpine-native.bom qpdf.bom python-provenance ffmpeg-codec-parity ffmpeg-versions ffmpeg-static-xml ffmpeg-linked-origins; do
+          docker run --rm --user 65534:65534 --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges --entrypoint /usr/bin/python \
+            "$BASE2_INSPECTOR_IMAGE_ID" -c \
+            "import sys; from pathlib import Path; sys.stdout.write(Path('/usr/local/share/base2/$name.json').read_text())" \
+            > "media-inspector-$name.json"
+        done
+    - name: Verify the Alpine and static component identities supplement the actual SBOM
+      id: security21
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled() && steps.inspector-raw-sbom.outcome == 'success' && steps.inspector-enriched-sbom.outcome
+        == 'success' && steps.inspector-native-provenance.outcome == 'success') }}
+      run: python api/tests/media_inspector_alpine_inventory.py verify media-inspector-sbom.raw.cdx.json media-inspector-sbom.cdx.json
+        media-inspector-alpine-native.bom.json api/media-inspector-alpine.lock.json
+    - name: Verify added QPDF component without dropping existing inventory
+      id: security22
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled() && steps.inspector-raw-sbom.outcome == 'success' && steps.inspector-enriched-sbom.outcome
+        == 'success' && steps.inspector-native-provenance.outcome == 'success') }}
+      run: python api/tests/media_inspector_qpdf_inventory.py / --raw media-inspector-sbom.raw.cdx.json --enriched media-inspector-sbom.cdx.json
+        --exported-bom media-inspector-qpdf.bom.json
+    - name: Prepare hash-verified media Grype
+      id: inspector-grype-tool
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled() && steps.inspector-enriched-sbom.outcome == 'success') }}
+      env:
+        GRYPE_CHECK_FOR_APP_UPDATE: 'false'
+      run: |
+        mkdir -p "$RUNNER_TEMP/base2-media-grype"
+        curl --fail --location --proto '=https' --proto-redir '=https' \
+          --output "$RUNNER_TEMP/base2-media-grype/grype.tar.gz" \
+          https://github.com/anchore/grype/releases/download/v0.121.0/grype_0.121.0_linux_amd64.tar.gz
+        printf '%s  %s\n' \
+          '64e07133d3486115de647a66581461dccf5c732748a0a3119077395565f15519' \
+          "$RUNNER_TEMP/base2-media-grype/grype.tar.gz" | sha256sum -c -
+        tar --no-same-owner -xzf "$RUNNER_TEMP/base2-media-grype/grype.tar.gz" \
+          --directory "$RUNNER_TEMP/base2-media-grype" grype
+        "$RUNNER_TEMP/base2-media-grype/grype" version -o json > media-inspector-grype-version.json
+        python -c "import json, sys; value = json.load(sys.stdin); assert value['application'] == 'grype' and value['version'] == '0.121.0' and value['platform'] == 'linux/amd64'" < media-inspector-grype-version.json
+        sha256sum "$RUNNER_TEMP/base2-media-grype/grype.tar.gz" "$RUNNER_TEMP/base2-media-grype/grype" > media-inspector-grype-checksums.txt
+    - id: historical_db
+      name: Import exact authenticated historical database
+      run: |
+        set -euo pipefail
+        p="$RUNNER_TEMP/base2-historical-db.tar.zst"
+        curl --proto '=https' --fail --silent --show-error --max-time 110 --max-filesize 244089060 -o "$p" https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.11_2026-12-19T00:16:55Z_1797661098.tar.zst
+        test "$(stat -c %s "$p")" = 244089060
+        printf '%s  %s\n' b2273e712e655cf2df05338916610b14046281d97cbacafb5dad77f26f8c7c29 "$p" | sha256sum -c --status
+        ulimit -f 8388608
+        timeout --kill-after=10s 4m "$RUNNER_TEMP/base2-media-grype/grype" db import "$p"
+    - name: Scan media inspector image
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled() && steps.inspector-grype-tool.outcome == 'success' && steps.inspector-enriched-sbom.outcome
+        == 'success') && steps.historical_db.outcome == 'success' }}
+      id: inspector-grype
+      env:
+        GRYPE_CHECK_FOR_APP_UPDATE: 'false'
+      run: |
+        echo "sarif=media-inspector-grype.sarif.json" >> "$GITHUB_OUTPUT"
+        if "$RUNNER_TEMP/base2-media-grype/grype" sbom:media-inspector-sbom.cdx.json \
+          --fail-on high \
+          --output sarif=media-inspector-grype.sarif.json \
+          --output json=media-inspector-grype.json; then
+          status=0
+        else
+          status=$?
+        fi
+        echo "raw_exit=$status" >> "$GITHUB_OUTPUT"
+        case "$status" in
+          0|2) ;;
+          *) exit "$status" ;;
+        esac
+    - name: Normalize media inspector Grype result
+      id: inspector-grype-normalized
+      if: ${{ steps.admission.outcome == 'success' && (always() && steps.inspector-grype.outputs.sarif != '') }}
+      env:
+        INSPECTOR_SARIF: ${{ steps.inspector-grype.outputs.sarif }}
+      run: |
+        status=0
+        python scripts/python/security_result_adapter.py --family dependency --format sarif --tool grype-media-inspector --source-commit "$DIAGNOSTIC_SOURCE" --input "$INSPECTOR_SARIF" --output media-inspector-grype.normalized.json || status=$?
+        echo "raw_exit=$status" >> "$GITHUB_OUTPUT"
+        [ "$status" = 0 ] || [ "$status" = 1 ]
+    - name: Preserve exact inspector package attribution
+      id: inspector-package-attribution
+      if: ${{ steps.admission.outcome == 'success' && (always() && steps.inspector-grype.outputs.sarif != '') }}
+      env:
+        INSPECTOR_SARIF: ${{ steps.inspector-grype.outputs.sarif }}
+      run: |
+        python3 scripts/python/inspector_grype_attribution.py \
+          --sarif "$INSPECTOR_SARIF" --json media-inspector-grype.json \
+          --normalized media-inspector-grype.normalized.json --sbom media-inspector-sbom.cdx.json \
+          --image "$BASE2_INSPECTOR_IMAGE_ID" --source "$DIAGNOSTIC_SOURCE" \
+          --output media-inspector-grype.attribution.json
+    - name: Require verified static dependency coverage
+      id: security30
+      if: ${{ steps.admission.outcome == 'success' && (always() && steps.inspector-grype.outputs.sarif != '') }}
+      run: python api/tests/media_inspector_alpine_inventory.py require-link-coverage media-inspector-ffmpeg-linked-origins.json
+    - name: Enforce inspector security threshold with reviewed temporary exceptions
+      id: security31
+      if: ${{ steps.admission.outcome == 'success' && (!cancelled()) }}
+      env:
+        ATTRIBUTION_OUTCOME: ${{ steps.inspector-package-attribution.outcome }}
+        RAW_SCAN_EXIT: ${{ steps.inspector-grype.outputs.raw_exit }}
+        RAW_NORMALIZE_EXIT: ${{ steps.inspector-grype-normalized.outputs.raw_exit }}
+      run: |
+        set -euo pipefail
+        status=0
+        (
+          ulimit -f 65536
+          export GITHUB_STEP_SUMMARY=/dev/null
+          if [ "$ATTRIBUTION_OUTCOME" != success ]; then
+            printf '%s\n' '{"status":"failed","reason":"verified-attribution-unavailable"}' > media-inspector-grype.gate.json
+            exit 1
+          fi
+          status=0
+          python3 scripts/python/inspector_grype_exception_gate.py . "$RAW_SCAN_EXIT" "$RAW_NORMALIZE_EXIT" "$DIAGNOSTIC_SOURCE" "$BASE2_INSPECTOR_IMAGE_ID" > media-inspector-grype.gate.json || status=$?
+          cat media-inspector-grype.gate.json
+          exit "$status"
+        ) > "$RUNNER_TEMP/ffmpeg-proof-security31.log" 2>&1 || status=$?
+        printf "diagnostic stage security31 exit %s\n" "$status"
+        exit "$status"
+    - name: Emit bounded historical comparison counts
+      if: ${{ always() && steps.admission.outcome == 'success' }}
+      run: |
+        python3 - <<'PY'
+        from collections import Counter
+        from pathlib import Path
+        import hashlib,json,os
+        p=Path('media-inspector-grype.json')
+        assert p.is_file() and p.stat().st_size <= 16*1024**2
+        raw=p.read_bytes(); r=json.loads(raw); db=r['descriptor']['db']['status']
+        assert db['valid'] is True and db['built']=='2026-12-19T06:18:18Z' and not r.get('ignoredMatches')
+        rows={m['vulnerability']['id'] for m in r['matches'] if m['artifact']['name']=='ffmpeg' and m['artifact']['version']=='9.1' and m['vulnerability']['severity'].lower()=='high'}
+        stock={f'CVE-2026-{i}' for i in (151019,151021,151025,151029,151034,151035,151036,151040,151041,151042)}
+        counts=Counter(m['vulnerability']['severity'].lower() for m in r['matches'])
+        assert set(counts)<={'critical','high','medium','low','negligible','unknown'}
+        with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+         print(json.dumps(dict(historicalDiagnosticOnly=True,stockFFmpegHigh=10,stockFFmpegHighStillReported=len(stock&rows),patchedFFmpegHigh=len(rows),severityCounts=counts,rawSha256=hashlib.sha256(raw).hexdigest())),file=f)
+        PY
