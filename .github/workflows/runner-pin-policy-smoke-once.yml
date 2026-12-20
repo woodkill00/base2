@@ -1,0 +1,71 @@
+name: Runner pin policy smoke (diagnostic only)
+on:
+  push:
+    branches:
+      - diagnostics/runner-pin-policy-eba40b9-once
+permissions:
+  contents: read
+concurrency:
+  group: runner-pin-policy-eba40b9-once
+  cancel-in-progress: false
+env:
+  POLICY_SOURCE: 8e52292061ee95055bc59635e67fc91f0d7b5141
+  POLICY_TREE: eba40b973f0620577028166ab2bf4103554540cd
+jobs:
+  verify:
+    if: github.repository == 'woodkill00/base2' && github.ref == 'refs/heads/diagnostics/runner-pin-policy-eba40b9-once' && github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out exact wrapper event
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify runner, event, source and tree before testing
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_ARCH" = X64
+          test "${ImageOS:-}" = ubuntu24
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-list --parents -n1 HEAD)" = "$GITHUB_SHA $POLICY_SOURCE"
+          test "$(git rev-parse "$POLICY_SOURCE^{tree}")" = "$POLICY_TREE"
+          test "$(git diff --name-status "$POLICY_SOURCE" HEAD)" = $'A\t.github/workflows/runner-pin-policy-smoke-once.yml'
+          test -z "$(git status --porcelain=v1)"
+          printf 'event=%s source=%s tree=%s image=%s version=%s\n' "$GITHUB_SHA" "$POLICY_SOURCE" "$POLICY_TREE" "$ImageOS" "${ImageVersion:-unknown}"
+          git checkout --detach "$POLICY_SOURCE"
+      - name: Exercise pinned-runner parser and required-verdict fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          workflow_python=/opt/pipx/venvs/yamllint/bin/python
+          test -x "$workflow_python" || { echo '::error::Hosted yamllint parser environment missing'; exit 1; }
+          test "$(git rev-parse HEAD)" = "$POLICY_SOURCE"
+          "$workflow_python" -I -B -c 'import yaml; print("Runner-supplied PyYAML " + yaml.__version__)'
+          "$workflow_python" -I -B -m unittest discover -s .github/tools -p test_runner_version_contract.py
+          "$workflow_python" -I -B .github/tools/runner_version_contract.py
+          "$workflow_python" -I -B - <<'PY'
+          from pathlib import Path
+          import os, subprocess, yaml
+          jobs = yaml.safe_load(Path(".github/workflows/release-process-contract.yml").read_text())["jobs"]
+          producer = jobs["required-complete-execution"]
+          assert producer["outputs"]["runner-version-policy-passed"] == "$" + "{{ steps.runner-version-policy.outputs.passed }}"
+          verdict = jobs["required-release-verdict"]
+          assert verdict["needs"] == ["required-complete-execution"]
+          command = verdict["steps"][0]["run"]
+          for gate, visual, runner, expected in [
+              ("success", "true", "true", 0),
+              ("success", "true", "", 1),
+              ("success", "true", "false", 1),
+              ("success", "", "true", 1),
+              ("skipped", "true", "true", 1),
+          ]:
+              env = dict(os.environ, GATE_RESULT=gate, VISUAL_POLICY_PASSED=visual, RUNNER_VERSION_POLICY_PASSED=runner)
+              actual = subprocess.run(["/usr/bin/bash", "-c", command], env=env, capture_output=True, timeout=10)
+              if actual.returncode != expected:
+                  raise SystemExit("unexpected required-verdict fixture outcome")
+          print("1 positive and 4 fail-closed verdict fixtures passed; no native/release credit")
+          PY
