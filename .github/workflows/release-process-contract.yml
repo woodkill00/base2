@@ -86,6 +86,7 @@ jobs:
   required-complete-execution:
     name: Execute required full release gate
     outputs:
+      runner-version-policy-passed: ${{ steps.runner-version-policy.outputs.passed }}
       visual-policy-passed: ${{ steps.visual-policy.outputs.passed }}
     permissions:
       contents: read
@@ -117,6 +118,32 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
+
+      - name: Require explicit repository workflow runner versions
+        id: runner-version-policy
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          workflow_python=/opt/pipx/venvs/yamllint/bin/python
+          if [[ ! -x "$workflow_python" ]]; then
+            echo "::error::Official runner's yamllint parser environment is missing."
+            exit 1
+          fi
+          "$workflow_python" -I -c 'import yaml; print("Runner-supplied PyYAML " + yaml.__version__)'
+          [[ "$BASE2_COVERAGE_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git cat-file -e "$BASE2_COVERAGE_BASE_SHA^{commit}"
+          git merge-base --is-ancestor "$BASE2_COVERAGE_BASE_SHA" HEAD
+          policy=.github/tools/runner_version_contract.py
+          if git cat-file -e "$BASE2_COVERAGE_BASE_SHA:$policy" 2>/dev/null; then
+            guard=$(mktemp "$RUNNER_TEMP/base2-required-runner-policy.XXXXXXXX")
+            trap 'rm -f -- "$guard"' EXIT
+            git show "$BASE2_COVERAGE_BASE_SHA:$policy" > "$guard"
+            "$workflow_python" -I "$guard"
+          else
+            echo "::notice::Runner policy bootstrap: no protected-base validator yet."
+          fi
+          "$workflow_python" -I "$policy"
+          printf 'passed=true\n' >> "$GITHUB_OUTPUT"
 
       - name: Verify the actual visual runner profile
         id: visual-runner-preflight
@@ -340,6 +367,7 @@ jobs:
         env:
           CHECKOUT: ${{ steps.checkout.outcome }}
           SOURCE: ${{ steps.source.outcome }}
+          RUNNER_VERSION_POLICY: ${{ steps.runner-version-policy.outcome }}
           VISUAL_RUNNER_PREFLIGHT: ${{ steps.visual-runner-preflight.outcome }}
           VISUAL_POLICY: ${{ steps.visual-policy.outcome }}
           MEDIA_CATALOG: ${{ steps.media-approval.outcome }}
@@ -363,7 +391,7 @@ jobs:
           first_stage=
           first_outcome=
           first_skipped=
-          for stage in CHECKOUT SOURCE VISUAL_RUNNER_PREFLIGHT VISUAL_POLICY MEDIA_CATALOG ANCESTRY VISUAL_IMPACT MEDIA_SOURCE_GUARD MEDIA_PROTECTED PYTHON NODE DEPENDENCIES BROWSERS FONTS IMAGES CLEAN REPETITIONS GATE; do
+          for stage in CHECKOUT SOURCE RUNNER_VERSION_POLICY VISUAL_RUNNER_PREFLIGHT VISUAL_POLICY MEDIA_CATALOG ANCESTRY VISUAL_IMPACT MEDIA_SOURCE_GUARD MEDIA_PROTECTED PYTHON NODE DEPENDENCIES BROWSERS FONTS IMAGES CLEAN REPETITIONS GATE; do
             outcome="${!stage:-not-run}"
             case "$outcome" in
               success|failure|cancelled|skipped|not-run) ;;
@@ -513,10 +541,15 @@ jobs:
       - name: Reject a skipped, failed or cancelled gate job or missing policy result
         env:
           GATE_RESULT: ${{ needs.required-complete-execution.result }}
+          RUNNER_VERSION_POLICY_PASSED: ${{ needs.required-complete-execution.outputs.runner-version-policy-passed }}
           VISUAL_POLICY_PASSED: ${{ needs.required-complete-execution.outputs.visual-policy-passed }}
         run: |
           if [ "$GATE_RESULT" != success ]; then
             echo "::error::Required release gate did not succeed. Drafts must be marked ready to qualify."
+            exit 1
+          fi
+          if [ "$RUNNER_VERSION_POLICY_PASSED" != true ]; then
+            echo "::error::The required runner-version policy did not record success."
             exit 1
           fi
           if [ "$VISUAL_POLICY_PASSED" != true ]; then
