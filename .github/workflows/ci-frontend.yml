@@ -870,7 +870,7 @@ jobs:
 
   chromatic:
     name: Publish Storybook to Chromatic
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: frontend
     if: ${{ needs.frontend.outputs.scope == 'full' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     env:
