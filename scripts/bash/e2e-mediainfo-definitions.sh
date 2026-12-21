@@ -128,6 +128,15 @@ rows = [re.fullmatch(r"([a-f0-9]{64})  ((main|daily|bytecode)\.(cvd|cld))", line
 if len(rows) != 3 or any(row is None for row in rows) or {row[3] for row in rows} != {"main", "daily", "bytecode"}:
     raise SystemExit("invalid frozen definition digest receipt")
 PY
+stage=definitions_decoder_uid_readable
+# The production scanner child is 65534:65534 even though the updater is 100:101.
+# Fail before the image build if the exact files cannot be opened by that identity.
+while read -r digest file; do
+  d run --rm --platform linux/amd64 --pull never --network none --read-only --cap-drop ALL \
+    --security-opt no-new-privileges --user 65534:65534 --memory 64m --pids-limit 8 \
+    --volume "$volume:/var/lib/clamav:ro" --entrypoint /bin/sh "$updater" \
+    -ec 'test -s "/var/lib/clamav/$1"; head -c 1 "/var/lib/clamav/$1" >/dev/null' sh "$file"
+done < "$out/definition-files.sha256"
 printf 'BASE2_MEDIA_HTTP_DEFINITIONS_VOLUME=%s\n' "$volume" >> "$GITHUB_ENV"
 printf 'BASE2_MEDIA_HTTP_DEFINITIONS_VERSION=%s\n' "$version" >> "$GITHUB_ENV"
 printf 'BASE2_MEDIA_HTTP_DEFINITIONS_EPOCH=%s\n' "$epoch" >> "$GITHUB_ENV"

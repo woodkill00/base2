@@ -12,11 +12,18 @@ COMMIT = '2' * 40
 
 
 class Launcher(unittest.TestCase):
-    def run_launcher(self, fail):
+    def run_launcher(self, fail, *, manifest=True):
         with TemporaryDirectory(prefix='media-http-launcher-test-') as name:
             root = Path(name)
             bin_dir = root / 'bin'
             bin_dir.mkdir()
+            definition_dir = root / 'base2-media-http-definitions'
+            definition_dir.mkdir(mode=0o700)
+            if manifest:
+                receipt = definition_dir / 'definition-files.sha256'
+                receipt.write_text(''.join('1' * 64 + '  ' + stem + '.cvd\n'
+                                           for stem in ('main', 'daily', 'bytecode')))
+                receipt.chmod(0o600)
             scripts = root / 'e2e' / 'support'
             scripts.mkdir(parents=True)
             (scripts / 'mediainfo_http.py').write_text(
@@ -28,7 +35,17 @@ class Launcher(unittest.TestCase):
 set -eu
 case "$1" in
   run)
-    if [[ "$*" == *"/media-definitions.sha256"* ]]; then echo '2026-12-21T00:00:00Z'
+    if [[ "$*" == *"frozen definition digest receipt"* ]]; then
+      [[ "$*" == *" --rm -i --pull never --network none --read-only --user 0:0 --cap-drop ALL "* &&
+         "$*" == *" --cap-add SETUID --cap-add SETGID --cap-add SETPCAP "* &&
+         "$*" == *" --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777 "* &&
+         "$*" != *"--mount"* && "$*" == *"/var/lib/clamav:ro"* ]]
+      for stem in main daily bytecode; do
+        IFS= read -r row
+        [[ "$row" == "$(printf '%064d' 0 | tr 0 1)  $stem.cvd" ]]
+      done
+      ! IFS= read -r extra
+      echo '2026-12-21T00:00:00Z'
     else printf '%s %s\n' 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB='; fi ;;
   inspect|image)
     if [[ "$*" == *"inspect"* ]]; then echo "$BASE2_E2E_MEDIA_IMAGE_ID"; fi ;;
@@ -67,6 +84,12 @@ esac
             'ephemeral_signing_and_isolated_stack', 'exact_running_image_and_producer_uid',
             'complete', 'cleanup',
         ])
+
+    def test_missing_private_manifest_blocks_startup(self):
+        result, records = self.run_launcher(0, manifest=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual([r['stage'] for r in records],
+                         ['image_identity', 'scanner_wall_clock_preflight', 'cleanup'])
 
     def test_application_error_retains_correct_stage(self):
         result, records = self.run_launcher(47)

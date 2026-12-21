@@ -51,16 +51,22 @@ event image_identity 0
 stage=scanner_wall_clock_preflight
 # Verify the scanner sees the original signed bytes on the same frozen volume; real clock only.
 defs="$RUNNER_TEMP/base2-media-http-definitions/definition-files.sha256"
-docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
+# Stream the private 0600 host receipt; never bind-mount or widen its permissions.
+# Match the inspector supervisor capabilities so its setpriv child drops to UID/GID 65534.
+docker run --rm -i --pull never --network none --read-only --user 0:0 --cap-drop ALL \
+  --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --security-opt no-new-privileges \
+  --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777 \
   --volume "$BASE2_MEDIA_HTTP_DEFINITIONS_VOLUME:/var/lib/clamav:ro" \
-  --mount "type=bind,src=$defs,dst=/media-definitions.sha256,readonly" \
   --entrypoint /usr/bin/python "$image" -c '
 from hashlib import file_digest
 from pathlib import Path
 import re, sys
 from api.services.media_inspector_service import _scanner_health
+manifest = sys.stdin.buffer.read(256)
+if len(manifest) == 256:
+    raise SystemExit("oversized frozen definition digest receipt")
 rows = [re.fullmatch(r"([a-f0-9]{64})  ((main|daily|bytecode)\.(cvd|cld))", line)
-        for line in Path("/media-definitions.sha256").read_text().splitlines()]
+        for line in manifest.decode("ascii").splitlines()]
 if len(rows) != 3 or any(row is None for row in rows) or {row[3] for row in rows} != {"main", "daily", "bytecode"}:
     raise SystemExit("invalid frozen definition digest receipt")
 for row in rows:
@@ -71,7 +77,7 @@ health = _scanner_health()
 if health["definitionsVersion"] != sys.argv[1]:
     raise SystemExit("scanner used an unexpected definition version")
 print(health["definitionsAt"])
-' "$BASE2_MEDIA_HTTP_DEFINITIONS_VERSION" > "$out/scanner-date.txt"
+' "$BASE2_MEDIA_HTTP_DEFINITIONS_VERSION" < "$defs" > "$out/scanner-date.txt"
 scanner_epoch="$(LC_ALL=C date -u -d "$(cat "$out/scanner-date.txt")" +%s)"
 [[ "$scanner_epoch" == "$BASE2_MEDIA_HTTP_DEFINITIONS_EPOCH" ]]
 event scanner_wall_clock_preflight 0
