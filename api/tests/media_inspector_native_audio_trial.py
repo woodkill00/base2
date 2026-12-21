@@ -19,6 +19,12 @@ FIXTURES = (
 
 
 def main() -> int:
+    # The helper rejects PID 1 as its parent before installing its death signal.
+    # Docker --init keeps the test Python process out of PID 1, like the real worker.
+    if os.getpid() == 1:
+        print(json.dumps({'status': 'failed', 'stage': 'container-init',
+                          'error': 'native_audio_trial_requires_docker_init'}, sort_keys=True))
+        return 1
     assert os.geteuid() == os.getegid() == 65534
     assert selected_backend() == 'mediainfo'
     for key, n in ((resource.RLIMIT_CPU, 10), (resource.RLIMIT_AS, 512 * 1024**2),

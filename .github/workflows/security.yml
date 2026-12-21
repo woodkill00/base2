@@ -202,7 +202,7 @@ jobs:
         if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-image-id.outcome == 'success' }}
         run: |
           set -euo pipefail
-          timeout --signal=TERM --kill-after=5s 35s docker run --rm --network none --ipc=private --read-only \
+          timeout --signal=TERM --kill-after=5s 35s docker run --rm --init --network none --ipc=private --read-only \
             --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges --pids-limit 16 \
             --memory 640m --cpus 0.75 --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m \
             --mount "type=bind,src=$GITHUB_WORKSPACE/api/tests/media_inspector_native_audio_trial.py,dst=/media-info-native-audio-trial.py,readonly" \
