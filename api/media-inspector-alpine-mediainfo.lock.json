@@ -73,6 +73,13 @@
       "archiveBytes": 372756
     },
     {
+      "name": "libebml",
+      "version": "1.4.7-r0",
+      "repository": "community",
+      "sha256": "8b5940d37daa861189c675554bc6b831e98e96209f49e93bd39e4c81756ae726",
+      "archiveBytes": 43564
+    },
+    {
       "name": "libeconf",
       "version": "0.8.8-r0",
       "repository": "main",
@@ -85,6 +92,13 @@
       "repository": "main",
       "sha256": "85f6ea7727424c3f9102b5f5809c8b191e211471ff60c765877427c44f38ec36",
       "archiveBytes": 22828
+    },
+    {
+      "name": "libflac",
+      "version": "1.5.0-r0",
+      "repository": "main",
+      "sha256": "380bce29ccdac10e4707bc8dd11ad53877dd06551b97801de134023284c1c210",
+      "archiveBytes": 215500
     },
     {
       "name": "libgcc",
@@ -106,6 +120,13 @@
       "repository": "main",
       "sha256": "ab54454a732754905d97938baf7d72e6caecfb12c4c5bdf2a97187a94c458f41",
       "archiveBytes": 203550
+    },
+    {
+      "name": "libmatroska",
+      "version": "1.7.2-r0",
+      "repository": "community",
+      "sha256": "a6da7475115ed09986c261f5c8dee7ee5b9711ff41c7d47073519d20dba13d63",
+      "archiveBytes": 119790
     },
     {
       "name": "libmediainfo",
@@ -283,14 +304,31 @@
       "version": "1.3.7-r2",
       "repository": "main",
       "sha256": "3fa32303893df3bde3deb53d55888e56dc6f5afd3334c5015a20d173d92d2316"
+    },
+    {
+      "name": "libebml-dev",
+      "version": "1.4.7-r0",
+      "repository": "community",
+      "sha256": "607dc5d32e4bca7d15d81fe42ce6323d4aa7f782df01123e0842e377c71f2adc"
+    },
+    {
+      "name": "libmatroska-dev",
+      "version": "1.7.2-r0",
+      "repository": "community",
+      "sha256": "84436dccc55a36ee33b360fe97a5755dd928f66c4a673a0e6eeba540615edb83"
     }
   ],
-  "audioBuildArchiveBytes": 20341,
+  "audioBuildArchiveBytes": 70249,
   "audioRuntimeElf": {
     "/usr/lib/libogg.so.0": "f8c39fa585468f693c9c0cecbef9ebddc4f8c95501dbee0a0269aa60243d7c26",
     "/usr/lib/libvorbis.so.0": "7c52daa73a3b8bf40a577a5a68fcbc8767985d26b234c9c8b4bbc93e79dffcf7",
     "/usr/lib/libvorbisfile.so.3": "f240113005e27bd22a38a9620d55cdcd97f495b2ce2b2c6fdc33954c8df27d2a",
     "/usr/lib/libopus.so.0": "349b248acbed868db36644816fe2704112bccfbcc57c5946920c596783c5ced8",
-    "/usr/lib/libopusfile.so.0": "d16d034e450af19afc7a4df04d31ade76051da1424dc40bc93b02b6a872a3928"
+    "/usr/lib/libopusfile.so.0": "d16d034e450af19afc7a4df04d31ade76051da1424dc40bc93b02b6a872a3928",
+    "/usr/lib/libFLAC.so.14": "e2944b579d530778f83744395473a882b4913adbac3518e1a2cb5ee1a17a69c4"
+  },
+  "webmRuntimeElf": {
+    "/usr/lib/libebml.so.5": "4087d932f55fd3d5675c1b7b4f5e481f95d012e20b43e7ee888b981750317115",
+    "/usr/lib/libmatroska.so.7": "7dd07bb647a7643d7c0f1c2ce33fa2fce51f8bf1a2ab7428bb66e75fa0a69b51"
   }
 }

@@ -188,22 +188,38 @@ def mediainfo_components(lock, records, components):
         'base2:source:lockedApkSha256': apk['sha256'],
         f'base2:sha256:{lib}': lib_sha,
     }))
-    audio = {name: records[name]['V'] for name in ('libogg', 'libvorbis', 'opus', 'opusfile')}
-    expected_audio = {'libogg': '1.3.6-r0', 'libvorbis': '1.3.7-r2',
+    audio = {name: records[name]['V'] for name in ('libflac', 'libogg', 'libvorbis', 'opus', 'opusfile')}
+    expected_audio = {'libflac': '1.5.0-r0', 'libogg': '1.3.6-r0', 'libvorbis': '1.3.7-r2',
                       'opus': '1.6.1-r0', 'opusfile': '0.12-r6'}
     assert audio == expected_audio, 'Unexpected native Ogg package closure'
     assert not any(name.endswith('-dev') for name in records), 'Builder headers in runtime'
     helper = Path('/usr/bin/base2-mediainfo-vorbis-timeline')
     assert helper.is_file() and not helper.is_symlink()
     assert helper.stat().st_mode & 0o7777 == 0o755
-    elf_names = {'libogg.so.0', 'libvorbis.so.0', 'libvorbisfile.so.3', 'libopus.so.0', 'libopusfile.so.0'}
+    elf_names = {'libFLAC.so.14', 'libogg.so.0', 'libvorbis.so.0', 'libvorbisfile.so.3', 'libopus.so.0', 'libopusfile.so.0'}
     assert set(lock['audioRuntimeElf']) == {f'/usr/lib/{name}' for name in elf_names}
     for name, sha256 in lock['audioRuntimeElf'].items():
         elf = Path(name)
         assert elf.is_file() and elf.resolve(strict=True).parent == Path('/usr/lib')
         assert digest(elf) == sha256, f'Unexpected signed audio runtime ELF: {elf}'
+    components.append(component('flac', '1.5.0', vendor='xiph', properties={
+        'base2:source:distributionPackage': 'libflac@1.5.0-r0',
+        'base2:sha256:/usr/lib/libFLAC.so.14': lock['audioRuntimeElf']['/usr/lib/libFLAC.so.14'],
+    }))
     components.append(component('base2-mediainfo-vorbis-timeline', '1', properties={
         'base2:sha256:/usr/bin/base2-mediainfo-vorbis-timeline': digest(helper),
+    }))
+    webm_expected = {'libebml': '1.4.7-r0', 'libmatroska': '1.7.2-r0'}
+    assert all(records[name]['V'] == version for name, version in webm_expected.items())
+    assert set(lock['webmRuntimeElf']) == {'/usr/lib/libebml.so.5', '/usr/lib/libmatroska.so.7'}
+    for name, sha256 in lock['webmRuntimeElf'].items():
+        elf = Path(name)
+        assert elf.is_file() and elf.resolve(strict=True).parent == Path('/usr/lib')
+        assert digest(elf) == sha256, f'Unexpected signed WebM runtime ELF: {elf}'
+    webm_helper = Path('/usr/bin/base2-mediainfo-webm-timeline')
+    assert webm_helper.is_file() and not webm_helper.is_symlink() and webm_helper.stat().st_mode & 0o7777 == 0o755
+    components.append(component('base2-mediainfo-webm-timeline', '1', properties={
+        'base2:sha256:/usr/bin/base2-mediainfo-webm-timeline': digest(webm_helper),
     }))
     audio_coverage = {'schemaVersion': 1, 'profile': 'mediainfo-ogg-inputs',
                       'apkVersions': audio, 'helperSha256': digest(helper),
@@ -213,6 +229,8 @@ def mediainfo_components(lock, records, components):
     coverage = {'schemaVersion': 1, 'profile': 'mediainfo', 'alpineRelease': distro_release,
                 'apkCount': len(records), 'library': {'path': str(lib), 'sha256': lib_sha,
                 'package': pinned['name'], 'version': pinned['version'], 'apkSha256': apk['sha256']},
+                'webmTimeline': {'apkVersions': webm_expected, 'helperSha256': digest(webm_helper),
+                                 'elfSha256': lock['webmRuntimeElf']},
                 'ffmpegArtifactsAbsent': True}
     (DIR / 'mediainfo-coverage.json').write_text(json.dumps(coverage, sort_keys=True) + '\n')
 

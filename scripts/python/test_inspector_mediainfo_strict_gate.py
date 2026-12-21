@@ -37,7 +37,9 @@ class MediaInfoStrictGate(unittest.TestCase):
         self.uploads = {"schemaVersion": 1, "imageId": self.image, "sourceCommit": self.source,
                         "status": "pass", "signedSpoolE2E": True, "audioDurationVerified": True,
                         "profile": "mediainfo", "audioAdmissionCases": list(gate.AUDIO_CASES),
-                        "observedMediaTypes": ["image/png", "application/pdf", "audio/mpeg", "audio/ogg", "video/mp4"]}
+                        "videoAdmissionCases": {k: {"durationSeconds": 0.6, "streams": 1}
+                                                for k in ("webm-vp9-synthetic", "webm-saved-vp9")},
+                        "observedMediaTypes": ["image/png", "application/pdf", "audio/mpeg", "audio/ogg", "video/mp4", "video/webm"]}
         self.write("media-inspector-mediainfo-uploads.json", self.uploads)
         self.bind()
 
@@ -77,6 +79,17 @@ class MediaInfoStrictGate(unittest.TestCase):
                            ("profile", "ffprobe"), ("audioAdmissionCases", []), ("observedMediaTypes", ["audio/ogg"])):
             with self.subTest(key=key):
                 self.write("media-inspector-mediainfo-uploads.json", {**self.uploads, key: value})
+                self.rejects("invalid-exact-image-upload-receipt")
+
+    def test_webm_must_be_observed_and_duration_and_stream_count_signed(self):
+        for update in (
+            {"observedMediaTypes": [s for s in self.uploads["observedMediaTypes"] if s != "video/webm"]},
+            {"videoAdmissionCases": {}},
+            {"videoAdmissionCases": {"webm-vp9-synthetic": {"durationSeconds": 0.5, "streams": 1}}},
+            {"videoAdmissionCases": {"webm-vp9-synthetic": {"durationSeconds": 0.6, "streams": True}}},
+        ):
+            with self.subTest(update=update):
+                self.write("media-inspector-mediainfo-uploads.json", {**self.uploads, **update})
                 self.rejects("invalid-exact-image-upload-receipt")
 
     def test_wrong_image_fails(self):

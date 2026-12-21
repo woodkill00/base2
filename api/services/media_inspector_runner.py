@@ -49,7 +49,8 @@ def _ffprobe_version() -> str:
 
 
 def _mediainfo_measurements(content: bytes, media_type: str) -> tuple[dict[str, int | float], str]:
-    from api.services.media_inspector_mediainfo import VERSION, observe
+    from api.services.media_inspector_mediainfo import Driver, VERSION, observe
+    import time
 
     # This decoder child is already non-root and networkless. Preserve the
     # tighter parser ceilings previously used for the nested ffprobe process.
@@ -57,7 +58,8 @@ def _mediainfo_measurements(content: bytes, media_type: str) -> tuple[dict[str, 
         soft, hard = resource.getrlimit(key)
         wanted = min((v for v in (soft, hard, limit) if v != resource.RLIM_INFINITY))
         resource.setrlimit(key, (wanted, wanted))
-    info = observe(content, media_type)
+    deadline = time.monotonic() + 20
+    info = observe(content, media_type, deadline=deadline)
     result: dict[str, int | float] = {'streams': info.stream_count}
     if media_type == 'audio/mpeg':
         from api.services.media_inspector_mp3_timeline import bounded_layer3_milliseconds
@@ -67,20 +69,35 @@ def _mediainfo_measurements(content: bytes, media_type: str) -> tuple[dict[str, 
             raise ValueError('media_mp3_timeline_disagreement')
         # The bound enforces admission. Never publish it as playback duration.
     elif media_type == 'audio/ogg':
+        from api.services.media_inspector_flac import certify_flac
+        from api.services.media_inspector_ogg_structure import native_ogg_checksum
         from api.services.media_inspector_opus import certify_opus
         from api.services.media_inspector_vorbis import certify_vorbis
 
         # Format dispatch is only a selector. Both verifiers independently
         # validate all Ogg pages, link sequencing and native sample counts.
         if content[28:36] == b'OpusHead':
-            duration = certify_opus(content)
+            duration = certify_opus(content, checksum=native_ogg_checksum())
         elif content[28:35] == b'\x01vorbis':
-            duration = certify_vorbis(content)
+            duration = certify_vorbis(content, checksum=native_ogg_checksum())
+        elif content[28:33] == b'\x7fFLAC':
+            duration = certify_flac(content, checksum=native_ogg_checksum())
         else:
             raise ValueError('media_ogg_native_timeline_not_qualified')
         result['durationSeconds'] = float(duration / 1000)
     elif info.duration_milliseconds is not None:
         result['durationSeconds'] = info.duration_milliseconds / 1000
+    elif media_type == 'video/webm':
+        from api.services.media_inspector_webm import WebMTimelineError, saved_webm_timeline
+
+        timeline_ns, _ = saved_webm_timeline(content, deadline=deadline)
+        full = observe(content, media_type, driver_factory=lambda: Driver(full_parse=True), deadline=deadline)
+        if (full.duration_milliseconds is None
+                or abs(full.duration_milliseconds * 1_000_000 - timeline_ns) > 1_000_000
+                or (info.width, info.height, info.stream_count)
+                != (full.width, full.height, full.stream_count)):
+            raise WebMTimelineError('media_webm_timeline_disagreement')
+        result['durationSeconds'] = timeline_ns / 1_000_000_000
     else:
         raise ValueError('media_video_timeline_missing')
     if info.width is not None and info.height is not None:

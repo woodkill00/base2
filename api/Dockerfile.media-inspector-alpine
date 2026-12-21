@@ -116,17 +116,24 @@ COPY --chmod=0644 base2-generated-ffmpeg/codec-parity.json /usr/local/share/base
 FROM native-build AS mediainfo-ogg-build
 RUN --network=none python3 /build/inputs.py add-audio-build /build/runtime.lock.json
 COPY native/mediainfo_vorbis_timeline.c /build/mediainfo_vorbis_timeline.c
+COPY native/mediainfo_webm_timeline.cc /build/mediainfo_webm_timeline.cc
 RUN --network=none mkdir -p /ogg-runtime \
     && cc -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 \
        -fPIE -pie -Wl,-z,relro,-z,now -o /ogg-runtime/base2-mediainfo-vorbis-timeline \
        /build/mediainfo_vorbis_timeline.c -lvorbisfile \
     && python3 -c 'import re,subprocess; p="/ogg-runtime/base2-mediainfo-vorbis-timeline"; out=subprocess.check_output(["readelf","-dW",p],text=True); assert set(re.findall(r"\(NEEDED\).*\[([^\]]+)\]",out))=={"libvorbisfile.so.3","libc.musl-x86_64.so.1"}, out'
 
+RUN --network=none g++ -std=c++17 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 \
+       -fPIE -pie -Wl,-z,relro,-z,now -o /ogg-runtime/base2-mediainfo-webm-timeline \
+       /build/mediainfo_webm_timeline.cc -lmatroska -lebml \
+    && python3 -c 'import re,subprocess; out=subprocess.check_output(["readelf","-dW","/ogg-runtime/base2-mediainfo-webm-timeline"],text=True); needed=set(re.findall(r"\(NEEDED\).*\[([^\]]+)\]",out)); required={"libmatroska.so.7","libebml.so.5","libc.musl-x86_64.so.1"}; assert required<=needed<=required|{"libgcc_s.so.1","libstdc++.so.6"},out'
+
 FROM media-inspector-native-ssl AS mediainfo-runtime-profile
 COPY --from=mediainfo-ogg-build --chmod=0755 /ogg-runtime/base2-mediainfo-vorbis-timeline /usr/bin/base2-mediainfo-vorbis-timeline
-COPY --chown=65532:65532 services/media_inspector_mediainfo.py services/media_inspector_mp3_timeline.py \
-    services/media_inspector_ogg_structure.py services/media_inspector_vorbis.py services/media_inspector_opus.py /app/api/services/
-RUN --network=none ["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all", "/usr/bin/python", "-c", "from ctypes import CDLL; from api.services.media_inspector_mediainfo import Driver; Driver().close(); ov=CDLL('/usr/lib/libvorbisfile.so.3'); op=CDLL('/usr/lib/libopusfile.so.0'); assert ov.ov_open_callbacks and ov.ov_pcm_total and ov.ov_read and op.op_open_memory and op.op_pcm_total and op.op_read and op.op_free"]
+COPY --from=mediainfo-ogg-build --chmod=0755 /ogg-runtime/base2-mediainfo-webm-timeline /usr/bin/base2-mediainfo-webm-timeline
+COPY --chown=65532:65532 services/media_inspector_webm.py services/media_inspector_mediainfo.py services/media_inspector_mp3_timeline.py \
+    services/media_inspector_ogg_structure.py services/media_inspector_vorbis.py services/media_inspector_opus.py services/media_inspector_flac.py /app/api/services/
+RUN --network=none ["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all", "/usr/bin/python", "-c", "from ctypes import CDLL; from api.services.media_inspector_mediainfo import Driver; from api.services.media_inspector_ogg_structure import native_ogg_checksum; Driver().close(); native_ogg_checksum(); ov=CDLL('/usr/lib/libvorbisfile.so.3'); op=CDLL('/usr/lib/libopusfile.so.0'); assert ov.ov_open_callbacks and ov.ov_pcm_total and ov.ov_read and op.op_open_memory and op.op_pcm_total and op.op_read_float and op.op_free; assert CDLL('/usr/lib/libFLAC.so.14').FLAC__stream_decoder_init_ogg_stream"]
 
 FROM ${BASE2_MEDIA_INSPECTOR_PROFILE}-runtime-profile AS media-inspector-production
 WORKDIR /app

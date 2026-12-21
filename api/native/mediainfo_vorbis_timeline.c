@@ -11,7 +11,7 @@
 #include <unistd.h>
 #include <vorbis/vorbisfile.h>
 
-enum { LIMIT = 2 * 1024 * 1024, MAX_CALLS = 100000, READ_MAX = 1024 * 1024 };
+enum { LIMIT = 4194304, MAX_CALLS = 100000, READ_MAX = 1024 * 1024 };
 struct source { unsigned char *bytes; size_t n, pos, read, calls; int invalid; };
 
 static size_t rd(void *out, size_t size, size_t count, void *opaque) {

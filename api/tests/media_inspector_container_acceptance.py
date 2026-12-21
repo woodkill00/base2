@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+import gzip
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -61,10 +63,18 @@ def _ffmpeg(*arguments: str) -> bytes:
 _MEDIAINFO_FIXTURES = (
     ("video/mp4", "rot90-synthetic.mp4", 1793,
      '41a5dfdcd8e16d71c89fc78e03a6c00344018ce980bf62b98e56635db9bc7c21', None, None),
+    ("video/webm", "vp9-synthetic.webm", 1821,
+     '63a9c2e7a6aa0470942c20803508571e9750fe32bb52c0a8d3c54230f5d0364c', "webm-vp9-synthetic", 0.6),
+    ("video/webm", "saved-vp9-no-duration.webm", 1737,
+     "1355b8bb614bd282184fd2841cfbe1e6cedfbab79469973b6fbb18a02da789c4", "webm-saved-vp9", 0.6),
     ("audio/mpeg", "audio-admission/cbr-info.mp3", 6164,
      'cb320b5d8612ac42f88f1b97606223bf99d313be58856110cb69e9adab223e50', "mp3-cbr-bounded", None),
     ("audio/mpeg", "audio-admission/vbr-xing-tag.mp3", 3875,
      '3044f43944581c7a271b6c88bdeee5746c1db9ea443876aa03d0e4c361561e39', "mp3-vbr-bounded", None),
+    ("audio/ogg", "audio-admission/flac-ogg-single.ogg", 12181,
+     "21fbf8435bc4612eb03efa34b12fb5c60a360c15fd6dd22316029b3723f074f4", "ogg-flac-single", 0.7),
+    ("audio/ogg", "audio-admission/opus-85s-large.ogg.gz", 2784526,
+     "24428b4af75fddfdec0de8e05635f1ed3582bc634f7db65ff53445e6f624d653", "ogg-opus-large", 85.0),
     ("audio/ogg", "audio-admission/opus-eos.ogg", 5727,
      '1cb0637af7b6541a68961caf6b8663cfc5e64495bf318370b2c8efc9ab7ce8f1', "ogg-opus-single", 0.7),
     ("audio/ogg", "audio-admission/vorbis-mixed-rate-chain.ogg", 8784,
@@ -78,8 +88,15 @@ def _mediainfo_fixtures() -> list[tuple[str, bytes, str | None, float | None]]:
     root = Path('/media-info-fixtures')
     out = []
     for mime, name, size, digest, case, duration in _MEDIAINFO_FIXTURES:
-        with (root / name).open('rb') as stream:
-            content = stream.read(size + 1)
+        if name == 'audio-admission/opus-85s-large.ogg.gz':
+            with (root / name).open('rb') as stream:
+                packed = stream.read(85664)
+            assert len(packed) == 85663 and hashlib.sha256(packed).hexdigest() == '814c089aca8d7f6b05cc4faea4b4d9f0a5fc25fcabb4ce6507ef23609b29658f', name
+            with gzip.GzipFile(fileobj=io.BytesIO(packed)) as stream:
+                content = stream.read(size + 1)
+        else:
+            with (root / name).open('rb') as stream:
+                content = stream.read(size + 1)
         assert len(content) == size and hashlib.sha256(content).hexdigest() == digest, name
         out.append((mime, content, case, duration))
     return out
@@ -327,6 +344,7 @@ print(json.dumps({
             assert supervisor.poll() is None
         observed = []
         audio_cases = []
+        video_cases = {}
         fixture_failures = []
         mediainfo = selected_backend() == 'mediainfo'
         for sequence, (media_type, content, case, duration) in enumerate(_fixtures(mediainfo=mediainfo), start=1):
@@ -347,12 +365,16 @@ print(json.dumps({
                     assert 'durationSeconds' not in result.measurements, (case, result.measurements)
                 else:
                     assert abs(result.measurements.get('durationSeconds', -1) - duration) < 1e-6, (case, result.measurements)
-                audio_cases.append(case)
+                if media_type == 'video/webm':
+                    assert result.measurements.get('streams') == 1, (case, result.measurements)
+                    video_cases[case] = {'durationSeconds': result.measurements['durationSeconds'], 'streams': 1}
+                else:
+                    audio_cases.append(case)
             if not mediainfo or media_type not in observed:
                 observed.append(media_type)
 
         try:
-            _inspect(EICAR, 'image/png', verify_key, 10, reference_now)
+            _inspect(EICAR, 'image/png', verify_key, 100, reference_now)
         except MediaInspectorClientError as exc:
             assert str(exc) == 'media_inspection_rejected'
         else:
@@ -360,7 +382,7 @@ print(json.dumps({
 
         oversized = b'x' * (MAX_SOURCE_BYTES + 1)
         try:
-            _inspect(oversized, 'image/png', verify_key, 11, reference_now)
+            _inspect(oversized, 'image/png', verify_key, 101, reference_now)
         except MediaInspectorClientError as exc:
             assert str(exc) == 'media_integrity_failed'
         else:
@@ -393,7 +415,7 @@ print(json.dumps({
         json.dumps(
             {
                 **({'profile': 'mediainfo', 'audioAdmissionCases': sorted(audio_cases),
-                    'audioDurationVerified': True} if mediainfo else {}),
+                    'audioDurationVerified': True, 'videoAdmissionCases': video_cases} if mediainfo else {}),
                 'definitionsVersion': health['definitionsVersion'],
                 'isolation': isolation,
                 'memoryLimitBytes': memory_limit,

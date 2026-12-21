@@ -71,7 +71,7 @@ def _bounded_fields(kind: str, duration: str, width: str, height: str,
 class Driver:
     """Read only caller-owned bytes through MediaInfo's buffer interface."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, full_parse: bool = False) -> None:
         with LIBRARY.open('rb') as f:
             if hashlib.file_digest(f, 'sha256').hexdigest() != LIBRARY_SHA256:
                 raise MediaInfoError('mediainfo_library_digest')
@@ -99,6 +99,10 @@ class Driver:
             reported = (option(self._handle, b'Info_Version', b'') or b'').decode('ascii')
             if reported != f'MediaInfoLib - v{VERSION}':
                 raise MediaInfoError('mediainfo_version')
+            if full_parse:
+                option(self._handle, b'ParseSpeed', b'1')
+                if option(self._handle, b'ParseSpeed_Get', b'') != b'1.000':
+                    raise MediaInfoError('media_webm_timeline_helper')
         except BaseException:
             self.close()
             raise
@@ -135,11 +139,12 @@ class Driver:
 
 
 
-def observe(content: bytes, expected_type: str, *, driver_factory=Driver, clock=time.monotonic) -> Observation:
+def observe(content: bytes, expected_type: str, *, driver_factory=Driver, clock=time.monotonic, deadline=None) -> Observation:
     """Observe bounded bytes. Must be called under the worker's existing OS limits."""
     if type(content) is not bytes or not 1 <= len(content) <= 100 * 1024**2 or expected_type not in FORMATS.values():
         raise MediaInfoError('mediainfo_input_invalid')
-    deadline = clock() + 20
+    local_deadline = clock() + 20
+    deadline = local_deadline if deadline is None else min(local_deadline, deadline)
 
     def checked(fn, *args):
         if clock() >= deadline:

@@ -1,5 +1,6 @@
 """Check durable negative evidence without fabricating a native HTTP pass."""
 from pathlib import Path
+import hashlib
 from email.message import Message
 import io
 import json
@@ -125,6 +126,49 @@ class DurableEvidence(TestCase):
             self.assertEqual(op.call_count, 2)
             sleep.assert_called_once_with(1.25)
             self.assertIn('status=429 error=media_rate_limit_exceeded', stderr.getvalue())
+
+    def test_safe_preview_uses_same_asset_and_verifies_response_bytes(self):
+        proof = Proof('http://127.0.0.1:18080', None, None, None, [])
+        # Minimal internal shape for an HTTP proof unit; not a real PNG/native pass.
+        blob = b'\x89PNG\r\n\x1a\n' + bytes(4) + b'IHDR' + (640).to_bytes(4, 'big') + (160).to_bytes(4, 'big')
+        digest = hashlib.sha256(blob).hexdigest()
+        variant = dict(name='safe', mediaType='image/png', inlineSafe=True, sha256=digest,
+                       byteSize=len(blob), width=640, height=160)
+        detail = dict(id=ASSET, status='ready', sha256=SHA, variants=[variant])
+        grant = 'synthetic-secret-do-not-log-' * 2
+        content = dict(id=ASSET, status='ready', sha256=SHA, downloadGrant=grant)
+        with patch.object(proof, 'http', side_effect=[content, (blob, 'image/png', digest)]) as http, \
+             patch.object(proof, 'evidence') as evidence:
+            proof.verify_safe_preview(ASSET, SHA, detail)
+            self.assertEqual(http.call_args_list[0].args, ('GET', '/content/v1/assets/' + ASSET, 200))
+            self.assertEqual(http.call_args_list[1].args, ('GET', '/media/v1/assets/' + ASSET + '/content', 200))
+            self.assertEqual(http.call_args_list[1].kwargs['headers']['Download-Grant'], grant)
+            self.assertTrue(http.call_args_list[1].kwargs['binary'])
+            self.assertNotIn(grant, repr(evidence.call_args))
+            self.assertEqual(evidence.call_args.kwargs['outcome'], 'safe-preview-verified')
+        for reply in ((blob, 'audio/ogg', digest), (blob, 'image/png', SHA),
+                      (blob[:-1]+b'x', 'image/png', digest)):
+            with self.subTest(reply=reply[1:]), patch.object(proof, 'http', side_effect=[content, reply]), \
+                 self.assertRaisesRegex(Failure, 'safe-preview-byte-binding'):
+                proof.verify_safe_preview(ASSET, SHA, detail)
+        with patch.object(proof, 'http', return_value=dict(content, id='other')) as http, \
+             self.assertRaisesRegex(Failure, 'safe-preview-grant'):
+            proof.verify_safe_preview(ASSET, SHA, detail)
+        http.assert_called_once()
+
+    def test_binary_http_returns_only_bounded_content_type_and_digest(self):
+        proof = Proof('http://127.0.0.1:18080', None, None, None, [])
+        headers = Message()
+        headers['Content-Type'] = 'image/png'
+        headers['X-Content-SHA256'] = SHA
+        payload = b'test binary'
+        reply = HTTPError('http://127.0.0.1:18080', 200, 'fixture', headers, io.BytesIO(payload))
+        with patch.object(proof.opener, 'open', return_value=reply), patch.object(proof, 'evidence'):
+            self.assertEqual(proof.http('GET', '/preview', 200, binary=True), (payload, 'image/png', SHA))
+        oversized = HTTPError('http://127.0.0.1:18080', 200, 'fixture', headers, io.BytesIO(bytes(65537)))
+        with patch.object(proof.opener, 'open', return_value=oversized), patch.object(proof, 'evidence'), \
+             self.assertRaisesRegex(Failure, 'http-reply-limit'):
+            proof.http('GET', '/preview', 200, binary=True)
 
     @staticmethod
     def http_error(code, detail, delay):

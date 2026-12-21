@@ -7,10 +7,9 @@ import time
 
 # Vendored/refactored from the committed sequential_review.py finite-state parser;
 # retain CRC, continuation, BOS/EOS, serial uniqueness, byte and page bounds.
-from api.services.media_inspector_ogg_structure import split_vorbis_links, OggTopologyError
+from api.services.media_inspector_ogg_structure import MAX_BYTES, split_vorbis_links, ogg_crc, OggTopologyError
 
 HELPER = "/usr/bin/base2-mediainfo-vorbis-timeline"
-MAX_BYTES = 2 * 1024**2
 MAX_LINKS = 16
 MAX_MS = 28_800_000
 _FACT = re.compile(rb"([1-9]\d{3,5}) ([1-9]\d{0,10})\n")
@@ -37,7 +36,7 @@ def _native_fact(span, deadline):
         raise AudioTimelineError("media_audio_independent_verifier_failed")
     return tuple(int(value) for value in fact.groups())
 
-def certify_vorbis(data, *, cap_ms=MAX_MS, measure=None):
+def certify_vorbis(data, *, cap_ms=MAX_MS, measure=None, checksum=ogg_crc):
     deadline = time.monotonic() + 18
     if measure is None:
         measure = lambda span: _native_fact(span, deadline)
@@ -46,7 +45,7 @@ def certify_vorbis(data, *, cap_ms=MAX_MS, measure=None):
     if type(cap_ms) is not int or not 0 < cap_ms <= MAX_MS:
         raise AudioTimelineError("media_audio_independent_verifier_contract")
     try:
-        links = split_vorbis_links(data)
+        links = split_vorbis_links(data, checksum=checksum)
     except OggTopologyError as exc:
         raise AudioTimelineError("media_audio_topology_unqualified") from exc
     if not 1 <= len(links) <= MAX_LINKS:

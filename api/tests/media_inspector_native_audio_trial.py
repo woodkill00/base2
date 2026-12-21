@@ -8,10 +8,13 @@ import sys
 
 from api.services.media_inspector_backend import decoder_diagnostic, receive_diagnostic, selected_backend
 from api.services.media_inspector_mediainfo import observe
+from api.services.media_inspector_ogg_structure import native_ogg_checksum
+from api.services.media_inspector_flac import certify_flac
 from api.services.media_inspector_opus import certify_opus
 from api.services.media_inspector_vorbis import certify_vorbis
 
 FIXTURES = (
+    ('flac-ogg-single.ogg', 12181, '21fbf8435bc4612eb03efa34b12fb5c60a360c15fd6dd22316029b3723f074f4', 700, certify_flac),
     ('opus-eos.ogg', 5727, '1cb0637af7b6541a68961caf6b8663cfc5e64495bf318370b2c8efc9ab7ce8f1', 700, certify_opus),
     ('vorbis-eos.ogg', 5016, 'dc4a8ad1fc0ad71e89250e31c0efcc6b8262ee582d4c9d99842d13f99da7bc95', 700, certify_vorbis),
     ('vorbis-mixed-rate-chain.ogg', 8784, '95266d11ac95f224738c3cb314f436eb777dd51e6637c6b15f4e95da2e34ae21', 900, certify_vorbis),
@@ -41,13 +44,15 @@ def main() -> int:
             assert len(data) == size and hashlib.sha256(data).hexdigest() == digest
             stage = 'mediainfo'
             observed = observe(data, 'audio/ogg')
+            stage = 'pinned-native-ogg-integrity'
+            checksum = native_ogg_checksum()
             stage = 'independent-native-timeline'
-            verified = decoder(data)
+            verified = decoder(data, checksum=checksum)
             if verified != expected:
                 raise ValueError('media_audio_independent_measurement_mismatch')
             stage = 'over-limit-negative'
             try:
-                decoder(data, cap_ms=expected-1)
+                decoder(data, cap_ms=expected-1, checksum=checksum)
             except ValueError as exc:
                 if str(exc) != 'media_duration_limit_exceeded':
                     raise

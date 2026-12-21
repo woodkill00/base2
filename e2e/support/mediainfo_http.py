@@ -77,7 +77,7 @@ class Proof:
             out.write(json.dumps({"schemaVersion": 1, "sourceCommit": self.source,
                                   "imageId": self.image, "stage": stage, **safe_fields}, sort_keys=True) + "\n")
 
-    def http(self, method, route, expected, *, payload=None, headers=None):
+    def http(self, method, route, expected, *, payload=None, headers=None, binary=False):
         args = {"Accept": "application/json", "X-Tenant-Id": SITE}
         args.update(headers or {})
         if self.token:
@@ -99,8 +99,14 @@ class Proof:
             with response:
                 code = response.code
                 retry_after = response.headers.get("Retry-After", "")
+                if binary:
+                    content_type = response.headers.get("Content-Type", "")
+                    digest = response.headers.get("X-Content-SHA256", "")
                 data = response.read(65537)
             check(len(data) <= 65536, "http-reply-limit")
+            if binary and code == expected:
+                self.evidence(self.stage, outcome="http-success", httpStatus=code)
+                return data, content_type, digest
             try:
                 result = json.loads(data)
             except ValueError:
@@ -126,6 +132,38 @@ class Proof:
             print(f"::error::MediaInfo HTTP {self.stage}: status={code} error={reason}", file=sys.stderr)
             raise Failure("http-status")
         raise Failure("http-status")
+
+    def verify_safe_preview(self, asset, source_sha, detail):
+        self.stage = "positive-safe-preview"
+        variants = detail.get("variants")
+        check(detail.get("id") == asset and detail.get("status") == "ready"
+              and detail.get("sha256") == source_sha and isinstance(variants, list),
+              "http-promotion-mismatch")
+        descriptors = [v for v in variants if isinstance(v, dict) and v.get("name") == "safe"]
+        check(len(descriptors) == 1, "safe-preview-descriptor")
+        safe = descriptors[0]
+        size, sha = safe.get("byteSize"), safe.get("sha256")
+        check(type(size) is int and 24 <= size <= 65536 and safe.get("mediaType") == "image/png"
+              and safe.get("inlineSafe") is True and isinstance(sha, str)
+              and re.fullmatch(r"[a-f0-9]{64}", sha) and sha != source_sha, "safe-preview-descriptor")
+        content = self.http("GET", f"/content/v1/assets/{asset}", 200)
+        grant = content.get("downloadGrant")
+        check(content.get("id") == asset and content.get("sha256") == source_sha
+              and content.get("status") == "ready" and isinstance(grant, str)
+              and 32 <= len(grant) <= 4096 and grant.isascii()
+              and all(33 <= ord(ch) <= 126 for ch in grant), "safe-preview-grant")
+        blob, mime, digest = self.http(
+            "GET", f"/media/v1/assets/{asset}/content", 200,
+            headers={"Accept": "image/png", "Download-Grant": grant}, binary=True,
+        )
+        check(mime.split(";", 1)[0].strip().lower() == "image/png"
+              and len(blob) == size and digest == sha and hashlib.sha256(blob).hexdigest() == sha
+              and blob[:8] == b"\x89PNG\r\n\x1a\n" and blob[12:16] == b"IHDR"
+              and int.from_bytes(blob[16:20], "big") == safe.get("width") == 640
+              and int.from_bytes(blob[20:24], "big") == safe.get("height") == 160,
+              "safe-preview-byte-binding")
+        self.evidence(self.stage, outcome="safe-preview-verified", mediaType="image/png",
+                      previewSha256=sha, previewByteSize=size, width=640, height=160)
 
     def login(self):
         self.stage = "auth"
@@ -316,8 +354,7 @@ def main():
         proof.observe("positive", positive_asset, positive_sha)
         proof.stage = "positive-http-detail"
         detail = proof.http("GET", f"/media/v1/assets/{positive_asset}", 200)
-        check(detail.get("status") == "ready" and detail.get("sha256") == positive_sha
-              and any(v.get("name") == "safe" for v in detail.get("variants", [])), "http-promotion-mismatch")
+        proof.verify_safe_preview(positive_asset, positive_sha, detail)
         proof.observe("negative", *proof.upload("qualification-malformed.mp3", "audio/mpeg", negative, "negative"))
         proof.evidence("complete", outcome="passed")
         return 0

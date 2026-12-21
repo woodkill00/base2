@@ -11,7 +11,7 @@ from inspector_grype_attribution import project
 BLOCKING = {"critical", "high", "unknown"}
 APK_SHA = "20072729ddf0cb59c603c90db76ccc6ba8bbc9b9449e10322b08c5b5d7c54750"
 LIB_SHA = "51790f10e1d42ee58e291b6ad45469635bac5b4d9f3ca669c9e9b2c1edd4b159"
-AUDIO_CASES = ("mp3-cbr-bounded", "mp3-vbr-bounded", "ogg-opus-single", "ogg-vorbis-chain", "ogg-vorbis-single")
+AUDIO_CASES = ("mp3-cbr-bounded", "mp3-vbr-bounded", "ogg-flac-single", "ogg-opus-large", "ogg-opus-single", "ogg-vorbis-chain", "ogg-vorbis-single")
 STAGES = ("coverage", "qpdf", "runtime", "supervisor", "two_uid", "exact_image_uploads")
 
 
@@ -71,7 +71,12 @@ def verify(root, source, image, scan_exit, norm_exit, stages):
             and uploads.get("profile") == "mediainfo"
             and uploads.get("audioAdmissionCases") == list(AUDIO_CASES)
             and isinstance(uploads.get("observedMediaTypes"), list)
-            and {"image/png", "application/pdf", "audio/mpeg", "audio/ogg", "video/mp4"} <=
+            and uploads.get("videoAdmissionCases") == {
+                 name: {"durationSeconds": 0.6, "streams": 1}
+                 for name in ("webm-vp9-synthetic", "webm-saved-vp9")
+            }
+            and all(type(case["streams"]) is int for case in uploads["videoAdmissionCases"].values())
+            and {"image/png", "application/pdf", "audio/mpeg", "audio/ogg", "video/mp4", "video/webm"} <=
             set(uploads["observedMediaTypes"]), "invalid-exact-image-upload-receipt")
     report, _ = load(root, "media-inspector-grype.attribution.json")
     raw, raw_hash = load(root, "media-inspector-grype.json")

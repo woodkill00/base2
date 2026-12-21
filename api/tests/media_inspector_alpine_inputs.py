@@ -19,16 +19,19 @@ KEY = 'alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub'
 
 
 MEDIAINFO_AUDIO_RUNTIME = {
+    'libflac': ('1.5.0-r0', 215500, '380bce29ccdac10e4707bc8dd11ad53877dd06551b97801de134023284c1c210'),
     'libogg': ('1.3.6-r0', 20891, '0df8d9855c8da0fd5180d5fdcd26afad8e5263ce30875e1872ca7d15488c0dd8'),
     'libvorbis': ('1.3.7-r2', 183890, '07ae63a2f5794f3a147d12e8779ffc57c95d0224cb518267f83b4aa99b0015c0'),
     'opus': ('1.6.1-r0', 270024, 'b6f3280b3fa256c710d1ec0e96b3a6c9c999f1c72a050494efbb49098ea4e778'),
     'opusfile': ('0.12-r6', 37284, 'fac23370bb9f0d5d19b40453302afae70f9698255784adcbe71b2d95a9f8a89f'),
 }
+MEDIAINFO_WEBM_RUNTIME = {'libebml': ('1.4.7-r0', 43564, '8b5940d37daa861189c675554bc6b831e98e96209f49e93bd39e4c81756ae726'), 'libmatroska': ('1.7.2-r0', 119790, 'a6da7475115ed09986c261f5c8dee7ee5b9711ff41c7d47073519d20dba13d63')}
+MEDIAINFO_WEBM_HEADERS = {'libebml-dev': ('1.4.7-r0', '607dc5d32e4bca7d15d81fe42ce6323d4aa7f782df01123e0842e377c71f2adc'), 'libmatroska-dev': ('1.7.2-r0', '84436dccc55a36ee33b360fe97a5755dd928f66c4a673a0e6eeba540615edb83')}
 MEDIAINFO_AUDIO_HEADERS = {
     'libogg-dev': ('1.3.6-r0', 'a213c4f41a598675587dc6ddceda06a3a4ca91bec4109c26e451111fd1f35cab'),
     'libvorbis-dev': ('1.3.7-r2', '3fa32303893df3bde3deb53d55888e56dc6f5afd3334c5015a20d173d92d2316'),
 }
-MEDIAINFO_AUDIO_HEADER_BYTES = 20_341
+MEDIAINFO_AUDIO_HEADER_BYTES = 70_249
 
 
 def digest(path):
@@ -58,16 +61,20 @@ def is_mediainfo(lock):
             'name': 'libmediainfo', 'version': '26.10-r1', 'libraryPath': '/usr/lib/libmediainfo.so.0',
             'librarySha256': '51790f10e1d42ee58e291b6ad45469635bac5b4d9f3ca669c9e9b2c1edd4b159',
         }
-        assert len(lock['apks']) == 31
-        assert sum(row['archiveBytes'] for row in lock['apks']) == 10_814_208
+        assert len(lock['apks']) == 34
+        assert sum(row['archiveBytes'] for row in lock['apks']) == 11_193_062
         assert {row['name']: (row['version'], row['archiveBytes'], row['sha256'])
                 for row in lock['apks'] if row['name'] in MEDIAINFO_AUDIO_RUNTIME} == MEDIAINFO_AUDIO_RUNTIME
-        assert len(lock['audioBuildApks']) == len(MEDIAINFO_AUDIO_HEADERS)
+        assert {row['name']: (row['version'], row['archiveBytes'], row['sha256'])
+                for row in lock['apks'] if row['name'] in MEDIAINFO_WEBM_RUNTIME} == MEDIAINFO_WEBM_RUNTIME
+        headers = MEDIAINFO_AUDIO_HEADERS | MEDIAINFO_WEBM_HEADERS
+        assert len(lock['audioBuildApks']) == len(headers)
         assert {row['name']: (row['version'], row['sha256'])
-                for row in lock['audioBuildApks']} == MEDIAINFO_AUDIO_HEADERS
-        assert all(row['repository'] == 'main' for row in lock['audioBuildApks'])
+                for row in lock['audioBuildApks']} == headers
+        assert all(row['repository'] == ('community' if row['name'] in MEDIAINFO_WEBM_HEADERS else 'main')
+                   for row in lock['audioBuildApks'])
         assert lock['audioBuildArchiveBytes'] == MEDIAINFO_AUDIO_HEADER_BYTES
-        assert not {row['name'] for row in lock['apks']} & MEDIAINFO_AUDIO_HEADERS.keys()
+        assert not {row['name'] for row in lock['apks']} & headers.keys()
         assert any(row['name'] == 'libmediainfo' and row['version'] == '26.10-r1'
                    and row['sha256'] == '20072729ddf0cb59c603c90db76ccc6ba8bbc9b9449e10322b08c5b5d7c54750'
                    for row in lock['apks'])
@@ -78,7 +85,7 @@ def is_mediainfo(lock):
 
 
 def validate_mediainfo_apk(row):
-    assert row['repository'] == ('community' if row['name'] in {'libmediainfo', 'libzen'} else 'main')
+    assert row['repository'] == ('community' if row['name'] in {'libmediainfo', 'libzen', *MEDIAINFO_WEBM_RUNTIME} else 'main')
     assert type(row['archiveBytes']) is int and 0 < row['archiveBytes'] <= 3_188_441
 
 
@@ -136,7 +143,7 @@ def fetch_audio_build(lock):
     (ARCHIVE / 'audio-build').mkdir(exist_ok=True)
     available = MEDIAINFO_AUDIO_HEADER_BYTES
     for row, path in audio_build_entries(lock):
-        url = lock['repositories']['main'] + '/' + path.name
+        url = lock['repositories'][row['repository']] + '/' + path.name
         with urllib.request.urlopen(url, timeout=60) as response:
             assert response.geturl() == url
             data = response.read(available + 1)
@@ -153,13 +160,13 @@ def add_audio_build(lock):
     records = checked_audio_build_archives(lock)
     # Link against the two runtime archives, not a second library profile.
     for row, path in entries(lock):
-        if row['name'] not in {'libogg', 'libvorbis'}:
+        if row['name'] not in {'libogg', 'libvorbis', *MEDIAINFO_WEBM_RUNTIME}:
             continue
         validate_mediainfo_apk(row)
         assert path.is_file() and not path.is_symlink()
         assert path.stat().st_size == row['archiveBytes'] and digest(path) == row['sha256']
         records.append((row, path))
-    assert len(records) == 4
+    assert len(records) == 8
     key = ARCHIVE / 'keys' / KEY
     assert {p.name for p in key.parent.iterdir()} == {KEY}
     validate_mediainfo_key(key)

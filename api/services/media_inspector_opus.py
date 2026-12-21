@@ -7,12 +7,11 @@ from hashlib import sha256
 import os
 from pathlib import Path
 
-from api.services.media_inspector_ogg_structure import OggTopologyError, split_opus_links
+from api.services.media_inspector_ogg_structure import MAX_BYTES, OggTopologyError, ogg_crc, split_opus_links
 
-MAX_BYTES = 2 * 1024**2
 MAX_LINKS = 16
 MAX_MS = 28_800_000
-RATE = 48_000  # Opus stream granules and op_read are always 48 kHz.
+RATE = 48_000  # Opus stream granules and decoded samples are always 48 kHz.
 FRAMES = 4096
 MAX_CALLS = 400_000  # hard process CPU/wall limits still apply at the inspector boundary.
 LIBRARY = "/usr/lib/libopusfile.so.0"
@@ -82,7 +81,7 @@ def _measure(data: bytes, channels: int, expected: int) -> int:
     nch = bind("op_channel_count", [p, i], i)
     total = bind("op_pcm_total", [p, i], q)
     tell = bind("op_pcm_tell", [p], q)
-    read = bind("op_read", [p, ctypes.POINTER(ctypes.c_int16), i, ctypes.POINTER(i)], i)
+    read = bind("op_read_float", [p, ctypes.POINTER(ctypes.c_float), i, ctypes.POINTER(i)], i)
     free = bind("op_free", [p], None)
 
     if type(data) is not bytes or not 0 < len(data) <= MAX_BYTES:
@@ -99,7 +98,9 @@ def _measure(data: bytes, channels: int, expected: int) -> int:
                 or nch(handle, 0) != channels or total(handle, 0) != expected
                 or tell(handle) != 0):
             raise OpusTimelineError("media_audio_opus_structure_mismatch")
-        frames = (ctypes.c_int16 * (FRAMES*channels))()
+        # We count complete decoded PCM frames without publishing the samples.
+        # Float output avoids the int16 conversion while retaining full decode.
+        frames = (ctypes.c_float * (FRAMES*channels))()
         def read_next():
             logical = i(-1)
             got = read(handle, frames, len(frames), ctypes.byref(logical))
@@ -109,14 +110,14 @@ def _measure(data: bytes, channels: int, expected: int) -> int:
         free(handle)
 
 
-def certify_opus(data: bytes, *, cap_ms: int = MAX_MS, measure=_measure) -> Fraction:
+def certify_opus(data: bytes, *, cap_ms: int = MAX_MS, measure=_measure, checksum=ogg_crc) -> Fraction:
     """Return independently proved playback milliseconds; never a guess/fallback."""
     if type(data) is not bytes or not 0 < len(data) <= MAX_BYTES:
         raise OpusTimelineError("media_audio_opus_byte_budget")
     if type(cap_ms) is not int or not 0 < cap_ms <= MAX_MS:
         raise OpusTimelineError("media_audio_opus_cap_invalid")
     try:
-        links = split_opus_links(data)
+        links = split_opus_links(data, checksum=checksum)
     except OggTopologyError as exc:
         raise OpusTimelineError("media_audio_opus_topology_unqualified") from exc
     if not 1 <= len(links) <= MAX_LINKS:

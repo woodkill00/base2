@@ -57,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m unittest discover -s scripts/python -p test_inspector_mediainfo_strict_gate.py
-          for suite in backend mediainfo mp3_timeline vorbis opus; do
+          for suite in backend mediainfo mp3_timeline vorbis opus flac webm; do
             PYTHONPATH=. python3 -m unittest discover -s api/tests -p "test_media_inspector_${suite}.py"
           done
 
@@ -293,7 +293,8 @@ jobs:
           receipt = json.loads(source.read_bytes())
           result = {"schemaVersion": 1, "imageId": image_id, "sourceCommit": source_commit,
                     **{k: receipt[k] for k in ("status", "signedSpoolE2E", "observedMediaTypes",
-                                               "profile", "audioAdmissionCases", "audioDurationVerified")}}
+                                               "profile", "audioAdmissionCases", "audioDurationVerified",
+                                               "videoAdmissionCases")}}
           output = pathlib.Path("media-inspector-mediainfo-uploads.json")
           output.write_text(json.dumps(result, sort_keys=True) + "\n")
           print(output.read_text(), end="")
