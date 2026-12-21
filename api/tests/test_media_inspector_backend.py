@@ -13,16 +13,15 @@ class MediaInspectorBackendTests(unittest.TestCase):
             self.assertEqual(selected_backend(lock), 'ffprobe')
             lock.write_text(json.dumps({'schemaVersion': 3}))
             self.assertEqual(selected_backend(lock), 'ffprobe')
-            candidate = {
-                'schemaVersion': 4, 'platform': 'linux/amd64', 'release': '3.25.1',
-                'mediaInfo': {'name': 'libmediainfo', 'version': '26.10-r1',
-                              'libraryPath': '/usr/lib/libmediainfo.so.0'},
-            }
+            real_lock = Path(__file__).resolve().parents[1] / 'media-inspector-alpine-mediainfo.lock.json'
+            candidate = json.loads(real_lock.read_text(encoding='utf-8'))
+            self.assertEqual(selected_backend(real_lock), 'mediainfo')
             lock.write_text(json.dumps(candidate))
             self.assertEqual(selected_backend(lock), 'mediainfo')
             for bad in ({**candidate, 'ffmpeg': {}}, {**candidate, 'release': '3.24.4'},
                         {'schemaVersion': 4}, {'schemaVersion': 3, 'mediaInfo': {}},
-                        {**candidate, 'extra': 'x' * 65536}):
+                        {**candidate, 'extra': 'x' * 65536},
+                        {**candidate, 'mediaInfo': {**candidate['mediaInfo'], 'librarySha256': '0' * 64}}):
                 lock.write_text(json.dumps(bad))
                 with self.subTest(keys=sorted(bad)), self.assertRaisesRegex(ValueError, 'media_backend_lock_invalid'):
                     selected_backend(lock)

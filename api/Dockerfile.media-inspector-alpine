@@ -134,6 +134,8 @@ COPY --from=native-build /qpdf-runtime/libqpdf.so.30.4.3 /usr/local/lib/libqpdf.
 COPY --chown=65532:65532 services/media_inspector_client.py ./api/services/media_inspector_client.py
 COPY --chown=65532:65532 services/media_inspector_receipt.py ./api/services/media_inspector_receipt.py
 COPY --chown=65532:65532 services/media_inspector_runner.py services/media_inspector_backend.py ./api/services/
+ARG BASE2_MEDIA_INSPECTOR_PROFILE
+RUN --network=none ["/usr/bin/python", "-c", "import os; from api.services.media_inspector_backend import selected_backend; assert selected_backend() == {'mediainfo': 'mediainfo', 'ffmpeg': 'ffprobe'}[os.environ['BASE2_MEDIA_INSPECTOR_PROFILE']]"]
 COPY --chown=65532:65532 services/media_inspector_service.py ./api/services/media_inspector_service.py
 COPY --chown=65532:65532 services/media_library_parser.py ./api/services/media_library_parser.py
 COPY --chown=65532:65532 services/media_library_processor.py ./api/services/media_library_processor.py

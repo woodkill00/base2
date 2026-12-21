@@ -260,7 +260,7 @@ jobs:
             --tmpfs /var/lib/base2/media-inspector:rw,nosuid,nodev,noexec,size=128m \
             --mount "type=bind,src=$fixtures,dst=/app/api/tests,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/api/experiments/mediainfo/fixtures,dst=/media-info-fixtures,readonly" \
-            --env PYTHONPATH=/app --entrypoint /usr/bin/python "$BASE2_INSPECTOR_IMAGE_ID" \
+            --entrypoint /usr/bin/python "$BASE2_INSPECTOR_IMAGE_ID" \
             /app/api/tests/media_inspector_container_acceptance.py > "$fixtures/acceptance.json"
           python3 - "$fixtures/acceptance.json" "$BASE2_INSPECTOR_IMAGE_ID" "$GITHUB_SHA" <<'PY'
           import json, pathlib, sys

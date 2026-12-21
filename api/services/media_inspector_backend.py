@@ -27,6 +27,7 @@ def selected_backend(path: Path = BACKEND_LOCK) -> str:
         or lock.get('mediaInfo') != {
             'name': 'libmediainfo', 'version': '26.10-r1',
             'libraryPath': '/usr/lib/libmediainfo.so.0',
+            'librarySha256': '51790f10e1d42ee58e291b6ad45469635bac5b4d9f3ca669c9e9b2c1edd4b159',
         }
     ):
         raise ValueError('media_backend_lock_invalid')
