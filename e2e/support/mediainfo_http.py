@@ -18,7 +18,14 @@ POS_FILE = "vorbis-mixed-rate-chain.ogg"
 POS_SHA = "95266d11ac95f224738c3cb314f436eb777dd51e6637c6b15f4e95da2e34ae21"
 NEG_FILE = "truncated-mp3-fixture.mp3"
 NEG_BLOB = "a68ac2560bc8e9b02cfd59b6c4681d7eb09624e2"
-VALID_STATUS = {"pending", "quarantined", "ready", "rejected", "failed"}
+VALID_STATUS = {"pending", "quarantined", "ready", "rejected", "failed", "accepted", "purged"}
+VALID_JOB_STATE = {"queued", "running", "retryable", "failed", "cancelled", "succeeded"}
+SAFE_DURABLE_ERROR = {
+    "media_decoder_failed", "media_decoder_response_invalid", "media_inspection_rejected",
+    "media_inspector_dependency_unavailable", "media_inspector_timeout",
+    "media_inspector_response_invalid", "media_scanner_unavailable",
+    "media_scanner_definitions_stale", "media_dependency_unavailable", "media_scan_superseded",
+}
 SAFE_HTTP_ERROR = {
     "media_upload_capacity_exhausted", "media_dependency_unavailable",
     "media_integrity_failed", "media_policy_rejected", "media_upload_timeout",
@@ -132,19 +139,22 @@ class Proof:
         query = """
 START TRANSACTION READ ONLY;
 SELECT json_build_object(
-  'state', a.status, 'source', a.sha256, 'version', o.version, 'objectSha', o.sha256,
+  'state', a.status, 'source', a.sha256, 'version', a.current_object_version,
+  'objectSha', o.sha256, 'materializedVersion', o.id IS NOT NULL,
   'decision', i.decision, 'decoder', i.decoder_ref, 'measurements', i.measurements,
   'resultSha', i.result_sha256, 'jobError', j.error_code, 'jobState', j.status,
+  'jobSource', j.request_digest,
   'safeVariant', EXISTS (SELECT 1 FROM sitecontent_mediavariant v
     WHERE v.asset_id=a.id AND v.name='safe' AND v.source_sha256=a.sha256))
 FROM sitecontent_mediaasset a
-JOIN sitecontent_mediaobjectversion o ON o.site_id=a.site_id AND o.asset_id=a.id
+-- Rejected uploads never materialize an accepted object-version row.
+LEFT JOIN sitecontent_mediaobjectversion o ON o.site_id=a.site_id AND o.asset_id=a.id
   AND o.version=a.current_object_version
 LEFT JOIN LATERAL (SELECT * FROM sitecontent_mediainspectionresult pi
   WHERE pi.site_id=a.site_id AND pi.object_version_id=o.id ORDER BY pi.attempt DESC LIMIT 1) i ON true
-LEFT JOIN LATERAL (SELECT status,error_code FROM sitecontent_mediajob pj
-  WHERE pj.site_id=a.site_id AND pj.asset_id=a.id AND pj.kind='inspect'
-  ORDER BY pj.updated_at DESC LIMIT 1) j ON true
+LEFT JOIN sitecontent_mediajob j ON j.site_id=a.site_id AND j.asset_id=a.id
+  AND j.kind='inspect'
+  AND j.idempotency_key='inspect:' || a.id::text || ':' || a.current_object_version::text
 WHERE a.site_id='base2-obsidian' AND a.id=:'asset';
 ROLLBACK;
 """
@@ -170,7 +180,8 @@ ROLLBACK;
             state = safe_status(row.get("state"))
             if role == "positive" and state == "ready":
                 check(row.get("source") == row.get("objectSha") == sha and row.get("version") == 1
-                      and row.get("decision") == "accepted" and row.get("decoder") == "mediainfo:26.10"
+                      and row.get("materializedVersion") is True and row.get("decision") == "accepted"
+                      and row.get("decoder") == "mediainfo:26.10"
                       and row.get("safeVariant") is True and isinstance(row.get("resultSha"), str)
                       and re.fullmatch(r"[a-f0-9]{64}", row["resultSha"]), "accepted-receipt-mismatch")
                 duration = (row.get("measurements") or {}).get("durationSeconds")
@@ -178,21 +189,37 @@ ROLLBACK;
                 self.evidence(self.stage, outcome="accepted", state=state, decoder="mediainfo:26.10",
                               durationSeconds=duration, resultSha256=row["resultSha"], sourceSha256=sha)
                 return
-            if role == "negative":
-                check(state not in {"ready"} and row.get("decision") != "accepted"
-                      and row.get("safeVariant") is not True, "malformed-upload-promoted")
-                if row.get("jobError") == "media_decoder_failed":
-                    check(state in {"quarantined", "failed"} and row.get("source") == row.get("objectSha") == sha,
-                          "malformed-negative-source-mismatch")
-                    self.evidence(self.stage, outcome="not-promoted", state=state, sourceSha256=sha,
-                                  error="media_decoder_failed")
-                    return
-            if state in {"failed", "rejected"}:
-                self.evidence(self.stage, outcome="unexpected-terminal-state", state=state)
+            if role == "negative" and self.negative_terminal(row, state, sha):
+                self.evidence(self.stage, outcome="not-promoted", state=state, sourceSha256=sha,
+                              jobState="failed", error="media_decoder_failed")
+                return
+            if state in {"failed", "rejected", "purged"} or row.get("jobState") == "cancelled":
+                self.evidence(self.stage, outcome="unexpected-terminal-state", **self.durable_trace(row))
                 raise Failure("unexpected-terminal-state")
             time.sleep(1.5)
-        self.evidence(self.stage, outcome="timeout", state=safe_status(row.get("state")))
+        self.evidence(self.stage, outcome="timeout", **self.durable_trace(row))
         raise Failure("durable-result-timeout")
+
+    @staticmethod
+    def negative_terminal(row, state, sha):
+        if not row:
+            return False
+        check(state not in {"ready", "accepted"} and row.get("decision") is None
+              and row.get("materializedVersion") is False and row.get("safeVariant") is False,
+              "malformed-upload-promoted")
+        check(row.get("source") == sha and row.get("version") == 1, "malformed-negative-source-mismatch")
+        if row.get("jobError") != "media_decoder_failed" or row.get("jobState") != "failed":
+            return False
+        check(state == "failed" and row.get("jobSource") == sha and row.get("objectSha") is None,
+              "malformed-negative-job-mismatch")
+        return True
+
+    @staticmethod
+    def durable_trace(row):
+        job, error = row.get("jobState"), row.get("jobError")
+        return {"state": safe_status(row.get("state")), "assetFound": bool(row),
+                "jobState": job if job in VALID_JOB_STATE else "unknown",
+                "workerError": error if error in SAFE_DURABLE_ERROR else "unclassified"}
 
 
 def sanitize_compose():
@@ -251,7 +278,9 @@ def main():
         proof.evidence("complete", outcome="passed")
         return 0
     except (Failure, subprocess.TimeoutExpired, OSError, TypeError, ValueError) as exc:
-        proof.evidence(proof.stage, outcome="failed", error=str(exc) if isinstance(exc, Failure) else "local-execution")
+        reason = str(exc) if isinstance(exc, Failure) else "local-execution"
+        proof.evidence(proof.stage, outcome="failed", error=reason)
+        print(f"::error::MediaInfo HTTP {proof.stage}: {reason}", file=sys.stderr)
         return 1
 
 
