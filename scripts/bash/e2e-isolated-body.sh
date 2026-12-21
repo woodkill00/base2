@@ -41,6 +41,13 @@ fi
 export E2E_API_PORT E2E_TEST_SUPPORT_PORT E2E_WEB_PORT
 export E2E_WEB_ORIGIN="http://127.0.0.1:$E2E_WEB_PORT"
 
+# The exact MediaInfo test workflow reuses this lock, profile and port contract.
+# No other CI call may select the specialized private loopback services.
+if [[ -n "${BASE2_E2E_MEDIA_IMAGE_ID:-}" ]]; then
+  bash "$repo_root/scripts/bash/e2e-mediainfo-http-body.sh" "$repo_root"
+  exit
+fi
+
 # Local service proof only: loopback HTTP/non-Secure cookies, not edge TLS acceptance.
 # A ready asset fixture is not scanner acceptance; controlled-clock calls are not beat proof.
 # Every profile owns separate JSON, traces, screenshots and reports. Check both

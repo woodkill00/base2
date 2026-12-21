@@ -20,3 +20,17 @@ This is not production parity. The current Ogg candidate bounds decoding to
 does not present an estimated playback duration as authoritative. Keep these
 limitations explicit until compatibility and performance on representative uploads
 are qualified through the existing CI pipeline.
+
+The application qualification uses the existing isolated Base2 E2E stack and
+the same locally built, scanned worker image. A cheap preflight verifies
+fresh, signed ClamAV definitions against the actual clock before building
+the candidate. It retires the only updater and passes a read-only volume to
+the inspector. An unavailable official feed fails closed and retains its
+typed stage; the historical scanner fixture is not substituted.
+
+The real HTTP test uses disposable identity-only state, then creates and
+uploads fixtures through the app. It checks that the ordinary worker records
+the 900 ms mixed-rate Ogg result as MediaInfo-verified and that the truncated
+MP3 is not promoted. The workflow retains sanitized per-stage receipts before
+teardown. This provides loopback application evidence, not site deployment,
+browser, proxy/TLS or complete compatibility qualification.

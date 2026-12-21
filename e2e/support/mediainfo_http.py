@@ -1,0 +1,259 @@
+"""Loopback HTTP and durable worker proof; no production credentials or fixture-ready rows."""
+from __future__ import annotations
+
+import hashlib
+import http.cookiejar
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPRedirectHandler, HTTPCookieProcessor, ProxyHandler, Request, build_opener
+
+SITE = "base2-obsidian"
+FILE_ROOT = "api/experiments/mediainfo/fixtures/audio-admission"
+POS_FILE = "vorbis-mixed-rate-chain.ogg"
+POS_SHA = "95266d11ac95f224738c3cb314f436eb777dd51e6637c6b15f4e95da2e34ae21"
+NEG_FILE = "truncated-mp3-fixture.mp3"
+NEG_BLOB = "a68ac2560bc8e9b02cfd59b6c4681d7eb09624e2"
+VALID_STATUS = {"pending", "quarantined", "ready", "rejected", "failed"}
+SAFE_HTTP_ERROR = {
+    "media_upload_capacity_exhausted", "media_dependency_unavailable",
+    "media_integrity_failed", "media_policy_rejected", "media_upload_timeout",
+    "media_rate_limit_exceeded", "media_rate_limit_unavailable", "media_not_found",
+    "media_upload_grant_invalid", "media_media_signature_invalid",
+}
+
+
+class Failure(Exception):
+    pass
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def check(predicate, code):
+    if not predicate:
+        raise Failure(code)
+
+
+def safe_status(value):
+    return value if value in VALID_STATUS else "unknown"
+
+
+def media_bytes(path, size):
+    with path.open("rb") as stream:
+        value = stream.read(size + 1)
+    check(len(value) == size, "fixture-size")
+    return value
+
+
+class Proof:
+    def __init__(self, target, source, image, log, compose):
+        self.target, self.source, self.image, self.log, self.compose = target, source, image, log, compose
+        self.cookies = http.cookiejar.CookieJar()
+        self.opener = build_opener(ProxyHandler({}), NoRedirect(), HTTPCookieProcessor(self.cookies))
+        self.token = None
+        self.stage = "initialization"
+
+    def evidence(self, stage, **safe_fields):
+        with self.log.open("a", encoding="utf-8") as out:
+            out.write(json.dumps({"schemaVersion": 1, "sourceCommit": self.source,
+                                  "imageId": self.image, "stage": stage, **safe_fields}, sort_keys=True) + "\n")
+
+    def http(self, method, route, expected, *, payload=None, headers=None):
+        args = {"Accept": "application/json", "X-Tenant-Id": SITE}
+        args.update(headers or {})
+        if self.token:
+            args["Authorization"] = "Bearer " + self.token
+            csrf = next((c.value for c in self.cookies if c.name.endswith("_csrf")), None)
+            if csrf:
+                args["X-CSRF-Token"] = csrf
+        if isinstance(payload, dict):
+            args["Content-Type"] = "application/json"
+            payload = json.dumps(payload).encode()
+        req = Request(self.target + "/api" + route, data=payload, headers=args, method=method)
+        try:
+            response = self.opener.open(req, timeout=12)
+        except HTTPError as exc:
+            response = exc
+        except (OSError, URLError) as exc:
+            raise Failure("http-transport") from exc
+        with response:
+            code = response.code
+            data = response.read(65537)
+        check(len(data) <= 65536, "http-reply-limit")
+        try:
+            result = json.loads(data)
+        except ValueError:
+            result = {}
+        if code != expected:
+            reason = result.get("detail") if isinstance(result, dict) else None
+            self.evidence(self.stage, outcome="http-unexpected", httpStatus=code,
+                          error=reason if isinstance(reason, str) and reason in SAFE_HTTP_ERROR else "unclassified")
+            raise Failure("http-status")
+        check(isinstance(result, dict), "http-json-shape")
+        self.evidence(self.stage, outcome="http-success", httpStatus=code)
+        return result
+
+    def login(self):
+        self.stage = "auth"
+        # Fixed disposable identities from workspace_fixture.seed; no account or secret from outside CI.
+        result = self.http("POST", "/auth/login", 200, payload={
+            "email": "workspace124-owner@example.test", "password": "SyntheticE2e124!Password",
+        })
+        token = result.get("access_token", "")
+        check(isinstance(token, str) and re.fullmatch(r"[A-Za-z0-9_.-]{20,8192}", token), "auth-bearer-missing")
+        self.token = token
+
+    def upload(self, name, mime, data, role):
+        self.stage = role + "-create"
+        sha = hashlib.sha256(data).hexdigest()
+        created = self.http("POST", "/media/v1/uploads", 201, payload={
+            "filename": name, "media_type": mime, "byte_size": len(data), "sha256": sha,
+        }, headers={"Idempotency-Key": "media-http-qualification-" + role})
+        asset = created.get("id")
+        grant = created.get("uploadGrant")
+        check(isinstance(asset, str) and re.fullmatch(r"[a-f0-9-]{36}", asset)
+              and isinstance(grant, str) and 32 <= len(grant) <= 4096, "upload-grant-shape")
+        self.stage = role + "-quarantine"
+        completed = self.http("PUT", f"/media/v1/assets/{asset}/content", 200, payload=data,
+                              headers={"Content-Type": mime, "Upload-Grant": grant})
+        check((completed.get("id"), completed.get("status"), completed.get("sha256")) ==
+              (asset, "quarantined", sha), "upload-quarantine-binding")
+        self.evidence(self.stage, outcome="byte-bound", sourceSha256=sha)
+        return asset, sha
+
+    def persisted(self, asset):
+        query = """
+START TRANSACTION READ ONLY;
+SELECT json_build_object(
+  'state', a.status, 'source', a.sha256, 'version', o.version, 'objectSha', o.sha256,
+  'decision', i.decision, 'decoder', i.decoder_ref, 'measurements', i.measurements,
+  'resultSha', i.result_sha256, 'jobError', j.error_code, 'jobState', j.status,
+  'safeVariant', EXISTS (SELECT 1 FROM sitecontent_mediavariant v
+    WHERE v.asset_id=a.id AND v.name='safe' AND v.source_sha256=a.sha256))
+FROM sitecontent_mediaasset a
+JOIN sitecontent_mediaobjectversion o ON o.site_id=a.site_id AND o.asset_id=a.id
+  AND o.version=a.current_object_version
+LEFT JOIN LATERAL (SELECT * FROM sitecontent_mediainspectionresult pi
+  WHERE pi.site_id=a.site_id AND pi.object_version_id=o.id ORDER BY pi.attempt DESC LIMIT 1) i ON true
+LEFT JOIN LATERAL (SELECT status,error_code FROM sitecontent_mediajob pj
+  WHERE pj.site_id=a.site_id AND pj.asset_id=a.id AND pj.kind='inspect'
+  ORDER BY pj.updated_at DESC LIMIT 1) j ON true
+WHERE a.site_id='base2-obsidian' AND a.id=:'asset';
+ROLLBACK;
+"""
+        response = subprocess.run(
+            self.compose + ["exec", "-T", "postgres", "psql", "-XqAt", "-U", "e2e", "-d", "e2e",
+                            "-v", "ON_ERROR_STOP=1", "-v", f"asset={asset}"],
+            input=query, capture_output=True, text=True, timeout=8, check=False,
+        )
+        check(not response.returncode and len(response.stdout) <= 8192, "durable-read")
+        try:
+            row = json.loads(response.stdout) if response.stdout.strip() else {}
+        except ValueError as exc:
+            raise Failure("durable-read-shape") from exc
+        check(isinstance(row, dict), "durable-read-shape")
+        return row
+
+    def observe(self, role, asset, sha):
+        self.stage = role + "-durable"
+        deadline = time.monotonic() + 125
+        row = {}
+        while time.monotonic() < deadline:
+            row = self.persisted(asset)
+            state = safe_status(row.get("state"))
+            if role == "positive" and state == "ready":
+                check(row.get("source") == row.get("objectSha") == sha and row.get("version") == 1
+                      and row.get("decision") == "accepted" and row.get("decoder") == "mediainfo:26.10"
+                      and row.get("safeVariant") is True and isinstance(row.get("resultSha"), str)
+                      and re.fullmatch(r"[a-f0-9]{64}", row["resultSha"]), "accepted-receipt-mismatch")
+                duration = (row.get("measurements") or {}).get("durationSeconds")
+                check(type(duration) in (int, float) and abs(duration - 0.9) < 1e-6, "signed-duration-mismatch")
+                self.evidence(self.stage, outcome="accepted", state=state, decoder="mediainfo:26.10",
+                              durationSeconds=duration, resultSha256=row["resultSha"], sourceSha256=sha)
+                return
+            if role == "negative":
+                check(state not in {"ready"} and row.get("decision") != "accepted"
+                      and row.get("safeVariant") is not True, "malformed-upload-promoted")
+                if row.get("jobError") == "media_decoder_failed":
+                    check(state in {"quarantined", "failed"} and row.get("source") == row.get("objectSha") == sha,
+                          "malformed-negative-source-mismatch")
+                    self.evidence(self.stage, outcome="not-promoted", state=state, sourceSha256=sha,
+                                  error="media_decoder_failed")
+                    return
+            if state in {"failed", "rejected"}:
+                self.evidence(self.stage, outcome="unexpected-terminal-state", state=state)
+                raise Failure("unexpected-terminal-state")
+            time.sleep(1.5)
+        self.evidence(self.stage, outcome="timeout", state=safe_status(row.get("state")))
+        raise Failure("durable-result-timeout")
+
+
+def sanitize_compose():
+    data = sys.stdin.read(32769)
+    check(len(data) <= 32768, "compose-state-limit")
+    if not data.strip():
+        rows = []
+    elif data.lstrip().startswith("["):
+        rows = json.loads(data)
+    else:
+        rows = [json.loads(line) for line in data.splitlines() if line]
+    emitted = []
+    for row in rows:
+        service = row.get("Service")
+        if service not in {"postgres", "redis", "workspace-db-role", "api-migrate", "django-migrate",
+                           "workspace-fixture", "media-inspector", "media-inspector-spool-init",
+                           "api", "celery-content-worker", "celery-beat"}:
+            continue
+        emitted.append({"service": service,
+                        "state": row.get("State") if row.get("State") in
+                            {"created", "running", "exited", "dead", "restarting"} else "unknown",
+                        "health": row.get("Health") if row.get("Health") in
+                            {"starting", "healthy", "unhealthy", ""} else "unknown",
+                        "exitCode": row.get("ExitCode") if type(row.get("ExitCode")) is int else None})
+    print(json.dumps(emitted, sort_keys=True))
+
+
+def main():
+    if sys.argv[1:] == ["sanitize-compose"]:
+        sanitize_compose()
+        return 0
+    _, mode, repo_value, project, port, image, source, log = sys.argv
+    check(mode == "exercise" and re.fullmatch(r"base2-media-http-[0-9]+-[0-9]+", project)
+          and port.isdecimal() and 1024 <= int(port) <= 65535
+          and re.fullmatch(r"sha256:[a-f0-9]{64}", image)
+          and re.fullmatch(r"[a-f0-9]{40}", source), "runtime-identity")
+    repo = Path(repo_value)
+    compose = ["docker", "compose", "-p", project, "-f", str(repo / "e2e/docker-compose.e2e.yml"),
+               "-f", str(repo / "e2e/docker-compose.mediainfo-http.yml")]
+    proof = Proof("http://127.0.0.1:" + str(int(port)), source, image, Path(log), compose)
+    try:
+        proof.stage = "fixture-pins"
+        positive = media_bytes(repo / FILE_ROOT / POS_FILE, 8784)
+        check(hashlib.sha256(positive).hexdigest() == POS_SHA, "positive-fixture-digest")
+        negative = media_bytes(repo / FILE_ROOT / NEG_FILE, 80)
+        blob = b"blob " + str(len(negative)).encode("ascii") + b"\0" + negative
+        check(hashlib.sha1(blob, usedforsecurity=False).hexdigest() == NEG_BLOB, "negative-fixture-blob")
+        proof.login()
+        positive_asset, positive_sha = proof.upload("qualification.ogg", "audio/ogg", positive, "positive")
+        proof.observe("positive", positive_asset, positive_sha)
+        proof.stage = "positive-http-detail"
+        detail = proof.http("GET", f"/media/v1/assets/{positive_asset}", 200)
+        check(detail.get("status") == "ready" and detail.get("sha256") == positive_sha
+              and any(v.get("name") == "safe" for v in detail.get("variants", [])), "http-promotion-mismatch")
+        proof.observe("negative", *proof.upload("qualification-malformed.mp3", "audio/mpeg", negative, "negative"))
+        proof.evidence("complete", outcome="passed")
+        return 0
+    except (Failure, subprocess.TimeoutExpired, OSError, TypeError, ValueError) as exc:
+        proof.evidence(proof.stage, outcome="failed", error=str(exc) if isinstance(exc, Failure) else "local-execution")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
