@@ -46,7 +46,7 @@ finish() {
   trap - EXIT HUP INT TERM
   if [[ "$created" == true ]]; then cleanup "$ready" || cleanup_rc=$?; fi
   if (( cleanup_rc != 0 && rc == 0 )); then rc=1; fi
-  printf '{"sourceCommit":"%s","stage":"%s","exitCode":%s,"ready":%s,"definitionVersion":%s,"definitionEpoch":%s,"ageSeconds":%s,"cleanupExitCode":%s}\n' \
+  printf '{"sourceCommit":"%s","stage":"%s","exitCode":%s,"ready":%s,"updaterEngine":"1.5.4","definitionVersion":%s,"definitionEpoch":%s,"ageSeconds":%s,"cleanupExitCode":%s}\n' \
     "$GITHUB_SHA" "$stage" "$rc" "$ready" "$version" "$epoch" "$age" "$cleanup_rc" > "$out/status.json"
   cat "$out/status.json"
   exit "$rc"
@@ -87,11 +87,16 @@ while ! d exec --user 100:101 "$name" /bin/sh /usr/local/bin/base2-clamav-health
   if (( SECONDS >= deadline )); then stage=definitions_readiness_timeout; exit 1; fi
   sleep 5
 done
+stage=definitions_updater_native_version_command
 identity="$(d exec --user 100:101 "$name" /usr/bin/clamscan --database=/var/lib/clamav --version)"
-[[ "$identity" =~ ^ClamAV\ 1\.5\.5/([0-9]{1,12})/(.{10,80})$ ]]
+# The digest-pinned official updater is 1.5.4. The inspected worker is independently 1.5.5.
+stage=definitions_updater_native_version_format
+[[ "$identity" =~ ^ClamAV\ 1\.5\.4/([0-9]{1,12})/(.{10,80})$ ]]
 version="${BASH_REMATCH[1]}"
 date_text="${BASH_REMATCH[2]}"
+stage=definitions_signed_date_parse
 epoch="$(LC_ALL=C date -u -d "$date_text" +%s)"
+stage=definitions_signed_date_age
 age="$(( $(date -u +%s) - epoch ))"
 [[ "$epoch" =~ ^[0-9]+$ && "$age" -ge -300 && "$age" -le 86400 ]]
 # Retire the only writer before the test attaches the signed volume read-only.
