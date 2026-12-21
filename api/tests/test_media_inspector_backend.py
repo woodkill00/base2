@@ -30,6 +30,9 @@ class MediaInspectorBackendTests(unittest.TestCase):
         label = 'media_ogg_native_timeline_not_qualified'
         record = decoder_diagnostic(ValueError(label))
         self.assertEqual(receive_diagnostic(record), label)
-        self.assertEqual(decoder_diagnostic(ValueError('arbitrary content')), b'')
+        self.assertEqual(receive_diagnostic(decoder_diagnostic(ValueError('arbitrary content'))),
+                         'media_decoder_unclassified')
+        self.assertEqual(receive_diagnostic(decoder_diagnostic(OSError('arbitrary path'))),
+                         'media_decoder_native_io')
         self.assertIsNone(receive_diagnostic(record + b'arbitrary\n'))
         self.assertIsNone(receive_diagnostic(b'base2-media-decoder:arbitrary\n'))

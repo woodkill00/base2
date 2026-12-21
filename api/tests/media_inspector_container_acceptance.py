@@ -12,7 +12,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
-from api.services.media_inspector_backend import selected_backend
+from api.services.media_inspector_backend import receive_diagnostic, selected_backend
 from uuid import UUID
 
 from cryptography.hazmat.primitives import serialization
@@ -327,12 +327,16 @@ print(json.dumps({
             assert supervisor.poll() is None
         observed = []
         audio_cases = []
+        fixture_failures = []
         mediainfo = selected_backend() == 'mediainfo'
         for sequence, (media_type, content, case, duration) in enumerate(_fixtures(mediainfo=mediainfo), start=1):
             try:
                 result = _inspect(content, media_type, verify_key, sequence, reference_now)
             except Exception as exc:
-                raise AssertionError(f'{media_type} E2E failed: {exc}') from exc
+                label = case or media_type
+                code = str(exc) if isinstance(exc, MediaInspectorClientError) else type(exc).__name__
+                fixture_failures.append({'fixture': label, 'error': code[:96]})
+                continue
             assert result.observed_media_type == media_type
             assert result.scanner_ref.startswith('clamav:1.5.5-')
             assert result.result_sha256
@@ -363,10 +367,24 @@ print(json.dumps({
             raise AssertionError('oversized payload was not rejected before spooling')
         finally:
             del oversized
+        if fixture_failures:
+            raise AssertionError(json.dumps({'stage': 'signed-spool-fixtures', 'failures': fixture_failures}, sort_keys=True))
     finally:
         signing_probe.unlink(missing_ok=True)
         supervisor.terminate()
         supervisor.wait(timeout=10)
+        if supervisor.stderr is not None:
+            for line in supervisor.stderr.read(8192).splitlines()[:32]:
+                try:
+                    record = json.loads(line)
+                    if type(record) is not dict or set(record) != {'stage', 'error'} or record['stage'] != 'media-decoder':
+                        continue
+                    verified = receive_diagnostic(('base2-media-decoder:' + record['error'] + '\n').encode('ascii'))
+                    if verified is not None:
+                        print(json.dumps({'stage': 'media-decoder', 'error': verified}), file=sys.stderr)
+                except (ValueError, TypeError):
+                    continue
+            supervisor.stderr.close()
 
     memory_peak = int(Path('/sys/fs/cgroup/memory.peak').read_text(encoding='ascii'))
     assert memory_limit - memory_peak >= 128 * 1024 * 1024

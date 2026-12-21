@@ -36,6 +36,7 @@ def selected_backend(path: Path = BACKEND_LOCK) -> str:
 _DIAGNOSTIC_PREFIX = b'base2-media-decoder:'
 _DIAGNOSTICS = frozenset({
     'media_backend_lock_invalid',
+    'media_decoder_native_io', 'media_decoder_native_text', 'media_decoder_unclassified',
     'media_ogg_native_timeline_not_qualified',
     'media_video_timeline_missing',
     'media_audio_independent_verifier_failed', 'media_audio_independent_verifier_budget',
@@ -62,7 +63,11 @@ _DIAGNOSTICS = frozenset({
 
 def decoder_diagnostic(exc: BaseException) -> bytes:
     code = str(exc)
-    return _DIAGNOSTIC_PREFIX + code.encode('ascii') + b'\n' if code in _DIAGNOSTICS else b''
+    if code not in _DIAGNOSTICS:
+        code = ('media_decoder_native_io' if isinstance(exc, OSError) else
+                'media_decoder_native_text' if isinstance(exc, UnicodeError) else
+                'media_decoder_unclassified')
+    return _DIAGNOSTIC_PREFIX + code.encode('ascii') + b'\n'
 
 
 def receive_diagnostic(stderr: bytes) -> str | None:

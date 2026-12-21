@@ -1,0 +1,61 @@
+"""Bounded native audio check in the exact MediaInfo production image."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import resource
+import sys
+
+from api.services.media_inspector_backend import decoder_diagnostic, receive_diagnostic, selected_backend
+from api.services.media_inspector_mediainfo import observe
+from api.services.media_inspector_opus import certify_opus
+from api.services.media_inspector_vorbis import certify_vorbis
+
+FIXTURES = (
+    ('opus-eos.ogg', 5727, '1cb0637af7b6541a68961caf6b8663cfc5e64495bf318370b2c8efc9ab7ce8f1', 700, certify_opus),
+    ('vorbis-eos.ogg', 5016, 'dc4a8ad1fc0ad71e89250e31c0efcc6b8262ee582d4c9d99842d13f99da7bc95', 700, certify_vorbis),
+    ('vorbis-mixed-rate-chain.ogg', 8784, '95266d11ac95f224738c3cb314f436eb777dd51e6637c6b15f4e95da2e34ae21', 900, certify_vorbis),
+)
+
+
+def main() -> int:
+    assert os.geteuid() == os.getegid() == 65534
+    assert selected_backend() == 'mediainfo'
+    for key, n in ((resource.RLIMIT_CPU, 10), (resource.RLIMIT_AS, 512 * 1024**2),
+                   (resource.RLIMIT_NOFILE, 32), (resource.RLIMIT_CORE, 0)):
+        resource.setrlimit(key, (n, n))
+    root = Path('/media-info-fixtures/audio-admission')
+    records = []
+    failures = False
+    for name, size, digest, expected, decoder in FIXTURES:
+        stage = 'input-pins'
+        try:
+            with (root / name).open('rb') as f:
+                data = f.read(size + 1)
+            assert len(data) == size and hashlib.sha256(data).hexdigest() == digest
+            stage = 'mediainfo'
+            observed = observe(data, 'audio/ogg')
+            stage = 'independent-native-timeline'
+            verified = decoder(data)
+            if verified != expected:
+                raise ValueError('media_audio_independent_measurement_mismatch')
+            stage = 'over-limit-negative'
+            try:
+                decoder(data, cap_ms=expected-1)
+            except ValueError as exc:
+                if str(exc) != 'media_duration_limit_exceeded':
+                    raise
+            else:
+                raise ValueError('media_audio_independent_measurement_mismatch')
+            records.append({'fixture': name, 'mediainfoMs': observed.duration_milliseconds,
+                            'verifiedMs': int(verified), 'status': 'passed'})
+        except Exception as exc:
+            records.append({'fixture': name, 'stage': stage,
+                            'error': receive_diagnostic(decoder_diagnostic(exc)), 'status': 'failed'})
+            failures = True
+    print(json.dumps({'status': 'failed' if failures else 'passed', 'fixtures': records}, sort_keys=True))
+    return int(failures)
+
+
+if __name__ == '__main__':
+    sys.exit(main())

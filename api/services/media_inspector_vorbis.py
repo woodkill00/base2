@@ -9,7 +9,7 @@ import time
 # retain CRC, continuation, BOS/EOS, serial uniqueness, byte and page bounds.
 from api.services.media_inspector_ogg_structure import split_vorbis_links, OggTopologyError
 
-HELPER = "/usr/bin/base2-vorbis-timeline"
+HELPER = "/usr/bin/base2-mediainfo-vorbis-timeline"
 MAX_BYTES = 2 * 1024**2
 MAX_LINKS = 16
 MAX_MS = 28_800_000
