@@ -119,6 +119,73 @@ cid="$("${compose[@]}" ps -q media-inspector)"
 [[ "$("${compose[@]}" exec -T celery-content-worker id -u)" == 1000 &&
    "$("${compose[@]}" exec -T celery-content-worker id -g)" == 1000 ]]
 event exact_running_image_and_producer_uid 0
+# Exercise the real media-profile API app with its already-pinned dependencies.
+# No extra image, dependencies, upload, or credentials are needed by this unit suite.
+stage=exact_app_declaration_contract
+boundary_test=api/tests/test_media_upload_boundary_contract.py
+boundary_event() {
+  printf '{"schemaVersion":1,"sourceCommit":"%s","imageId":"%s","stage":"exact_app_declaration_contract","exitCode":%s,"reason":"%s"}\n' \
+    "$GITHUB_SHA" "$image" "$1" "$2" >> "$out/stages.jsonl"
+}
+if [[ ! -f "$repo/$boundary_test" ]]; then
+  boundary_event 2 host_fixture_missing
+  exit 2
+fi
+boundary_sha="$(sha256sum "$repo/$boundary_test" | cut -d ' ' -f 1)"
+[[ "$boundary_sha" =~ ^[a-f0-9]{64}$ ]]
+status=0
+reason="$(timeout --signal=TERM --kill-after=3s 25s "${compose[@]}" exec -T -w /app api \
+    env PYTHONPATH=/app python -B -c '
+import contextlib, hashlib, os, pathlib, runpy, sys
+test, expected = sys.argv[1:]
+try:
+    with pathlib.Path(test).open("rb") as source:
+        data = source.read(65537)
+except OSError:
+    print("container_fixture_missing")
+    raise SystemExit(2)
+if not 0 < len(data) <= 65536 or hashlib.sha256(data).hexdigest() != expected:
+    print("fixture_digest_mismatch")
+    raise SystemExit(3)
+if os.environ.get("ENV") != "test" or os.environ.get("SITE_PROFILE") != "base2-obsidian":
+    print("wrong_api_profile")
+    raise SystemExit(4)
+safe_names = {
+    "test_one_byte_below_reaches_unchanged_controls": "case_below_limit",
+    "test_at_limit_reaches_unchanged_controls": "case_at_limit",
+    "test_first_disallowed_returns_safe_422_without_grant": "case_first_disallowed",
+    "test_valid_declaration_does_not_skip_auth": "case_authorization",
+    "test_valid_declaration_does_not_skip_rate_limit": "case_rate_limit",
+}
+try:
+    # The app may log internally; only this fixed outcome token crosses the lane.
+    with open(os.devnull, "w") as sink, contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+        result = runpy.run_path(test)["_run_real_profile"](stream=sink)
+except Exception:
+    print("api_import_or_bootstrap_failed")
+    raise SystemExit(5)
+if result.wasSuccessful() and result.testsRun == len(safe_names):
+    print("passed")
+    raise SystemExit(0)
+failures = result.failures + result.errors
+if failures:
+    print(safe_names.get(getattr(failures[0][0], "_testMethodName", None), "case_unclassified"))
+else:
+    print("unexpected_test_inventory")
+raise SystemExit(6)
+' "/app/$boundary_test" "$boundary_sha" 2>/dev/null)" || status=$?
+case "$status:$reason" in
+  0:passed) ;;
+  2:container_fixture_missing|3:fixture_digest_mismatch|4:wrong_api_profile|5:api_import_or_bootstrap_failed) ;;
+  6:case_below_limit|6:case_at_limit|6:case_first_disallowed|6:case_authorization|6:case_rate_limit|6:case_unclassified|6:unexpected_test_inventory) ;;
+  124:*|137:*) reason=deadline_exceeded ;;
+  *) reason=executor_or_unrecognized_result; [[ "$status" != 0 ]] || status=1 ;;
+esac
+boundary_event "$status" "$reason"
+if (( status != 0 )); then
+  echo "::error::MediaInfo app declaration contract failed ($reason, exit $status)" >&2
+  exit "$status"
+fi
 stage=http_and_durable_worker_results
 python3 -I -B "$repo/e2e/support/mediainfo_http.py" exercise \
   "$repo" "$project" "$E2E_API_PORT" "$image" "$GITHUB_SHA" "$out/http.jsonl"

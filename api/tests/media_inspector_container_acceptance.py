@@ -142,6 +142,26 @@ def _fixtures(*, mediainfo: bool = False) -> list[tuple[str, bytes, str | None, 
     ]
 
 
+_MEDIAINFO_SIGNED_MP4_BOUNDARY = (
+    (26214399, '7af5736b52306d6d4b823cfc7300a953e37a55faec72550a3f1c43101fb7c0e8'),
+    (26214400, 'eb4724089f6326f55f5dc6c0a593ac97b50afd5cfede37b76b03a025b6fa5d08'),
+)
+
+
+def _signed_boundary_mp4(source: bytes, size: int, expected_sha256: str) -> bytes:
+    # The bytes encode the same short video. A finite top-level free atom
+    # exercises the real size boundary without committing large binaries.
+    if len(source) != 1793 or hashlib.sha256(source).hexdigest() != (
+        '41a5dfdcd8e16d71c89fc78e03a6c00344018ce980bf62b98e56635db9bc7c21'
+    ) or (size, expected_sha256) not in _MEDIAINFO_SIGNED_MP4_BOUNDARY:
+        raise AssertionError('media_signed_boundary_fixture_identity')
+    atom_size = size - len(source)
+    data = source + atom_size.to_bytes(4, 'big') + b'free' + bytes(atom_size - 8)
+    if len(data) != size or hashlib.sha256(data).hexdigest() != expected_sha256:
+        raise AssertionError('media_signed_boundary_fixture_output')
+    return data
+
+
 def _inspect(
     content: bytes,
     media_type: str,
@@ -373,6 +393,26 @@ print(json.dumps({
             if not mediainfo or media_type not in observed:
                 observed.append(media_type)
 
+        signed_boundary = []
+        if mediainfo:
+            path = Path('/media-info-fixtures/rot90-synthetic.mp4')
+            with path.open('rb') as stream:
+                source = stream.read(1794)
+            for sequence, (size, digest) in enumerate(_MEDIAINFO_SIGNED_MP4_BOUNDARY, start=110):
+                fixture = _signed_boundary_mp4(source, size, digest)
+                try:
+                    result = _inspect(fixture, 'video/mp4', verify_key, sequence, reference_now)
+                    assert result.observed_media_type == 'video/mp4', 'media_signed_boundary_type'
+                    assert result.scanner_ref.startswith('clamav:1.5.5-'), 'media_signed_boundary_scanner'
+                    assert result.decoder_ref == 'mediainfo:26.10', 'media_signed_boundary_decoder'
+                    assert result.result_sha256, 'media_signed_boundary_receipt'
+                    signed_boundary.append({'byteSize': size, 'sourceSha256': digest,
+                                            'resultSha256': result.result_sha256})
+                except (AssertionError, MediaInspectorClientError) as exc:
+                    fixture_failures.append({'fixture': f'mp4-signed-bytes-{size}', 'error': str(exc)[:96]})
+                finally:
+                    del fixture
+
         try:
             _inspect(EICAR, 'image/png', verify_key, 100, reference_now)
         except MediaInspectorClientError as exc:
@@ -415,7 +455,8 @@ print(json.dumps({
         json.dumps(
             {
                 **({'profile': 'mediainfo', 'audioAdmissionCases': sorted(audio_cases),
-                    'audioDurationVerified': True, 'videoAdmissionCases': video_cases} if mediainfo else {}),
+                    'audioDurationVerified': True, 'videoAdmissionCases': video_cases,
+                    'signedMp4Boundary': signed_boundary} if mediainfo else {}),
                 'definitionsVersion': health['definitionsVersion'],
                 'isolation': isolation,
                 'memoryLimitBytes': memory_limit,

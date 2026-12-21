@@ -30,22 +30,70 @@ jobs:
           fi
           printf 'profile=%s\n' "$profile" >> "$GITHUB_OUTPUT"
 
-      - name: Generate SBOMs with Syft
+      - name: Generate source SBOM with hash-verified Syft
         id: security1
-        uses: anchore/sbom-action@fc46e51fd3cb168ffb36c6d1915723c47db58abb
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d "$RUNNER_TEMP/base2-source-syft.XXXXXXXX")"
+          trap 'rm -f -- "$scratch/syft.tar.gz" "$scratch/syft" "$scratch/sbom.cdx.json"; rmdir -- "$scratch"' EXIT
+          curl --fail --location --silent --show-error --max-time 60 --max-filesize 33554432 \
+            --proto '=https' --proto-redir '=https' \
+            https://github.com/anchore/syft/releases/download/v1.16.0/syft_1.16.0_linux_amd64.tar.gz \
+            -o "$scratch/syft.tar.gz"
+          printf '%s  %s\n' '38bf84931e898d4d01c39fc806f89ae3eebac56313978dacd96156f1f9f85bc7' \
+            "$scratch/syft.tar.gz" | sha256sum --check --status
+          tar -xOzf "$scratch/syft.tar.gz" syft > "$scratch/syft"
+          chmod 0700 "$scratch/syft"
+          export SYFT_CHECK_FOR_APP_UPDATE=false
+          "$scratch/syft" version -o json | python3 -c 'import json,sys; v=json.load(sys.stdin); assert (v["application"], v["version"], v["platform"]) == ("syft", "1.16.0", "linux/amd64")'
+          "$scratch/syft" scan dir:. -o cyclonedx-json > "$scratch/sbom.cdx.json"
+          python3 -c 'import json,sys; v=json.load(open(sys.argv[1])); assert v["bomFormat"] == "CycloneDX"' "$scratch/sbom.cdx.json"
+          cp "$scratch/sbom.cdx.json" sbom.cdx.json
+          cp sbom.cdx.json "$RUNNER_TEMP/base2-sbom-scan-security1.cyclonedx.json"
+
+      - name: Retain source SBOM
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          path: .
-          format: cyclonedx-json
-          output-file: sbom.cdx.json
+          name: base2-sbom-scan-security1.cyclonedx.json
+          path: ${{ runner.temp }}/base2-sbom-scan-security1.cyclonedx.json
+          if-no-files-found: error
 
       - name: Scan with Grype
         id: grype
-        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7.4.0
-        with:
-          sbom: sbom.cdx.json
-          fail-build: true
-          severity-cutoff: high
-          output-format: sarif
+        shell: bash
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d "$RUNNER_TEMP/base2-source-grype.XXXXXXXX")"
+          evidence="$(mktemp -d "$RUNNER_TEMP/base2-source-grype-evidence.XXXXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          curl --fail --location --silent --show-error --max-time 60 --max-filesize 67108864 \
+            --proto '=https' --proto-redir '=https' \
+            https://github.com/anchore/grype/releases/download/v0.110.0/grype_0.110.0_linux_amd64.tar.gz -o "$scratch/grype.tar.gz"
+          printf '%s  %s\n' 'aaa98d27d2d7efd9317c6a1ad6d9b15f3e65bab320e7d03bde41e251387bb71c' \
+            "$scratch/grype.tar.gz" | sha256sum --check --status
+          tar -xOzf "$scratch/grype.tar.gz" grype > "$scratch/grype"
+          chmod 0700 "$scratch/grype"
+          GRYPE_CHECK_FOR_APP_UPDATE=false "$scratch/grype" version -o json | python3 -c 'import json,sys; v=json.load(sys.stdin); assert (v["application"], v["version"], v["platform"], v["supportedDbSchema"]) == ("grype", "0.110.0", "linux/amd64", 6)'
+          mkdir "$scratch/db"
+          export GRYPE_CHECK_FOR_APP_UPDATE=false GRYPE_DB_UPDATE_URL=https://grype.anchore.io/databases
+          export GRYPE_DB_CACHE_DIR="$scratch/db" GRYPE_DB_AUTO_UPDATE=true GRYPE_DB_REQUIRE_UPDATE_CHECK=true
+          export GRYPE_DB_VALIDATE_AGE=true GRYPE_DB_VALIDATE_BY_HASH_ON_START=true GRYPE_DB_MAX_ALLOWED_BUILT_AGE=120h
+          raw_exit=0
+          "$scratch/grype" -v -o sarif --file "$scratch/source.sarif" --fail-on high sbom:sbom.cdx.json >/dev/null || raw_exit=$?
+          if (( raw_exit != 0 && raw_exit != 2 )); then
+            echo "::error::Source Grype scan or database validation failed (exit $raw_exit)"
+            exit "$raw_exit"
+          fi
+          GRYPE_DB_AUTO_UPDATE=false "$scratch/grype" db status -o json > "$scratch/db-status.json"
+          python3 scripts/python/verify_source_grype.py "$scratch/source.sarif" "$scratch/db" "$scratch/db-status.json" "$raw_exit" "$evidence/db.json"
+          mv "$scratch/source.sarif" "$evidence/source.sarif"
+          printf 'sarif=%s\nsource-db=%s\n' "$evidence/source.sarif" "$evidence/db.json" >> "$GITHUB_OUTPUT"
+          if (( raw_exit == 2 )); then
+            echo "::error::Source Grype found high or critical findings."
+            exit 2
+          fi
 
       - name: Test inspector exception boundaries
         id: security3
@@ -306,7 +354,7 @@ jobs:
           result = {"schemaVersion": 1, "imageId": image_id, "sourceCommit": source_commit,
                     **{k: receipt[k] for k in ("status", "signedSpoolE2E", "observedMediaTypes",
                                                "profile", "audioAdmissionCases", "audioDurationVerified",
-                                               "videoAdmissionCases")}}
+                                               "videoAdmissionCases", "signedMp4Boundary")}}
           output = pathlib.Path("media-inspector-mediainfo-uploads.json")
           output.write_text(json.dumps(result, sort_keys=True) + "\n")
           print(output.read_text(), end="")
@@ -587,6 +635,7 @@ jobs:
             media-inspector-mediainfo-acceptance-build.json
             sbom.cdx.json
             ${{ steps.grype.outputs.sarif }}
+            ${{ steps.grype.outputs.source-db }}
             sbom.normalized.json
             grype.normalized.json
             media-inspector-sbom.cdx.json
