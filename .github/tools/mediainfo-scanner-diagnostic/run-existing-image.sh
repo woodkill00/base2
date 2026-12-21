@@ -17,6 +17,8 @@ volume="$BASE2_MEDIA_HTTP_DEFINITIONS_VOLUME"
    "$(timeout 10s docker volume inspect --format '{{index .Labels "org.base2.ci.media-definitions"}}' "$volume")" == "$lease" &&
    -z "$(timeout 10s docker ps -q --filter "volume=$volume")" ]] || exit 2
 fresh="$RUNNER_TEMP/base2-media-http-definitions/definition-files.sha256"
+inventory_lease="$RUNNER_TEMP/base2-media-http-definitions/optional-inventory-lease"
+[[ -f "$inventory_lease" && ! -L "$inventory_lease" && "$(cat "$inventory_lease")" == "$lease" ]] || exit 2
 baked="$dir/baked-definitions.sha256"
 fixture="$GITHUB_WORKSPACE/api/experiments/mediainfo/fixtures/rot90-synthetic.mp4"
 for f in "$dir/transport.py" "$baked" "$fresh" "$fixture"; do [[ -f "$f" && ! -L "$f" ]] || exit 2; done
@@ -34,7 +36,7 @@ retire() {
 }
 trap 'retire; rm -f -- "$tmp/raw"; rmdir -- "$tmp"' EXIT
 failed=0
-for mode in baked fresh; do
+for mode in fresh; do
   extra=(); manifest="$baked"; serial="-"
   if [[ "$mode" == fresh ]]; then
     extra=(--mount "type=volume,src=$volume,dst=/var/lib/clamav,readonly,volume-nocopy")
@@ -43,15 +45,15 @@ for mode in baked fresh; do
   name="base2-scan-diagnostic-$lease-$(basename -- "$tmp")-$mode"
   rc=0
   (ulimit -f 16; timeout --signal=TERM --kill-after=5s 125s docker run --rm -i --name "$name" --label "$label=$owner" --pull never --platform linux/amd64 \
-    --network none --ipc=private --user 0:0 --read-only --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
-    --security-opt no-new-privileges --pids-limit 16 --memory 1536m --cpus 0.75 \
+    --network none --cgroupns private --ipc=private --user 0:0 --read-only --cap-drop ALL --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
+    --security-opt no-new-privileges --pids-limit 16 --memory 1536m --memory-swap 1536m --cpus 0.75 \
     --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
     --tmpfs /var/lib/base2/media-inspector:rw,nosuid,nodev,noexec,size=128m \
     --mount "type=bind,src=$fixture,dst=/diagnostic-fixture.mp4,readonly" \
     --mount "type=bind,src=$dir/transport.py,dst=/diagnostic-transport.py,readonly" \
     --mount "type=bind,src=$dir/probe.py,dst=/diagnostic-probe.py,readonly" \
     "${extra[@]}" --entrypoint /usr/bin/python "$image" -I -B /diagnostic-probe.py \
-    "$mode" "$image" "$commit" "$transport" "$serial" \
+    "$mode" "$image" "$commit" "$transport" "$serial" compare-fresh \
     ) < "$manifest" > "$tmp/raw" 2>/dev/null || rc=$?
   retire
   name=none

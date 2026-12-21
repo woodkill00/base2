@@ -602,19 +602,19 @@ jobs:
 
       - name: Measure sealed fixture scanning on the exact MediaInfo image
         id: inspector-mediainfo-scanner-diagnostic
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/test/mediainfo' && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-lineage.outcome == 'success' && steps.inspector-mediainfo-fresh-definitions.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/test/mediainfo' && github.event.before == '7af3981916054c822ab506efe7584ad43d947461' && github.run_attempt == 1 && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-lineage.outcome == 'success' && steps.inspector-mediainfo-fresh-definitions.outcome == 'success' }}
         timeout-minutes: 6
         continue-on-error: true
         env:
-          DIAG_TRANSPORT_SHA256: 827f151bf938ccb9773ebff7123e92d1855e18dd205b06b9e23c70e124833ad3
+          DIAG_TRANSPORT_SHA256: 14db9c2d73d75e7bc0c3afa23296a68ebf42fed9389a54202cb15129ffebf49d
         run: |
           set -euo pipefail
           dir=.github/tools/mediainfo-scanner-diagnostic
-          python3 -B -m unittest discover -s "$dir" -p test_diagnostic.py
+          python3 -B -m unittest discover -s "$dir" -p 'test_*.py'
           rc=0
           bash "$dir/run-existing-image.sh" "$RUNNER_TEMP/base2-scanner-diagnostic-evidence" || rc=$?
           if (( rc != 0 )); then
-            echo '::warning::MediaInfo scanner diagnostic did not complete both contexts; this is not a release result.'
+            echo '::warning::MediaInfo scanner diagnostic recorded informational or unavailable evidence; this is not a release result.'
             exit "$rc"
           fi
 
@@ -638,7 +638,6 @@ jobs:
             ${{ runner.temp }}/base2-media-http-evidence/http.jsonl
             ${{ runner.temp }}/base2-media-http-evidence/compose-state.json
             ${{ runner.temp }}/base2-media-http-evidence/start-failure.json
-            ${{ runner.temp }}/base2-scanner-diagnostic-evidence/baked.json
             ${{ runner.temp }}/base2-scanner-diagnostic-evidence/fresh.json
           if-no-files-found: error
           retention-days: 7

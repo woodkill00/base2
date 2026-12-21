@@ -128,6 +128,27 @@ rows = [re.fullmatch(r"([a-f0-9]{64})  ((main|daily|bytecode)\.(cvd|cld))", line
 if len(rows) != 3 or any(row is None for row in rows) or {row[3] for row in rows} != {"main", "daily", "bytecode"}:
     raise SystemExit("invalid frozen definition digest receipt")
 PY
+# Optional inventory diagnosis; existing signed-file and required HTTP checks
+# remain authoritative. Keep names private and never modify the frozen volume.
+diag="$root/.github/tools/mediainfo-scanner-diagnostic"
+if inventory_result="$(
+  d run --rm --platform linux/amd64 --pull never --network none --read-only --cap-drop ALL \
+    --security-opt no-new-privileges --user 100:101 --memory 64m --pids-limit 8 \
+    --volume "$volume:/var/lib/clamav:ro" \
+    --mount "type=bind,src=$diag/inventory_producer.sh,dst=/inventory.sh,readonly" \
+    --entrypoint /bin/sh "$updater" /inventory.sh /var/lib/clamav 2>/dev/null |
+    python3 -I -B -c 'import runpy,sys; sys.path.insert(0,sys.argv.pop(1)); runpy.run_module("inventory_preflight",run_name="__main__")' \
+      "$diag" "$out/definition-files.sha256"
+)"; then
+  printf '%s\\n' 'Optional definitions inventory preflight: passed'
+  printf '%s\n' "$lease" > "$out/optional-inventory-lease" || true
+else
+  case "$inventory_result" in
+    definitions_manifest_format|definitions_directory_unreadable|definitions_unexpected_entry|definitions_entry_not_regular|definitions_file_unreadable) ;;
+    *) inventory_result=definitions_inventory_unavailable ;;
+  esac
+  printf '::warning::Optional definitions inventory preflight: %s\\n' "$inventory_result"
+fi
 stage=definitions_decoder_uid_readable
 # The production scanner child is 65534:65534 even though the updater is 100:101.
 # Fail before the image build if the exact files cannot be opened by that identity.

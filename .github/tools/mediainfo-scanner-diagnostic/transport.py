@@ -25,7 +25,19 @@ def _fixed_run(
     maximum_output: int = 64 * 1024,
     scanner_memory: bool = False,
     pass_fds: tuple[int, ...] = (),
+    compare_as=False,
 ) -> subprocess.CompletedProcess[bytes]:
+    def scanner_preexec():
+        if compare_as:
+            _limits(1280 * 1024 * 1024, cpu_seconds=45)
+        else:
+            _scanner_limits()
+        import resource
+        target = (1280 if compare_as else 1024) * 1024 * 1024
+        if resource.getrlimit(resource.RLIMIT_AS) != (target, target):
+            raise OSError("scanner AS not enforced")
+    if compare_as and (not scanner_memory or not pass_fds):
+        raise ValueError("comparison only for sealed scanner input")
     command = [*SANDBOX_PREFIX, *argv]
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
         try:
@@ -48,7 +60,7 @@ def _fixed_run(
                     'LD_LIBRARY_PATH': '/usr/local/lib',
                     'PYTHONPATH': '/app/vendor:/app',
                 },
-                preexec_fn=_scanner_limits if scanner_memory else _limits,
+                preexec_fn=scanner_preexec if scanner_memory else _limits,
             )
         except (OSError, subprocess.SubprocessError) as exc:
             raise MediaInspectorServiceError('media_inspector_dependency_unavailable') from exc

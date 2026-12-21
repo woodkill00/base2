@@ -105,6 +105,7 @@ class Tests(unittest.TestCase):
             ('baked', '28123', True, 'not_completed'),
             ('fresh', '28218', True, 'not_completed'),
             ('fresh', '28217', False, 'diagnostic_startup_failed'),
+            ('fresh', '28218', True, 'comparison_completed_diagnostic_only'),
             ('baked', '-', False, 'diagnostic_startup_failed'),
         ]:
             with self.subTest(mode=mode, observed=observed, failure=fail_large), TemporaryDirectory() as name:
@@ -124,6 +125,7 @@ class Tests(unittest.TestCase):
                 transport_sha, binary_sha = (sha256(p.read_bytes()).hexdigest() for p in (transport, scanner))
                 paths = {'/diagnostic-transport.py': transport, '/usr/bin/clamscan': scanner,
                          '/var/lib/clamav': dbase, '/diagnostic-fixture.mp4': SOURCE}
+                comparison = final == 'comparison_completed_diagnostic_only'
                 expected = '-' if mode == 'baked' else '28218'
                 stdout = io.StringIO()
                 launches = []
@@ -136,7 +138,7 @@ class Tests(unittest.TestCase):
                         return CompletedProcess(argv, 0, b'65534 65534 65534 65534 []\n', b'')
                     if '--version' in argv:
                         return CompletedProcess(argv, 0, b'ClamAV 1.5.5/28123/Sun Dec 20 12:00:00 2026\n', b'')
-                    failed = fail_large and launches == [1793, 26214400]
+                    failed = (not kwargs['compare_as']) if comparison else (fail_large and launches == [1793, 26214400])
                     return CompletedProcess(argv, 2 if failed else 0, b'',
                                             b"mock: Can't allocate memory" if failed else b'')
 
@@ -155,11 +157,14 @@ class Tests(unittest.TestCase):
                     _fixed_run=fixed, _scan=scan, MediaInspectorServiceError=ScanError,
                 )
                 args = ['probe.py', mode, image, source, transport_sha, expected]
+                if comparison:
+                    args.append('compare-fresh')
                 with patch.object(sys, 'argv', args), patch.object(sys, 'path', list(sys.path)), \
                         patch.object(sys, 'stdin', SimpleNamespace(buffer=io.BytesIO(manifest))), \
                         patch.object(probe, 'Path', side_effect=paths.__getitem__), \
                         patch.object(probe, 'DISTRIBUTION_BINARY', binary_sha), patch.object(probe, 'BAKED', baked), \
                         patch.object(probe, 'spec_from_file_location'), patch.object(probe, 'module_from_spec', return_value=native), \
+                        patch.object(probe, 'cgroup_events', return_value=((0,0,0),100)), \
                         redirect_stdout(stdout):
                     probe_exit = probe.main()
                 raw, defs, out = (root / file for file in ('raw.json', 'manifest.sha256', 'result.json'))
@@ -177,6 +182,12 @@ class Tests(unittest.TestCase):
                     self.assertEqual(launches, [])
                     self.assertEqual(receipt['startupFailure'], 'definitions_health_identity')
                     self.assertNotIn('definitionsVersion', receipt)
+                    self.assertEqual(receipt['fixtures'], [])
+                elif comparison:
+                    self.assertEqual(receipt['definitionsVersion'], observed)
+                    self.assertEqual(launches, [26214400, 26214400])
+                    self.assertEqual([(arm['asMiB'], arm['status']) for arm in receipt['arms']],
+                                     [(1024, 'allocation_failed'), (1280, 'clean')])
                     self.assertEqual(receipt['fixtures'], [])
                 else:
                     self.assertEqual(receipt['definitionsVersion'], observed)

@@ -43,23 +43,54 @@ def tokenize_manifest(data):
     return rows
 
 
-def database_digest(data, root):
-    rows = tokenize_manifest(data)
+DEFINITION_ERRORS = {
+    'definitions_manifest_format', 'definitions_directory_unreadable',
+    'definitions_unexpected_entry', 'definitions_entry_not_regular',
+    'definitions_file_unreadable', 'definitions_digest_mismatch',
+}
+STARTUP_FAILURES.update(DEFINITION_ERRORS)
+
+
+class DefinitionError(ValueError):
+    pass
+
+
+def manifest_rows(data):
+    try:
+        return tokenize_manifest(data)
+    except ValueError as exc:
+        raise DefinitionError('definitions_manifest_format') from exc
+
+
+def check_inventory(rows, entries):
     expected = {name for name, _ in rows.values()}
-    for entry in root.iterdir():
-        # The approved updater may retain detached signatures and its own
-        # bookkeeping; unidentified insertable database files fail closed.
-        if entry.is_symlink() or not entry.is_file() or (entry.name not in expected
-                and entry.name not in {'freshclam.dat', 'mirrors.dat'}
-                and re.fullmatch(r'(main|daily|bytecode)-[0-9]{1,12}\.(cvd|cld)\.sign', entry.name) is None):
-            raise ValueError
+    seen = set()
+    for name, regular in entries:
+        if not regular:
+            raise DefinitionError('definitions_entry_not_regular')
+        if name in seen or (name not in expected and name not in {'freshclam.dat', 'mirrors.dat'}
+                and re.fullmatch(r'(main|daily|bytecode)-[0-9]{1,12}\.(cvd|cld)\.sign', name) is None):
+            raise DefinitionError('definitions_unexpected_entry')
+        seen.add(name)
+    if not expected <= seen:
+        raise DefinitionError('definitions_file_unreadable')
+
+
+def database_digest(data, root):
+    rows = manifest_rows(data)
+    try:
+        entries = [(entry.name, not entry.is_symlink() and entry.is_file()) for entry in root.iterdir()]
+    except OSError as exc:
+        raise DefinitionError('definitions_directory_unreadable') from exc
+    check_inventory(rows, entries)
     for name, digest in rows.values():
-        candidate = root / name
-        if candidate.is_symlink() or not candidate.is_file():
-            raise ValueError
-        with candidate.open('rb') as stream:
-            if file_digest(stream, 'sha256').hexdigest() != digest:
-                raise ValueError
+        try:
+            with (root / name).open('rb') as stream:
+                actual = file_digest(stream, 'sha256').hexdigest()
+        except OSError as exc:
+            raise DefinitionError('definitions_file_unreadable') from exc
+        if actual != digest:
+            raise DefinitionError('definitions_digest_mismatch')
     return sha256(data).hexdigest()
 
 
@@ -101,10 +132,84 @@ def result(service, data):
     return facts
 
 
+CGROUP = Path('/sys/fs/cgroup')
+EVENT_KEYS = ('max', 'oom', 'oom_kill')
+
+
+def cgroup_events():
+    def read(name):
+        with (CGROUP / name).open('rb') as stream:
+            return stream.read(1025)
+    with Path('/proc/self/cgroup').open('rb') as stream:
+        if stream.read(64) != b'0::/\n':
+            raise ValueError
+    if read('memory.max').strip() != b'1610612736' or read('memory.swap.max').strip() != b'0':
+        raise ValueError
+    data = read('memory.events.local')
+    if len(data) > 1024:
+        raise ValueError
+    rows = {}
+    for line in data.splitlines():
+        k, v = line.decode('ascii').split()
+        if k in rows or not re.fullmatch(r'[0-9]{1,20}', v):
+            raise ValueError
+        rows[k] = int(v)
+    try:
+        current = read('memory.current').strip()
+        rss = int(current) if re.fullmatch(rb'[0-9]{1,16}', current) else None
+        if rss is not None and not 0 <= rss <= 1610612736:
+            rss = None
+    except OSError:
+        rss = None
+    return tuple(rows[k] for k in EVENT_KEYS), rss
+
+
+def compare(service, seed, health, defined):
+    data = get_case(seed, *FIXTURES[-1])
+    def run(arm, sample):
+        native = service._fixed_run
+        direct = lambda *a, **kw: native(*a, **kw, compare_as=(arm == 1280))
+        wrapped = type('Arm', (), {})()
+        wrapped._fixed_run = direct
+        wrapped._scan = service._scan
+        wrapped.MediaInspectorServiceError = service.MediaInspectorServiceError
+        return dict(asMiB=arm, cgroupMemoryCurrentBytes=sample[1], **result(wrapped, data))
+    try:
+        before = cgroup_events()
+    except (ValueError, OSError, KeyError):
+        return dict(status='comparison_environment_unverified', arms=[])
+    control = run(1024, before)
+    arms = [control]
+    try:
+        after = cgroup_events()
+        if after[0] != before[0]:
+            return dict(status='comparison_memory_event', arms=arms)
+        if health() != defined:
+            return dict(status='comparison_definitions_changed', arms=arms)
+        if control['status'] != 'allocation_failed':
+            return dict(status='comparison_control_only', arms=arms)
+        if control['nativeExit'] != 2:
+            return dict(status='comparison_control_only', arms=arms)
+        ready = cgroup_events()
+        if ready[0] != after[0]:
+            return dict(status="comparison_memory_event", arms=arms)
+        arms.append(run(1280, ready))
+        if cgroup_events()[0] != after[0]:
+            return dict(status='comparison_memory_event', arms=arms)
+        if health() != defined:
+            return dict(status='comparison_definitions_changed', arms=arms)
+        return dict(status='comparison_completed_diagnostic_only', arms=arms)
+    except (ValueError, OSError, KeyError):
+        return dict(status='comparison_environment_unverified', arms=arms)
+
+
 def main():
-    if len(sys.argv) != 6:
+    if len(sys.argv) not in (6, 7):
         return 1
-    context, image, commit, transport_sha, serial = sys.argv[1:]
+    context, image, commit, transport_sha, serial = sys.argv[1:6]
+    comparison = sys.argv[6:] == ['compare-fresh']
+    if len(sys.argv) == 7 and (not comparison or context != 'fresh'):
+        return 1
     if (context not in ('baked', 'fresh') or HEX_ID.fullmatch(image) is None
             or re.fullmatch(r'[a-f0-9]{40}', commit) is None or HEX.fullmatch(transport_sha) is None
             or not (serial == '-' if context == 'baked' else re.fullmatch(r'[0-9]{1,12}', serial))):
@@ -144,8 +249,8 @@ def main():
         receipt['scannerGid'] = 65534
         stage = 'definitions_manifest_identity'
         expected = sys.stdin.buffer.read(257)
-        if context == 'baked' and tokenize_manifest(expected) != BAKED:
-            raise ValueError
+        if context == 'baked' and manifest_rows(expected) != BAKED:
+            raise DefinitionError('definitions_digest_mismatch')
         receipt['definitionsManifestSha256'] = database_digest(expected, Path('/var/lib/clamav'))
         stage = 'definitions_health_identity'
         if context == 'baked':
@@ -176,6 +281,11 @@ def main():
         stage = 'fixture_identity'
         with Path('/diagnostic-fixture.mp4').open('rb') as f:
             seed = f.read(1794)
+        if comparison:
+            receipt.update(compare(service, seed, health, defined))
+            receipt['comparisonInput'] = {'byteSize': FIXTURES[-1][0], 'sourceSha256': FIXTURES[-1][1]}
+            print(json.dumps(receipt, sort_keys=True), flush=True)
+            return 1  # comparison is evidence only; never report a passing scanner lane
         for size, digest in FIXTURES:
             outcome = result(service, get_case(seed, size, digest))
             receipt['fixtures'].append(dict(byteSize=size, sourceSha256=digest, **outcome))
@@ -186,6 +296,9 @@ def main():
             receipt['status'] = 'passed_diagnostic_only'
         else:
             receipt['status'] = 'not_completed'
+    except DefinitionError as exc:
+        receipt['fixtures'] = []
+        receipt['startupFailure'] = str(exc)
     except (ValueError, OSError, AttributeError, ImportError, AssertionError, KeyError):
         # Do not keep partial fixture rows or expose exception messages here.
         receipt['fixtures'] = []
