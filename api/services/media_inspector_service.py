@@ -19,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable
+from api.services.media_inspector_backend import receive_diagnostic
 from api.services.media_inspector_receipt import load_signing_key, sign_receipt
 
 MAX_INPUT_BYTES = 100 * 1024 * 1024
@@ -207,6 +208,8 @@ def _decode(
         maximum_output=MAX_RUNNER_OUTPUT,
     )
     if completed.returncode != 0:
+        if code := receive_diagnostic(completed.stderr or b''):
+            sys.stderr.write(json.dumps({'stage': 'media-decoder', 'error': code}) + '\n')
         raise MediaInspectorServiceError('media_decoder_failed')
     try:
         result = json.loads(completed.stdout)

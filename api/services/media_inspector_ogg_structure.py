@@ -1,0 +1,99 @@
+"""Narrow same-byte Ogg/Vorbis structural partition for the independent worker probe."""
+MAX_BYTES = 2 * 1024**2
+MAX_PAGES = 4096
+MAX_LINKS = 16
+MAX_SECONDS = 28_800
+
+class OggTopologyError(ValueError):
+    pass
+
+def _crc_entry(b):
+    c = b << 24
+    for _ in range(8):
+        c = ((c << 1) ^ (0x04C11DB7 if c & (1 << 31) else 0)) & 0xFFFFFFFF
+    return c
+
+_CRC = tuple(_crc_entry(i) for i in range(256))
+
+def ogg_crc(page):
+    c = 0
+    for i, b in enumerate(page):
+        c = ((c << 8) & 0xFFFFFFFF) ^ _CRC[(c >> 24) ^ (b if i < 22 or i >= 26 else 0)]
+    return c
+
+def _split_links(data, codec):
+    """Each span includes an exclusive serial, full BOS through EOS, and no tail."""
+    if type(data) is not bytes or not 0 < len(data) <= MAX_BYTES:
+        raise OggTopologyError("ogg_byte_budget")
+    pos = 0
+    active = None
+    previous_granule = 0
+    result = []
+    used = set()
+    for page in range(MAX_PAGES+1):
+        if pos == len(data):
+            if active is not None or not result:
+                raise OggTopologyError("ogg_eos_missing")
+            return tuple(result)
+        if page == MAX_PAGES:
+            raise OggTopologyError("ogg_page_budget")
+        h = data[pos:pos+27]
+        if len(h) != 27 or h[:5] != b"OggS\x00" or h[5] & ~7:
+            raise OggTopologyError("ogg_header")
+        flags,n = h[5],h[26]
+        serial = int.from_bytes(h[14:18], "little")
+        number = int.from_bytes(h[18:22], "little")
+        segs = data[pos+27:pos+27+n]
+        body = pos+27+n
+        stop = body+sum(segs)
+        if not n or len(segs) != n or stop > len(data):
+            raise OggTopologyError("ogg_truncated")
+        if ogg_crc(data[pos:stop]) != int.from_bytes(h[22:26], "little"):
+            raise OggTopologyError("ogg_crc")
+        g = int.from_bytes(h[6:14], "little", signed=True)
+        if flags & 2:
+            if active is not None:
+                raise OggTopologyError("ogg_multiplex_unqualified")
+            ident_len = 30 if codec == 'vorbis' else 19
+            if serial in used or len(used) >= MAX_LINKS or number != 0 or flags != 2 or g != 0 or segs != bytes([ident_len]):
+                raise OggTopologyError("ogg_bos")
+            ident = data[body:stop]
+            preskip = 0
+            if codec == 'vorbis':
+                if ident[:11] != b"\x01vorbis\x00\x00\x00\x00" or ident[29] != 1:
+                    raise OggTopologyError("ogg_vorbis_identification")
+                rate = int.from_bytes(ident[12:16], "little")
+                small, large = ident[28]&15, ident[28]>>4
+                if not 8000 <= rate <= 384000 or not 1 <= ident[11] <= 16 or not 6 <= small <= large <= 13:
+                    raise OggTopologyError("ogg_vorbis_identification")
+            else:
+                if ident[:8] != b'OpusHead' or ident[8] != 1 or ident[9] not in (1, 2) or ident[18] != 0:
+                    raise OggTopologyError('ogg_opus_identification')
+                rate = 48_000
+                preskip = int.from_bytes(ident[10:12], 'little')
+            used.add(serial)
+            active = (serial,pos,rate,0,False,preskip)
+            previous_granule = 0
+        if active is None or serial != active[0] or number != active[3] or bool(flags&1) != active[4]:
+            raise OggTopologyError("ogg_topology")
+        if g < -1 or g > active[2]*MAX_SECONDS or (g >= 0 and g < previous_granule):
+            raise OggTopologyError("ogg_granule")
+        if g >= 0:
+            previous_granule = g
+        if flags & 4:
+            if g <= active[5] or segs[-1] == 255:
+                raise OggTopologyError("ogg_eos")
+            result.append((serial,active[1],stop,active[2],g-active[5]))
+            active = None
+        else:
+            active = (*active[:3],number+1,segs[-1]==255,active[5])
+        pos = stop
+    raise OggTopologyError("ogg_page_budget")
+
+
+def split_vorbis_links(data):
+    return _split_links(data, 'vorbis')
+
+
+def split_opus_links(data):
+    return _split_links(data, 'opus')

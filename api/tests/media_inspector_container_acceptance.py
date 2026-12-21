@@ -12,6 +12,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from api.services.media_inspector_backend import selected_backend
 from uuid import UUID
 
 from cryptography.hazmat.primitives import serialization
@@ -55,8 +56,41 @@ def _ffmpeg(*arguments: str) -> bytes:
     return completed.stdout
 
 
-def _fixtures() -> list[tuple[str, bytes]]:
+
+
+_MEDIAINFO_FIXTURES = (
+    ("video/mp4", "rot90-synthetic.mp4", 1793,
+     '41a5dfdcd8e16d71c89fc78e03a6c00344018ce980bf62b98e56635db9bc7c21', None, None),
+    ("audio/mpeg", "audio-admission/cbr-info.mp3", 6164,
+     'cb320b5d8612ac42f88f1b97606223bf99d313be58856110cb69e9adab223e50', "mp3-cbr-bounded", None),
+    ("audio/mpeg", "audio-admission/vbr-xing-tag.mp3", 3875,
+     '3044f43944581c7a271b6c88bdeee5746c1db9ea443876aa03d0e4c361561e39', "mp3-vbr-bounded", None),
+    ("audio/ogg", "audio-admission/opus-eos.ogg", 5727,
+     '1cb0637af7b6541a68961caf6b8663cfc5e64495bf318370b2c8efc9ab7ce8f1', "ogg-opus-single", 0.7),
+    ("audio/ogg", "audio-admission/vorbis-mixed-rate-chain.ogg", 8784,
+     '95266d11ac95f224738c3cb314f436eb777dd51e6637c6b15f4e95da2e34ae21', "ogg-vorbis-chain", 0.9),
+    ("audio/ogg", "audio-admission/vorbis-eos.ogg", 5016,
+     'dc4a8ad1fc0ad71e89250e31c0efcc6b8262ee582d4c9d99842d13f99da7bc95', "ogg-vorbis-single", 0.7),
+)
+
+
+def _mediainfo_fixtures() -> list[tuple[str, bytes, str | None, float | None]]:
+    root = Path('/media-info-fixtures')
+    out = []
+    for mime, name, size, digest, case, duration in _MEDIAINFO_FIXTURES:
+        with (root / name).open('rb') as stream:
+            content = stream.read(size + 1)
+        assert len(content) == size and hashlib.sha256(content).hexdigest() == digest, name
+        out.append((mime, content, case, duration))
+    return out
+
+
+def _fixtures(*, mediainfo: bool = False) -> list[tuple[str, bytes, str | None, float | None]]:
     pdf_output = base64.b64decode('JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9Db3VudCAxIC9LaWRzIFszIDAgUl0gPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA3MiA3Ml0gL1Jlc291cmNlcyA8PCA+PiA+PgplbmRvYmoKeHJlZgowIDQKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDA5IDAwMDAwIG4gCjAwMDAwMDAwNTggMDAwMDAgbiAKMDAwMDAwMDExNSAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDQgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjIwMQolJUVPRgo=')
+    large_png = PNG_1X1 + b'\0' * (8 * 1024 * 1024 - len(PNG_1X1))
+    if mediainfo:
+        return [('image/png', large_png, None, None), ('application/pdf', pdf_output, None, None),
+                *_mediainfo_fixtures()]
     audio = _ffmpeg(
         '-f',
         'lavfi',
@@ -83,12 +117,11 @@ def _fixtures() -> list[tuple[str, bytes]]:
         'mp4',
         'pipe:1',
     )
-    large_png = PNG_1X1 + b'\0' * (8 * 1024 * 1024 - len(PNG_1X1))
     return [
-        ('image/png', large_png),
-        ('application/pdf', pdf_output),
-        ('audio/ogg', audio),
-        ('video/mp4', video),
+        ('image/png', large_png, None, None),
+        ('application/pdf', pdf_output, None, None),
+        ('audio/ogg', audio, None, None),
+        ('video/mp4', video, None, None),
     ]
 
 
@@ -293,7 +326,9 @@ print(json.dumps({
             assert (hostile_job / 'failed').read_bytes() == b'media_inspector_request_invalid'
             assert supervisor.poll() is None
         observed = []
-        for sequence, (media_type, content) in enumerate(_fixtures(), start=1):
+        audio_cases = []
+        mediainfo = selected_backend() == 'mediainfo'
+        for sequence, (media_type, content, case, duration) in enumerate(_fixtures(mediainfo=mediainfo), start=1):
             try:
                 result = _inspect(content, media_type, verify_key, sequence, reference_now)
             except Exception as exc:
@@ -301,7 +336,16 @@ print(json.dumps({
             assert result.observed_media_type == media_type
             assert result.scanner_ref.startswith('clamav:1.5.5-')
             assert result.result_sha256
-            observed.append(media_type)
+            if mediainfo and media_type.startswith(('audio/', 'video/')):
+                assert result.decoder_ref == 'mediainfo:26.10', result.decoder_ref
+            if case is not None:
+                if duration is None:
+                    assert 'durationSeconds' not in result.measurements, (case, result.measurements)
+                else:
+                    assert abs(result.measurements.get('durationSeconds', -1) - duration) < 1e-6, (case, result.measurements)
+                audio_cases.append(case)
+            if not mediainfo or media_type not in observed:
+                observed.append(media_type)
 
         try:
             _inspect(EICAR, 'image/png', verify_key, 10, reference_now)
@@ -330,6 +374,8 @@ print(json.dumps({
     print(
         json.dumps(
             {
+                **({'profile': 'mediainfo', 'audioAdmissionCases': sorted(audio_cases),
+                    'audioDurationVerified': True} if mediainfo else {}),
                 'definitionsVersion': health['definitionsVersion'],
                 'isolation': isolation,
                 'memoryLimitBytes': memory_limit,

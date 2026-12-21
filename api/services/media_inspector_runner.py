@@ -5,8 +5,10 @@ import base64
 import hashlib
 import importlib.metadata
 import json
+import resource
 import subprocess
 import sys
+from api.services.media_inspector_backend import decoder_diagnostic, selected_backend
 from api.services.media_inspector_pdf import generate_inspector_pdf_preview, inspector_qpdf_version
 from api.services.media_library_parser import probe_media_no_network
 from api.services.media_library_processor import generate_media_preview
@@ -46,18 +48,61 @@ def _ffprobe_version() -> str:
     return parts[2][:64]
 
 
+def _mediainfo_measurements(content: bytes, media_type: str) -> tuple[dict[str, int | float], str]:
+    from api.services.media_inspector_mediainfo import VERSION, observe
+
+    # This decoder child is already non-root and networkless. Preserve the
+    # tighter parser ceilings previously used for the nested ffprobe process.
+    for key, limit in ((resource.RLIMIT_CPU, 10), (resource.RLIMIT_AS, 512 * 1024**2)):
+        soft, hard = resource.getrlimit(key)
+        wanted = min((v for v in (soft, hard, limit) if v != resource.RLIM_INFINITY))
+        resource.setrlimit(key, (wanted, wanted))
+    info = observe(content, media_type)
+    result: dict[str, int | float] = {'streams': info.stream_count}
+    if media_type == 'audio/mpeg':
+        from api.services.media_inspector_mp3_timeline import bounded_layer3_milliseconds
+
+        bound = bounded_layer3_milliseconds(content)
+        if info.duration_milliseconds is not None and info.duration_milliseconds > bound + 1:
+            raise ValueError('media_mp3_timeline_disagreement')
+        # The bound enforces admission. Never publish it as playback duration.
+    elif media_type == 'audio/ogg':
+        from api.services.media_inspector_opus import certify_opus
+        from api.services.media_inspector_vorbis import certify_vorbis
+
+        # Format dispatch is only a selector. Both verifiers independently
+        # validate all Ogg pages, link sequencing and native sample counts.
+        if content[28:36] == b'OpusHead':
+            duration = certify_opus(content)
+        elif content[28:35] == b'\x01vorbis':
+            duration = certify_vorbis(content)
+        else:
+            raise ValueError('media_ogg_native_timeline_not_qualified')
+        result['durationSeconds'] = float(duration / 1000)
+    elif info.duration_milliseconds is not None:
+        result['durationSeconds'] = info.duration_milliseconds / 1000
+    else:
+        raise ValueError('media_video_timeline_missing')
+    if info.width is not None and info.height is not None:
+        result['pixels'] = info.width * info.height
+    return result, VERSION
+
 def decode(content: bytes, media_type: str) -> dict:
     if media_type not in ALLOWED_TYPES or not 1 <= len(content) <= MAX_INPUT_BYTES:
         raise ValueError('media_inspector_request_invalid')
     measurements: dict[str, int | float] = {}
     if media_type.startswith(('audio/', 'video/')):
-        probe = probe_media_no_network(content, media_type)
-        if probe.duration_seconds is not None:
-            measurements['durationSeconds'] = probe.duration_seconds
-        measurements['streams'] = probe.stream_count
-        if probe.width is not None and probe.height is not None:
-            measurements['pixels'] = probe.width * probe.height
-        decoder_name, decoder_version = 'ffprobe', _ffprobe_version()
+        if selected_backend() == 'mediainfo':
+            measurements, decoder_version = _mediainfo_measurements(content, media_type)
+            decoder_name = 'mediainfo'
+        else:
+            probe = probe_media_no_network(content, media_type)
+            if probe.duration_seconds is not None:
+                measurements['durationSeconds'] = probe.duration_seconds
+            measurements['streams'] = probe.stream_count
+            if probe.width is not None and probe.height is not None:
+                measurements['pixels'] = probe.width * probe.height
+            decoder_name, decoder_version = 'ffprobe', _ffprobe_version()
     elif media_type == 'application/pdf':
         decoder_name, decoder_version = 'qpdf', inspector_qpdf_version()
     else:
@@ -90,7 +135,8 @@ def main() -> int:
     content = sys.stdin.buffer.read(MAX_INPUT_BYTES + 1)
     try:
         result = decode(content, sys.argv[1])
-    except Exception:
+    except Exception as exc:
+        sys.stderr.buffer.write(decoder_diagnostic(exc))
         return 66
     if (
         hashlib.sha256(base64.b64decode(result['previewBase64'])).hexdigest()

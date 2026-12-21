@@ -138,6 +138,7 @@ COPY --chown=65532:65532 services/media_inspector_client.py ./api/services/media
 COPY --chown=65532:65532 services/media_inspector_receipt.py ./api/services/media_inspector_receipt.py
 COPY --chown=65532:65532 services/media_inspector_pdf.py ./api/services/media_inspector_pdf.py
 COPY --chown=65532:65532 services/media_inspector_runner.py ./api/services/media_inspector_runner.py
+COPY --chown=65532:65532 services/media_inspector_backend.py ./api/services/media_inspector_backend.py
 COPY --chown=65532:65532 services/media_inspector_service.py ./api/services/media_inspector_service.py
 COPY --chown=65532:65532 services/media_library_parser.py ./api/services/media_library_parser.py
 COPY --chown=65532:65532 services/media_library_processor.py ./api/services/media_library_processor.py
