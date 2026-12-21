@@ -97,7 +97,9 @@ jobs:
         id: inspector-mediainfo-fresh-definitions
         if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' }}
         timeout-minutes: 10
-        run: bash scripts/bash/e2e-mediainfo-definitions.sh prepare
+        run: |
+          python3 -I -B scripts/python/test_mediainfo_http_launcher.py
+          bash scripts/bash/e2e-mediainfo-definitions.sh prepare
 
       - name: Stage verified media inspector inputs
         id: inspector-context

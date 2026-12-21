@@ -48,7 +48,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 [[ "$(docker image inspect --format '{{.Id}}' "$image")" == "$image" ]]
 event image_identity 0
-stage scanner_wall_clock_preflight
+stage=scanner_wall_clock_preflight
 # Verify the scanner sees the original signed bytes on the same frozen volume; real clock only.
 defs="$RUNNER_TEMP/base2-media-http-definitions/definition-files.sha256"
 docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
@@ -75,7 +75,7 @@ print(health["definitionsAt"])
 scanner_epoch="$(LC_ALL=C date -u -d "$(cat "$out/scanner-date.txt")" +%s)"
 [[ "$scanner_epoch" == "$BASE2_MEDIA_HTTP_DEFINITIONS_EPOCH" ]]
 event scanner_wall_clock_preflight 0
-stage ephemeral_signing_and_isolated_stack
+stage=ephemeral_signing_and_isolated_stack
 keys="$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
   --entrypoint /usr/bin/python "$image" -c 'import base64; from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey; key=Ed25519PrivateKey.generate(); enc=lambda value:base64.urlsafe_b64encode(value).decode("ascii"); print(enc(key.private_bytes_raw()),enc(key.public_key().public_bytes_raw()))')"
 read -r BASE2_MEDIA_HTTP_SIGNING_KEY BASE2_MEDIA_HTTP_VERIFY_KEY extra <<< "$keys"
@@ -107,13 +107,13 @@ else
   exit "$start_rc"
 fi
 event ephemeral_signing_and_isolated_stack 0
-stage exact_running_image_and_producer_uid
+stage=exact_running_image_and_producer_uid
 cid="$("${compose[@]}" ps -q media-inspector)"
 [[ "$cid" =~ ^[a-f0-9]{64}$ && "$(docker inspect --format '{{.Image}}' "$cid")" == "$image" ]]
 [[ "$("${compose[@]}" exec -T celery-content-worker id -u)" == 1000 &&
    "$("${compose[@]}" exec -T celery-content-worker id -g)" == 1000 ]]
 event exact_running_image_and_producer_uid 0
-stage http_and_durable_worker_results
+stage=http_and_durable_worker_results
 python3 -I -B "$repo/e2e/support/mediainfo_http.py" exercise \
   "$repo" "$project" "$E2E_API_PORT" "$image" "$GITHUB_SHA" "$out/http.jsonl"
-stage complete
+stage=complete
