@@ -37,8 +37,9 @@ class MediaInfoStrictGate(unittest.TestCase):
         self.uploads = {"schemaVersion": 1, "imageId": self.image, "sourceCommit": self.source,
                         "status": "pass", "signedSpoolE2E": True, "audioDurationVerified": True,
                         "profile": "mediainfo", "audioAdmissionCases": list(gate.AUDIO_CASES),
-                        "videoAdmissionCases": {k: {"durationSeconds": 0.6, "streams": 1}
-                                                for k in ("webm-vp9-synthetic", "webm-saved-vp9")},
+                        "videoAdmissionCases": {"webm-vp9-synthetic": {"durationSeconds": 0.6, "streams": 1},
+                                                "webm-saved-vp9": {"durationSeconds": 0.6, "streams": 1},
+                                                "webm-saved-vp8-opus": {"durationSeconds": 2.508, "streams": 2, "pixels": 76800}},
                         "observedMediaTypes": ["image/png", "application/pdf", "audio/mpeg", "audio/ogg", "video/mp4", "video/webm"]}
         self.write("media-inspector-mediainfo-uploads.json", self.uploads)
         self.bind()
@@ -90,6 +91,18 @@ class MediaInfoStrictGate(unittest.TestCase):
         ):
             with self.subTest(update=update):
                 self.write("media-inspector-mediainfo-uploads.json", {**self.uploads, **update})
+                self.rejects("invalid-exact-image-upload-receipt")
+
+    def test_saved_pair_required_independently_of_legacy_cases(self):
+        expected = self.uploads["videoAdmissionCases"]
+        missing = {k: v for k, v in expected.items() if k != "webm-saved-vp8-opus"}
+        self.write("media-inspector-mediainfo-uploads.json", {**self.uploads, "videoAdmissionCases": missing})
+        self.rejects("invalid-exact-image-upload-receipt")
+        for key, value in (("durationSeconds", 2.500), ("streams", 1), ("pixels", 76800.0)):
+            with self.subTest(key=key):
+                pair = {**expected["webm-saved-vp8-opus"], key: value}
+                self.write("media-inspector-mediainfo-uploads.json", {**self.uploads, "videoAdmissionCases":
+                           {**expected, "webm-saved-vp8-opus": pair}})
                 self.rejects("invalid-exact-image-upload-receipt")
 
     def test_wrong_image_fails(self):

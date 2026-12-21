@@ -65,6 +65,8 @@ _MEDIAINFO_FIXTURES = (
      '41a5dfdcd8e16d71c89fc78e03a6c00344018ce980bf62b98e56635db9bc7c21', None, None),
     ("video/webm", "vp9-synthetic.webm", 1821,
      '63a9c2e7a6aa0470942c20803508571e9750fe32bb52c0a8d3c54230f5d0364c', "webm-vp9-synthetic", 0.6),
+    ("video/webm", "saved-vp8-opus-no-duration.webm", 92_952,
+     "2c3715c91dbcc88771b00770f411cf680116cc1ccc2170f8ce29f3991ee7fbe0", "webm-saved-vp8-opus", 2.508),
     ("video/webm", "saved-vp9-no-duration.webm", 1737,
      "1355b8bb614bd282184fd2841cfbe1e6cedfbab79469973b6fbb18a02da789c4", "webm-saved-vp9", 0.6),
     ("audio/mpeg", "audio-admission/cbr-info.mp3", 6164,
@@ -386,8 +388,12 @@ print(json.dumps({
                 else:
                     assert abs(result.measurements.get('durationSeconds', -1) - duration) < 1e-6, (case, result.measurements)
                 if media_type == 'video/webm':
-                    assert result.measurements.get('streams') == 1, (case, result.measurements)
-                    video_cases[case] = {'durationSeconds': result.measurements['durationSeconds'], 'streams': 1}
+                    count = 2 if case == 'webm-saved-vp8-opus' else 1
+                    assert type(result.measurements.get('streams')) is int and result.measurements['streams'] == count, (case, result.measurements)
+                    video_cases[case] = {'durationSeconds': result.measurements['durationSeconds'], 'streams': count}
+                    if case == 'webm-saved-vp8-opus':
+                        assert result.measurements.get('pixels') == 76_800, (case, result.measurements)
+                        video_cases[case]['pixels'] = 76_800
                 else:
                     audio_cases.append(case)
             if not mediainfo or media_type not in observed:

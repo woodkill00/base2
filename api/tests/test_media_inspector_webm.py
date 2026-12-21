@@ -65,3 +65,60 @@ class SavedWebMTimeline(TestCase):
                 self.trial(exit_code, b"")
             self.assertEqual(err.exception.helper_exit, exit_code)
             self.assertEqual(err.exception.receipt_bytes, 0)
+
+
+class SavedVP8OpusAgreement(TestCase):
+    def _observation(self, width=640, height=360, duration=None, streams=2):
+        from api.services.media_inspector_mediainfo import Observation
+        return Observation('video/webm', duration, width, height, streams)
+
+    def test_pair_helper_uses_explicit_mode_and_exact_same_input(self):
+        payload = b'opaque saved bytes'
+        def native(argv, **options):
+            self.assertEqual(argv, (webm.HELPER, '--saved-vp8-opus'))
+            self.assertIs(options['input'], payload)
+            self.assertLessEqual(options['timeout'], 6)
+            options['stdout'].write(b'code=0 ns=2508000000 frames=25 audio=126 w=640 h=360\n')
+            return subprocess.CompletedProcess(argv, 0)
+        clock = iter([0, 1])
+        with patch.object(subprocess, 'run', side_effect=native):
+            self.assertEqual(webm._saved_pair_native(payload, deadline=7, clock=lambda:next(clock)),
+                             (2508000000,25,126,640,360))
+
+    def test_mux_and_playback_are_separate_measures(self):
+        import time
+        data = b'opaque saved bytes'
+        now = time.monotonic()
+        a = (2508000000,25,126,640,360,2500000000)
+        b = (2509000000,25,126,640,360)
+        with patch.object(webm,'_saved_pair_measure',return_value=a) as first, patch.object(
+                webm,'_saved_pair_native',return_value=b) as second:
+            self.assertEqual(webm.corroborate_saved_vp8_opus(
+                data,self._observation(),lambda:self._observation(duration=2500),deadline=now+5
+            ),2509000000)  # exact 1ms is permitted; use conservative mux end, not playback.
+            first.assert_called_once_with(data,deadline=now+5)
+            second.assert_called_once_with(data,deadline=now+5)
+
+    def test_pair_mismatches_fail_closed(self):
+        import time
+        a = (2508000000,25,126,640,360,2500000000)
+        for b,full in (
+            ((2509000001,25,126,640,360),self._observation(duration=2500)),
+            ((2508000000,25,125,640,360),self._observation(duration=2500)),
+            ((2508000000,25,126,641,360),self._observation(duration=2500)),
+            ((2508000000,25,126,640,360),self._observation(duration=2508)),
+            ((2508000000,25,126,640,360),self._observation(duration=2500,streams=3)),
+            ((2508000000,25,126,640,360),self._observation(duration=2500,width=641)),
+        ):
+            with patch.object(webm,'_saved_pair_measure',return_value=a), patch.object(
+                    webm,'_saved_pair_native',return_value=b), self.assertRaisesRegex(
+                    webm.WebMTimelineError,'timeline_disagreement'):
+                webm.corroborate_saved_vp8_opus(b'same bytes',self._observation(),
+                                               lambda:full,deadline=time.monotonic()+5)
+
+    def test_no_single_parser_or_clipped_receipt_can_supply_positive(self):
+        import time
+        with patch.object(webm,'_saved_pair_measure',side_effect=webm.ReviewError('terminal_missing')), patch.object(
+                webm,'_saved_pair_native',side_effect=AssertionError('unqualified input reached native')), self.assertRaisesRegex(
+                webm.WebMTimelineError,'structure_incomplete'):
+            webm.corroborate_saved_vp8_opus(b'clipped',self._observation(),lambda:None,deadline=time.monotonic()+5)

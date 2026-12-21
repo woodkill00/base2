@@ -88,15 +88,21 @@ def _mediainfo_measurements(content: bytes, media_type: str) -> tuple[dict[str, 
     elif info.duration_milliseconds is not None:
         result['durationSeconds'] = info.duration_milliseconds / 1000
     elif media_type == 'video/webm':
-        from api.services.media_inspector_webm import WebMTimelineError, saved_webm_timeline
+        from api.services.media_inspector_webm import WebMTimelineError, corroborate_saved_vp8_opus, saved_webm_timeline
 
-        timeline_ns, _ = saved_webm_timeline(content, deadline=deadline)
-        full = observe(content, media_type, driver_factory=lambda: Driver(full_parse=True), deadline=deadline)
-        if (full.duration_milliseconds is None
-                or abs(full.duration_milliseconds * 1_000_000 - timeline_ns) > 1_000_000
-                or (info.width, info.height, info.stream_count)
-                != (full.width, full.height, full.stream_count)):
-            raise WebMTimelineError('media_webm_timeline_disagreement')
+        def full_observe():
+            return observe(content, media_type, driver_factory=lambda: Driver(full_parse=True), deadline=deadline)
+
+        if info.stream_count == 2:
+            timeline_ns = corroborate_saved_vp8_opus(content, info, full_observe, deadline=deadline)
+        else:
+            timeline_ns, _ = saved_webm_timeline(content, deadline=deadline)
+            full = full_observe()
+            if (full.duration_milliseconds is None
+                    or abs(full.duration_milliseconds * 1_000_000 - timeline_ns) > 1_000_000
+                    or (info.width, info.height, info.stream_count)
+                    != (full.width, full.height, full.stream_count)):
+                raise WebMTimelineError('media_webm_timeline_disagreement')
         result['durationSeconds'] = timeline_ns / 1_000_000_000
     else:
         raise ValueError('media_video_timeline_missing')

@@ -11,6 +11,8 @@
 #include <matroska/KaxSegment.h>
 #include <matroska/KaxSemantic.h>
 #include <ebml/EbmlSubHead.h>
+#include <ebml/EbmlSInteger.h>
+#include <ebml/EbmlFloat.h>
 #include <matroska/KaxCluster.h>
 #include <matroska/KaxBlock.h>
 using namespace libebml;
@@ -128,9 +130,181 @@ extern "C" int proof(const unsigned char* data,size_t len,uint64_t* end,unsigned
 }
 
 
+// Independent two-track saved profile; kept separate from the existing VP9 proof.
+namespace saved_pair {
+constexpr size_t MAX_FILE_BYTES=25u*1024u*1024u;
+constexpr size_t MAX_BLOCK_BYTES=2u*1024u*1024u;
+constexpr uint64_t TICK=1000000,MAX_NS=28800000000000ULL,FRAME=100*TICK;
+struct Track {
+ uint64_t number=0,kind=0,frame=0,delay=0,seek=0,w=0,h=0;
+ bool codec=false,head=false;
+};
+struct BlockTail { uint64_t ts=0, dur=0; int64_t pad=0; bool block=false, duration=false, padding=false; };
+struct Timeline {
+ Track v[2]; unsigned tracks=0, frames=0, packets=0, nodes=0, clusters=0;
+ uint64_t videoEnd=0,audioEnd=0,declared=0;
+ bool webm=false,scale=false,completed=false,saved=false; unsigned emittedGroup=0;
+};
+static int scan(Reader&r,EbmlStream&s,EbmlElement&parent,size_t end,int depth,Timeline&t,
+                Track* track=nullptr,uint64_t cluster=UINT64_MAX,BlockTail* group=nullptr) {
+ if(depth>14)return 10;
+ bool cluster_seen=false;
+ bool segment=dynamic_cast<KaxSegment*>(&parent)!=nullptr;
+ while(r.pos<end) {
+  auto start=r.pos;int up=0;
+  std::unique_ptr<EbmlElement> e(s.FindNextElement(EBML_CONTEXT(&parent),up,end-start,true,0));
+  if(!e||e->GetElementPosition()!=start||r.pos<=start||r.pos>end||++t.nodes>10000)return 11;
+  if((up!=0 && !(up==-1 && dynamic_cast<EbmlVoid*>(e.get())))||e->IsDummy())return 12;
+  if(!e->IsFiniteSize())return 13;
+  auto sz=e->GetSize();
+  if(sz>end-r.pos)return 14;
+  auto child_end=r.pos+sz;
+  if(t.saved && t.completed && segment)return 28;
+  if(dynamic_cast<EbmlCrc32*>(e.get())||dynamic_cast<KaxTrackTimecodeScale*>(e.get())||
+     dynamic_cast<KaxTrackOffset*>(e.get())||dynamic_cast<KaxContentEncodings*>(e.get())) return 21;
+  if(group && !dynamic_cast<KaxBlock*>(e.get()) && !dynamic_cast<KaxBlockDuration*>(e.get()) &&
+     !dynamic_cast<KaxDiscardPadding*>(e.get()))return 22;
+  if(dynamic_cast<KaxCluster*>(&parent)&& !dynamic_cast<KaxClusterTimecode*>(e.get())&&
+     !dynamic_cast<KaxSimpleBlock*>(e.get())&&!dynamic_cast<KaxBlockGroup*>(e.get())&&
+     !dynamic_cast<EbmlVoid*>(e.get()))return 22;
+  if(dynamic_cast<KaxBlockGroup*>(e.get())) {
+   if(!cluster_seen||t.completed||group)return 22;
+   BlockTail local;
+   auto old=r.limit;r.limit=child_end;
+   int rc=scan(r,s,*e,child_end,depth+1,t,track,cluster,&local);
+   r.limit=old;
+   if(rc)return rc;
+   if(!local.block||!local.duration||!local.padding||local.pad<=0||uint64_t(local.pad)>=20*TICK||
+      (uint64_t(local.pad)*48000)%1000000000ULL)return 27;
+   uint64_t ticks=(2*(20*TICK-uint64_t(local.pad))+TICK)/(2*TICK);
+   if(!ticks||ticks!=local.dur||local.ts>MAX_NS-ticks*TICK)return 27;
+   t.audioEnd=local.ts+ticks*TICK;t.completed=true;++t.emittedGroup;
+  } else if(e->IsMaster()) {
+   Track* next=track;
+   if(dynamic_cast<KaxTrackEntry*>(e.get())) {
+    if(track||t.tracks==2||t.frames||t.packets)return 21;
+    next=&t.v[t.tracks++];
+   }
+   if(dynamic_cast<KaxCluster*>(e.get())) {
+    if(!segment||t.completed||t.tracks!=2)return 22;
+    const auto &v=t.v[0], &a=t.v[1];
+    if(v.number!=1||v.kind!=1||!v.codec||v.frame!=FRAME||!v.w||!v.h||v.w>16383||v.h>16383||v.w*v.h>3840u*2160u||
+       a.number!=2||a.kind!=2||!a.codec||!a.head||a.delay!=6500000||a.seek!=80*TICK||
+       (a.frame&&a.frame!=20*TICK)||!t.scale)return 25;
+    ++t.clusters;
+   }
+   auto old=r.limit;r.limit=child_end;
+   int rc=scan(r,s,*e,child_end,depth+1,t,next,cluster,group);
+   r.limit=old;
+   if(rc)return rc;
+  } else if(dynamic_cast<KaxInternalBlock*>(e.get())) {
+   if(t.completed||sz<5||sz>MAX_BLOCK_BYTES||
+      (r.b[r.pos]!=0x81&&r.b[r.pos]!=0x82)||(r.b[r.pos+3]&6))return 22;
+   auto old=r.limit;r.limit=child_end;
+   auto loaded=e->ReadData(r,SCOPE_ALL_DATA);
+   r.limit=old;
+   if(loaded!=sz||r.pos!=child_end)return 15;
+   auto &blk=static_cast<KaxInternalBlock&>(*e);
+   if(blk.NumberFrames()!=1||!t.scale||!t.webm||cluster==UINT64_MAX)return 22;
+   const int32_t rel=blk.GetRelativeTimestamp();
+   if(rel<0||cluster>MAX_NS/TICK||uint64_t(rel)>MAX_NS/TICK-cluster)return 23;
+   uint64_t ts=(cluster+uint64_t(rel))*TICK;
+   const auto &pkt=blk.GetBuffer(0);
+   const uint8_t* payload=pkt.Buffer();auto n=pkt.Size();
+   if(blk.TrackNum()==1) {
+    if(group||!dynamic_cast<KaxSimpleBlock*>(e.get())||!cluster_seen||n<3||!(payload[0]&16)||
+       ts!=uint64_t(t.frames)*FRAME||ts>MAX_NS-FRAME)return 24;
+    if(!t.frames && (payload[0]&1))return 25;
+    if(!(payload[0]&1) && (n<10||payload[3]!=0x9d||payload[4]!=0x01||payload[5]!=0x2a||
+       (((uint32_t(payload[7])<<8)|payload[6])&0x3fff)!=t.v[0].w||
+       (((uint32_t(payload[9])<<8)|payload[8])&0x3fff)!=t.v[0].h))return 25;
+    t.videoEnd=ts+FRAME;++t.frames;
+   } else if(blk.TrackNum()==2) {
+    if(n<=1||n>1275||(payload[0]&3)!=0||
+       (group?!dynamic_cast<KaxBlock*>(e.get()):!dynamic_cast<KaxSimpleBlock*>(e.get())||!cluster_seen))return 22;
+    unsigned cfg=payload[0]>>3;
+    unsigned samples=cfg>=16 ? (120u<<(cfg&3u)) : cfg>=12 ? (480u<<(cfg&1u)) :
+                     ((cfg&3u)==3u ? 2880u : (480u<<(cfg&3u)));
+    uint64_t nominal=uint64_t(t.packets)*20*TICK;
+    if(samples!=960|| (ts>nominal ? ts-nominal : nominal-ts)>TICK)return 24;
+    if(group) { if(group->block)return 22;group->block=true;group->ts=ts; }
+    ++t.packets;
+   } else return 22;
+  } else if(dynamic_cast<EDocType*>(e.get())||dynamic_cast<KaxCodecID*>(e.get())) {
+   if(!sz||sz>12||e->ReadData(r,SCOPE_ALL_DATA)!=sz)return 25;
+   const auto value=static_cast<EbmlString&>(*e).GetValue();
+   if(dynamic_cast<EDocType*>(e.get())) { if(t.webm||value!="webm")return 25;t.webm=true; }
+   else { if(!track||track->codec||value!=(track==&t.v[0]?"V_VP8":"A_OPUS"))return 25;track->codec=true; }
+  } else if(dynamic_cast<KaxCodecPrivate*>(e.get())) {
+   constexpr char opHead[]="OpusHead\x01\x01\x38\x01\x80\xbb\0\0\0\0\0";
+   if(track!=&t.v[1]||track->head||sz!=19||std::memcmp(r.b+r.pos,opHead,19))return 25;
+   track->head=true;r.pos=child_end;
+  } else if(dynamic_cast<KaxDuration*>(e.get())) {
+   if(t.declared||t.saved||sz!=8||e->ReadData(r,SCOPE_ALL_DATA)!=sz)return 26;
+   const double val=static_cast<EbmlFloat&>(*e).GetValue();
+   if(!(val>0&&val<=double(MAX_NS/TICK)))return 26;
+   auto v=uint64_t(val);if(double(v)!=val)return 26;t.declared=v*TICK;
+  } else if(dynamic_cast<KaxDiscardPadding*>(e.get())) {
+   if(!group||group->padding||!sz||sz>8||e->ReadData(r,SCOPE_ALL_DATA)!=sz)return 27;
+   group->pad=static_cast<EbmlSInteger&>(*e).GetValue();group->padding=true;
+  } else if(dynamic_cast<KaxTimecodeScale*>(e.get())||dynamic_cast<KaxClusterTimecode*>(e.get())||
+            dynamic_cast<KaxTrackNumber*>(e.get())||dynamic_cast<KaxTrackType*>(e.get())||
+            dynamic_cast<KaxTrackDefaultDuration*>(e.get())||dynamic_cast<KaxCodecDelay*>(e.get())||
+            dynamic_cast<KaxSeekPreRoll*>(e.get())||dynamic_cast<KaxVideoPixelWidth*>(e.get())||
+            dynamic_cast<KaxVideoPixelHeight*>(e.get())||dynamic_cast<KaxBlockDuration*>(e.get())) {
+   if(!sz||sz>8||e->ReadData(r,SCOPE_ALL_DATA)!=sz)return 26;
+   uint64_t v=static_cast<EbmlUInteger&>(*e).GetValue();
+   if(dynamic_cast<KaxTimecodeScale*>(e.get())){if(t.scale||t.clusters||v!=TICK)return 26;t.scale=true;}
+   else if(dynamic_cast<KaxClusterTimecode*>(e.get())){if(cluster_seen||!dynamic_cast<KaxCluster*>(&parent))return 26;cluster_seen=true;cluster=v;}
+   else if(dynamic_cast<KaxBlockDuration*>(e.get())){if(!group||group->duration||!v)return 27;group->duration=true;group->dur=v;}
+   else {
+    if(!track||!v)return 26;
+    uint64_t* dest=dynamic_cast<KaxTrackNumber*>(e.get())?&track->number:
+     dynamic_cast<KaxTrackType*>(e.get())?&track->kind:
+     dynamic_cast<KaxTrackDefaultDuration*>(e.get())?&track->frame:
+     dynamic_cast<KaxCodecDelay*>(e.get())?&track->delay:
+     dynamic_cast<KaxSeekPreRoll*>(e.get())?&track->seek:
+     dynamic_cast<KaxVideoPixelWidth*>(e.get())?&track->w:&track->h;
+    if(*dest)return 26;
+    *dest=v;
+   }
+  } else r.pos=child_end;
+  if(r.pos!=child_end)return 16;
+ }
+ return 0;
+}
+
+static int proof(const unsigned char *data,size_t len,uint64_t* endpoint,unsigned* video,unsigned* audio,
+                 unsigned* width,unsigned* height) {
+ if(!endpoint||!video||!audio||!width||!height||!len||len>MAX_FILE_BYTES)return 1;
+ try {
+  Reader r(data,len);EbmlStream s(r);Timeline t;
+  std::unique_ptr<EbmlElement> header(s.FindNextID(EBML_INFO(EbmlHead),len));
+  if(!header||header->GetElementPosition()!=0||!header->IsFiniteSize()||header->GetSize()>len-r.pos)return 2;
+  const auto header_end=r.pos+header->GetSize();
+  r.limit=header_end;int rc=scan(r,s,*header,header_end,0,t);r.limit=len;
+  if(rc||!t.webm)return rc?rc:25;
+  const auto at=r.pos;
+  std::unique_ptr<EbmlElement> seg(s.FindNextID(EBML_INFO(KaxSegment),len-r.pos));
+  if(!seg||seg->GetElementPosition()!=at||(seg->IsFiniteSize()&&seg->GetSize()!=len-r.pos))return 3;
+  t.saved=!seg->IsFiniteSize();
+  if(!t.saved)return 21; // This new entry point qualifies only complete saved unknown-size Segments.
+  rc=scan(r,s,*seg,len,0,t);
+  if(rc)return rc;
+  if(r.pos!=len||!t.clusters||t.frames<2||t.packets<2||t.emittedGroup!=1||!t.completed)return 28;
+  uint64_t actual=t.videoEnd>t.audioEnd?t.videoEnd:t.audioEnd;
+  if(!actual||actual>MAX_NS||(t.declared&&(t.declared>actual?t.declared-actual:actual-t.declared)>TICK))return 29;
+  *endpoint=actual;*video=t.frames;*audio=t.packets;
+  *width=unsigned(t.v[0].w);*height=unsigned(t.v[0].h);
+  return 0;
+ }catch(...){return 20;}
+}
+}
+
 // The worker passes only the already hash-bound upload on stdin.
-int main(int argc, char**) {
- if (argc!=1) return 30;
+int main(int argc, char** argv) {
+ const bool two_track=argc==2 && std::strcmp(argv[1],"--saved-vp8-opus")==0;
+ if (argc!=1 && !two_track) return 30;
  static unsigned char buf[MAX_FILE_BYTES+1];
  const size_t len=std::fread(buf,1,sizeof(buf),stdin);
  if (std::ferror(stdin)) return 31;
@@ -138,6 +312,12 @@ int main(int argc, char**) {
  if (!std::feof(stdin)) return 31;
  uint64_t end=0;
  unsigned frames=0;
+ if(two_track){
+  unsigned audio=0,w=0,h=0;
+  const int code=saved_pair::proof(buf,len,&end,&frames,&audio,&w,&h);
+  if(code)return code;
+  return std::printf("code=0 ns=%" PRIu64 " frames=%u audio=%u w=%u h=%u\n",end,frames,audio,w,h)<0?32:0;
+ }
  const int code=proof(buf,len,&end,&frames);
  if (code==0 && std::printf("code=0 ns=%" PRIu64 " frames=%u\n",end,frames)<0) return 32;
  return code;

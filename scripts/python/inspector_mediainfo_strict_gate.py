@@ -72,10 +72,12 @@ def verify(root, source, image, scan_exit, norm_exit, stages):
             and uploads.get("audioAdmissionCases") == list(AUDIO_CASES)
             and isinstance(uploads.get("observedMediaTypes"), list)
             and uploads.get("videoAdmissionCases") == {
-                 name: {"durationSeconds": 0.6, "streams": 1}
-                 for name in ("webm-vp9-synthetic", "webm-saved-vp9")
+                 "webm-vp9-synthetic": {"durationSeconds": 0.6, "streams": 1},
+                 "webm-saved-vp9": {"durationSeconds": 0.6, "streams": 1},
+                 "webm-saved-vp8-opus": {"durationSeconds": 2.508, "streams": 2, "pixels": 76800},
             }
             and all(type(case["streams"]) is int for case in uploads["videoAdmissionCases"].values())
+            and type(uploads["videoAdmissionCases"]["webm-saved-vp8-opus"]["pixels"]) is int
             and {"image/png", "application/pdf", "audio/mpeg", "audio/ogg", "video/mp4", "video/webm"} <=
             set(uploads["observedMediaTypes"]), "invalid-exact-image-upload-receipt")
     report, _ = load(root, "media-inspector-grype.attribution.json")

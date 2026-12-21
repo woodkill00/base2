@@ -7,11 +7,15 @@ import os
 from pathlib import Path
 import resource
 import sys
+import time
 
 from media_inspector_webm_void_control import native_report
 
 from api.services.media_inspector_backend import decoder_diagnostic, receive_diagnostic, selected_backend
 from api.services.media_inspector_mediainfo import observe
+from api.services import media_inspector_mediainfo as mediainfo_driver
+from api.services.media_inspector_runner import _mediainfo_measurements
+from api.services import media_inspector_webm as webm_timeline
 from api.services.media_inspector_ogg_structure import native_ogg_checksum
 from api.services.media_inspector_flac import certify_flac
 from api.services.media_inspector_opus import certify_opus
@@ -59,6 +63,67 @@ def _duration_limit_evidence(decoder, data, cap_ms, checksum):
             'status': 'passed'}
 
 
+WEBM_PAIR_FIXTURE = 'saved-vp8-opus-no-duration.webm'
+WEBM_PAIR_BYTES = 92_952
+WEBM_PAIR_SHA256 = '2c3715c91dbcc88771b00770f411cf680116cc1ccc2170f8ce29f3991ee7fbe0'
+
+
+def _saved_webm_pair_report():
+    record = {'fixture': WEBM_PAIR_FIXTURE, 'status': 'failed'}
+    stage = 'input-pins'
+    try:
+        data = _fixture_bytes(Path('/media-info-fixtures'), WEBM_PAIR_FIXTURE, WEBM_PAIR_BYTES)
+        if len(data) != WEBM_PAIR_BYTES or hashlib.sha256(data).hexdigest() != WEBM_PAIR_SHA256:
+            raise ValueError('media_webm_fixture_pin')
+        stage = 'ordinary-dispatcher'
+        # Observe the two real dispatcher calls without changing their inputs,
+        # defaults or ordering. A later fast re-read is not fresh after full parse.
+        calls = []
+        original = mediainfo_driver.observe
+
+        def record_observation(*args, **kwargs):
+            info = original(*args, **kwargs)
+            calls.append(info)
+            return info
+
+        mediainfo_driver.observe = record_observation
+        try:
+            measurements, version = _mediainfo_measurements(data, 'video/webm')
+        finally:
+            mediainfo_driver.observe = original
+        if version != '26.10' or measurements != {'durationSeconds': 2.508, 'streams': 2, 'pixels': 76800}:
+            raise ValueError('media_webm_fixture_dispatcher')
+        if ([x.duration_milliseconds for x in calls] != [None, 2500]
+                or any((x.stream_count, x.width, x.height) != (2, 320, 240) for x in calls)):
+            raise ValueError('media_webm_fixture_mediainfo')
+        full = calls[1]
+        stage = 'independent-measurements'
+        deadline = time.monotonic() + 6
+        pcm = webm_timeline._saved_pair_measure(data, deadline=deadline)
+        native = webm_timeline._saved_pair_native(data, deadline=deadline)
+        if pcm != (2_508_000_000, 25, 126, 320, 240, 2_500_000_000) or native != pcm[:5]:
+            raise ValueError('media_webm_fixture_independent_measurements')
+        stage = 'truncated-final-cluster'
+        trimmed = data[:-1]
+        for reader, expected in ((webm_timeline._saved_pair_measure, 'length_or_budget'),
+                                 (webm_timeline._saved_pair_native, 'media_webm_structure_incomplete')):
+            try:
+                reader(trimmed, deadline=deadline)
+            except ValueError as exc:
+                if str(exc) != expected:
+                    raise
+            else:
+                raise ValueError('media_webm_fixture_truncation_unexpected_acceptance')
+        return dict(record, status='passed', bytes=len(data), sha256=WEBM_PAIR_SHA256,
+                    mediainfoFastDurationMissing=calls[0].duration_milliseconds is None,
+                    mediainfoPlaybackMs=int(full.duration_milliseconds), pcmPlaybackNs=int(pcm[5]),
+                    pcmMuxNs=pcm[0], nativeMuxNs=native[0], videoFrames=pcm[1], audioPackets=pcm[2],
+                    width=full.width, height=full.height, streams=full.stream_count,
+                    truncated={'pcm': 'length_or_budget', 'native': 'media_webm_structure_incomplete'})
+    except (ValueError, OSError, AssertionError) as exc:
+        return dict(record, stage=stage, error=receive_diagnostic(decoder_diagnostic(exc)))
+
+
 def main() -> int:
     # The helper rejects PID 1 as its parent before installing its death signal.
     # Docker --init keeps the test Python process out of PID 1, like the real worker.
@@ -103,9 +168,10 @@ def main() -> int:
                             'error': receive_diagnostic(decoder_diagnostic(exc)), 'status': 'failed'})
             failures = True
     webm = native_report(Path('/media-info-fixtures/saved-vp9-no-duration.webm'))
-    failures = failures or webm["status"] != "passed"
+    webm_pair = _saved_webm_pair_report()
+    failures = failures or webm["status"] != "passed" or webm_pair["status"] != "passed"
     print(json.dumps({'status': 'failed' if failures else 'passed', 'fixtures': records,
-                      'webmTransport': webm}, sort_keys=True))
+                      'webmTransport': webm, 'webmSavedPair': webm_pair}, sort_keys=True))
     return int(failures)
 
 

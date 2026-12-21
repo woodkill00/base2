@@ -600,6 +600,24 @@ jobs:
           E2E_SITE_PROFILE: base2-obsidian
         run: BASE2_E2E_MEDIA_IMAGE_ID="$BASE2_INSPECTOR_IMAGE_ID" bash scripts/bash/e2e-isolated.sh
 
+      - name: Measure sealed fixture scanning on the exact MediaInfo image
+        id: inspector-mediainfo-scanner-diagnostic
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/test/mediainfo' && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-lineage.outcome == 'success' && steps.inspector-mediainfo-fresh-definitions.outcome == 'success' }}
+        timeout-minutes: 6
+        continue-on-error: true
+        env:
+          DIAG_TRANSPORT_SHA256: e4963e76c3d8c9c53b701a71a3bbac54aba00f1e21d5d0cd716c11fd73646b2a
+        run: |
+          set -euo pipefail
+          dir=.github/tools/mediainfo-scanner-diagnostic
+          python3 -B -m unittest discover -s "$dir" -p test_diagnostic.py
+          rc=0
+          bash "$dir/run-existing-image.sh" "$RUNNER_TEMP/base2-scanner-diagnostic-evidence" || rc=$?
+          if (( rc != 0 )); then
+            echo '::warning::MediaInfo scanner diagnostic did not complete both contexts; this is not a release result.'
+            exit "$rc"
+          fi
+
       - name: Retire the private MediaInfo definitions volume
         id: inspector-mediainfo-definitions-cleanup
         if: ${{ always() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-fresh-definitions.outcome != 'skipped' }}
@@ -620,6 +638,8 @@ jobs:
             ${{ runner.temp }}/base2-media-http-evidence/http.jsonl
             ${{ runner.temp }}/base2-media-http-evidence/compose-state.json
             ${{ runner.temp }}/base2-media-http-evidence/start-failure.json
+            ${{ runner.temp }}/base2-scanner-diagnostic-evidence/baked.json
+            ${{ runner.temp }}/base2-scanner-diagnostic-evidence/fresh.json
           if-no-files-found: error
           retention-days: 7
 
@@ -669,7 +689,7 @@ jobs:
       - name: Summarize security step outcomes
         if: always()
         env:
-          STEP_OUTCOMES: '${{ steps.inspector-profile.outcome }},${{ steps.security1.outcome }},${{ steps.grype.outcome }},${{ steps.security3.outcome }},${{ steps.inspector-mediainfo-gate-tests.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }},${{ steps.security6.outcome }},${{ steps.inspector-mediainfo-http-unit.outcome }},${{ steps.inspector-mediainfo-fresh-definitions.outcome }},${{ steps.inspector-context.outcome }},${{ steps.inspector-production.outcome }},${{ steps.inspector-image-id.outcome }},${{ steps.inspector-acceptance.outcome }},${{ steps.security11.outcome }},${{ steps.security12.outcome }},${{ steps.security13.outcome }},${{ steps.security14.outcome }},${{ steps.inspector-mediainfo-native-audio.outcome }},${{ steps.inspector-mediainfo-lineage.outcome }},${{ steps.security15.outcome }},${{ steps.security16.outcome }},${{ steps.inspector-mediainfo-uploads.outcome }},${{ steps.inspector-syft.outcome }},${{ steps.inspector-raw-sbom.outcome }},${{ steps.inspector-enriched-sbom.outcome }},${{ steps.inspector-native-provenance.outcome }},${{ steps.security21.outcome }},${{ steps.security22.outcome }},${{ steps.inspector-grype-tool.outcome }},${{ steps.inspector-grype.outcome }},${{ steps.security25.outcome }},${{ steps.security26.outcome }},${{ steps.inspector-grype-normalized.outcome }},${{ steps.security28.outcome }},${{ steps.inspector-package-attribution.outcome }},${{ steps.security30.outcome }},${{ steps.security31.outcome }},${{ steps.inspector-mediainfo-gate.outcome }},${{ steps.inspector-mediainfo-http.outcome }},${{ steps.inspector-mediainfo-definitions-cleanup.outcome }},${{ steps.security32.outcome }}'
+          STEP_OUTCOMES: '${{ steps.inspector-profile.outcome }},${{ steps.security1.outcome }},${{ steps.grype.outcome }},${{ steps.security3.outcome }},${{ steps.inspector-mediainfo-gate-tests.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }},${{ steps.security6.outcome }},${{ steps.inspector-mediainfo-http-unit.outcome }},${{ steps.inspector-mediainfo-fresh-definitions.outcome }},${{ steps.inspector-context.outcome }},${{ steps.inspector-production.outcome }},${{ steps.inspector-image-id.outcome }},${{ steps.inspector-acceptance.outcome }},${{ steps.security11.outcome }},${{ steps.security12.outcome }},${{ steps.security13.outcome }},${{ steps.security14.outcome }},${{ steps.inspector-mediainfo-native-audio.outcome }},${{ steps.inspector-mediainfo-lineage.outcome }},${{ steps.security15.outcome }},${{ steps.security16.outcome }},${{ steps.inspector-mediainfo-uploads.outcome }},${{ steps.inspector-syft.outcome }},${{ steps.inspector-raw-sbom.outcome }},${{ steps.inspector-enriched-sbom.outcome }},${{ steps.inspector-native-provenance.outcome }},${{ steps.security21.outcome }},${{ steps.security22.outcome }},${{ steps.inspector-grype-tool.outcome }},${{ steps.inspector-grype.outcome }},${{ steps.security25.outcome }},${{ steps.security26.outcome }},${{ steps.inspector-grype-normalized.outcome }},${{ steps.security28.outcome }},${{ steps.inspector-package-attribution.outcome }},${{ steps.security30.outcome }},${{ steps.security31.outcome }},${{ steps.inspector-mediainfo-gate.outcome }},${{ steps.inspector-mediainfo-http.outcome }},${{ steps.inspector-mediainfo-scanner-diagnostic.outcome }},${{ steps.inspector-mediainfo-definitions-cleanup.outcome }},${{ steps.security32.outcome }}'
         run: |
           python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
           python3 .github/tools/security_evidence.py sbom-scan "$RUNNER_TEMP/security-evidence" || echo "::warning::Supplemental security evidence unavailable"

@@ -89,12 +89,28 @@ def native_payload(value):
         return allowed(v,{"kind":label,"fixture":label,"fixtureSha256":sha256,"status":state,
                           "cases":transport_rows,"error":label},
                        {"kind","fixture","fixtureSha256","status","cases"})
+    def saved_pair(v):
+        if type(v) is not dict:
+            return False
+        common = {"fixture": lambda x: x == "saved-vp8-opus-no-duration.webm", "status": state}
+        if v.get("status") == "failed":
+            failed = {**common, "stage": label, "error": label}
+            return allowed(v, failed, set(failed))
+        exact = {"bytes": 92952, "mediainfoPlaybackMs": 2500, "pcmPlaybackNs": 2_500_000_000,
+                 "pcmMuxNs": 2_508_000_000, "nativeMuxNs": 2_508_000_000,
+                 "videoFrames": 25, "audioPackets": 126, "width": 320, "height": 240, "streams": 2}
+        schema = {**common, **{k: (lambda x, n=n: type(x) is int and x == n) for k, n in exact.items()},
+                  "sha256": lambda x: x == "2c3715c91dbcc88771b00770f411cf680116cc1ccc2170f8ce29f3991ee7fbe0",
+                  "mediainfoFastDurationMissing": lambda x: x is True,
+                  "truncated": lambda x: x == {"pcm": "length_or_budget", "native": "media_webm_structure_incomplete"}}
+        return v.get("status") == "passed" and allowed(v, schema, set(schema))
+
     if type(value) is not dict:
         return False
     if set(value)=={"status","stage","error"}:
         return value["status"]=="failed" and label(value["stage"]) and label(value["error"])
-    if not allowed(value,{"status":state,"fixtures":audio_rows,"webmTransport":webm},
-                   {"status","fixtures","webmTransport"}):
+    if not allowed(value,{"status":state,"fixtures":audio_rows,"webmTransport":webm,"webmSavedPair":saved_pair},
+                   {"status","fixtures","webmTransport","webmSavedPair"}):
         return False
     if value["status"] == "passed":
         audio_names = {"flac-ogg-single.ogg", "opus-eos.ogg", "vorbis-eos.ogg",
@@ -105,6 +121,7 @@ def native_payload(value):
                 or {r["fixture"] for r in audio_results} != audio_names
                 or any(r["status"] != "passed" for r in audio_results)
                 or webm_result["status"] != "passed"
+                or value["webmSavedPair"]["status"] != "passed"
                 or {r["case"] for r in webm_result["cases"]} !=
                     {"padded-pipe", "truncated-original-media"}
                 or any(r["status"] != "passed" for r in webm_result["cases"])):
