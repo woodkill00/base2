@@ -89,28 +89,43 @@ class Proof:
             args["Content-Type"] = "application/json"
             payload = json.dumps(payload).encode()
         req = Request(self.target + "/api" + route, data=payload, headers=args, method=method)
-        try:
-            response = self.opener.open(req, timeout=12)
-        except HTTPError as exc:
-            response = exc
-        except (OSError, URLError) as exc:
-            raise Failure("http-transport") from exc
-        with response:
-            code = response.code
-            data = response.read(65537)
-        check(len(data) <= 65536, "http-reply-limit")
-        try:
-            result = json.loads(data)
-        except ValueError:
-            result = {}
-        if code != expected:
-            reason = result.get("detail") if isinstance(result, dict) else None
-            self.evidence(self.stage, outcome="http-unexpected", httpStatus=code,
-                          error=reason if isinstance(reason, str) and reason in SAFE_HTTP_ERROR else "unclassified")
+        for attempt in (1, 2):
+            try:
+                response = self.opener.open(req, timeout=12)
+            except HTTPError as exc:
+                response = exc
+            except (OSError, URLError) as exc:
+                raise Failure("http-transport") from exc
+            with response:
+                code = response.code
+                retry_after = response.headers.get("Retry-After", "")
+                data = response.read(65537)
+            check(len(data) <= 65536, "http-reply-limit")
+            try:
+                result = json.loads(data)
+            except ValueError:
+                result = {}
+            if code == expected:
+                check(isinstance(result, dict), "http-json-shape")
+                self.evidence(self.stage, outcome="http-success", httpStatus=code)
+                return result
+            detail = result.get("detail") if isinstance(result, dict) else None
+            reason = detail if isinstance(detail, str) and detail in SAFE_HTTP_ERROR else "unclassified"
+            # Both synthetic uploads use the same owner. The real API permits
+            # one completed PUT per 60s and returns this 429 before admission.
+            # Honor one bounded Retry-After for those exact original bytes.
+            if (attempt == 1 and self.stage == "negative-quarantine" and method == "PUT"
+                    and code == 429 and reason == "media_rate_limit_exceeded"
+                    and re.fullmatch(r"[1-9][0-9]?", retry_after) and int(retry_after) <= 60):
+                delay = int(retry_after)
+                self.evidence(self.stage, outcome="waiting-for-rate-limit", httpStatus=code,
+                              error=reason, retryAfterSeconds=delay)
+                time.sleep(delay + 0.25)
+                continue
+            self.evidence(self.stage, outcome="http-unexpected", httpStatus=code, error=reason)
+            print(f"::error::MediaInfo HTTP {self.stage}: status={code} error={reason}", file=sys.stderr)
             raise Failure("http-status")
-        check(isinstance(result, dict), "http-json-shape")
-        self.evidence(self.stage, outcome="http-success", httpStatus=code)
-        return result
+        raise Failure("http-status")
 
     def login(self):
         self.stage = "auth"

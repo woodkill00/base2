@@ -529,7 +529,7 @@ jobs:
       - name: Qualify MediaInfo through the isolated Base2 HTTP stack
         id: inspector-mediainfo-http
         if: ${{ success() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-gate.outcome == 'success' }}
-        timeout-minutes: 14
+        timeout-minutes: 16
         env:
           E2E_SITE_PROFILE: base2-obsidian
         run: BASE2_E2E_MEDIA_IMAGE_ID="$BASE2_INSPECTOR_IMAGE_ID" bash scripts/bash/e2e-isolated.sh

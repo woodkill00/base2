@@ -1,5 +1,9 @@
 """Check durable negative evidence without fabricating a native HTTP pass."""
 from pathlib import Path
+from email.message import Message
+import io
+import json
+from urllib.error import HTTPError
 import runpy
 from unittest import TestCase, main
 from unittest.mock import patch
@@ -71,6 +75,63 @@ class DurableEvidence(TestCase):
                         with self.assertRaisesRegex(Failure, 'durable-result-timeout'):
                             proof.observe('negative', ASSET, SHA)
                         self.assertLess(ticks[0], 160)
+
+
+    def test_exact_rate_limit_replays_same_put_once_after_server_window(self):
+        proof = Proof('http://127.0.0.1:18080', None, None, None, [])
+        proof.stage = 'negative-quarantine'
+        error = self.http_error(429, 'media_rate_limit_exceeded', '29')
+        reply = self.http_error(200, 'unused', '')
+        with patch.object(proof.opener, 'open', side_effect=[error, reply]) as op, \
+             patch.object(proof, 'evidence') as evidence, \
+             patch.object(proof.http.__globals__['time'], 'sleep') as sleep:
+            proof.http('PUT', '/media/v1/assets/test/content', 200, payload=b'fixture',
+                       headers={'Upload-Grant': 'test-grant'})
+            sleep.assert_called_once_with(29.25)
+            self.assertIs(op.call_args_list[0].args[0], op.call_args_list[1].args[0])
+            self.assertEqual(op.call_args_list[1].args[0].data, b'fixture')
+            self.assertEqual(evidence.call_args_list[0].kwargs['outcome'], 'waiting-for-rate-limit')
+
+    def test_no_retry_for_untrusted_delay_other_error_or_wrong_stage(self):
+        proof = Proof('http://127.0.0.1:18080', None, None, None, [])
+        for code, detail, header, stage, method in [
+            (429, 'media_rate_limit_exceeded', '61', 'negative-quarantine', 'PUT'),
+            (429, 'media_rate_limit_exceeded', 'bad', 'negative-quarantine', 'PUT'),
+            (429, 'media_rate_limit_exceeded', '1', 'positive-quarantine', 'PUT'),
+            (429, 'media_rate_limit_exceeded', '1', 'negative-quarantine', 'POST'),
+            (429, 'media_upload_capacity_exhausted', '1', 'negative-quarantine', 'PUT'),
+            (503, 'media_rate_limit_unavailable', '1', 'negative-quarantine', 'PUT'),
+        ]:
+            with self.subTest(code=code, detail=detail, header=header, stage=stage, method=method):
+                proof.stage = stage
+                error = self.http_error(code, detail, header)
+                with patch.object(proof.opener, 'open', side_effect=[error]) as op, \
+                     patch.object(proof, 'evidence'), patch.object(proof.http.__globals__['time'], 'sleep') as sleep, \
+                     patch('sys.stderr', new_callable=io.StringIO):
+                    with self.assertRaisesRegex(Failure, 'http-status'):
+                        proof.http(method, '/media/v1/assets/test/content', 200, payload=b'fixture')
+                    op.assert_called_once()
+                    sleep.assert_not_called()
+
+    def test_second_rate_limit_is_a_failure_not_an_unbounded_retry(self):
+        proof = Proof('http://127.0.0.1:18080', None, None, None, [])
+        proof.stage = 'negative-quarantine'
+        errors = [self.http_error(429, 'media_rate_limit_exceeded', '1') for _ in range(2)]
+        with patch.object(proof.opener, 'open', side_effect=errors) as op, \
+             patch.object(proof, 'evidence'), patch.object(proof.http.__globals__['time'], 'sleep') as sleep, \
+             patch('sys.stderr', new_callable=io.StringIO) as stderr:
+            with self.assertRaisesRegex(Failure, 'http-status'):
+                proof.http('PUT', '/media/v1/assets/test/content', 200, payload=b'fixture')
+            self.assertEqual(op.call_count, 2)
+            sleep.assert_called_once_with(1.25)
+            self.assertIn('status=429 error=media_rate_limit_exceeded', stderr.getvalue())
+
+    @staticmethod
+    def http_error(code, detail, delay):
+        headers = Message()
+        headers['Retry-After'] = delay
+        return HTTPError('http://127.0.0.1:18080', code, 'fixture', headers,
+                         io.BytesIO(json.dumps({'detail': detail}).encode()))
 
 
 if __name__ == '__main__':
