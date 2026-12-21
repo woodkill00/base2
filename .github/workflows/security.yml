@@ -104,7 +104,7 @@ jobs:
 
       - name: Stage verified media inspector inputs
         id: inspector-context
-        if: ${{ !cancelled() && ((steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-fresh-definitions.outcome == 'success') || (steps.inspector-profile.outputs.profile == 'ffmpeg' && success())) }}
+        if: ${{ success() && ((steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-fresh-definitions.outcome == 'success') || steps.inspector-profile.outputs.profile == 'ffmpeg') }}
         env:
           PROFILE: ${{ steps.inspector-profile.outputs.profile }}
         run: |
@@ -156,7 +156,7 @@ jobs:
 
       - name: Build media inspector acceptance image from the same inputs
         id: inspector-acceptance
-        if: ${{ !cancelled() && steps.inspector-context.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.inspector-context.outcome == 'success' && (steps.inspector-profile.outputs.profile != 'mediainfo' || steps.inspector-image-id.outcome == 'success') }}
         env:
           PROFILE: ${{ steps.inspector-profile.outputs.profile }}
         run: |
@@ -528,7 +528,7 @@ jobs:
 
       - name: Qualify MediaInfo through the isolated Base2 HTTP stack
         id: inspector-mediainfo-http
-        if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-gate.outcome == 'success' }}
+        if: ${{ success() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-gate.outcome == 'success' }}
         timeout-minutes: 14
         env:
           E2E_SITE_PROFILE: base2-obsidian

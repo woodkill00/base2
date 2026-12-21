@@ -19,7 +19,12 @@ POS_SHA = "95266d11ac95f224738c3cb314f436eb777dd51e6637c6b15f4e95da2e34ae21"
 NEG_FILE = "truncated-mp3-fixture.mp3"
 NEG_BLOB = "a68ac2560bc8e9b02cfd59b6c4681d7eb09624e2"
 VALID_STATUS = {"pending", "quarantined", "ready", "rejected", "failed", "accepted", "purged"}
-VALID_JOB_STATE = {"queued", "running", "retryable", "failed", "cancelled", "succeeded"}
+# Full negative qualification waits for the real worker to exhaust retries.
+# Base2 allows three 90s inspection calls, two 15s/30s backoffs and three
+# 15s beat intervals. A 30s cushion covers startup/polling around those bounds.
+FIRST_RESULT_SECONDS = 125
+NEGATIVE_RETRY_BUDGET_SECONDS = (3 * 90) + 15 + 30 + (3 * 15) + 30
+VALID_JOB_STATE = {"queued", "leased", "running", "retryable", "failed", "cancelled", "succeeded", "completed"}
 SAFE_DURABLE_ERROR = {
     "media_decoder_failed", "media_decoder_response_invalid", "media_inspection_rejected",
     "media_inspector_dependency_unavailable", "media_inspector_timeout",
@@ -143,7 +148,7 @@ SELECT json_build_object(
   'objectSha', o.sha256, 'materializedVersion', o.id IS NOT NULL,
   'decision', i.decision, 'decoder', i.decoder_ref, 'measurements', i.measurements,
   'resultSha', i.result_sha256, 'jobError', j.error_code, 'jobState', j.status,
-  'jobSource', j.request_digest,
+  'jobSource', j.request_digest, 'jobAttempt', j.attempt, 'jobMaxAttempts', j.maximum_attempts,
   'safeVariant', EXISTS (SELECT 1 FROM sitecontent_mediavariant v
     WHERE v.asset_id=a.id AND v.name='safe' AND v.source_sha256=a.sha256))
 FROM sitecontent_mediaasset a
@@ -173,8 +178,11 @@ ROLLBACK;
 
     def observe(self, role, asset, sha):
         self.stage = role + "-durable"
-        deadline = time.monotonic() + 125
+        started = time.monotonic()
+        deadline = started + FIRST_RESULT_SECONDS
         row = {}
+        last_trace = None
+        retry_window_admitted = False
         while time.monotonic() < deadline:
             row = self.persisted(asset)
             state = safe_status(row.get("state"))
@@ -189,10 +197,20 @@ ROLLBACK;
                 self.evidence(self.stage, outcome="accepted", state=state, decoder="mediainfo:26.10",
                               durationSeconds=duration, resultSha256=row["resultSha"], sourceSha256=sha)
                 return
-            if role == "negative" and self.negative_terminal(row, state, sha):
-                self.evidence(self.stage, outcome="not-promoted", state=state, sourceSha256=sha,
-                              jobState="failed", error="media_decoder_failed")
-                return
+            if role == "negative":
+                if self.negative_terminal(row, state, sha):
+                    self.evidence(self.stage, outcome="not-promoted", state=state, sourceSha256=sha,
+                                  jobState="failed", error="media_decoder_failed",
+                                  jobAttempt=row["jobAttempt"], jobMaxAttempts=row["jobMaxAttempts"])
+                    return
+                trace = self.durable_trace(row)
+                if trace != last_trace:
+                    self.evidence(self.stage, outcome="observed", **trace)
+                    last_trace = trace
+                if not retry_window_admitted and self.negative_retry_in_progress(row, state, sha):
+                    deadline = started + NEGATIVE_RETRY_BUDGET_SECONDS
+                    retry_window_admitted = True
+                    self.evidence(self.stage, outcome="waiting-for-configured-retries", **trace)
             if state in {"failed", "rejected", "purged"} or row.get("jobState") == "cancelled":
                 self.evidence(self.stage, outcome="unexpected-terminal-state", **self.durable_trace(row))
                 raise Failure("unexpected-terminal-state")
@@ -210,16 +228,27 @@ ROLLBACK;
         check(row.get("source") == sha and row.get("version") == 1, "malformed-negative-source-mismatch")
         if row.get("jobError") != "media_decoder_failed" or row.get("jobState") != "failed":
             return False
-        check(state == "failed" and row.get("jobSource") == sha and row.get("objectSha") is None,
+        check(state == "failed" and row.get("jobSource") == sha and row.get("objectSha") is None
+              and row.get("jobAttempt") == row.get("jobMaxAttempts") == 3,
               "malformed-negative-job-mismatch")
         return True
 
     @staticmethod
+    def negative_retry_in_progress(row, state, sha):
+        return (state == "quarantined" and row.get("jobSource") == sha
+                and row.get("jobError") == "media_decoder_failed"
+                and row.get("jobState") in {"retryable", "running"} and row.get("jobMaxAttempts") == 3
+                and type(row.get("jobAttempt")) is int and 1 <= row["jobAttempt"] <= 3)
+
+    @staticmethod
     def durable_trace(row):
         job, error = row.get("jobState"), row.get("jobError")
+        attempt, maximum = row.get("jobAttempt"), row.get("jobMaxAttempts")
         return {"state": safe_status(row.get("state")), "assetFound": bool(row),
                 "jobState": job if job in VALID_JOB_STATE else "unknown",
-                "workerError": error if error in SAFE_DURABLE_ERROR else "unclassified"}
+                "workerError": error if error in SAFE_DURABLE_ERROR else "unclassified",
+                "jobAttempt": attempt if type(attempt) is int and 0 <= attempt <= 3 else None,
+                "jobMaxAttempts": maximum if type(maximum) is int and 1 <= maximum <= 3 else None}
 
 
 def sanitize_compose():
