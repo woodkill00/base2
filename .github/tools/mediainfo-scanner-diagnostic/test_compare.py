@@ -52,7 +52,7 @@ class ComparisonTests(TestCase):
                   scannerUid=65534,scannerGid=65534,definitionsVersion='123',
                   definitionsManifestSha256=sha256(manifest).hexdigest(),fixtures=[],
                   comparisonInput={'byteSize':size,'sourceSha256':digest},
-                  status='comparison_completed_diagnostic_only')
+                  status='comparison_completed_diagnostic_only',bundleUnchanged=True)
         def arm(cap,state,rc):
             return dict(asMiB=cap,status=state,nativeExit=rc,matchingFileHash=state=='clean',
                         cgroupMemoryCurrentBytes=100)
@@ -70,13 +70,13 @@ class ComparisonTests(TestCase):
         workflow=(root/'.github/workflows/security.yml').read_text()
         guard=workflow.split('id: inspector-mediainfo-scanner-diagnostic',1)[1].split('timeout-minutes',1)[0]
         for term in ("github.event_name == 'push'", "github.ref == 'refs/heads/test/mediainfo'",
-                     "github.event.before == '7af3981916054c822ab506efe7584ad43d947461'", "github.run_attempt == 1"):
+                     "github.event.before == 'db930aa4e5d2873b7a841fdeb31f7d3fbb5ca34e'", "github.run_attempt == 1"):
             self.assertIn(term,guard)
-        self.assertIn('optional-inventory-lease',launcher)
+        self.assertIn('prove_detached.sh',launcher)
         self.assertIn('--memory 1536m --memory-swap 1536m',launcher)
         self.assertIn('--network none --cgroupns private',launcher)
         self.assertNotIn('--privileged',launcher)
         self.assertNotIn('docker.sock',launcher)
         self.assertEqual(launcher.count('--cap-add '),3)
-        self.assertEqual(launcher.count('--mount '),4)
-        self.assertEqual(launcher.count(',readonly'),4)
+        self.assertEqual(launcher.count('--mount '),7)
+        self.assertEqual(launcher.count(',readonly'),7)

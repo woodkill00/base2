@@ -35,8 +35,11 @@ def project(raw, rc, context, image, commit, transport, manifest, serial):
             extra = dict(scannerUid=65534, scannerGid=65534, definitionsVersion=serial,
                          definitionsManifestSha256=sha256(manifest).hexdigest())
             if (rc != 1 or context != 'fresh' or status not in allowed or fixtures != []
-                    or set(child) != set(base) | set(extra) | {'status','fixtures','comparisonInput','arms'}
+                    or set(child) != set(base) | set(extra) | {'status','fixtures','comparisonInput','arms','bundleUnchanged'}
                     or any(child.get(k) != v for k,v in extra.items())):
+                return failure
+            unchanged=child['bundleUnchanged']
+            if type(unchanged) is not bool or not unchanged and (status!='comparison_definitions_changed' or child['arms']!=[]):
                 return failure
             size, digest = FIXTURES[-1]
             arms = child['arms']
@@ -60,7 +63,7 @@ def project(raw, rc, context, image, commit, transport, manifest, serial):
                     or status=='comparison_control_only' and len(arms)!=1):
                 return failure
             return dict(base | extra, status=status, nativeContainerExit=rc, fixtures=[],
-                        comparisonInput=child['comparisonInput'], arms=arms)
+                        comparisonInput=child['comparisonInput'], bundleUnchanged=unchanged, arms=arms)
 
         effective = child.get('definitionsVersion') if context == 'baked' else serial
         if not isinstance(effective, str) or re.fullmatch(r'[0-9]{1,12}', effective) is None:

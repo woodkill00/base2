@@ -106,6 +106,7 @@ class Tests(unittest.TestCase):
             ('fresh', '28218', True, 'not_completed'),
             ('fresh', '28217', False, 'diagnostic_startup_failed'),
             ('fresh', '28218', True, 'comparison_completed_diagnostic_only'),
+            ('fresh', '28218', True, 'comparison_definitions_changed'),
             ('baked', '-', False, 'diagnostic_startup_failed'),
         ]:
             with self.subTest(mode=mode, observed=observed, failure=fail_large), TemporaryDirectory() as name:
@@ -124,8 +125,8 @@ class Tests(unittest.TestCase):
                 scanner.write_bytes(b'test-only scanner identity')
                 transport_sha, binary_sha = (sha256(p.read_bytes()).hexdigest() for p in (transport, scanner))
                 paths = {'/diagnostic-transport.py': transport, '/usr/bin/clamscan': scanner,
-                         '/var/lib/clamav': dbase, '/diagnostic-fixture.mp4': SOURCE}
-                comparison = final == 'comparison_completed_diagnostic_only'
+                         '/var/lib/clamav': dbase, '/diagnostic-fixture.mp4': SOURCE, '/diagnostic-frozen-bundle.py': root/'snapshot.py'}
+                comparison = final.startswith('comparison_')
                 expected = '-' if mode == 'baked' else '28218'
                 stdout = io.StringIO()
                 launches = []
@@ -159,11 +160,15 @@ class Tests(unittest.TestCase):
                 args = ['probe.py', mode, image, source, transport_sha, expected]
                 if comparison:
                     args.append('compare-fresh')
-                with patch.object(sys, 'argv', args), patch.object(sys, 'path', list(sys.path)), \
-                        patch.object(sys, 'stdin', SimpleNamespace(buffer=io.BytesIO(manifest))), \
+                signed = manifest+b'---detached---\n'+b'fake readonly proof\n' if comparison else manifest
+                bundle = SimpleNamespace(snapshot=Mock(side_effect=[{'private': 1}, {'private': 2 if final=='comparison_definitions_changed' else 1}]))
+                native_modules = [native,bundle] if comparison else [native]
+                with patch.object(probe.os, 'statvfs', return_value=SimpleNamespace(f_flag=probe.os.ST_RDONLY)), \
+                        patch.object(sys, 'argv', args), patch.object(sys, 'path', list(sys.path)), \
+                        patch.object(sys, 'stdin', SimpleNamespace(buffer=io.BytesIO(signed))), \
                         patch.object(probe, 'Path', side_effect=paths.__getitem__), \
                         patch.object(probe, 'DISTRIBUTION_BINARY', binary_sha), patch.object(probe, 'BAKED', baked), \
-                        patch.object(probe, 'spec_from_file_location'), patch.object(probe, 'module_from_spec', return_value=native), \
+                        patch.object(probe, 'spec_from_file_location'), patch.object(probe, 'module_from_spec', side_effect=native_modules), \
                         patch.object(probe, 'cgroup_events', return_value=((0,0,0),100)), \
                         redirect_stdout(stdout):
                     probe_exit = probe.main()
@@ -187,8 +192,11 @@ class Tests(unittest.TestCase):
                     self.assertEqual(receipt['definitionsVersion'], observed)
                     self.assertEqual(launches, [26214400, 26214400])
                     self.assertEqual([(arm['asMiB'], arm['status']) for arm in receipt['arms']],
+                                     [] if final=='comparison_definitions_changed' else
                                      [(1024, 'allocation_failed'), (1280, 'clean')])
                     self.assertEqual(receipt['fixtures'], [])
+                    self.assertEqual(receipt['bundleUnchanged'], final!='comparison_definitions_changed')
+                    self.assertNotIn('private', out.read_text())
                 else:
                     self.assertEqual(receipt['definitionsVersion'], observed)
                     self.assertEqual(launches, [1793, 26214400])

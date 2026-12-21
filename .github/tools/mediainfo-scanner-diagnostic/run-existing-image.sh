@@ -17,8 +17,6 @@ volume="$BASE2_MEDIA_HTTP_DEFINITIONS_VOLUME"
    "$(timeout 10s docker volume inspect --format '{{index .Labels "org.base2.ci.media-definitions"}}' "$volume")" == "$lease" &&
    -z "$(timeout 10s docker ps -q --filter "volume=$volume")" ]] || exit 2
 fresh="$RUNNER_TEMP/base2-media-http-definitions/definition-files.sha256"
-inventory_lease="$RUNNER_TEMP/base2-media-http-definitions/optional-inventory-lease"
-[[ -f "$inventory_lease" && ! -L "$inventory_lease" && "$(cat "$inventory_lease")" == "$lease" ]] || exit 2
 baked="$dir/baked-definitions.sha256"
 fixture="$GITHUB_WORKSPACE/api/experiments/mediainfo/fixtures/rot90-synthetic.mp4"
 for f in "$dir/transport.py" "$baked" "$fresh" "$fixture"; do [[ -f "$f" && ! -L "$f" ]] || exit 2; done
@@ -34,7 +32,23 @@ retire() {
     timeout 10s docker rm -f "$name" >/dev/null 2>&1 || true
   fi
 }
-trap 'retire; rm -f -- "$tmp/raw"; rmdir -- "$tmp"' EXIT
+trap 'retire; rm -f -- "$tmp/raw" "$tmp/sidecars" "$tmp/proof"; rmdir -- "$tmp"' EXIT
+updater='docker.io/clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422'
+name="base2-detached-proof-$lease-$(basename -- "$tmp")"
+if ! (ulimit -f 8; timeout --signal=TERM --kill-after=3s 24s docker run --rm -i --name "$name" \
+    --label "$label=$owner" --pull never --platform linux/amd64 --network none --read-only --user 100:101 \
+    --cap-drop ALL --security-opt no-new-privileges --pids-limit 8 --memory 1024m --cpus 0.25 \
+    --mount "type=volume,src=$volume,dst=/var/lib/clamav,readonly,volume-nocopy" \
+    --mount "type=bind,src=$dir/prove_detached.sh,dst=/prove-detached.sh,readonly" \
+    --entrypoint /bin/sh "$updater" /prove-detached.sh "$BASE2_MEDIA_HTTP_DEFINITIONS_VERSION" "$BASE2_MEDIA_HTTP_DEFINITIONS_EPOCH") < "$fresh" > "$tmp/sidecars" 2>/dev/null; then
+  printf '%s\\n' 'definitions_detached_unproven'
+  exit 1
+fi
+retire
+name=none
+listed="$(timeout 10s docker ps -aq --filter "volume=$volume")" || exit 2
+[[ -z "$listed" && "$(wc -c < "$tmp/sidecars")" -le 512 ]] || exit 2
+{ cat "$fresh"; printf '%s\\n' '---detached---'; cat "$tmp/sidecars"; } > "$tmp/proof"
 failed=0
 for mode in fresh; do
   extra=(); manifest="$baked"; serial="-"
@@ -52,9 +66,10 @@ for mode in fresh; do
     --mount "type=bind,src=$fixture,dst=/diagnostic-fixture.mp4,readonly" \
     --mount "type=bind,src=$dir/transport.py,dst=/diagnostic-transport.py,readonly" \
     --mount "type=bind,src=$dir/probe.py,dst=/diagnostic-probe.py,readonly" \
+    --mount "type=bind,src=$dir/frozen_bundle.py,dst=/diagnostic-frozen-bundle.py,readonly" \
     "${extra[@]}" --entrypoint /usr/bin/python "$image" -I -B /diagnostic-probe.py \
     "$mode" "$image" "$commit" "$transport" "$serial" compare-fresh \
-    ) < "$manifest" > "$tmp/raw" 2>/dev/null || rc=$?
+    ) < "$tmp/proof" > "$tmp/raw" 2>/dev/null || rc=$?
   retire
   name=none
   python3 -B "$dir/projector.py" "$tmp/raw" "$rc" "$mode" "$image" "$commit" "$transport" "$manifest" "$serial" \

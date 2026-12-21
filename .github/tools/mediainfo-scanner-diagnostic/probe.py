@@ -25,7 +25,7 @@ SAFE_RESULT = {'clean', 'allocation_failed', 'executor_unavailable', 'scan_incom
 STARTUP_FAILURES = {
     'transport_identity', 'scanner_binary_identity', 'scanner_resource_identity',
     'scanner_uid_identity', 'definitions_manifest_identity', 'definitions_health_identity',
-    'fixture_identity', 'definitions_postcheck',
+    'fixture_identity', 'definitions_postcheck', 'definitions_detached_unproven',
 }
 
 
@@ -248,10 +248,21 @@ def main():
         receipt['scannerUid'] = 65534
         receipt['scannerGid'] = 65534
         stage = 'definitions_manifest_identity'
-        expected = sys.stdin.buffer.read(257)
+        proof = b''
+        if comparison:
+            payload=sys.stdin.buffer.read(1025)
+            expected, sep, proof=payload.partition(b'---detached---\n')
+            if not sep or len(payload)>1024 or not 0<len(expected)<=256 or not 0<len(proof)<=512:
+                stage='definitions_detached_unproven'
+                raise ValueError
+        else:
+            expected = sys.stdin.buffer.read(257)
         if context == 'baked' and manifest_rows(expected) != BAKED:
             raise DefinitionError('definitions_digest_mismatch')
-        receipt['definitionsManifestSha256'] = database_digest(expected, Path('/var/lib/clamav'))
+        if comparison:
+            receipt['definitionsManifestSha256'] = sha256(expected).hexdigest()
+        else:
+            receipt['definitionsManifestSha256'] = database_digest(expected, Path('/var/lib/clamav'))
         stage = 'definitions_health_identity'
         if context == 'baked':
             # Only the diagnostic freshness reference is historical. Signatures
@@ -282,7 +293,25 @@ def main():
         with Path('/diagnostic-fixture.mp4').open('rb') as f:
             seed = f.read(1794)
         if comparison:
+            stage='definitions_detached_unproven'
+            module_spec=spec_from_file_location('_private_frozen_bundle', Path('/diagnostic-frozen-bundle.py'))
+            bundle=module_from_spec(module_spec)
+            module_spec.loader.exec_module(bundle)
+            root=Path('/var/lib/clamav')
+            from datetime import datetime
+            if not os.statvfs(root).f_flag & os.ST_RDONLY:
+                raise ValueError
+            before=bundle.snapshot(root, expected, proof, observed_serial, int(datetime.now(UTC).timestamp()))
             receipt.update(compare(service, seed, health, defined))
+            try:
+                unchanged=before==bundle.snapshot(root, expected, proof, observed_serial,
+                                                  int(datetime.now(UTC).timestamp()))
+            except (ValueError, OSError):
+                unchanged=False
+            if not unchanged:
+                receipt['status']='comparison_definitions_changed'
+                receipt['arms']=[]
+            receipt['bundleUnchanged']=unchanged
             receipt['comparisonInput'] = {'byteSize': FIXTURES[-1][0], 'sourceSha256': FIXTURES[-1][1]}
             print(json.dumps(receipt, sort_keys=True), flush=True)
             return 1  # comparison is evidence only; never report a passing scanner lane
