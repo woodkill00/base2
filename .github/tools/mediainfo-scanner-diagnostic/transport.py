@@ -43,6 +43,7 @@ def _fixed_run(
                 env={
                     'PATH': '/usr/bin:/bin',
                     'LC_ALL': 'C',
+                    'TZ': 'UTC',
                     'HOME': '/nonexistent',
                     'LD_LIBRARY_PATH': '/usr/local/lib',
                     'PYTHONPATH': '/app/vendor:/app',

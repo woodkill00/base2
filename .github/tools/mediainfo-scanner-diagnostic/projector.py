@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 import sys
-from probe import FIXTURES, SAFE_RESULT
+from probe import FIXTURES, SAFE_RESULT, STARTUP_FAILURES
 
 
 def project(raw, rc, context, image, commit, transport, manifest, serial):
@@ -20,6 +20,14 @@ def project(raw, rc, context, image, commit, transport, manifest, serial):
         status, fixtures = child['status'], child['fixtures']
         if any(child.get(k) != v for k, v in base.items()):
             return failure
+        if rc == 1 and status == 'identity_unverified' and fixtures == []:
+            reason = child.get('startupFailure')
+            startup_fields = set(base) | {'status', 'fixtures', 'startupFailure', 'scannerUid', 'scannerGid',
+                                          'definitionsVersion', 'definitionsManifestSha256'}
+            if isinstance(reason, str) and reason in STARTUP_FAILURES and set(child) <= startup_fields:
+                return failure | {'status': 'diagnostic_startup_failed', 'startupFailure': reason}
+            return failure
+
         effective = child.get('definitionsVersion') if context == 'baked' else serial
         if not isinstance(effective, str) or re.fullmatch(r'[0-9]{1,12}', effective) is None:
             return failure

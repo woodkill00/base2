@@ -184,6 +184,21 @@ def _inspect(
     )
 
 
+def _verified_saved_webm_preview(result) -> dict[str, int]:
+    # The decoder measures source geometry (320x240 in the native fixture),
+    # but decode() uses the emitted preview geometry for signed receipt pixels.
+    preview = result.preview
+    assert preview.media_type == 'image/png', 'media_signed_webm_preview_type'
+    assert (preview.width, preview.height) == (640, 360), 'media_signed_webm_preview_geometry'
+    header = preview.content[:24]
+    assert (header[:16] == b'\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR'
+            and int.from_bytes(header[16:20], 'big') == preview.width
+            and int.from_bytes(header[20:24], 'big') == preview.height), 'media_signed_webm_preview_header'
+    pixels = result.measurements.get('pixels')
+    assert type(pixels) is int and pixels == preview.width * preview.height, 'media_signed_webm_preview_pixels'
+    return {'pixels': pixels, 'previewWidth': preview.width, 'previewHeight': preview.height}
+
+
 def main() -> int:
     assert os.listdir('/sys/class/net') == ['lo']
     try:
@@ -377,27 +392,32 @@ print(json.dumps({
                 code = str(exc) if isinstance(exc, MediaInspectorClientError) else type(exc).__name__
                 fixture_failures.append({'fixture': label, 'error': code[:96]})
                 continue
-            assert result.observed_media_type == media_type
-            assert result.scanner_ref.startswith('clamav:1.5.5-')
-            assert result.result_sha256
-            if mediainfo and media_type.startswith(('audio/', 'video/')):
-                assert result.decoder_ref == 'mediainfo:26.10', result.decoder_ref
-            if case is not None:
-                if duration is None:
-                    assert 'durationSeconds' not in result.measurements, (case, result.measurements)
-                else:
-                    assert abs(result.measurements.get('durationSeconds', -1) - duration) < 1e-6, (case, result.measurements)
-                if media_type == 'video/webm':
-                    count = 2 if case == 'webm-saved-vp8-opus' else 1
-                    assert type(result.measurements.get('streams')) is int and result.measurements['streams'] == count, (case, result.measurements)
-                    video_cases[case] = {'durationSeconds': result.measurements['durationSeconds'], 'streams': count}
-                    if case == 'webm-saved-vp8-opus':
-                        assert result.measurements.get('pixels') == 76_800, (case, result.measurements)
-                        video_cases[case]['pixels'] = 76_800
-                else:
-                    audio_cases.append(case)
-            if not mediainfo or media_type not in observed:
-                observed.append(media_type)
+            # Keep independent fixture checks running after a typed assertion
+            # failure; the aggregate assertion still fails the required job.
+            try:
+                assert result.observed_media_type == media_type, 'media_signed_fixture_type'
+                assert result.scanner_ref.startswith('clamav:1.5.5-'), 'media_signed_fixture_scanner'
+                assert result.result_sha256, 'media_signed_fixture_receipt'
+                if mediainfo and media_type.startswith(('audio/', 'video/')):
+                    assert result.decoder_ref == 'mediainfo:26.10', 'media_signed_fixture_decoder'
+                if case is not None:
+                    if duration is None:
+                        assert 'durationSeconds' not in result.measurements, 'media_signed_fixture_duration_unexpected'
+                    else:
+                        assert abs(result.measurements.get('durationSeconds', -1) - duration) < 1e-6, 'media_signed_fixture_duration'
+                    if media_type == 'video/webm':
+                        count = 2 if case == 'webm-saved-vp8-opus' else 1
+                        assert type(result.measurements.get('streams')) is int and result.measurements['streams'] == count, 'media_signed_fixture_streams'
+                        verified = {'durationSeconds': result.measurements['durationSeconds'], 'streams': count}
+                        if case == 'webm-saved-vp8-opus':
+                            verified.update(_verified_saved_webm_preview(result))
+                        video_cases[case] = verified
+                    else:
+                        audio_cases.append(case)
+                if not mediainfo or media_type not in observed:
+                    observed.append(media_type)
+            except AssertionError as exc:
+                fixture_failures.append({'fixture': case or media_type, 'error': str(exc)[:96]})
 
         signed_boundary = []
         if mediainfo:

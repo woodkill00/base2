@@ -39,7 +39,8 @@ class MediaInfoStrictGate(unittest.TestCase):
                         "profile": "mediainfo", "audioAdmissionCases": list(gate.AUDIO_CASES),
                         "videoAdmissionCases": {"webm-vp9-synthetic": {"durationSeconds": 0.6, "streams": 1},
                                                 "webm-saved-vp9": {"durationSeconds": 0.6, "streams": 1},
-                                                "webm-saved-vp8-opus": {"durationSeconds": 2.508, "streams": 2, "pixels": 76800}},
+                                                "webm-saved-vp8-opus": {"durationSeconds": 2.508, "streams": 2, "pixels": 230400,
+                                                                       "previewWidth": 640, "previewHeight": 360}},
                         "observedMediaTypes": ["image/png", "application/pdf", "audio/mpeg", "audio/ogg", "video/mp4", "video/webm"]}
         self.write("media-inspector-mediainfo-uploads.json", self.uploads)
         self.bind()
@@ -98,7 +99,8 @@ class MediaInfoStrictGate(unittest.TestCase):
         missing = {k: v for k, v in expected.items() if k != "webm-saved-vp8-opus"}
         self.write("media-inspector-mediainfo-uploads.json", {**self.uploads, "videoAdmissionCases": missing})
         self.rejects("invalid-exact-image-upload-receipt")
-        for key, value in (("durationSeconds", 2.500), ("streams", 1), ("pixels", 76800.0)):
+        for key, value in (("durationSeconds", 2.500), ("streams", 1), ("pixels", 76800),
+                           ("pixels", 230400.0), ("previewWidth", 320), ("previewHeight", 360.0)):
             with self.subTest(key=key):
                 pair = {**expected["webm-saved-vp8-opus"], key: value}
                 self.write("media-inspector-mediainfo-uploads.json", {**self.uploads, "videoAdmissionCases":

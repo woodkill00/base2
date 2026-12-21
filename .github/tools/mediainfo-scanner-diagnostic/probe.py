@@ -1,5 +1,5 @@
 """Scratch-only diagnostic. Never a release, upload, or CVE gate."""
-from datetime import timedelta
+from datetime import UTC, timedelta
 from hashlib import file_digest, sha256
 from importlib.util import module_from_spec, spec_from_file_location
 import json
@@ -22,6 +22,11 @@ HEX = re.compile(r'[a-f0-9]{64}')
 FILE = re.compile(r'(main|daily|bytecode)\.(cvd|cld)')
 HEX_ID = re.compile(r'sha256:[a-f0-9]{64}')
 SAFE_RESULT = {'clean', 'allocation_failed', 'executor_unavailable', 'scan_incomplete'}
+STARTUP_FAILURES = {
+    'transport_identity', 'scanner_binary_identity', 'scanner_resource_identity',
+    'scanner_uid_identity', 'definitions_manifest_identity', 'definitions_health_identity',
+    'fixture_identity', 'definitions_postcheck',
+}
 
 
 def tokenize_manifest(data):
@@ -107,6 +112,7 @@ def main():
     receipt = {'schemaVersion': 1, 'purpose': 'diagnostic_only', 'imageId': image,
                'sourceCommit': commit, 'definitionsContext': context,
                'scannerTransportSha256': transport_sha, 'status': 'identity_unverified', 'fixtures': []}
+    stage = 'transport_identity'
     try:
         # Both imports are fixed trusted files, never user-selected input.
         sys.path[:0] = ['/app/vendor', '/app']
@@ -117,11 +123,14 @@ def main():
         spec = spec_from_file_location('_sealed_diagnostic_transport', path)
         service = module_from_spec(spec)
         spec.loader.exec_module(service)
+        stage = 'scanner_binary_identity'
         with Path('/usr/bin/clamscan').open('rb') as stream:
             if file_digest(stream, 'sha256').hexdigest() != DISTRIBUTION_BINARY:
                 raise ValueError
+        stage = 'scanner_resource_identity'
         if (service.SCANNER_ADDRESS_SPACE_BYTES, service.MAX_RUNNER_OUTPUT) != (1073741824, 15728640):
             raise ValueError
+        stage = 'scanner_uid_identity'
         identity = service._fixed_run(
             ['/usr/bin/python', '-I', '-B', '-c',
              'import os; print(os.getuid(), os.geteuid(), os.getgid(), os.getegid(), os.getgroups())'],
@@ -133,12 +142,13 @@ def main():
             raise ValueError
         receipt['scannerUid'] = 65534
         receipt['scannerGid'] = 65534
+        stage = 'definitions_manifest_identity'
         expected = sys.stdin.buffer.read(257)
         if context == 'baked' and tokenize_manifest(expected) != BAKED:
             raise ValueError
         receipt['definitionsManifestSha256'] = database_digest(expected, Path('/var/lib/clamav'))
+        stage = 'definitions_health_identity'
         if context == 'baked':
-            from datetime import datetime
             # Only the diagnostic freshness reference is historical. Signatures
             # and scanner time/resource controls are unchanged.
             version = service._fixed_run(['/usr/bin/clamscan', '--database=/var/lib/clamav', '--version'],
@@ -149,21 +159,27 @@ def main():
                 raise ValueError
             when = service.parsedate_to_datetime(row[3])
             if when.tzinfo is None:
-                raise ValueError
+                # Match the scanner's existing UTC interpretation for ctime output.
+                when = when.replace(tzinfo=UTC)
             def clock():
                 return when + timedelta(hours=1)
-            health = lambda: service._scanner_health(now=clock)
+            health = lambda: service._scanner_health(run=service._fixed_run, now=clock)
         else:
-            health = service._scanner_health
+            health = lambda: service._scanner_health(run=service._fixed_run)
         defined = health()
-        if defined['version'] != '1.5.5' or (context == 'fresh' and defined['definitionsVersion'] != serial):
+        observed_serial = defined['definitionsVersion']
+        if (defined['version'] != '1.5.5' or not isinstance(observed_serial, str)
+                or re.fullmatch(r'[0-9]{1,12}', observed_serial) is None
+                or (context == 'fresh' and observed_serial != serial)):
             raise ValueError
-        receipt['definitionsVersion'] = serial
+        receipt['definitionsVersion'] = observed_serial
+        stage = 'fixture_identity'
         with Path('/diagnostic-fixture.mp4').open('rb') as f:
             seed = f.read(1794)
         for size, digest in FIXTURES:
             outcome = result(service, get_case(seed, size, digest))
             receipt['fixtures'].append(dict(byteSize=size, sourceSha256=digest, **outcome))
+        stage = 'definitions_postcheck'
         if health() != defined:
             receipt['status'] = 'definitions_changed'
         elif all(row['status'] == 'clean' for row in receipt['fixtures']):
@@ -171,7 +187,9 @@ def main():
         else:
             receipt['status'] = 'not_completed'
     except (ValueError, OSError, AttributeError, ImportError, AssertionError, KeyError):
-        pass  # throw no raw line; only the fixed JSON schema crosses container boundary
+        # Do not keep partial fixture rows or expose exception messages here.
+        receipt['fixtures'] = []
+        receipt['startupFailure'] = stage
     print(json.dumps(receipt, sort_keys=True), flush=True)
     return 0 if receipt['status'] == 'passed_diagnostic_only' else 1
 
