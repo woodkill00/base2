@@ -21,6 +21,7 @@ VISUAL_PATTERN = re.compile(b"|".join(re.escape(v.encode("ascii")) for v in VISU
 LANES = {"backend", "integration", "postgres", "frontend", "visual", "security"}
 LIMIT = 2**20
 MAX_STEPS = 32
+MAX_SECURITY_OUTCOMES = 48
 RESULTS = {"success", "failure", "cancelled", "skipped", "timed_out", "missing", "running"}
 PATTERN = re.compile(
     rb"(?P<timeout>timed out|timeouterror|timeout of [0-9]+ms exceeded)|(?P<resource>out of memory|no space left)"
@@ -124,7 +125,8 @@ def load(folder, step):
 
 
 def finalize(folder, lane, status, outcomes):
-    if status not in RESULTS - {"running"} or len(outcomes) > MAX_STEPS:
+    outcome_limit = MAX_SECURITY_OUTCOMES if lane == "security" else MAX_STEPS
+    if status not in RESULTS - {"running"} or len(outcomes) > outcome_limit:
         raise ValueError
     rows = []
     indices = range(1, len(outcomes)+1) if outcomes else [

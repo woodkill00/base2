@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / ".github/tools"))
 try:
     import security_evidence as evidence
+    from run_evidence import MAX_SECURITY_OUTCOMES, MAX_STEPS, finalize
 finally:
     sys.path.pop(0)
 
@@ -65,12 +66,31 @@ class SecurityEvidenceTests(unittest.TestCase):
             ids = re.findall(r"^        id: ([\w-]+)", before, re.M)
             block = after.split("      - name: Write job evidence receipt")[0]
             self.assertEqual(ids, re.findall(r"steps\.([\w-]+)\.outcome", block))
-            self.assertLessEqual(len(ids), 32)
+            self.assertLessEqual(len(ids), MAX_SECURITY_OUTCOMES)
             self.assertEqual(block.count("if: always()"), 2)
             self.assertIn("/security-evidence/summary.json", block)
             self.assertNotIn("continue-on-error", block)
             self.assertNotIn("toJSON", block)
         self.assertEqual(workflow.count("/security-evidence/scanner.json"), 2)
+
+    def test_security_outcome_limit_and_root_step(self):
+        workflow = (ROOT / ".github/workflows/security.yml").read_text()
+        head = workflow.split("      - name: Summarize security step outcomes")[0]
+        ids = re.findall(r"^        id: ([\w-]+)", head, re.M)
+        preflight = ids.index("inspector-mediainfo-http-unit")
+        definitions = ids.index("inspector-mediainfo-fresh-definitions")
+        self.assertEqual(definitions, preflight + 1)
+        outcomes = ["success"] * preflight + ["failure"] + ["skipped"] * (len(ids) - preflight - 1)
+        finalize(self.path.parent, "security", "failure", outcomes)
+        summary = json.loads((self.path.parent / "summary.json").read_text())
+        self.assertEqual(len(summary["steps"]), len(ids))
+        self.assertEqual(summary["firstFailedStep"], preflight + 1)
+        self.assertEqual(summary["steps"][definitions]["outcome"], "skipped")
+        self.assertFalse(summary["missing"])
+        with self.assertRaises(ValueError):
+            finalize(self.path.parent, "security", "success", ["success"] * (MAX_SECURITY_OUTCOMES + 1))
+        with self.assertRaises(ValueError):
+            finalize(self.path.parent, "backend", "success", ["success"] * (MAX_STEPS + 1))
 
     def test_first_failure_and_interruptions(self):
         for outcome in ("failure", "cancelled", "timed_out"):

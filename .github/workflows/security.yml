@@ -141,14 +141,19 @@ jobs:
               --encoder-evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/candidate-encoder-fixtures.json" \
               --evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
 
-      - name: Admit fresh signed ClamAV definitions before MediaInfo builds
-        id: inspector-mediainfo-fresh-definitions
+      - name: Test the isolated MediaInfo HTTP launcher and evidence
+        id: inspector-mediainfo-http-unit
         if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' }}
-        timeout-minutes: 10
+        timeout-minutes: 2
         run: |
           python3 -I -B scripts/python/test_mediainfo_http_launcher.py
           python3 -I -B scripts/python/test_mediainfo_http_evidence.py
-          bash scripts/bash/e2e-mediainfo-definitions.sh prepare
+
+      - name: Admit fresh signed ClamAV definitions before MediaInfo builds
+        id: inspector-mediainfo-fresh-definitions
+        if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-http-unit.outcome == 'success' }}
+        timeout-minutes: 10
+        run: bash scripts/bash/e2e-mediainfo-definitions.sh prepare
 
       - name: Stage verified media inspector inputs
         id: inspector-context
@@ -664,7 +669,7 @@ jobs:
       - name: Summarize security step outcomes
         if: always()
         env:
-          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.grype.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }},${{ steps.security6.outcome }},${{ steps.inspector-context.outcome }},${{ steps.inspector-production.outcome }},${{ steps.inspector-image-id.outcome }},${{ steps.inspector-acceptance.outcome }},${{ steps.security11.outcome }},${{ steps.security12.outcome }},${{ steps.security13.outcome }},${{ steps.security14.outcome }},${{ steps.security15.outcome }},${{ steps.security16.outcome }},${{ steps.inspector-syft.outcome }},${{ steps.inspector-raw-sbom.outcome }},${{ steps.inspector-enriched-sbom.outcome }},${{ steps.inspector-native-provenance.outcome }},${{ steps.security21.outcome }},${{ steps.security22.outcome }},${{ steps.inspector-grype-tool.outcome }},${{ steps.inspector-grype.outcome }},${{ steps.security25.outcome }},${{ steps.security26.outcome }},${{ steps.inspector-grype-normalized.outcome }},${{ steps.security28.outcome }},${{ steps.inspector-package-attribution.outcome }},${{ steps.security30.outcome }},${{ steps.security31.outcome }},${{ steps.security32.outcome }},${{ steps.inspector-profile.outcome }},${{ steps.inspector-mediainfo-gate-tests.outcome }},${{ steps.inspector-mediainfo-lineage.outcome }},${{ steps.inspector-mediainfo-uploads.outcome }},${{ steps.inspector-mediainfo-gate.outcome }},${{ steps.inspector-mediainfo-native-audio.outcome }},${{ steps.inspector-mediainfo-fresh-definitions.outcome }},${{ steps.inspector-mediainfo-http.outcome }},${{ steps.inspector-mediainfo-definitions-cleanup.outcome }}'
+          STEP_OUTCOMES: '${{ steps.inspector-profile.outcome }},${{ steps.security1.outcome }},${{ steps.grype.outcome }},${{ steps.security3.outcome }},${{ steps.inspector-mediainfo-gate-tests.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }},${{ steps.security6.outcome }},${{ steps.inspector-mediainfo-http-unit.outcome }},${{ steps.inspector-mediainfo-fresh-definitions.outcome }},${{ steps.inspector-context.outcome }},${{ steps.inspector-production.outcome }},${{ steps.inspector-image-id.outcome }},${{ steps.inspector-acceptance.outcome }},${{ steps.security11.outcome }},${{ steps.security12.outcome }},${{ steps.security13.outcome }},${{ steps.security14.outcome }},${{ steps.inspector-mediainfo-native-audio.outcome }},${{ steps.inspector-mediainfo-lineage.outcome }},${{ steps.security15.outcome }},${{ steps.security16.outcome }},${{ steps.inspector-mediainfo-uploads.outcome }},${{ steps.inspector-syft.outcome }},${{ steps.inspector-raw-sbom.outcome }},${{ steps.inspector-enriched-sbom.outcome }},${{ steps.inspector-native-provenance.outcome }},${{ steps.security21.outcome }},${{ steps.security22.outcome }},${{ steps.inspector-grype-tool.outcome }},${{ steps.inspector-grype.outcome }},${{ steps.security25.outcome }},${{ steps.security26.outcome }},${{ steps.inspector-grype-normalized.outcome }},${{ steps.security28.outcome }},${{ steps.inspector-package-attribution.outcome }},${{ steps.security30.outcome }},${{ steps.security31.outcome }},${{ steps.inspector-mediainfo-gate.outcome }},${{ steps.inspector-mediainfo-http.outcome }},${{ steps.inspector-mediainfo-definitions-cleanup.outcome }},${{ steps.security32.outcome }}'
         run: |
           python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
           python3 .github/tools/security_evidence.py sbom-scan "$RUNNER_TEMP/security-evidence" || echo "::warning::Supplemental security evidence unavailable"
