@@ -5,6 +5,9 @@ import os
 from pathlib import Path
 
 MAX_BYTES = 4 * 1024**2
+# Matches the present 25 MiB media upload declaration ceiling. Retain an
+# independent fail-closed bound in the worker for authenticated private jobs.
+MAX_OPUS_BYTES = 25 * 1024**2
 MAX_PAGES = 8192
 MAX_LINKS = 16
 MAX_SECONDS = 28_800
@@ -65,7 +68,8 @@ def native_ogg_checksum():
 
 def _split_links(data, codec, checksum):
     """Each span includes an exclusive serial, full BOS through EOS, and no tail."""
-    if type(data) is not bytes or not 0 < len(data) <= MAX_BYTES:
+    byte_limit = MAX_OPUS_BYTES if codec == 'opus' else MAX_BYTES
+    if type(data) is not bytes or not 0 < len(data) <= byte_limit:
         raise OggTopologyError("ogg_byte_budget")
     pos = 0
     active = None

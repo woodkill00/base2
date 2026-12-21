@@ -42,3 +42,26 @@ class SavedWebMTimeline(TestCase):
         with patch.object(subprocess, 'run') as execute, self.assertRaisesRegex(webm.WebMTimelineError, 'timeline_budget'):
             webm.saved_webm_timeline(b'x' * (webm.CAP_BYTES + 1), deadline=20, clock=lambda: 0)
         execute.assert_not_called()
+
+
+    def test_above_old_boundary_uses_same_pipe_and_deadline(self):
+        # Wrapper-only control; this is not encoded media or native proof.
+        content = b"x" * (2 * 1024**2 + 1)
+
+        def execute(*args, **kwargs):
+            self.assertIs(kwargs["input"], content)
+            self.assertNotIn("stdin", kwargs)
+            self.assertEqual(kwargs["timeout"], 3)
+            kwargs["stdout"].write(b"code=0 ns=600000000 frames=6\n")
+            return subprocess.CompletedProcess(args, 0)
+
+        with patch.object(subprocess, "run", side_effect=execute):
+            self.assertEqual(webm.saved_webm_timeline(content, deadline=3, clock=lambda: 0),
+                             (600000000, 6))
+
+    def test_empty_native_output_retains_only_exit_and_receipt_size(self):
+        for exit_code, typed in ((0, "receipt_invalid"), (-25, "timeline_helper")):
+            with self.subTest(exit_code=exit_code), self.assertRaisesRegex(webm.WebMTimelineError, typed) as err:
+                self.trial(exit_code, b"")
+            self.assertEqual(err.exception.helper_exit, exit_code)
+            self.assertEqual(err.exception.receipt_bytes, 0)

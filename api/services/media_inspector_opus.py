@@ -7,7 +7,7 @@ from hashlib import sha256
 import os
 from pathlib import Path
 
-from api.services.media_inspector_ogg_structure import MAX_BYTES, OggTopologyError, ogg_crc, split_opus_links
+from api.services.media_inspector_ogg_structure import MAX_OPUS_BYTES, OggTopologyError, ogg_crc, split_opus_links
 
 MAX_LINKS = 16
 MAX_MS = 28_800_000
@@ -64,7 +64,10 @@ def _decode_count(read, tell, expected: int) -> int:
     raise OpusTimelineError("media_audio_opus_call_budget")
 
 
-def _measure(data: bytes, channels: int, expected: int) -> int:
+def _measure(data: bytes, start: int, end: int, channels: int, expected: int) -> int:
+    if (type(data) is not bytes or type(start) is not int or type(end) is not int
+            or not 0 <= start < end <= len(data) <= MAX_OPUS_BYTES):
+        raise OpusTimelineError("media_audio_opus_byte_budget")
     d = _library()
     p, i = ctypes.c_void_p, ctypes.c_int
     q = ctypes.c_int64
@@ -84,13 +87,16 @@ def _measure(data: bytes, channels: int, expected: int) -> int:
     read = bind("op_read_float", [p, ctypes.POINTER(ctypes.c_float), i, ctypes.POINTER(i)], i)
     free = bind("op_free", [p], None)
 
-    if type(data) is not bytes or not 0 < len(data) <= MAX_BYTES:
-        raise OpusTimelineError("media_audio_opus_byte_budget")
     if channels not in (1, 2) or type(expected) is not int or not 0 < expected <= RATE*(MAX_MS//1000):
         raise OpusTimelineError("media_audio_opus_count_unqualified")
-    source = ctypes.create_string_buffer(data)  # keeps backing bytes alive through op_free
+    # c_char_p pins exact immutable bytes (including embedded NULs); libopusfile
+    # consumes the explicit bounded length through its const memory API.
+    source = ctypes.c_char_p(data)
+    address = ctypes.cast(source, p).value
+    if address is None:
+        raise OpusTimelineError("media_audio_opus_open_failed")
     error = i(0)
-    handle = open_memory(source, len(data), ctypes.byref(error))
+    handle = open_memory(p(address + start), end - start, ctypes.byref(error))
     if not handle:
         raise OpusTimelineError("media_audio_opus_open_failed")
     try:
@@ -108,11 +114,12 @@ def _measure(data: bytes, channels: int, expected: int) -> int:
         return _decode_count(read_next, lambda: tell(handle), expected)
     finally:
         free(handle)
+        del source  # native handle is closed before its in-memory backing is released
 
 
-def certify_opus(data: bytes, *, cap_ms: int = MAX_MS, measure=_measure, checksum=ogg_crc) -> Fraction:
+def certify_opus(data: bytes, *, cap_ms: int = MAX_MS, measure=None, checksum=ogg_crc) -> Fraction:
     """Return independently proved playback milliseconds; never a guess/fallback."""
-    if type(data) is not bytes or not 0 < len(data) <= MAX_BYTES:
+    if type(data) is not bytes or not 0 < len(data) <= MAX_OPUS_BYTES:
         raise OpusTimelineError("media_audio_opus_byte_budget")
     if type(cap_ms) is not int or not 0 < cap_ms <= MAX_MS:
         raise OpusTimelineError("media_audio_opus_cap_invalid")
@@ -129,8 +136,7 @@ def certify_opus(data: bytes, *, cap_ms: int = MAX_MS, measure=_measure, checksu
         if start != prev or not start < end <= len(data) or rate != RATE or type(expected) is not int or expected <= 0:
             raise OpusTimelineError("media_audio_opus_topology_unqualified")
         prev = end
-        span = data[start:end]
-        channels, preskip = _head(span)
+        channels, preskip = _head(data[start:min(end, start + 47)])
         # The checked topology owns EOS/granule evidence (EOS minus this head's
         # pre-skip). Do not recompute from MediaInfo or subtract pre-skip twice.
         if expected+preskip > (MAX_MS//1000)*RATE + 65535:
@@ -138,7 +144,8 @@ def certify_opus(data: bytes, *, cap_ms: int = MAX_MS, measure=_measure, checksu
         samples += expected
         if samples > sample_budget:  # reject conservatively before expensive decode.
             raise OpusTimelineError("media_duration_limit_exceeded")
-        actual = measure(span, channels, expected)
+        actual = (_measure(data, start, end, channels, expected) if measure is None
+                  else measure(data[start:end], channels, expected))
         if type(actual) is not int or actual != expected:
             raise OpusTimelineError("media_audio_opus_decoded_count_mismatch")
     if prev != len(data):

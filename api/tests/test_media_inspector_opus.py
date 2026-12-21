@@ -70,3 +70,90 @@ class TestOpusTimeline(TestCase):
         for malformed in (data[:-1], data + b'garbage'):
             with self.assertRaisesRegex(p.OpusTimelineError, 'topology_unqualified'):
                 p.certify_opus(malformed, measure=lambda *_: 33600)
+
+    def test_default_chained_reads_original_object_with_exact_span_offsets(self):
+        first = head() + b'first\x00'
+        second = head(preskip=120) + b'second\xff'
+        data = first + second
+        rows = [(31, 0, len(first), 48000, 33600),
+                (32, len(first), len(data), 48000, 24000)]
+        with patch.object(p, 'split_opus_links', return_value=rows), patch.object(
+                p, '_measure', side_effect=lambda src, start, end, ch, samples: samples) as native:
+            self.assertEqual(p.certify_opus(data), 1200)
+        self.assertEqual(native.call_count, 2)
+        for call, (_, start, end, _, samples) in zip(native.call_args_list, rows, strict=True):
+            self.assertIs(call.args[0], data)
+            self.assertEqual(call.args[1:], (start, end, 1, samples))
+
+    def test_native_reads_original_pointer_and_frees_it_once(self):
+        import ctypes as c
+        from unittest.mock import Mock
+        from types import SimpleNamespace
+        data = b'not-the-link\x00' + head() + b'link\x00\xff' + b'not-the-link-tail'
+        start, end = len(b'not-the-link\x00'), len(data) - len(b'not-the-link-tail')
+        original = c.cast(c.c_char_p(data), c.c_void_p).value
+        expected = 480
+        events = []
+
+        def opened(ptr, count, error):
+            self.assertEqual(ptr.value, original + start)
+            self.assertEqual(count, end - start)
+            self.assertEqual(c.string_at(ptr, count), data[start:end])
+            events.append('open')
+            return 7
+
+        def read(handle, pcm, count, link):
+            self.assertEqual(handle, 7)
+            self.assertEqual(c.string_at(original + start, end - start), data[start:end])
+            c.cast(link, c.POINTER(c.c_int))[0] = 0
+            events.append('read')
+            return expected if events.count('read') == 1 else 0
+
+        def free(handle):
+            self.assertEqual(handle, 7)
+            self.assertEqual(c.string_at(original + start, end - start), data[start:end])
+            events.append('free')
+
+        fake = SimpleNamespace(op_open_memory=Mock(side_effect=opened),
+                               op_seekable=Mock(return_value=1), op_link_count=Mock(return_value=1),
+                               op_channel_count=Mock(return_value=1), op_pcm_total=Mock(return_value=expected),
+                               op_pcm_tell=Mock(side_effect=[0, expected]),
+                               op_read_float=Mock(side_effect=read), op_free=Mock(side_effect=free))
+        with patch.object(p, '_library', return_value=fake), patch.object(
+                p.ctypes, 'create_string_buffer', side_effect=AssertionError('full-span copy')):
+            self.assertEqual(p._measure(data, start, end, 1, expected), expected)
+        self.assertEqual(events, ['open', 'read', 'read', 'free'])
+        events.clear()
+        fake.op_seekable.return_value = 0
+        with patch.object(p, '_library', return_value=fake), self.assertRaisesRegex(
+                p.OpusTimelineError, 'structure_mismatch'):
+            p._measure(data, start, end, 1, expected)
+        self.assertEqual(events, ['open', 'free'])
+        with patch.object(p, '_library', side_effect=AssertionError('invalid span used native')):
+            for lo,hi in ((-1,end),(end,start),(start,len(data)+1),(True,end)):
+                with self.assertRaisesRegex(p.OpusTimelineError, 'byte_budget'):
+                    p._measure(data,lo,hi,1,expected)
+
+    def test_byte_allowance_is_only_for_opus(self):
+        from pathlib import Path
+        from api.services import media_inspector_ogg_structure as ogg
+        path = Path(__file__).resolve().parents[1] / 'experiments/mediainfo/fixtures/audio-admission/opus-eos.ogg'
+        data = path.read_bytes()
+        self.assertEqual(ogg.MAX_BYTES, 4 * 1024**2)
+        self.assertEqual(ogg.MAX_OPUS_BYTES, 25 * 1024**2)
+        self.assertEqual(p.MAX_OPUS_BYTES, ogg.MAX_OPUS_BYTES)
+        # Test branch selection without allocating a large blob in pure CI.
+        with patch.object(ogg, 'MAX_BYTES', len(data)-1):
+            self.assertEqual(ogg.split_opus_links(data)[0][4], 33600)
+            for split in (ogg.split_vorbis_links, ogg.split_flac_links):
+                with self.assertRaisesRegex(ogg.OggTopologyError, 'ogg_byte_budget'):
+                    split(data)
+        cap = len(data)-1
+        with patch.object(p, 'MAX_OPUS_BYTES', cap), patch.object(
+                p, 'split_opus_links', side_effect=AssertionError('oversize reached topology')):
+            with self.assertRaisesRegex(p.OpusTimelineError, 'byte_budget'):
+                p.certify_opus(data)
+        with patch.object(p, 'MAX_OPUS_BYTES', cap), patch.object(
+                p, '_library', side_effect=AssertionError('oversize reached native library')):
+            with self.assertRaisesRegex(p.OpusTimelineError, 'byte_budget'):
+                p._measure(data, 0, len(data), 1, 33600)

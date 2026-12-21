@@ -211,13 +211,25 @@ jobs:
         if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-image-id.outcome == 'success' }}
         run: |
           set -euo pipefail
+          native_output="$(mktemp "$RUNNER_TEMP/base2-native-fixtures.XXXXXXXX")"
+          trap 'rm -f -- "$native_output"' EXIT
+          rm -f -- media-inspector-mediainfo-native-audio.json media-inspector-mediainfo-native-host.json
+          docker_rc=0
           timeout --signal=TERM --kill-after=5s 35s docker run --rm --init --network none --ipc=private --read-only \
             --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges --pids-limit 16 \
             --memory 640m --cpus 0.75 --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m \
             --mount "type=bind,src=$GITHUB_WORKSPACE/api/tests/media_inspector_native_audio_trial.py,dst=/media-info-native-audio-trial.py,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/api/tests/media_inspector_webm_void_control.py,dst=/media_inspector_webm_void_control.py,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/api/experiments/mediainfo/fixtures,dst=/media-info-fixtures,readonly" \
             --entrypoint /usr/bin/python "$BASE2_INSPECTOR_IMAGE_ID" /media-info-native-audio-trial.py \
-            | tee media-inspector-mediainfo-native-audio.json
+            > "$native_output" 2>/dev/null || docker_rc=$?
+          receipt_rc=0
+          python3 scripts/python/inspector_native_host_receipt.py --input "$native_output" \
+            --native-output media-inspector-mediainfo-native-audio.json \
+            --receipt media-inspector-mediainfo-native-host.json \
+            --source "$GITHUB_SHA" --image "$BASE2_INSPECTOR_IMAGE_ID" --exit "$docker_rc" || receipt_rc=$?
+          if (( docker_rc != 0 )); then exit "$docker_rc"; fi
+          exit "$receipt_rc"
 
       - name: Verify MediaInfo acceptance image extends scanned production
         id: inspector-mediainfo-lineage
@@ -569,6 +581,7 @@ jobs:
             media-inspector-mediainfo-coverage.json
             media-inspector-mediainfo-ogg-inputs.json
             media-inspector-mediainfo-native-audio.json
+            media-inspector-mediainfo-native-host.json
             media-inspector-mediainfo-uploads.json
             media-inspector-mediainfo-production-build.json
             media-inspector-mediainfo-acceptance-build.json

@@ -37,6 +37,11 @@ struct Timeline {
  unsigned tracks=0, frames=0;
  bool scale_seen=false, kind=false, codec=false, webm=false;
 };
+// Whole-file transport uses one bounded static buffer. The wrapper supplies
+// the same hash-bound stdin pipe and existing deadline; no file or fd transfer.
+// Keep block allocations at the old input ceiling and element/depth bounds fixed.
+constexpr size_t MAX_FILE_BYTES=25u*1024u*1024u;
+constexpr size_t MAX_BLOCK_BYTES=2u*1024u*1024u;
 constexpr uint64_t MAX_NS=28800000000000ULL;
 static int walk(Reader&r,EbmlStream&s,EbmlElement& parent,size_t end,int depth,unsigned &elements,unsigned &blocks,Timeline &t,uint64_t cluster=UINT64_MAX) {
  if(depth>14) return 10;
@@ -62,6 +67,7 @@ static int walk(Reader&r,EbmlStream&s,EbmlElement& parent,size_t end,int depth,u
    r.limit=old;
    if(code)return code;
   }else if(dynamic_cast<KaxInternalBlock*>(item.get())){
+   if(item->GetSize()>MAX_BLOCK_BYTES)return 26;
    auto old=r.limit;r.limit=child_end;
    auto loaded=item->ReadData(r,SCOPE_ALL_DATA);
    r.limit=old;
@@ -100,7 +106,7 @@ static int walk(Reader&r,EbmlStream&s,EbmlElement& parent,size_t end,int depth,u
  return 0;
 }
 extern "C" int proof(const unsigned char* data,size_t len,uint64_t* end,unsigned* frames) {
- if(!len||len>2097152)return 1;
+ if(!len||len>MAX_FILE_BYTES)return 1;
  try{
  Reader r(data,len);EbmlStream s(r);
  std::unique_ptr<EbmlElement> header(s.FindNextID(EBML_INFO(EbmlHead),len));
@@ -125,9 +131,11 @@ extern "C" int proof(const unsigned char* data,size_t len,uint64_t* end,unsigned
 // The worker passes only the already hash-bound upload on stdin.
 int main(int argc, char**) {
  if (argc!=1) return 30;
- static unsigned char buf[2097153];
+ static unsigned char buf[MAX_FILE_BYTES+1];
  const size_t len=std::fread(buf,1,sizeof(buf),stdin);
- if (std::ferror(stdin) || !std::feof(stdin)) return 31;
+ if (std::ferror(stdin)) return 31;
+ if (len>MAX_FILE_BYTES) return 1;
+ if (!std::feof(stdin)) return 31;
  uint64_t end=0;
  unsigned frames=0;
  const int code=proof(buf,len,&end,&frames);
