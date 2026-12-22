@@ -161,6 +161,37 @@ def ffmpeg_components(components):
             components.append(item)
 
 
+def opus_batch_properties(row):
+    assert row['name'] == 'base2-mediainfo-opus-batch' and row['version'] == '1'
+    assert row['libraryPath'] == '/usr/lib/base2-mediainfo-opus-batch.so'
+    assert type(row['libraryBytes']) is int and row['libraryBytes'] == 13560
+    assert re.fullmatch('[0-9a-f]{64}', row['librarySha256'])
+    assert re.fullmatch('[0-9a-f]{64}', row['sourceSha256'])
+    assert set(row['toolchainElf']) == {
+        '/usr/bin/gcc', '/usr/libexec/gcc/x86_64-alpine-linux-musl/15.2.0/cc1',
+        '/usr/bin/as', '/usr/bin/ld',
+    }
+    assert all(re.fullmatch('[0-9a-f]{64}', value) for value in row['toolchainElf'].values())
+    return {
+        'base2:source:sha256': row['sourceSha256'],
+        f"base2:sha256:{row['libraryPath']}": row['librarySha256'],
+        **{f'base2:source:toolchainElf:{path}': sha for path, sha in row['toolchainElf'].items()},
+    }
+
+
+def opus_batch_component(lock):
+    from api.services.media_inspector_opus import BATCH_LIBRARY, BATCH_SHA256, BATCH_BYTES
+    row = lock['opusBatch']
+    properties = opus_batch_properties(row)
+    helper = Path(row['libraryPath'])
+    assert helper == BATCH_LIBRARY
+    assert row['librarySha256'] == BATCH_SHA256 and row['libraryBytes'] == BATCH_BYTES
+    assert helper.is_file() and not helper.is_symlink()
+    assert helper.stat().st_mode & 0o7777 == 0o555
+    assert helper.stat().st_size == BATCH_BYTES and digest(helper) == BATCH_SHA256
+    return component(row['name'], row['version'], properties=properties)
+
+
 def mediainfo_components(lock, records, components):
     pinned = lock['mediaInfo']
     assert lock['release'] == '3.25.1'
@@ -209,6 +240,7 @@ def mediainfo_components(lock, records, components):
     components.append(component('base2-mediainfo-vorbis-timeline', '1', properties={
         'base2:sha256:/usr/bin/base2-mediainfo-vorbis-timeline': digest(helper),
     }))
+    components.append(opus_batch_component(lock))
     webm_expected = {'libebml': '1.4.7-r0', 'libmatroska': '1.7.2-r0'}
     assert all(records[name]['V'] == version for name, version in webm_expected.items())
     assert set(lock['webmRuntimeElf']) == {'/usr/lib/libebml.so.5', '/usr/lib/libmatroska.so.7'}
@@ -223,6 +255,7 @@ def mediainfo_components(lock, records, components):
     }))
     audio_coverage = {'schemaVersion': 1, 'profile': 'mediainfo-ogg-inputs',
                       'apkVersions': audio, 'helperSha256': digest(helper),
+                      'opusBatch': lock['opusBatch'],
                       'elfSha256': lock['audioRuntimeElf'],
                       'durationPolicy': 'measured-separately-by-upload-acceptance'}
     (DIR / 'mediainfo-ogg-inputs.json').write_text(json.dumps(audio_coverage, sort_keys=True) + '\n')
@@ -239,6 +272,48 @@ def identity(item):
     return (item.get('name'), item.get('version'), item.get('purl'), item.get('type'))
 
 
+def verify_opus_batch_provenance(supplemental, components, lock):
+    # Syft's SBOM cataloger preserves package identity and source location,
+    # not arbitrary CycloneDX properties. Verify the exact locked properties
+    # in the supplemental SBOM itself; verify the enriched package came from
+    # that file. verify() also requires the supplemental file's SHA-256 binding.
+    row = lock['opusBatch']
+    expected_properties = opus_batch_properties(row)
+    name, version = row['name'], row['version']
+    purl = f'pkg:generic/{name}@{version}'
+    expected_identity = (name, version, purl, 'library')
+
+    source = [item for item in supplemental
+              if item.get('purl') == purl or item.get('name') == name]
+    assert len(source) == 1 and identity(source[0]) == expected_identity, (
+        'Missing or ambiguous supplemental Opus batch helper')
+    assert source[0].get('bom-ref') == purl, 'Unexpected supplemental Opus batch reference'
+    props = source[0].get('properties')
+    assert type(props) is list and len(props) == len(expected_properties), (
+        'Unexpected Opus batch helper provenance')
+    actual = {}
+    for prop in props:
+        assert (type(prop) is dict and set(prop) == {'name', 'value'}
+                and type(prop['name']) is str and type(prop['value']) is str
+                and prop['name'] not in actual), 'Duplicate or malformed Opus batch provenance'
+        actual[prop['name']] = prop['value']
+    assert actual == expected_properties, 'Unexpected Opus batch helper provenance'
+
+    imported = [item for item in components
+                if item.get('purl') == purl or item.get('name') == name]
+    assert len(imported) == 1 and identity(imported[0]) == expected_identity, (
+        'Missing or ambiguous source-identified Opus batch helper')
+    imported_props = imported[0].get('properties')
+    assert type(imported_props) is list and all(
+        type(prop) is dict and type(prop.get('name')) is str and type(prop.get('value')) is str
+        for prop in imported_props), 'Malformed imported Opus batch metadata'
+    found_by = [prop['value'] for prop in imported_props if prop['name'] == 'syft:package:foundBy']
+    assert found_by == ['sbom-cataloger'], 'Unexpected Opus batch cataloger'
+    locations = [(prop['name'], prop['value']) for prop in imported_props
+                 if re.fullmatch(r'syft:location:[0-9]+:path', prop['name'])]
+    assert locations == [('syft:location:0:path', str(BOM))], 'Unexpected Opus batch SBOM location'
+
+
 def verify(raw_path, enriched_path, supplemental_path, lock_path):
     raw, enriched, supplemental, lock = map(read, (raw_path, enriched_path, supplemental_path, lock_path))
     assert raw['components'], 'Original runtime SBOM is empty'
@@ -252,6 +327,7 @@ def verify(raw_path, enriched_path, supplemental_path, lock_path):
         exact = [item for item in components if item.get('purl') == f'pkg:generic/mediainfo@{version}']
         assert len(exact) == 1 and exact[0].get('cpe') == (
             f'cpe:2.3:a:mediaarea:mediainfo:{version}:*:*:*:*:*:*:*'), 'Missing MediaInfo NVD identity'
+        verify_opus_batch_provenance(supplemental['components'], components, lock)
         assert not any(re.fullmatch(r'(?:ffmpeg|ffprobe|libav(?:codec|format|util|filter|device)|libsw(?:resample|scale))(?:[-0-9.]*)',
                                    item.get('name', ''), re.I) for item in components), 'FFmpeg remains in MediaInfo SBOM'
     assert any(item.get('version') == lock['pythonVersion']

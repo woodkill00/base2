@@ -124,6 +124,57 @@ def _saved_webm_pair_report():
         return dict(record, stage=stage, error=receive_diagnostic(decoder_diagnostic(exc)))
 
 
+def _assert_opus_batch_contract():
+    # Execute the actual pinned helper in the exact native-image trial.
+    # Small callback regressions check the native loop without another media fixture.
+    import ctypes as c
+    from api.services import media_inspector_opus as opus
+    frames = (c.c_float * opus.FRAMES)()
+    Read = c.CFUNCTYPE(c.c_int, c.c_void_p, c.c_void_p, c.c_int, c.POINTER(c.c_int))
+    Tell = c.CFUNCTYPE(c.c_int64, c.c_void_p)
+
+    def scenario(pieces, expected, told, budget, want=None, **kw):
+        source, reads, invalid_capacity = iter(pieces), [], []
+
+        @Read
+        def read(handle, pcm, capacity, link):
+            if capacity != opus.FRAMES:
+                invalid_capacity.append(capacity)
+                return -1
+            got, logical = next(source, (-99, -1))
+            reads.append(got)
+            link[0] = logical
+            return got
+
+        @Tell
+        def tell(handle):
+            return told
+
+        try:
+            verified = opus._decode_batches(7, read, tell, frames, expected,
+                                             call_budget=budget, **kw)
+        except opus.OpusTimelineError as exc:
+            assert want is not None and str(exc) == want, (str(exc), want)
+        else:
+            assert want is None and verified == expected, (verified, want)
+        assert not invalid_capacity
+        return reads
+
+    mismatch = 'media_audio_opus_decoded_count_mismatch'
+    assert len(scenario([(120, 0)] * 257 + [(0, -1)], 30840, 30840, 258)) == 258
+    scenario([(480, 0), (0, -1)], 480, 479, 2, mismatch)
+    scenario([(-3, -1)], 480, 0, 2, 'media_audio_opus_decode_error')
+    scenario([(5761, 0)], 5761, 5761, 2, mismatch)
+    scenario([(480, 1)], 480, 480, 2, mismatch)
+    scenario([(480, 0)], 480, 480, 1, 'media_audio_opus_call_budget')
+    scenario([(0, -1)], 480, 0, 2, mismatch)
+    assert not scenario([], 480, 0, 2, 'media_audio_opus_cpu_budget',
+                        cpu_deadline=time.process_time()-1)
+    assert not scenario([], 480, 0, 2, 'media_audio_opus_deadline',
+                        deadline=time.monotonic()-1)
+    assert not scenario([], 480, 0, opus.MAX_OPUS_BYTES//2+2, 'media_audio_opus_call_budget')
+
+
 def main() -> int:
     # The helper rejects PID 1 as its parent before installing its death signal.
     # Docker --init keeps the test Python process out of PID 1, like the real worker.
@@ -137,6 +188,12 @@ def main() -> int:
                    (resource.RLIMIT_NOFILE, 32), (resource.RLIMIT_CORE, 0),
                    (resource.RLIMIT_FSIZE, 15 * 1024**2)):
         resource.setrlimit(key, (n, n))
+    try:
+        _assert_opus_batch_contract()
+    except Exception as exc:
+        print(json.dumps({'status': 'failed', 'stage': 'opus-native-batch-contract',
+                          'error': receive_diagnostic(decoder_diagnostic(exc))}, sort_keys=True))
+        return 1
     root = Path('/media-info-fixtures/audio-admission')
     records = []
     failures = False

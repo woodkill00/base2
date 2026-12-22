@@ -51,7 +51,7 @@ _DIAGNOSTICS = frozenset({
     'media_audio_independent_measurement_mismatch', 'media_duration_limit_exceeded',
     'media_audio_opus_head_unqualified', 'media_audio_opus_library_identity',
     'media_audio_opus_library_unavailable', 'media_audio_opus_decoded_count_mismatch',
-    'media_audio_opus_decode_error', 'media_audio_opus_call_budget',
+    'media_audio_opus_decode_error', 'media_audio_opus_call_budget', 'media_audio_opus_deadline', 'media_audio_opus_cpu_budget',
     'media_audio_opus_byte_budget', 'media_audio_opus_count_unqualified',
     'media_audio_opus_open_failed', 'media_audio_opus_structure_mismatch',
     'media_audio_opus_cap_invalid', 'media_audio_opus_topology_unqualified',

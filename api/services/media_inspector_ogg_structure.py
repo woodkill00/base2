@@ -2,6 +2,7 @@
 import ctypes as c
 import hashlib
 import os
+import time
 from pathlib import Path
 
 MAX_BYTES = 4 * 1024**2
@@ -66,7 +67,7 @@ def native_ogg_checksum():
     return measure
 
 
-def _split_links(data, codec, checksum):
+def _split_links(data, codec, checksum, *, deadline=None, cpu_deadline=None, packet_bounds=False):
     """Each span includes an exclusive serial, full BOS through EOS, and no tail."""
     byte_limit = MAX_OPUS_BYTES if codec == 'opus' else MAX_BYTES
     if type(data) is not bytes or not 0 < len(data) <= byte_limit:
@@ -76,13 +77,27 @@ def _split_links(data, codec, checksum):
     previous_granule = 0
     result = []
     used = set()
-    for page in range(MAX_PAGES+1):
+    # An Opus page consumes at least 27 header bytes plus a lacing byte.
+    # The exact immutable input and decoder deadline bound every CRC and
+    # traversal step; other codecs keep their existing independent page cap.
+    page_bound = len(data) // 28 if codec == 'opus' else MAX_PAGES
+    packet_slots = 0
+    for page in range(page_bound + 1):
         if pos == len(data):
+            if deadline is not None and time.monotonic() >= deadline:
+                raise OggTopologyError("ogg_topology_deadline")
+            if cpu_deadline is not None and time.process_time() >= cpu_deadline:
+                raise OggTopologyError("ogg_topology_cpu_budget")
             if active is not None or not result:
                 raise OggTopologyError("ogg_eos_missing")
             return tuple(result)
-        if page == MAX_PAGES:
+        if page == page_bound:
             raise OggTopologyError("ogg_page_budget")
+        if page % 64 == 0:
+            if deadline is not None and time.monotonic() >= deadline:
+                raise OggTopologyError("ogg_topology_deadline")
+            if cpu_deadline is not None and time.process_time() >= cpu_deadline:
+                raise OggTopologyError("ogg_topology_cpu_budget")
         h = data[pos:pos+27]
         if len(h) != 27 or h[:5] != b"OggS\x00" or h[5] & ~7:
             raise OggTopologyError("ogg_header")
@@ -126,16 +141,26 @@ def _split_links(data, codec, checksum):
             used.add(serial)
             active = (serial,pos,rate,0,False,preskip)
             previous_granule = 0
+            packet_slots = 0
         if active is None or serial != active[0] or number != active[3] or bool(flags&1) != active[4]:
             raise OggTopologyError("ogg_topology")
-        if g < -1 or g > active[2]*MAX_SECONDS or (g >= 0 and g < previous_granule):
+        # Ogg Opus granules count pre-skip; the duration ceiling counts playback.
+        if g < -1 or g > active[2]*MAX_SECONDS + active[5] or (g >= 0 and g < previous_granule):
             raise OggTopologyError("ogg_granule")
         if g >= 0:
             previous_granule = g
+        if codec == 'opus':
+            # Every lacing value below 255 completes exactly one Ogg packet.
+            # Count all slots (including headers), never trust packet TOCs
+            # or declared duration to estimate native decoder call work.
+            packet_slots += n - segs.count(255)
         if flags & 4:
             if g <= active[5] or segs[-1] == 255:
                 raise OggTopologyError("ogg_eos")
-            result.append((serial,active[1],stop,active[2],g-active[5]))
+            row = (serial, active[1], stop, active[2], g-active[5])
+            if packet_bounds:
+                row = (*row, packet_slots)
+            result.append(row)
             active = None
         else:
             active = (*active[:3],number+1,segs[-1]==255,active[5])
@@ -147,8 +172,9 @@ def split_vorbis_links(data, *, checksum=ogg_crc):
     return _split_links(data, 'vorbis', checksum)
 
 
-def split_opus_links(data, *, checksum=ogg_crc):
-    return _split_links(data, 'opus', checksum)
+def split_opus_links(data, *, checksum=ogg_crc, deadline=None, cpu_deadline=None, packet_bounds=False):
+    return _split_links(data, 'opus', checksum, deadline=deadline,
+                        cpu_deadline=cpu_deadline, packet_bounds=packet_bounds)
 
 
 

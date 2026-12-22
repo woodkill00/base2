@@ -2,8 +2,7 @@
 # Normal private FreshClam transfer, admitted before the expensive inspector build.
 set -euo pipefail
 umask 077
-[[ $# = 1 && "${GITHUB_ACTIONS:-}" == true && "${GITHUB_EVENT_NAME:-}" == push &&
-   "${GITHUB_REF:-}" == refs/heads/test/mediainfo && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ &&
+[[ $# = 1 && "${GITHUB_ACTIONS:-}" == true && "${GITHUB_RUN_ID:-}" =~ ^[0-9]+$ &&
    "${GITHUB_RUN_ATTEMPT:-}" =~ ^[0-9]+$ && "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ ]] || exit 2
 case "$1" in prepare|cleanup) ;; *) exit 2 ;; esac
 name="base2-media-defs-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -12,6 +11,12 @@ network="$name-egress"
 lease="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
 out="$RUNNER_TEMP/base2-media-http-definitions"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+route_status=0
+python3 -I -B "$root/scripts/python/media_inspector_ci_route.py" require --repo "$root" || route_status=$?
+# Never prepare or touch new resources on an unbound route. Cleanup still retires
+# resources with this exact attempt's existing ownership receipt and labels;
+# a route failure remains red and cannot conceal an owned-resource cleanup.
+if [[ "$1" == prepare && "$route_status" != 0 ]]; then exit "$route_status"; fi
 readonly updater='clamav/clamav@sha256:1fdfd24c6f0a0fb60788481487459a6d4eda8a9b448641594e04db8410d34422'
 readonly label='org.base2.ci.media-definitions'
 d() { timeout --signal=TERM --kill-after=5s 30s docker "$@"; }
@@ -28,11 +33,12 @@ cleanup() {
   return "$rc"
 }
 if [[ "$1" == cleanup ]]; then
-  [[ -f "$out/owned-volume" && "$(cat "$out/owned-volume")" == "$lease" ]] || exit 0
+  [[ -f "$out/owned-volume" && "$(cat "$out/owned-volume")" == "$lease" ]] || exit "$route_status"
   rc=0
   cleanup || rc=$?
   printf '{"sourceCommit":"%s","stage":"signed_definitions_cleanup","exitCode":%s}\n' "$GITHUB_SHA" "$rc" > "$out/cleanup.json"
-  exit "$rc"
+  if (( rc != 0 )); then exit "$rc"; fi
+  exit "$route_status"
 fi
 mkdir -m 700 "$out"
 stage=definitions_startup
@@ -59,6 +65,20 @@ if d volume inspect "$volume" >/dev/null 2>&1 || d network inspect "$network" >/
   stage=definitions_name_collision
   exit 1
 fi
+# Keep the stock production FreshClam config immutable. A private qualification
+# copy disables scripted deltas so the fresh empty volume receives full CVDs
+# with detached signatures, rather than a locally reconstructed CLD.
+stage=definitions_qualification_config
+qualification_config="$out/qualification-freshclam.conf"
+readonly qualification_sha='4963dcbc7d93aecf824c2b748d29ef2c2ca145f9ba2d81cc941039e3625b8ea7'
+python3 -I -B "$root/scripts/python/mediainfo_qualification_definitions.py" config \
+  "$root/api/config/freshclam.conf" "$qualification_config" "$out/qualification-config.json"
+stage=definitions_detached_helper_pin
+detached_proof="$root/.github/tools/mediainfo-scanner-diagnostic/prove_detached.sh"
+readonly detached_proof_sha='6e7f9a813f267a4d1e92e0f810e4a05443ed1dba1b1892ea7d02cf082b33b2cf'
+[[ -f "$detached_proof" && ! -L "$detached_proof" ]]
+printf '%s  %s\n' "$detached_proof_sha" "$detached_proof" | sha256sum --check --status
+stage=definitions_startup
 d volume create --label "$label=$lease" "$volume" >/dev/null
 printf '%s\n' "$lease" > "$out/owned-volume"
 created=true
@@ -66,9 +86,20 @@ d network create --driver bridge --label "$label=$lease" "$network" >/dev/null
 d run -d --name "$name" --label "$label=$lease" --platform linux/amd64 --network "$network" --user 100:101 \
   --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 32 --memory 1024m --cpus 0.25 \
   --tmpfs /tmp:rw,nosuid,nodev,noexec,size=32m --tmpfs /run:rw,nosuid,nodev,noexec,size=8m \
-  --volume "$volume:/var/lib/clamav" --volume "$root/api/config/freshclam.conf:/etc/clamav/freshclam-base2.conf:ro" \
+  --volume "$volume:/var/lib/clamav" \
+  --mount "type=bind,src=$qualification_config,dst=/etc/clamav/freshclam-base2.conf,readonly" \
   --volume "$root/api/scripts/clamav_updater_health.sh:/usr/local/bin/base2-clamav-health:ro" \
-  --entrypoint /usr/bin/freshclam "$updater" --daemon --foreground --stdout --checks=24 --user=clamav \
+  --entrypoint /bin/sh "$updater" -ec '
+    path=/etc/clamav/freshclam-base2.conf
+    test -f "$path"
+    test ! -L "$path"
+    if test "$(sha256sum "$path")" != "$1  $path"; then
+      printf "%s\n" "qualification config digest mismatch" >&2
+      exit 2
+    fi
+    shift
+    exec /usr/bin/freshclam "$@"
+  ' sh "$qualification_sha" --daemon --foreground --stdout --checks=24 --user=clamav \
   --config-file=/etc/clamav/freshclam-base2.conf >/dev/null
 stage=definitions_signed_freshness
 deadline=$((SECONDS + 420))
@@ -77,6 +108,7 @@ while ! d exec --user 100:101 "$name" /bin/sh /usr/local/bin/base2-clamav-health
     # Classify only fixed categories; raw updater output is not exported.
     native_log="$(d logs --tail 40 "$name" 2>&1 || true)"
     case "$native_log" in
+      *'qualification config digest mismatch'*) stage=definitions_qualification_config_mount ;;
       *403*|*429*) stage=definitions_official_feed_denied_or_limited ;;
       *resolv*|*timed\ out*|*timeout*|*Connection\ refused*) stage=definitions_feed_transport ;;
       *certificate*|*signature*|*verification*) stage=definitions_signature_or_certificate ;;
@@ -103,31 +135,50 @@ age="$(( $(date -u +%s) - epoch ))"
 stage=definitions_retire_writer
 d rm -f "$name" >/dev/null
 d network rm "$network" >/dev/null
-stage=definitions_frozen_digest
-# This read-only verifier has no egress and does not modify the three signed files.
+stage=definitions_frozen_detached_proof
+# One bounded, egress-free, read-only native proof on the frozen snapshot.
+# This lane requires all three CVDs and regular version-matched detached
+# sidecars. No CLD fallback, unsigned file, skipped verification or extra writer.
 d run --rm --platform linux/amd64 --pull never --network none --read-only --cap-drop ALL \
   --security-opt no-new-privileges --user 100:101 --memory 1024m --pids-limit 16 \
-  --volume "$volume:/var/lib/clamav:ro" --entrypoint /bin/sh "$updater" -ec '
+  --volume "$volume:/var/lib/clamav:ro" \
+  --mount "type=bind,src=$detached_proof,dst=/qualification-detached.sh,readonly" \
+  --entrypoint /bin/sh "$updater" -ec '
+    export LC_ALL=C TZ=UTC
     cd /var/lib/clamav
-    for stem in main daily bytecode; do
-      for suffix in cld cvd; do
-        file="$stem.$suffix"
-        if test -s "$file"; then
-          sigtool --info "$file" | grep -Fqx "Verification OK."
-          sha256sum "$file"
-          break
-        fi
+    test -f /usr/bin/sigtool
+    test ! -L /usr/bin/sigtool
+    test -x /usr/bin/sigtool
+    test "$(sha256sum /qualification-detached.sh)" = "$3  /qualification-detached.sh"
+    manifest="$(
+      set -e
+      for stem in main daily bytecode; do
+        file="$stem.cvd"
+        test -s "$file" || exit 1
+        test -f "$file" || exit 1
+        test ! -L "$file" || exit 1
+        test "$(stat -c %s "$file")" -le 134217728 || exit 1
+        test ! -e "$stem.cld" || exit 1
+        test ! -L "$stem.cld" || exit 1
+        version="$(head -c 512 "$file" | cut -d: -f3)"
+        case "$version" in ""|*[!0-9]*) exit 1;; esac
+        test "${#version}" -le 12 || exit 1
+        side="$stem-$version.cvd.sign"
+        test -s "$side" || exit 1
+        test -f "$side" || exit 1
+        test ! -L "$side" || exit 1
+        test "$(stat -c %s "$side")" -le 65536 || exit 1
+        sha256sum "$file" || exit 1
       done
-    done
-  ' > "$out/definition-files.sha256"
-python3 -I -B - "$out/definition-files.sha256" <<'PY'
-from pathlib import Path
-import re, sys
-rows = [re.fullmatch(r"([a-f0-9]{64})  ((main|daily|bytecode)\.(cvd|cld))", line)
-        for line in Path(sys.argv[1]).read_text().splitlines()]
-if len(rows) != 3 or any(row is None for row in rows) or {row[3] for row in rows} != {"main", "daily", "bytecode"}:
-    raise SystemExit("invalid frozen definition digest receipt")
-PY
+    )"
+    # Exact pinned helper checks real-clock version/epoch/freshness, CVD SHA
+    # and native FIPS-limits signature verification, and emits sidecar digests.
+    sides="$(printf "%s\n" "$manifest" | /bin/sh /qualification-detached.sh "$1" "$2")"
+    printf "%s\n%s\n" "$manifest" "$sides"
+  ' sh "$version" "$epoch" "$detached_proof_sha" > "$out/definition-snapshot.sha256"
+stage=definitions_frozen_receipt
+python3 -I -B "$root/scripts/python/mediainfo_qualification_definitions.py" split \
+  "$out/definition-snapshot.sha256" "$out/definition-files.sha256" "$out/definition-sidecars.sha256"
 # Optional inventory diagnosis; existing signed-file and required HTTP checks
 # remain authoritative. Keep names private and never modify the frozen volume.
 diag="$root/.github/tools/mediainfo-scanner-diagnostic"
@@ -152,12 +203,21 @@ fi
 stage=definitions_decoder_uid_readable
 # The production scanner child is 65534:65534 even though the updater is 100:101.
 # Fail before the image build if the exact files cannot be opened by that identity.
-while read -r digest file; do
-  d run --rm --platform linux/amd64 --pull never --network none --read-only --cap-drop ALL \
+cat "$out/definition-files.sha256" "$out/definition-sidecars.sha256" |
+  d run --rm -i --platform linux/amd64 --pull never --network none --read-only --cap-drop ALL \
     --security-opt no-new-privileges --user 65534:65534 --memory 64m --pids-limit 8 \
-    --volume "$volume:/var/lib/clamav:ro" --entrypoint /bin/sh "$updater" \
-    -ec 'test -s "/var/lib/clamav/$1"; head -c 1 "/var/lib/clamav/$1" >/dev/null' sh "$file"
-done < "$out/definition-files.sha256"
+    --volume "$volume:/var/lib/clamav:ro" --entrypoint /bin/sh "$updater" -ec '
+    count=0
+    while read -r digest file; do
+      case "$file" in ""|*[!A-Za-z0-9_.-]*) exit 1;; esac
+      test -s "/var/lib/clamav/$file"
+      test -f "/var/lib/clamav/$file"
+      test ! -L "/var/lib/clamav/$file"
+      head -c 1 "/var/lib/clamav/$file" >/dev/null
+      count=$((count+1))
+    done
+    test "$count" = 6
+  '
 printf 'BASE2_MEDIA_HTTP_DEFINITIONS_VOLUME=%s\n' "$volume" >> "$GITHUB_ENV"
 printf 'BASE2_MEDIA_HTTP_DEFINITIONS_VERSION=%s\n' "$version" >> "$GITHUB_ENV"
 printf 'BASE2_MEDIA_HTTP_DEFINITIONS_EPOCH=%s\n' "$epoch" >> "$GITHUB_ENV"

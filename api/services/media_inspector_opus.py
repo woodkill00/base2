@@ -5,6 +5,7 @@ import ctypes
 from fractions import Fraction
 from hashlib import sha256
 import os
+import time
 from pathlib import Path
 
 from api.services.media_inspector_ogg_structure import MAX_OPUS_BYTES, OggTopologyError, ogg_crc, split_opus_links
@@ -12,8 +13,7 @@ from api.services.media_inspector_ogg_structure import MAX_OPUS_BYTES, OggTopolo
 MAX_LINKS = 16
 MAX_MS = 28_800_000
 RATE = 48_000  # Opus stream granules and decoded samples are always 48 kHz.
-FRAMES = 4096
-MAX_CALLS = 400_000  # hard process CPU/wall limits still apply at the inspector boundary.
+FRAMES = 5760  # RFC 6716: max 120 ms packet at 48 kHz; avoid partial-packet reads.
 LIBRARY = "/usr/lib/libopusfile.so.0"
 LIBRARY_SHA256 = "d16d034e450af19afc7a4df04d31ade76051da1424dc40bc93b02b6a872a3928"
 
@@ -48,11 +48,24 @@ def _library() -> ctypes.CDLL:
         raise OpusTimelineError("media_audio_opus_library_unavailable") from exc
 
 
-def _decode_count(read, tell, expected: int) -> int:
+def _check_deadlines(deadline, cpu_deadline) -> None:
+    if deadline is not None and time.monotonic() >= deadline:
+        raise OpusTimelineError("media_audio_opus_deadline")
+    if cpu_deadline is not None and time.process_time() >= cpu_deadline:
+        raise OpusTimelineError("media_audio_opus_cpu_budget")
+
+
+def _decode_count(read, tell, expected: int, *, call_budget: int, deadline=None, cpu_deadline=None) -> int:
+    """Reference per-read contract for unit tests; never a production fallback."""
+    if type(call_budget) is not int or not 1 <= call_budget <= MAX_OPUS_BYTES // 2 + 1:
+        raise OpusTimelineError("media_audio_opus_call_budget")
     decoded = 0
-    for _ in range(MAX_CALLS):
+    for attempt in range(call_budget):
+        if attempt % 256 == 0:
+            _check_deadlines(deadline, cpu_deadline)
         got, link = read()
         if got == 0:
+            _check_deadlines(deadline, cpu_deadline)
             if decoded != expected or tell() != expected:
                 raise OpusTimelineError("media_audio_opus_decoded_count_mismatch")
             return decoded
@@ -64,10 +77,70 @@ def _decode_count(read, tell, expected: int) -> int:
     raise OpusTimelineError("media_audio_opus_call_budget")
 
 
-def _measure(data: bytes, start: int, end: int, channels: int, expected: int) -> int:
+BATCH_LIBRARY = Path('/usr/lib/base2-mediainfo-opus-batch.so')
+BATCH_SHA256 = '997ab88fb39e7c9860b31cfa63f4e3fd8245c61cdc8cf213db2d465e1d2c50dd'
+BATCH_BYTES = 13560
+
+
+def _batch_library() -> ctypes.CDLL:
+    # Built with pinned offline toolchain; verify exact payload before loading.
+    try:
+        with BATCH_LIBRARY.open("rb") as f:
+            raw = f.read(BATCH_BYTES + 1)
+        if len(raw) != BATCH_BYTES or sha256(raw).hexdigest() != BATCH_SHA256:
+            raise OpusTimelineError("media_audio_opus_library_identity")
+        library = ctypes.CDLL(str(BATCH_LIBRARY), mode=os.RTLD_LOCAL | os.RTLD_NOW)
+        if not library.checked_opus_batch:
+            raise OpusTimelineError("media_audio_opus_library_identity")
+        return library
+    except (OSError, AttributeError) as exc:
+        raise OpusTimelineError("media_audio_opus_library_unavailable") from exc
+
+
+def _decode_batches(handle, read, tell, frames, expected, *, call_budget, deadline=None, cpu_deadline=None):
+    if type(call_budget) is not int or not 1 <= call_budget <= MAX_OPUS_BYTES // 2 + 1:
+        raise OpusTimelineError("media_audio_opus_call_budget")
+    library = _batch_library()
+    fn = library.checked_opus_batch
+    p, i, q = ctypes.c_void_p, ctypes.c_int, ctypes.c_int64
+    fn.argtypes = [p, p, p, p, i, i, i, q, ctypes.POINTER(q), ctypes.POINTER(i)]
+    fn.restype = i
+    decoded, calls = q(0), i(0)
+    decoded_ptr, calls_ptr = ctypes.byref(decoded), ctypes.byref(calls)
+    read_ptr, tell_ptr, pcm_ptr = (ctypes.cast(x, p) for x in (read, tell, frames))
+    used = 0
+    while used < call_budget:
+        _check_deadlines(deadline, cpu_deadline)
+        n = min(256, call_budget-used)
+        before = decoded.value
+        calls.value = 0
+        status = fn(handle, read_ptr, tell_ptr, pcm_ptr, len(frames), FRAMES,
+                    n, expected, decoded_ptr, calls_ptr)
+        if not 1 <= calls.value <= n:
+            raise OpusTimelineError("media_audio_opus_decoded_count_mismatch")
+        used += calls.value
+        if status == 0:
+            _check_deadlines(deadline, cpu_deadline)
+            if decoded.value != expected or tell(handle) != expected:
+                raise OpusTimelineError("media_audio_opus_decoded_count_mismatch")
+            return decoded.value
+        if status == -1:
+            raise OpusTimelineError("media_audio_opus_decode_error")
+        if status != 1 or calls.value != n or not before < decoded.value <= expected:
+            raise OpusTimelineError("media_audio_opus_decoded_count_mismatch")
+    raise OpusTimelineError("media_audio_opus_call_budget")
+
+def _measure(data: bytes, start: int, end: int, channels: int, expected: int,
+             packet_count: int, *, deadline=None, cpu_deadline=None) -> int:
     if (type(data) is not bytes or type(start) is not int or type(end) is not int
             or not 0 <= start < end <= len(data) <= MAX_OPUS_BYTES):
         raise OpusTimelineError("media_audio_opus_byte_budget")
+    # Every completed nonempty packet costs at least one lacing byte and
+    # one payload byte. Include both header slots in this conservative exact
+    # link bound; add one read for EOF. Full native decode remains mandatory.
+    if type(packet_count) is not int or not 3 <= packet_count <= (end-start) // 2:
+        raise OpusTimelineError("media_audio_opus_call_budget")
+    _check_deadlines(deadline, cpu_deadline)
     d = _library()
     p, i = ctypes.c_void_p, ctypes.c_int
     q = ctypes.c_int64
@@ -107,32 +180,35 @@ def _measure(data: bytes, start: int, end: int, channels: int, expected: int) ->
         # We count complete decoded PCM frames without publishing the samples.
         # Float output avoids the int16 conversion while retaining full decode.
         frames = (ctypes.c_float * (FRAMES*channels))()
-        def read_next():
-            logical = i(-1)
-            got = read(handle, frames, len(frames), ctypes.byref(logical))
-            return got, logical.value
-        return _decode_count(read_next, lambda: tell(handle), expected)
+        return _decode_batches(handle, read, tell, frames, expected,
+                               call_budget=packet_count + 1, deadline=deadline,
+                               cpu_deadline=cpu_deadline)
     finally:
         free(handle)
         del source  # native handle is closed before its in-memory backing is released
 
 
-def certify_opus(data: bytes, *, cap_ms: int = MAX_MS, measure=None, checksum=ogg_crc) -> Fraction:
+def certify_opus(data: bytes, *, cap_ms: int = MAX_MS, measure=None, checksum=ogg_crc, deadline=None, cpu_deadline=None) -> Fraction:
     """Return independently proved playback milliseconds; never a guess/fallback."""
     if type(data) is not bytes or not 0 < len(data) <= MAX_OPUS_BYTES:
         raise OpusTimelineError("media_audio_opus_byte_budget")
     if type(cap_ms) is not int or not 0 < cap_ms <= MAX_MS:
         raise OpusTimelineError("media_audio_opus_cap_invalid")
     try:
-        links = split_opus_links(data, checksum=checksum)
+        links = split_opus_links(data, checksum=checksum, deadline=deadline,
+                                 cpu_deadline=cpu_deadline, packet_bounds=True)
     except OggTopologyError as exc:
+        if str(exc) == "ogg_topology_cpu_budget":
+            raise OpusTimelineError("media_audio_opus_cpu_budget") from exc
+        if str(exc) == "ogg_topology_deadline":
+            raise OpusTimelineError("media_audio_opus_deadline") from exc
         raise OpusTimelineError("media_audio_opus_topology_unqualified") from exc
     if not 1 <= len(links) <= MAX_LINKS:
         raise OpusTimelineError("media_audio_opus_topology_unqualified")
     sample_budget = cap_ms * (RATE//1000)
     samples = 0
     prev = 0
-    for _, start, end, rate, expected in links:
+    for _, start, end, rate, expected, packet_count in links:
         if start != prev or not start < end <= len(data) or rate != RATE or type(expected) is not int or expected <= 0:
             raise OpusTimelineError("media_audio_opus_topology_unqualified")
         prev = end
@@ -144,7 +220,11 @@ def certify_opus(data: bytes, *, cap_ms: int = MAX_MS, measure=None, checksum=og
         samples += expected
         if samples > sample_budget:  # reject conservatively before expensive decode.
             raise OpusTimelineError("media_duration_limit_exceeded")
-        actual = (_measure(data, start, end, channels, expected) if measure is None
+        if type(packet_count) is not int or not 3 <= packet_count <= (end-start) // 2:
+            raise OpusTimelineError("media_audio_opus_call_budget")
+        actual = (_measure(data, start, end, channels, expected, packet_count,
+                           deadline=deadline, cpu_deadline=cpu_deadline)
+                  if measure is None
                   else measure(data[start:end], channels, expected))
         if type(actual) is not int or actual != expected:
             raise OpusTimelineError("media_audio_opus_decoded_count_mismatch")

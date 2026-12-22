@@ -77,7 +77,11 @@ def _mediainfo_measurements(content: bytes, media_type: str) -> tuple[dict[str, 
         # Format dispatch is only a selector. Both verifiers independently
         # validate all Ogg pages, link sequencing and native sample counts.
         if content[28:36] == b'OpusHead':
-            duration = certify_opus(content, checksum=native_ogg_checksum())
+            # Retain a small margin under the unchanged hard process cap
+            # for native handle cleanup and bounded error reporting.
+            cpu_deadline = resource.getrlimit(resource.RLIMIT_CPU)[0] - 0.2
+            duration = certify_opus(content, checksum=native_ogg_checksum(),
+                                    deadline=deadline, cpu_deadline=cpu_deadline)
         elif content[28:35] == b'\x01vorbis':
             duration = certify_vorbis(content, checksum=native_ogg_checksum())
         elif content[28:33] == b'\x7fFLAC':

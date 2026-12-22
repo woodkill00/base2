@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, 'test/mediainfo']
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
   schedule:
     - cron: '0 6 * * 1' # weekly
 
@@ -16,19 +17,18 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ${{ github.sha }}
+          # A pull_request integration checkout must contain both exact parents.
+          fetch-depth: 2
+          persist-credentials: false
 
       - name: Select media inspector profile
         id: inspector-profile
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          EVENT_REF: ${{ github.ref }}
         run: |
           set -euo pipefail
-          profile=ffmpeg
-          if [ "$EVENT_NAME" = push ] && [ "$EVENT_REF" = refs/heads/test/mediainfo ]; then
-            profile=mediainfo
-          fi
-          printf 'profile=%s\n' "$profile" >> "$GITHUB_OUTPUT"
+          python3 -B -m unittest discover -s scripts/python -p test_media_inspector_ci_route.py
+          python3 -I -B scripts/python/media_inspector_ci_route.py select --repo .
 
       - name: Generate source SBOM with hash-verified Syft
         id: security1
@@ -148,6 +148,8 @@ jobs:
         run: |
           python3 -I -B scripts/python/test_mediainfo_http_launcher.py
           python3 -I -B scripts/python/test_mediainfo_http_evidence.py
+          python3 -B -m unittest discover -s scripts/python -p test_mediainfo_qualification_definitions.py
+          python3 -B -m unittest discover -s e2e/support -p test_mediainfo_http_boundary.py
 
       - name: Admit fresh signed ClamAV definitions before MediaInfo builds
         id: inspector-mediainfo-fresh-definitions
@@ -164,6 +166,7 @@ jobs:
           set -euo pipefail
           case "$PROFILE" in
             mediainfo)
+              python3 -I -B scripts/python/media_inspector_ci_route.py require --repo .
               test -s api/media-inspector-alpine-mediainfo.lock.json
               test ! -e api/base2-generated-ffmpeg
               exit 0
@@ -201,9 +204,15 @@ jobs:
       - name: Bind inspector diagnostics to the production image
         id: inspector-image-id
         if: ${{ !cancelled() && steps.inspector-production.outcome == 'success' }}
+        env:
+          PROFILE: ${{ steps.inspector-profile.outputs.profile }}
         run: |
+          set -euo pipefail
           image="$(docker image inspect --format '{{.Id}}' base2-media-inspector:security)"
           [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+          if [ "$PROFILE" = mediainfo ]; then
+            python3 -I -B scripts/python/media_inspector_ci_route.py bind-image --repo . --image "$image"
+          fi
           printf 'BASE2_INSPECTOR_IMAGE_ID=%s\n' "$image" >> "$GITHUB_ENV"
           printf '%s\n' "$image" > media-inspector-image-id.txt
 
@@ -308,7 +317,7 @@ jobs:
           set -euo pipefail
           fixtures=()
           if [ "$PROFILE" = mediainfo ]; then
-            fixtures+=(--mount "type=bind,src=$GITHUB_WORKSPACE/api/experiments/mediainfo/fixtures,dst=/media-info-fixtures,readonly")
+            fixtures+=(--memory-swap 1536m --mount "type=bind,src=$GITHUB_WORKSPACE/api/experiments/mediainfo/fixtures,dst=/media-info-fixtures,readonly")
           fi
           docker run --rm "${fixtures[@]}" \
             --network none \
@@ -343,7 +352,7 @@ jobs:
           install -m 0644 api/tests/media_inspector_acceptance_entrypoint.py api/tests/media_inspector_container_acceptance.py "$fixtures/"
           docker run --rm --network none --ipc=private --read-only --cap-drop ALL \
             --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --security-opt no-new-privileges \
-            --pids-limit 16 --memory 1536m --cpus 0.75 --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
+            --pids-limit 16 --memory 1536m --memory-swap 1536m --cpus 0.75 --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
             --tmpfs /var/lib/base2/media-inspector:rw,nosuid,nodev,noexec,size=128m \
             --mount "type=bind,src=$fixtures,dst=/app/api/tests,readonly" \
             --mount "type=bind,src=$GITHUB_WORKSPACE/api/experiments/mediainfo/fixtures,dst=/media-info-fixtures,readonly" \
@@ -360,6 +369,17 @@ jobs:
                     **{k: receipt[k] for k in ("status", "signedSpoolE2E", "observedMediaTypes",
                                                "profile", "audioAdmissionCases", "audioDurationVerified",
                                                "videoAdmissionCases", "signedMp4Boundary")}}
+          resource = receipt["scannerResourceEvidence"]
+          assert resource["memoryLimitBytes"] == 1536 * 1024 * 1024
+          assert resource["memorySwapLimitBytes"] == 0
+          assert resource["scannerAddressSpaceBytes"] == 1280 * 1024 * 1024
+          assert resource["memoryHeadroomBytes"] == resource["memoryLimitBytes"] - resource["memoryPeakBytes"]
+          assert resource["memoryHeadroomBytes"] >= 128 * 1024 * 1024
+          assert {"max", "oom", "oom_kill"} <= resource["memoryEvents"].keys()
+          assert all(type(v) is int and v == 0 for v in resource["memoryEvents"].values())
+          pathlib.Path("media-inspector-mediainfo-resource.json").write_text(
+              json.dumps({"schemaVersion": 1, "imageId": image_id, "sourceCommit": source_commit,
+                          "definitionsVersion": receipt["definitionsVersion"], **resource}, sort_keys=True) + "\n")
           output = pathlib.Path("media-inspector-mediainfo-uploads.json")
           output.write_text(json.dumps(result, sort_keys=True) + "\n")
           print(output.read_text(), end="")
@@ -434,6 +454,7 @@ jobs:
             ffmpeg) lock=api/media-inspector-alpine.lock.json ;;
             *) exit 1 ;;
           esac
+          python -m unittest api.tests.test_media_inspector_alpine_inventory
           python api/tests/media_inspector_alpine_inventory.py verify \
             media-inspector-sbom.raw.cdx.json media-inspector-sbom.cdx.json \
             media-inspector-alpine-native.bom.json "$lock"
@@ -595,7 +616,8 @@ jobs:
       - name: Qualify MediaInfo through the isolated Base2 HTTP stack
         id: inspector-mediainfo-http
         if: ${{ success() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-gate.outcome == 'success' }}
-        timeout-minutes: 16
+        # Existing 16m lane + bounded 11m full-size companion + validation/cleanup.
+        timeout-minutes: 29
         env:
           E2E_SITE_PROFILE: base2-obsidian
         run: BASE2_E2E_MEDIA_IMAGE_ID="$BASE2_INSPECTOR_IMAGE_ID" bash scripts/bash/e2e-isolated.sh
@@ -632,10 +654,14 @@ jobs:
           path: |
             ${{ runner.temp }}/base2-media-http-definitions/status.json
             ${{ runner.temp }}/base2-media-http-definitions/definition-files.sha256
+            ${{ runner.temp }}/base2-media-http-definitions/definition-sidecars.sha256
+            ${{ runner.temp }}/base2-media-http-definitions/qualification-config.json
             ${{ runner.temp }}/base2-media-http-definitions/cleanup.json
             ${{ runner.temp }}/base2-media-http-evidence/scanner-date.txt
             ${{ runner.temp }}/base2-media-http-evidence/stages.jsonl
             ${{ runner.temp }}/base2-media-http-evidence/http.jsonl
+            ${{ runner.temp }}/base2-media-http-evidence/http-boundary.jsonl
+            ${{ runner.temp }}/base2-media-http-evidence/http-boundary-receipt.json
             ${{ runner.temp }}/base2-media-http-evidence/compose-state.json
             ${{ runner.temp }}/base2-media-http-evidence/start-failure.json
             ${{ runner.temp }}/base2-scanner-diagnostic-evidence/fresh.json
@@ -649,12 +675,15 @@ jobs:
         with:
           name: sbom
           path: |
+            ${{ runner.temp }}/base2-media-inspector-route.json
+            ${{ runner.temp }}/base2-media-inspector-binding.json
             media-inspector-image-id.txt
             media-inspector-mediainfo-coverage.json
             media-inspector-mediainfo-ogg-inputs.json
             media-inspector-mediainfo-native-audio.json
             media-inspector-mediainfo-native-host.json
             media-inspector-mediainfo-uploads.json
+            media-inspector-mediainfo-resource.json
             media-inspector-mediainfo-production-build.json
             media-inspector-mediainfo-acceptance-build.json
             sbom.cdx.json
@@ -804,7 +833,9 @@ jobs:
 
       - name: Install pip-audit
         id: security1
-        run: python -m pip install --upgrade pip pip-audit
+        run: |
+          python -m pip install --upgrade pip pip-audit
+          python -m unittest discover -s scripts/python -p test_pip_audit_completeness.py
 
       - name: Audit Python dependencies
         id: security2
@@ -821,8 +852,13 @@ jobs:
         id: security3
         if: always()
         run: |
-          python scripts/python/security_result_adapter.py --family dependency --format pip-audit --tool pip-audit-api --source-commit "$GITHUB_SHA" --input api-pip-audit.json --output api-pip-audit.normalized.json
-          python scripts/python/security_result_adapter.py --family dependency --format pip-audit --tool pip-audit-django --source-commit "$GITHUB_SHA" --input django-pip-audit.json --output django-pip-audit.normalized.json
+          set +e
+          python scripts/python/security_result_adapter.py --family dependency --format pip-audit --tool pip-audit-api --source-commit "$GITHUB_SHA" --pip-requirements api/requirements.txt --input api-pip-audit.json --output api-pip-audit.normalized.json
+          api_status=$?
+          python scripts/python/security_result_adapter.py --family dependency --format pip-audit --tool pip-audit-django --source-commit "$GITHUB_SHA" --pip-requirements django/requirements.txt --input django-pip-audit.json --output django-pip-audit.normalized.json
+          django_status=$?
+          set -e
+          if [ "$api_status" -ne 0 ] || [ "$django_status" -ne 0 ]; then exit 1; fi
 
       - name: Upload pip audit results
         id: security4

@@ -476,13 +476,35 @@ print(json.dumps({
 
     memory_peak = int(Path('/sys/fs/cgroup/memory.peak').read_text(encoding='ascii'))
     assert memory_limit - memory_peak >= 128 * 1024 * 1024
+    scanner_resource_evidence = {}
+    if mediainfo:
+        cgroup = Path('/sys/fs/cgroup')
+        swap_limit = int((cgroup / 'memory.swap.max').read_text(encoding='ascii'))
+        assert swap_limit == 0, 'media_scanner_swap_limit'
+        raw = (cgroup / 'memory.events.local').read_text(encoding='ascii')
+        events = {}
+        for row in raw.splitlines():
+            key, value = row.split()
+            assert key not in events and value.isdigit(), 'media_scanner_memory_events'
+            events[key] = int(value)
+        required = {'max', 'oom', 'oom_kill'}
+        assert required <= events.keys(), 'media_scanner_memory_event_missing'
+        selected = {key: events[key] for key in sorted(required | ({'oom_group_kill'} & events.keys()))}
+        assert all(value == 0 for value in selected.values()), 'media_scanner_memory_event'
+        scanner_resource_evidence = {
+            'memoryLimitBytes': memory_limit, 'memoryPeakBytes': memory_peak,
+            'memoryHeadroomBytes': memory_limit - memory_peak,
+            'memorySwapLimitBytes': swap_limit, 'memoryEvents': selected,
+            'scannerAddressSpaceBytes': SCANNER_ADDRESS_SPACE_BYTES,
+        }
 
     print(
         json.dumps(
             {
                 **({'profile': 'mediainfo', 'audioAdmissionCases': sorted(audio_cases),
                     'audioDurationVerified': True, 'videoAdmissionCases': video_cases,
-                    'signedMp4Boundary': signed_boundary} if mediainfo else {}),
+                    'signedMp4Boundary': signed_boundary,
+                     'scannerResourceEvidence': scanner_resource_evidence} if mediainfo else {}),
                 'definitionsVersion': health['definitionsVersion'],
                 'isolation': isolation,
                 'memoryLimitBytes': memory_limit,

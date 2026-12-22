@@ -292,6 +292,20 @@
     "libraryPath": "/usr/lib/libmediainfo.so.0",
     "librarySha256": "51790f10e1d42ee58e291b6ad45469635bac5b4d9f3ca669c9e9b2c1edd4b159"
   },
+  "opusBatch": {
+    "name": "base2-mediainfo-opus-batch",
+    "version": "1",
+    "libraryPath": "/usr/lib/base2-mediainfo-opus-batch.so",
+    "librarySha256": "997ab88fb39e7c9860b31cfa63f4e3fd8245c61cdc8cf213db2d465e1d2c50dd",
+    "libraryBytes": 13560,
+    "sourceSha256": "2643f1ee072e002721144965ac95704c1f021294185ae0a24f2db623626cf2df",
+    "toolchainElf": {
+      "/usr/bin/gcc": "62547cb8152392a089bccda18cd7e152680e06e595add701129372afab5a5f53",
+      "/usr/libexec/gcc/x86_64-alpine-linux-musl/15.2.0/cc1": "bd1fdeddba9ac43ddf5cc841dba5620c78c55bc638283dd7641ed40fca03bb21",
+      "/usr/bin/as": "de886b8a70a35803ec72072d716461d14bbb526fc7bc8184f8e463da524bb057",
+      "/usr/bin/ld": "48c952c44302d407c9f8e2944fc2f9291785875494e8fdc5e63b67ad032504af"
+    }
+  },
   "audioBuildApks": [
     {
       "name": "libogg-dev",

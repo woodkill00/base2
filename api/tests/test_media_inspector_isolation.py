@@ -55,6 +55,15 @@ def test_scanner_has_a_separate_bounded_cpu_budget(monkeypatch):
 
     assert decoder_cpu == (20, 20)
     assert scanner_cpu == (45, 45)
+    scanner_limits = dict(observed)
+    assert scanner_limits == {
+        service.resource.RLIMIT_CPU: (45, 45),
+        service.resource.RLIMIT_AS: (1280 * 1024 * 1024,) * 2,
+        service.resource.RLIMIT_FSIZE: (15 * 1024 * 1024,) * 2,
+        service.resource.RLIMIT_NOFILE: (32, 32),
+        service.resource.RLIMIT_NPROC: (8, 8),
+        service.resource.RLIMIT_CORE: (0, 0),
+    }
 
 
 def test_acceptance_reference_entrypoint_is_explicit_numeric_and_health_only(monkeypatch):
@@ -608,37 +617,37 @@ def test_scanner_decoder_and_health_protocols_are_strict():
         with pytest.raises(service.MediaInspectorServiceError):
             service._scanner_health(run=lambda *_args, result=completed, **_kwargs: result)
 
-    assert (
-        service._scan(
-            b'x',
-            run=lambda *_args, **_kwargs: subprocess.CompletedProcess([], 0, b'stdin: OK\n', b''),
-        )
-        == 'clean'
-    )
-    assert (
-        service._scan(
-            b'x',
-            run=lambda *_args, **_kwargs: subprocess.CompletedProcess(
-                [], 1, b'stdin: Virus FOUND\n', b''
-            ),
-        )
-        == 'infected'
-    )
-    with pytest.raises(service.MediaInspectorServiceError, match='scanner_response_invalid'):
-        service._scan(
-            b'x', run=lambda *_args, **_kwargs: subprocess.CompletedProcess([], 2, b'', b'')
-        )
+    def response(argv, *, mode='clean', **kwargs):
+        path = argv[-1].encode('ascii')
+        descriptor, = kwargs['pass_fds']
+        assert argv[-1] == f'/proc/self/fd/{descriptor}'
+        assert os.pread(descriptor, 2, 0) == b'x'
+        with pytest.raises(PermissionError):
+            os.pwrite(descriptor, b'z', 0)
+        assert kwargs['timeout'] == 50
+        assert kwargs['scanner_memory'] is True
+        assert '--alert-exceeds-max' in argv
+        assert 'content' not in kwargs
+        ok = path + b': OK\n'
+        digest = hashlib.sha256(b'x').hexdigest().encode('ascii')
+        identity = path + b' FileHash: ' + digest + b' (sha2-256)\n'
+        rows = {
+            'clean': (0, ok + identity),
+            'infected': (1, path + b': Virus FOUND\n'),
+            'wrong_hash': (0, ok + identity.replace(digest, b'0' * 64)),
+            'duplicate': (0, ok + ok + identity),
+            'truncated': (0, ok + identity[:-1]),
+            'limit': (1, path + b': Heuristics.Limits.Exceeded FOUND\n'),
+            'native_error': (2, b''),
+        }
+        code, stdout = rows[mode]
+        return subprocess.CompletedProcess(argv, code, stdout, b'')
 
-    scan_call = {}
-
-    def capture_scan(*args, **kwargs):
-        scan_call['args'] = args
-        scan_call['kwargs'] = kwargs
-        return subprocess.CompletedProcess([], 0, b'stdin: OK\n', b'')
-
-    assert service._scan(b'x', run=capture_scan) == 'clean'
-    assert scan_call['kwargs']['timeout'] == 50
-    assert scan_call['kwargs']['scanner_memory'] is True
+    assert service._scan(b'x', run=response) == 'clean'
+    assert service._scan(b'x', run=lambda *a, **kw: response(*a, mode='infected', **kw)) == 'infected'
+    for mode in ('wrong_hash', 'duplicate', 'truncated', 'limit', 'native_error'):
+        with pytest.raises(service.MediaInspectorServiceError, match='scanner_response_invalid'):
+            service._scan(b'x', run=lambda *a, **kw: response(*a, mode=mode, **kw))
 
     decoded = {
         'decoderName': 'pillow',
@@ -1111,7 +1120,7 @@ def test_inspector_image_ships_fixed_scanner_and_ffprobe():
     assert '/var/lib/clamav/bytecode.cvd' in dockerfile
     assert '/app/vendor:/app' in inspect.getsource(service._fixed_run)
     assert service.DECODER_ADDRESS_SPACE_BYTES == 640 * 1024 * 1024
-    assert service.SCANNER_ADDRESS_SPACE_BYTES == 1024 * 1024 * 1024
+    assert service.SCANNER_ADDRESS_SPACE_BYTES == 1280 * 1024 * 1024
 
 
 def test_updater_health_requires_live_exact_process_signed_fresh_advancing_database():
@@ -1143,3 +1152,14 @@ def test_updater_health_requires_live_exact_process_signed_fresh_advancing_datab
     assert '--kill-after="$evidence_kill_grace_seconds"' in acceptance
     assert 'reject_timeout "$identity_status"' in acceptance
     assert 'reject_timeout "$health_status"' in acceptance
+
+
+def test_scanner_rejects_empty_and_over_budget_before_launch(monkeypatch):
+    monkeypatch.setattr(service, 'MAX_INPUT_BYTES', 4)
+
+    def unexpected_launch(*args, **kwargs):
+        pytest.fail('invalid scanner input reached native executable')
+
+    for content in (b'', b'12345'):
+        with pytest.raises(service.MediaInspectorServiceError, match='media_integrity_failed'):
+            service._scan(content, run=unexpected_launch)
