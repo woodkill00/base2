@@ -9,10 +9,16 @@ from digital_ocean.scripts.python import render_full_preview_env
 from digital_ocean.scripts.python.render_full_preview_env import RenderError, render
 
 
-def test_private_full_preview_render_is_explicit_and_secret_silent(tmp_path, capsys):
+@pytest.mark.parametrize("overrides, expected", [
+    ({}, "base2-obsidian"),
+    ({"site_profile": "ember-studio"}, "ember-studio"),
+])
+def test_private_full_preview_render_is_explicit_and_secret_silent(tmp_path, capsys, overrides, expected):
     source = tmp_path / "source.env"
     source.write_text(
         "PROJECT_NAME=x\nWEBSITE_DOMAIN=x.example\nSITE_PROFILE=ember-studio\n"
+        "DO_API_TOKEN=fixture-private-do\nDO_SPACES_SECRET=fixture-private-spaces\n"
+        "BW_SESSION=fixture-private-session\nVAULTWARDEN_TOKEN=fixture-private-vault\n"
         "TRAEFIK_CANARY_MODE=true\nTRAEFIK_PREVIEW_MODE=minimal-canary\n"
         "API_DOCS_ENABLED=false\nDJANGO_ALLOWED_HOSTS=x\nCORS_ALLOW_ORIGINS=x\n"
         "FRONTEND_URL=x\nTRAEFIK_DASH_BASIC_USERS=disabled\nFLOWER_BASIC_USERS=disabled\n"
@@ -20,6 +26,10 @@ def test_private_full_preview_render_is_explicit_and_secret_silent(tmp_path, cap
         encoding="utf-8",
     )
     target = tmp_path / "private.env"
+    sentinel = tmp_path / "sentinel"
+    sentinel.write_text("untouched")
+    for suffix in (".base", ".tmp", ".base.tmp"):
+        (tmp_path / ("private.env" + suffix)).symlink_to(sentinel)
     receipt = render(
         source,
         target,
@@ -30,10 +40,13 @@ def test_private_full_preview_render_is_explicit_and_secret_silent(tmp_path, cap
         flower_basic_auth="flower:$apr1$def$hash",
         django_username="owner", django_email="owner@woodkilldev.com",
         django_password="django-safe-password", pgadmin_email="db@woodkilldev.com",
-        pgadmin_password="pgadmin-safe-password",
+        pgadmin_password="pgadmin-safe-password", **overrides,
     )
     values = parse_env_text(target.read_text())
-    assert values["SITE_PROFILE"] == "base2-obsidian"
+    assert sentinel.read_text() == "untouched"
+    assert "fixture-private-" not in target.read_text()
+    assert "fixture-private-" not in json.dumps(receipt)
+    assert values["SITE_PROFILE"] == expected
     assert values["TRAEFIK_PREVIEW_MODE"] == "full-preview"
     assert values["TRAEFIK_CANARY_MODE"] == "false"
     assert values["API_DOCS_ENABLED"] == "true"

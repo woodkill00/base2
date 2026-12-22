@@ -1,0 +1,84 @@
+{
+  "binding": {
+    "dependencyHash": "30b3fbf67ae6dce740415bf9e3bc9b227a9216874f4950d0f1958311e6e98372",
+    "environmentHash": "b1f82d6a39d64c53cad866b7e52a875a82975bd6e2ffe55cb30edc345634d855",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0.01,
+      "threshold": 0.2
+    },
+    "project": "chromium-400-zoom",
+    "route": "/media",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 690.9999999999999,
+        "extent": 1018,
+        "height": 689,
+        "inset": 0,
+        "max": 329,
+        "next": 329,
+        "offset": 0,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          691.1875
+        ],
+        "scale": 1.0002713458755428,
+        "start": 0,
+        "viewport": [
+          320,
+          720,
+          1
+        ]
+      },
+      {
+        "end": 1018,
+        "extent": 1018,
+        "height": 689,
+        "inset": 0,
+        "max": 329,
+        "next": 329,
+        "offset": 329,
+        "rect": [
+          10.796875,
+          14.40625,
+          298.40625,
+          691.1875
+        ],
+        "scale": 1.0002713458755428,
+        "start": 329,
+        "viewport": [
+          320,
+          720,
+          1
+        ]
+      }
+    ],
+    "state": "media-detail-deleted",
+    "target": "dialog",
+    "test": "media detail preserves safe preview usage and consequence context"
+  },
+  "images": [
+    {
+      "name": "sequence-media-detail-deleted-overview.png",
+      "sha256": "de8e1925264209ac09e3cf00f26249e13a5443aca61176e8ace9aa71c9154ca6"
+    },
+    {
+      "name": "sequence-media-detail-deleted-000.png",
+      "sha256": "de8e1925264209ac09e3cf00f26249e13a5443aca61176e8ace9aa71c9154ca6"
+    },
+    {
+      "name": "sequence-media-detail-deleted-001.png",
+      "sha256": "3d3a310657c4291a57161e0f048ae5070f11c388316c9edd5d68bf111aaf65ed"
+    }
+  ],
+  "review": {
+    "sourceCommit": "43ec87c543b741ce3e47207d10df2ceb08b799d9",
+    "sourceTree": "f81eece7d58ef73ceed1887fb92e3e6ac156c276",
+    "recordSha256": "4184d3d864ed2d4df1bb0beb1ba6493b5328fa050aa75049bd661faaff4f460c"
+  },
+  "schemaVersion": 1
+}

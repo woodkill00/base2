@@ -9,12 +9,16 @@ import re
 import shlex
 import stat
 import subprocess
+import sys
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
-from digital_ocean.scripts.python.full_preview_policy import validate_owner_cidrs
+from digital_ocean.scripts.python.full_preview_policy import DEFAULT_PROFILE, SITE_PROFILES, validate_owner_cidrs
 from digital_ocean.scripts.python.live_preview_provider import LivePreviewConfig
+from digital_ocean.scripts.python.preview_build_evidence import Evidence, run_bootstrap
+from digital_ocean.scripts.python.preview_run_events import run_key
 
 
 class FullPreviewRemoteError(RuntimeError):
@@ -30,7 +34,7 @@ class FullPreviewRemoteError(RuntimeError):
         )
 
 
-BOOTSTRAP_STAGES = frozenset("argument-validation cloud-init-wait docker-install docker-start swap-admission env-render media-inspector-attestation acme-bootstrap compose-build clamav-warmup migration-dependencies database-role-bootstrap api-migrations django-migrations preview-lifecycle-bootstrap compose-up media-inspector-identity service-inventory service-health application-owner traefik-policy receipt".split())
+BOOTSTRAP_STAGES = frozenset("argument-validation host-prerequisites private-inputs cloud-init-wait docker-install docker-start swap-admission env-render media-inspector-attestation acme-bootstrap compose-build clamav-warmup migration-dependencies database-role-bootstrap api-migrations django-migrations preview-lifecycle-bootstrap compose-up media-inspector-identity service-inventory service-health application-owner traefik-policy receipt".split())
 TRANSPORT_STAGES = frozenset({"ssh-readiness", "source-transfer", "private-input-transfer", "bootstrap-receipt"})
 STAGE_MARKER = re.compile(r"full-preview-stage(?:-failed)?:([a-z-]+)(?: exit=([0-9]{1,3}))?")
 WARMUP_CAUSES = frozenset({"oom", "exited", "unhealthy", "deadline"})
@@ -102,6 +106,7 @@ class FullPreviewSshBootstrap:
         if preview_mode not in {'full', 'restricted'}:
             raise FullPreviewRemoteError('invalid preview mode')
         self.preview_mode = preview_mode
+        self.application_owner = application_owner
         self.mail_trial = mail_trial
         self.google_client_id = google_client_id
         self.known_hosts = known_hosts
@@ -145,13 +150,23 @@ class FullPreviewSshBootstrap:
     def deploy(self, ip_address: str, config: LivePreviewConfig) -> None:
         address = str(ipaddress.IPv4Address(ip_address))
         config.validate()
+        if config.site_profile not in SITE_PROFILES:
+            raise FullPreviewRemoteError("unknown preview site profile")
+        if config.profile_digest is not None and not re.fullmatch(r"[0-9a-f]{64}", config.profile_digest):
+            raise FullPreviewRemoteError("invalid preview profile digest")
+        if config.site_profile != DEFAULT_PROFILE and (
+            config.profile_digest is None or self.application_owner is not None
+        ):
+            raise FullPreviewRemoteError("invalid profile binding for bootstrap")
         if self.mail_trial is not None:
             from digital_ocean.scripts.python.mail_trial_config import load_trial
             load_trial(self.mail_trial, config.zone)
         if self.google_client_id is not None:
             from digital_ocean.scripts.python.google_preview_config import read_client_id
             read_client_id(self.google_client_id)
-        if hashlib.sha256(config.source_archive.read_bytes()).hexdigest() != config.archive_sha256:
+        with config.source_archive.open("rb") as stream:
+            archive_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if archive_digest != config.archive_sha256:
             raise FullPreviewRemoteError("source archive digest mismatch")
         self.known_hosts.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.known_hosts.touch(mode=0o600, exist_ok=True)
@@ -168,6 +183,13 @@ class FullPreviewSshBootstrap:
             if attempt + 1 == self.attempts:
                 raise FullPreviewRemoteError("bounded SSH wait exhausted", stage="ssh-readiness", reason="nonzero-exit", exit_code=ready.returncode)
             self.sleep(5)
+        unmanaged = "test ! -e /etc/preview-evidence/managed && test ! -L /etc/preview-evidence/managed"
+        try:
+            ownership = self._run(["ssh", *options, target, unmanaged], timeout=15)
+        except subprocess.TimeoutExpired as exc:
+            raise FullPreviewRemoteError("preview ownership check timed out", stage="ssh-readiness", reason="timeout") from exc
+        if ownership.returncode != 0:
+            raise FullPreviewRemoteError("direct preview mutation denied", stage="ssh-readiness", reason="nonzero-exit")
         copies = (
             (config.source_archive, "/tmp/base2-full-preview-source.tar"),
             (self.operator_auth, "/run/base2-operator.htpasswd"),
@@ -196,19 +218,31 @@ class FullPreviewSshBootstrap:
                 raise FullPreviewRemoteError("private preview transfer failed", stage=stage, reason="nonzero-exit", exit_code=result.returncode)
         command = (
             "set -euo pipefail; "
+            "exec 9>>/run/base2-preview-mutation.lock; flock -n 9 || exit 75; "
+            f"{{ {unmanaged}; }} || exit 75; "
             f"printf '%s  %s\\n' '{config.archive_sha256}' /tmp/base2-full-preview-source.tar | sha256sum -c - >/dev/null; "
             "rm -rf -- /opt/base2-full-preview; install -d -m 0755 /opt/base2-full-preview; "
             "tar -xf /tmp/base2-full-preview-source.tar -C /opt/base2-full-preview --no-same-owner; "
             "exec bash /opt/base2-full-preview/digital_ocean/scripts/bash/full-preview-remote.sh "
             f"'{config.zone}' '{config.droplet_name}' '{config.source_commit}' '{config.archive_sha256}' '{self.owner_cidr}'"
         )
-        if self.preview_mode == 'restricted':
+        if config.profile_digest is not None:
+            command += f" '{self.preview_mode}' '{config.site_profile}' '{config.profile_digest}'"
+        elif self.preview_mode == 'restricted':
             command += " 'restricted'"
         try:
-            deployed = self._run(
-                ["ssh", *options, target, "bash", "-lc", shlex.quote(command)],
-                timeout=REMOTE_BOOTSTRAP_TIMEOUT_SECONDS,
-            )
+            argv = ["ssh", *options, target, "bash", "-lc", shlex.quote(command)]
+            if self.runner is subprocess.run:
+                evidence = Evidence(config.source_commit, config.archive_sha256, BOOTSTRAP_STAGES, run_key(config.admission_tag) if config.admission_tag else config.plan_digest)
+                argv[-1] = shlex.quote("export BUILDKIT_PROGRESS=plain COMPOSE_PROGRESS=plain; " + command)
+                try:
+                    deployed = run_bootstrap(argv, REMOTE_BOOTSTRAP_TIMEOUT_SECONDS, evidence)
+                finally:
+                    # Reporting must never mask deployment or interrupt cleanup.
+                    with suppress(Exception):
+                        print(evidence.report(), file=sys.stderr)
+            else:
+                deployed = self._run(argv, timeout=REMOTE_BOOTSTRAP_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired as exc:
             diagnostic = safe_diagnostic(
                 _timeout_text(exc.stdout),
@@ -236,6 +270,14 @@ class FullPreviewSshBootstrap:
             raise FullPreviewRemoteError("bootstrap receipt failed validation", stage="bootstrap-receipt")
         if self.preview_mode == 'restricted' and receipt.get('previewMode') != 'restricted':
             raise FullPreviewRemoteError('restricted bootstrap receipt missing', stage="bootstrap-receipt")
+
+        if config.profile_digest is not None and (
+            receipt.get("profileId") != config.site_profile
+            or receipt.get("profileDigest") != config.profile_digest
+            or receipt.get("sourceCommit") != config.source_commit
+            or receipt.get("sourceArchiveSha256") != config.archive_sha256
+        ):
+            raise FullPreviewRemoteError("bootstrap profile or source mismatch", stage="bootstrap-receipt")
 
     def health(self, ip_address: str, fqdn: str) -> bool:
         address = str(ipaddress.IPv4Address(ip_address))

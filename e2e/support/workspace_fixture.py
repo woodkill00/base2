@@ -90,7 +90,7 @@ def identities() -> dict:
     }
 
 
-def seed() -> dict:
+def seed(*, identities_only: bool = False) -> dict:
     guard(seed=True)
     import psycopg2
 
@@ -104,7 +104,6 @@ def seed() -> dict:
     content = base64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP9sAAAAASUVORK5CYII="
     )
-    store = configured_runtime_artifact_store(settings, max_bytes=1024 * 1024)
     with (
         psycopg2.connect(
             host="postgres", dbname="e2e", user="e2e", password=os.environ["DB_PASSWORD"]
@@ -141,6 +140,9 @@ def seed() -> dict:
                 "INSERT INTO api_identity_memberships(organization_id,user_id,role,status) VALUES(%s,%s,%s,%s)",
                 (ORG, ACTORS[name], role, "suspended" if name == "suspended" else "active"),
             )
+        if identities_only:
+            return {"identitiesOnly": True, "site": SITE}
+        store = configured_runtime_artifact_store(settings, max_bytes=1024 * 1024)
         artifact = store.put(
             namespace="variants", site_id=SITE, object_id=f"{ASSET}-safe", content=content
         )
@@ -285,13 +287,13 @@ def snapshot() -> dict:
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("seed", "snapshot", "consume", "suspend-viewer"))
+    parser.add_argument("command", choices=("seed", "seed-identities", "snapshot", "consume", "suspend-viewer"))
     parser.add_argument("--now")
     args = parser.parse_args(argv)
     if args.now and args.command != "consume":
         parser.error("--now is only valid for controlled consumption")
-    if args.command == "seed":
-        result = seed()
+    if args.command in {"seed", "seed-identities"}:
+        result = seed(identities_only=args.command == "seed-identities")
     elif args.command == "suspend-viewer":
         result = suspend_viewer()
     elif args.command == "snapshot":

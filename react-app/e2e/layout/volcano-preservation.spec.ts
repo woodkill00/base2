@@ -161,6 +161,19 @@ for (const width of [390, 1440]) {
   }
 }
 
+// Match the server-error state represented by the approved references, not
+// the host network hint. Genuine transport failures have their own contract.
+const unavailablePageMessage = 'This page is temporarily unavailable. Please try again later.';
+const guestContentErrorFixtures = new Map([
+  ['/about', { apiPath: '/api/content/page/about', message: unavailablePageMessage }],
+  ['/ar/about', { apiPath: '/api/content/page/about-ar', message: unavailablePageMessage }],
+  ['/de/about', { apiPath: '/api/content/page/about-de', message: unavailablePageMessage }],
+  ['/privacy', { apiPath: '/api/content/page/privacy', message: unavailablePageMessage }],
+  ['/terms', { apiPath: '/api/content/page/terms', message: unavailablePageMessage }],
+  ['/accessibility', { apiPath: '/api/content/page/accessibility', message: unavailablePageMessage }],
+  ['/journal', { apiPath: '/api/content', message: 'Content is temporarily unavailable.' }],
+]);
+
 for (const width of [390, 1440]) {
   for (const path of [
     '/signup',
@@ -198,7 +211,22 @@ for (const width of [390, 1440]) {
           return route.fulfill({ status: 503, json: { detail: 'Synthetic service unavailable' } });
         return route.continue();
       });
-      await page.goto(path);
+      const contentError = guestContentErrorFixtures.get(path);
+      if (contentError) {
+        const [response] = await Promise.all([
+          page.waitForResponse(
+            (candidate) =>
+              candidate.request().method() === 'GET' &&
+              new URL(candidate.url()).origin === 'http://127.0.0.1:4192' &&
+              new URL(candidate.url()).pathname === contentError.apiPath,
+            { timeout: 10_000 }
+          ),
+          page.goto(path),
+        ]);
+        expect(response.status(), `expected synthetic content HTTP 503 for ${path}`).toBe(503);
+      } else {
+        await page.goto(path);
+      }
       await expect(page.locator('.volcano-layout')).toHaveCount(1);
       await expect(page.locator('.unified-layout')).toHaveCount(0);
       await expect(page.locator('.gradient-background')).toHaveCount(1);
@@ -216,6 +244,14 @@ for (const width of [390, 1440]) {
         await page.locator('main h1').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
       ).toBeLessThanOrEqual(48);
       await page.evaluate(() => document.fonts.ready);
+      if (contentError) {
+        const main = page.getByRole('main');
+        await expect(
+          main.getByText(contentError.message, { exact: true }),
+          `expected service-unavailable text before capture for ${path}`
+        ).toBeVisible();
+        await expect(main.getByText(/(?:be|while) offline/i)).toHaveCount(0);
+      }
       await page.screenshot({
         path: info.outputPath('page.png'),
         fullPage: true,

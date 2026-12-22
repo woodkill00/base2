@@ -2,8 +2,9 @@ name: security
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'test/mediainfo']
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
   schedule:
     - cron: '0 6 * * 1' # weekly
 
@@ -13,30 +14,104 @@ concurrency:
 
 jobs:
   sbom-scan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-
-      - name: Generate SBOMs with Syft
-        uses: anchore/sbom-action@fc46e51fd3cb168ffb36c6d1915723c47db58abb
         with:
-          path: .
-          format: cyclonedx-json
-          output-file: sbom.cdx.json
+          ref: ${{ github.sha }}
+          # A pull_request integration checkout must contain both exact parents.
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Select media inspector profile
+        id: inspector-profile
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s scripts/python -p test_media_inspector_ci_route.py
+          python3 -I -B scripts/python/media_inspector_ci_route.py select --repo .
+
+      - name: Generate source SBOM with hash-verified Syft
+        id: security1
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d "$RUNNER_TEMP/base2-source-syft.XXXXXXXX")"
+          trap 'rm -f -- "$scratch/syft.tar.gz" "$scratch/syft" "$scratch/sbom.cdx.json"; rmdir -- "$scratch"' EXIT
+          curl --fail --location --silent --show-error --max-time 60 --max-filesize 33554432 \
+            --proto '=https' --proto-redir '=https' \
+            https://github.com/anchore/syft/releases/download/v1.16.0/syft_1.16.0_linux_amd64.tar.gz \
+            -o "$scratch/syft.tar.gz"
+          printf '%s  %s\n' '38bf84931e898d4d01c39fc806f89ae3eebac56313978dacd96156f1f9f85bc7' \
+            "$scratch/syft.tar.gz" | sha256sum --check --status
+          tar -xOzf "$scratch/syft.tar.gz" syft > "$scratch/syft"
+          chmod 0700 "$scratch/syft"
+          export SYFT_CHECK_FOR_APP_UPDATE=false
+          "$scratch/syft" version -o json | python3 -c 'import json,sys; v=json.load(sys.stdin); assert (v["application"], v["version"], v["platform"]) == ("syft", "1.16.0", "linux/amd64")'
+          "$scratch/syft" scan dir:. -o cyclonedx-json > "$scratch/sbom.cdx.json"
+          python3 -c 'import json,sys; v=json.load(open(sys.argv[1])); assert v["bomFormat"] == "CycloneDX"' "$scratch/sbom.cdx.json"
+          cp "$scratch/sbom.cdx.json" sbom.cdx.json
+          cp sbom.cdx.json "$RUNNER_TEMP/base2-sbom-scan-security1.cyclonedx.json"
+
+      - name: Retain source SBOM
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: base2-sbom-scan-security1.cyclonedx.json
+          path: ${{ runner.temp }}/base2-sbom-scan-security1.cyclonedx.json
+          if-no-files-found: error
 
       - name: Scan with Grype
         id: grype
-        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7.4.0
-        with:
-          sbom: sbom.cdx.json
-          fail-build: true
-          severity-cutoff: high
-          output-format: sarif
+        shell: bash
+        timeout-minutes: 6
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d "$RUNNER_TEMP/base2-source-grype.XXXXXXXX")"
+          evidence="$(mktemp -d "$RUNNER_TEMP/base2-source-grype-evidence.XXXXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          curl --fail --location --silent --show-error --max-time 60 --max-filesize 67108864 \
+            --proto '=https' --proto-redir '=https' \
+            https://github.com/anchore/grype/releases/download/v0.110.0/grype_0.110.0_linux_amd64.tar.gz -o "$scratch/grype.tar.gz"
+          printf '%s  %s\n' 'aaa98d27d2d7efd9317c6a1ad6d9b15f3e65bab320e7d03bde41e251387bb71c' \
+            "$scratch/grype.tar.gz" | sha256sum --check --status
+          tar -xOzf "$scratch/grype.tar.gz" grype > "$scratch/grype"
+          chmod 0700 "$scratch/grype"
+          GRYPE_CHECK_FOR_APP_UPDATE=false "$scratch/grype" version -o json | python3 -c 'import json,sys; v=json.load(sys.stdin); assert (v["application"], v["version"], v["platform"], v["supportedDbSchema"]) == ("grype", "0.110.0", "linux/amd64", 6)'
+          mkdir "$scratch/db"
+          export GRYPE_CHECK_FOR_APP_UPDATE=false GRYPE_DB_UPDATE_URL=https://grype.anchore.io/databases
+          export GRYPE_DB_CACHE_DIR="$scratch/db" GRYPE_DB_AUTO_UPDATE=true GRYPE_DB_REQUIRE_UPDATE_CHECK=true
+          export GRYPE_DB_VALIDATE_AGE=true GRYPE_DB_VALIDATE_BY_HASH_ON_START=true GRYPE_DB_MAX_ALLOWED_BUILT_AGE=120h
+          raw_exit=0
+          "$scratch/grype" -v -o sarif --file "$scratch/source.sarif" --fail-on high sbom:sbom.cdx.json >/dev/null || raw_exit=$?
+          if (( raw_exit != 0 && raw_exit != 2 )); then
+            echo "::error::Source Grype scan or database validation failed (exit $raw_exit)"
+            exit "$raw_exit"
+          fi
+          GRYPE_DB_AUTO_UPDATE=false "$scratch/grype" db status -o json > "$scratch/db-status.json"
+          python3 scripts/python/verify_source_grype.py "$scratch/source.sarif" "$scratch/db" "$scratch/db-status.json" "$raw_exit" "$evidence/db.json"
+          mv "$scratch/source.sarif" "$evidence/source.sarif"
+          printf 'sarif=%s\nsource-db=%s\n' "$evidence/source.sarif" "$evidence/db.json" >> "$GITHUB_OUTPUT"
+          if (( raw_exit == 2 )); then
+            echo "::error::Source Grype found high or critical findings."
+            exit 2
+          fi
 
       - name: Test inspector exception boundaries
+        id: security3
         run: python3 -m unittest discover -s scripts/python -p test_inspector_grype_exception_gate.py
 
+      - name: Test the MediaInfo strict verdict
+        id: inspector-mediainfo-gate-tests
+        if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s scripts/python -p test_inspector_mediainfo_strict_gate.py
+          for suite in backend mediainfo mp3_timeline vorbis opus flac webm; do
+            PYTHONPATH=. python3 -m unittest discover -s api/tests -p "test_media_inspector_${suite}.py"
+          done
+
       - name: Prepare the independent FFmpeg fixture decoder
+        id: security4
+        if: ${{ steps.inspector-profile.outputs.profile == 'ffmpeg' }}
         run: |
           mkdir -m 0700 "$RUNNER_TEMP/base2-ffmpeg-receipts"
           if [ ! -x /usr/bin/ffmpeg ] || [ ! -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]; then
@@ -45,6 +120,8 @@ jobs:
           fi
 
       - name: Build the authenticated Expat-free FFmpeg in the same runner
+        id: security5
+        if: ${{ steps.inspector-profile.outputs.profile == 'ffmpeg' }}
         env:
           BASE2_FFMPEG_VARIANT: fontconfig-link-verified
           BASE2_FFMPEG_RELEASE: "9.1"
@@ -54,6 +131,8 @@ jobs:
             "$RUNNER_TEMP/base2-ffmpeg-receipts" "$RUNNER_TEMP/base2-ffmpeg-bin"
 
       - name: Bind the FFmpeg runtime verdict to its exact binaries
+        id: security6
+        if: ${{ steps.inspector-profile.outputs.profile == 'ffmpeg' }}
         run: |
           bash scripts/ffmpeg-parity/observed.sh runtime "$RUNNER_TEMP/base2-ffmpeg-receipts" -- \
             python3 scripts/ffmpeg-parity/parity_validator.py \
@@ -62,10 +141,39 @@ jobs:
               --encoder-evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/candidate-encoder-fixtures.json" \
               --evidence "$RUNNER_TEMP/base2-ffmpeg-receipts/codec-parity.json"
 
-      - name: Stage verified FFmpeg media inspector inputs
+      - name: Test the isolated MediaInfo HTTP launcher and evidence
+        id: inspector-mediainfo-http-unit
+        if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' }}
+        timeout-minutes: 2
+        run: |
+          python3 -I -B scripts/python/test_mediainfo_http_launcher.py
+          python3 -I -B scripts/python/test_mediainfo_http_evidence.py
+          python3 -B -m unittest discover -s scripts/python -p test_mediainfo_qualification_definitions.py
+          python3 -B -m unittest discover -s e2e/support -p test_mediainfo_http_boundary.py
+
+      - name: Admit fresh signed ClamAV definitions before MediaInfo builds
+        id: inspector-mediainfo-fresh-definitions
+        if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-http-unit.outcome == 'success' }}
+        timeout-minutes: 10
+        run: bash scripts/bash/e2e-mediainfo-definitions.sh prepare
+
+      - name: Stage verified media inspector inputs
         id: inspector-context
+        if: ${{ success() && ((steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-fresh-definitions.outcome == 'success') || steps.inspector-profile.outputs.profile == 'ffmpeg') }}
+        env:
+          PROFILE: ${{ steps.inspector-profile.outputs.profile }}
         run: |
           set -euo pipefail
+          case "$PROFILE" in
+            mediainfo)
+              python3 -I -B scripts/python/media_inspector_ci_route.py require --repo .
+              test -s api/media-inspector-alpine-mediainfo.lock.json
+              test ! -e api/base2-generated-ffmpeg
+              exit 0
+              ;;
+            ffmpeg) ;;
+            *) echo 'Unrecognized media inspector profile' >&2; exit 1 ;;
+          esac
           input=api/base2-generated-ffmpeg
           test ! -e "$input"
           mkdir -m 0755 "$input"
@@ -76,33 +184,70 @@ jobs:
       - name: Build immutable production media inspector image
         id: inspector-production
         if: ${{ !cancelled() && steps.inspector-context.outcome == 'success' }}
+        env:
+          PROFILE: ${{ steps.inspector-profile.outputs.profile }}
         run: |
-          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-production --tag base2-media-inspector:security api
+          set -euo pipefail
+          args=()
+          case "$PROFILE" in
+            mediainfo) args+=(--build-arg BASE2_MEDIA_INSPECTOR_PROFILE=mediainfo --progress plain) ;;
+            ffmpeg) ;;
+            *) exit 1 ;;
+          esac
+          status=0
+          docker build "${args[@]}" --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-production --tag base2-media-inspector:security api || status=$?
+          if [ "$PROFILE" = mediainfo ]; then
+            printf '{"schemaVersion":1,"profile":"mediainfo","stage":"production","exitCode":%s}\n' "$status" > media-inspector-mediainfo-production-build.json
+          fi
+          exit "$status"
 
       - name: Bind inspector diagnostics to the production image
         id: inspector-image-id
         if: ${{ !cancelled() && steps.inspector-production.outcome == 'success' }}
+        env:
+          PROFILE: ${{ steps.inspector-profile.outputs.profile }}
         run: |
+          set -euo pipefail
           image="$(docker image inspect --format '{{.Id}}' base2-media-inspector:security)"
           [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+          if [ "$PROFILE" = mediainfo ]; then
+            python3 -I -B scripts/python/media_inspector_ci_route.py bind-image --repo . --image "$image"
+          fi
           printf 'BASE2_INSPECTOR_IMAGE_ID=%s\n' "$image" >> "$GITHUB_ENV"
           printf '%s\n' "$image" > media-inspector-image-id.txt
 
       - name: Build media inspector acceptance image from the same inputs
         id: inspector-acceptance
-        if: ${{ !cancelled() && steps.inspector-context.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.inspector-context.outcome == 'success' && (steps.inspector-profile.outputs.profile != 'mediainfo' || steps.inspector-image-id.outcome == 'success') }}
+        env:
+          PROFILE: ${{ steps.inspector-profile.outputs.profile }}
         run: |
-          docker build --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-acceptance --tag base2-media-inspector:acceptance api
+          set -euo pipefail
+          args=()
+          case "$PROFILE" in
+            mediainfo) args+=(--build-arg BASE2_MEDIA_INSPECTOR_PROFILE=mediainfo --progress plain) ;;
+            ffmpeg) ;;
+            *) exit 1 ;;
+          esac
+          status=0
+          docker build "${args[@]}" --platform linux/amd64 --file api/Dockerfile.media-inspector-alpine --target media-inspector-acceptance --tag base2-media-inspector:acceptance api || status=$?
+          if [ "$PROFILE" = mediainfo ]; then
+            printf '{"schemaVersion":1,"profile":"mediainfo","stage":"acceptance","exitCode":%s}\n' "$status" > media-inspector-mediainfo-acceptance-build.json
+          fi
+          exit "$status"
 
       - name: Remove generated FFmpeg staging files
-        if: always()
+        id: security11
+        if: ${{ always() && steps.inspector-profile.outputs.profile == 'ffmpeg' }}
         run: rm -rf -- api/base2-generated-ffmpeg
 
       - name: Exercise hardened ClamAV updater lifecycle
+        id: security12
         if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         run: bash api/tests/clamav_updater_container_acceptance.sh
 
       - name: Verify production inspector excludes acceptance code
+        id: security13
         if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         run: >-
           docker run --rm --entrypoint /usr/bin/python
@@ -110,6 +255,7 @@ jobs:
           "from pathlib import Path; raise SystemExit(Path('/app/api/tests/media_inspector_acceptance_entrypoint.py').exists())"
 
       - name: Verify final Python runtime and binary wheel imports
+        id: security14
         if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
         run: >-
           docker run --rm --user 0:0 --network none --read-only --cap-drop ALL
@@ -122,10 +268,58 @@ jobs:
           --inh-caps=-all --ambient-caps=-all --bounding-set=-all --
           /usr/bin/python /tmp/runtime_acceptance.py
 
-      - name: Exercise hardened media inspector supervisor
-        if: ${{ !cancelled() && steps.inspector-acceptance.outcome == 'success' }}
+      - name: Check each native MediaInfo audio fixture on the exact image
+        id: inspector-mediainfo-native-audio
+        if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-image-id.outcome == 'success' }}
         run: |
-          docker run --rm \
+          set -euo pipefail
+          native_output="$(mktemp "$RUNNER_TEMP/base2-native-fixtures.XXXXXXXX")"
+          trap 'rm -f -- "$native_output"' EXIT
+          rm -f -- media-inspector-mediainfo-native-audio.json media-inspector-mediainfo-native-host.json
+          docker_rc=0
+          timeout --signal=TERM --kill-after=5s 35s docker run --rm --init --network none --ipc=private --read-only \
+            --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges --pids-limit 16 \
+            --memory 640m --cpus 0.75 --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/api/tests/media_inspector_native_audio_trial.py,dst=/media-info-native-audio-trial.py,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/api/tests/media_inspector_webm_void_control.py,dst=/media_inspector_webm_void_control.py,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/api/experiments/mediainfo/fixtures,dst=/media-info-fixtures,readonly" \
+            --entrypoint /usr/bin/python "$BASE2_INSPECTOR_IMAGE_ID" /media-info-native-audio-trial.py \
+            > "$native_output" 2>/dev/null || docker_rc=$?
+          receipt_rc=0
+          python3 scripts/python/inspector_native_host_receipt.py --input "$native_output" \
+            --native-output media-inspector-mediainfo-native-audio.json \
+            --receipt media-inspector-mediainfo-native-host.json \
+            --source "$GITHUB_SHA" --image "$BASE2_INSPECTOR_IMAGE_ID" --exit "$docker_rc" || receipt_rc=$?
+          if (( docker_rc != 0 )); then exit "$docker_rc"; fi
+          exit "$receipt_rc"
+
+      - name: Verify MediaInfo acceptance image extends scanned production
+        id: inspector-mediainfo-lineage
+        if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-image-id.outcome == 'success' && steps.inspector-acceptance.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          prod=$(docker image inspect --format '{{json .RootFS.Layers}}' "$BASE2_INSPECTOR_IMAGE_ID")
+          acceptance=$(docker image inspect --format '{{json .RootFS.Layers}}' base2-media-inspector:acceptance)
+          python3 - "$prod" "$acceptance" <<'PY'
+          import json, re, sys
+          prod, acceptance = map(json.loads, sys.argv[1:])
+          if not (prod and len(acceptance) > len(prod) and acceptance[:len(prod)] == prod
+                  and all(re.fullmatch(r"sha256:[a-f0-9]{64}", row) for row in acceptance)):
+              raise SystemExit("MediaInfo acceptance does not extend the scanned production image")
+          PY
+
+      - name: Exercise hardened media inspector supervisor
+        id: security15
+        if: ${{ !cancelled() && steps.inspector-acceptance.outcome == 'success' && (steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-lineage.outcome == 'success' || steps.inspector-profile.outputs.profile == 'ffmpeg') }}
+        env:
+          PROFILE: ${{ steps.inspector-profile.outputs.profile }}
+        run: |
+          set -euo pipefail
+          fixtures=()
+          if [ "$PROFILE" = mediainfo ]; then
+            fixtures+=(--memory-swap 1536m --mount "type=bind,src=$GITHUB_WORKSPACE/api/experiments/mediainfo/fixtures,dst=/media-info-fixtures,readonly")
+          fi
+          docker run --rm "${fixtures[@]}" \
             --network none \
             --ipc=private \
             --read-only \
@@ -144,8 +338,52 @@ jobs:
             /app/api/tests/media_inspector_container_acceptance.py
 
       - name: Exercise fresh-volume two-UID spool lifecycle
-        if: ${{ !cancelled() && steps.inspector-acceptance.outcome == 'success' }}
+        id: security16
+        if: ${{ !cancelled() && steps.inspector-acceptance.outcome == 'success' && (steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-lineage.outcome == 'success' || steps.inspector-profile.outputs.profile == 'ffmpeg') }}
         run: MEDIA_INSPECTOR_TEST_IMAGE=base2-media-inspector:acceptance bash api/tests/media_inspector_two_uid_container_acceptance.sh
+
+      - name: Exercise upload fixtures using the exact MediaInfo production image
+        id: inspector-mediainfo-uploads
+        if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.security13.outcome == 'success' && steps.inspector-mediainfo-lineage.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          fixtures="$(mktemp -d "$RUNNER_TEMP/mediainfo-upload-tests.XXXXXX")"
+          chmod 0755 "$fixtures"
+          install -m 0644 api/tests/media_inspector_acceptance_entrypoint.py api/tests/media_inspector_container_acceptance.py "$fixtures/"
+          docker run --rm --network none --ipc=private --read-only --cap-drop ALL \
+            --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --security-opt no-new-privileges \
+            --pids-limit 16 --memory 1536m --memory-swap 1536m --cpus 0.75 --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m \
+            --tmpfs /var/lib/base2/media-inspector:rw,nosuid,nodev,noexec,size=128m \
+            --mount "type=bind,src=$fixtures,dst=/app/api/tests,readonly" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/api/experiments/mediainfo/fixtures,dst=/media-info-fixtures,readonly" \
+            --entrypoint /usr/bin/python "$BASE2_INSPECTOR_IMAGE_ID" \
+            /app/api/tests/media_inspector_container_acceptance.py > "$fixtures/acceptance.json"
+          python3 - "$fixtures/acceptance.json" "$BASE2_INSPECTOR_IMAGE_ID" "$GITHUB_SHA" <<'PY'
+          import json, pathlib, sys
+          path, image_id, source_commit = sys.argv[1:]
+          source = pathlib.Path(path)
+          if not 0 < source.stat().st_size <= 16384:
+              raise SystemExit("Invalid MediaInfo signed-spool receipt size")
+          receipt = json.loads(source.read_bytes())
+          result = {"schemaVersion": 1, "imageId": image_id, "sourceCommit": source_commit,
+                    **{k: receipt[k] for k in ("status", "signedSpoolE2E", "observedMediaTypes",
+                                               "profile", "audioAdmissionCases", "audioDurationVerified",
+                                               "videoAdmissionCases", "signedMp4Boundary")}}
+          resource = receipt["scannerResourceEvidence"]
+          assert resource["memoryLimitBytes"] == 1536 * 1024 * 1024
+          assert resource["memorySwapLimitBytes"] == 0
+          assert resource["scannerAddressSpaceBytes"] == 1280 * 1024 * 1024
+          assert resource["memoryHeadroomBytes"] == resource["memoryLimitBytes"] - resource["memoryPeakBytes"]
+          assert resource["memoryHeadroomBytes"] >= 128 * 1024 * 1024
+          assert {"max", "oom", "oom_kill"} <= resource["memoryEvents"].keys()
+          assert all(type(v) is int and v == 0 for v in resource["memoryEvents"].values())
+          pathlib.Path("media-inspector-mediainfo-resource.json").write_text(
+              json.dumps({"schemaVersion": 1, "imageId": image_id, "sourceCommit": source_commit,
+                          "definitionsVersion": receipt["definitionsVersion"], **resource}, sort_keys=True) + "\n")
+          output = pathlib.Path("media-inspector-mediainfo-uploads.json")
+          output.write_text(json.dumps(result, sort_keys=True) + "\n")
+          print(output.read_text(), end="")
+          PY
 
       - name: Prepare hash-verified media Syft
         id: inspector-syft
@@ -187,8 +425,16 @@ jobs:
       - name: Export executed scanner and native build provenance
         id: inspector-native-provenance
         if: ${{ !cancelled() && steps.inspector-image-id.outcome == 'success' }}
+        env:
+          PROFILE: ${{ steps.inspector-profile.outputs.profile }}
         run: |
-          for name in alpine-native.bom qpdf.bom python-provenance ffmpeg-codec-parity ffmpeg-versions ffmpeg-static-xml ffmpeg-linked-origins; do
+          set -euo pipefail
+          case "$PROFILE" in
+            mediainfo) extra=(mediainfo-coverage mediainfo-ogg-inputs) ;;
+            ffmpeg) extra=(ffmpeg-codec-parity ffmpeg-versions ffmpeg-static-xml ffmpeg-linked-origins) ;;
+            *) exit 1 ;;
+          esac
+          for name in alpine-native.bom qpdf.bom python-provenance "${extra[@]}"; do
             docker run --rm --user 65534:65534 --network none --read-only --cap-drop ALL \
               --security-opt no-new-privileges --entrypoint /usr/bin/python \
               "$BASE2_INSPECTOR_IMAGE_ID" -c \
@@ -197,13 +443,24 @@ jobs:
           done
 
       - name: Verify the Alpine and static component identities supplement the actual SBOM
+        id: security21
         if: ${{ !cancelled() && steps.inspector-raw-sbom.outcome == 'success' && steps.inspector-enriched-sbom.outcome == 'success' && steps.inspector-native-provenance.outcome == 'success' }}
-        run: >-
-          python api/tests/media_inspector_alpine_inventory.py verify
-          media-inspector-sbom.raw.cdx.json media-inspector-sbom.cdx.json
-          media-inspector-alpine-native.bom.json api/media-inspector-alpine.lock.json
+        env:
+          PROFILE: ${{ steps.inspector-profile.outputs.profile }}
+        run: |
+          set -euo pipefail
+          case "$PROFILE" in
+            mediainfo) lock=api/media-inspector-alpine-mediainfo.lock.json ;;
+            ffmpeg) lock=api/media-inspector-alpine.lock.json ;;
+            *) exit 1 ;;
+          esac
+          python -m unittest api.tests.test_media_inspector_alpine_inventory
+          python api/tests/media_inspector_alpine_inventory.py verify \
+            media-inspector-sbom.raw.cdx.json media-inspector-sbom.cdx.json \
+            media-inspector-alpine-native.bom.json "$lock"
 
       - name: Verify added QPDF component without dropping existing inventory
+        id: security22
         if: ${{ !cancelled() && steps.inspector-raw-sbom.outcome == 'success' && steps.inspector-enriched-sbom.outcome == 'success' && steps.inspector-native-provenance.outcome == 'success' }}
         run: >-
           python api/tests/media_inspector_qpdf_inventory.py /
@@ -236,19 +493,27 @@ jobs:
           GRYPE_CHECK_FOR_APP_UPDATE: 'false'
         run: |
           echo "sarif=media-inspector-grype.sarif.json" >> "$GITHUB_OUTPUT"
-          status=0
-          "$RUNNER_TEMP/base2-media-grype/grype" sbom:media-inspector-sbom.cdx.json \
+          if "$RUNNER_TEMP/base2-media-grype/grype" sbom:media-inspector-sbom.cdx.json \
             --fail-on high \
             --output sarif=media-inspector-grype.sarif.json \
-            --output json=media-inspector-grype.json || status=$?
+            --output json=media-inspector-grype.json; then
+            status=0
+          else
+            status=$?
+          fi
           echo "raw_exit=$status" >> "$GITHUB_OUTPUT"
-          [ "$status" = 0 ] || [ "$status" = 2 ]
+          case "$status" in
+            0|2) ;;
+            *) exit "$status" ;;
+          esac
 
       - name: Normalize SBOM result
+        id: security25
         if: always()
         run: python scripts/python/security_result_adapter.py --family sbom --format cyclonedx --tool syft --source-commit "$GITHUB_SHA" --input sbom.cdx.json --output sbom.normalized.json
 
       - name: Normalize Grype result
+        id: security26
         if: always()
         run: python scripts/python/security_result_adapter.py --family dependency --format sarif --tool grype --source-commit "$GITHUB_SHA" --input "${{ steps.grype.outputs.sarif }}" --output grype.normalized.json
 
@@ -264,6 +529,7 @@ jobs:
           [ "$status" = 0 ] || [ "$status" = 1 ]
 
       - name: Preserve safe package-level scan attribution
+        id: security28
         if: always()
         env:
           SOURCE_SARIF: ${{ steps.grype.outputs.sarif }}
@@ -299,11 +565,13 @@ jobs:
             --output media-inspector-grype.attribution.json
 
       - name: Require verified static dependency coverage
-        if: always() && steps.inspector-grype.outputs.sarif != ''
+        id: security30
+        if: always() && steps.inspector-grype.outputs.sarif != '' && steps.inspector-profile.outputs.profile == 'ffmpeg'
         run: python api/tests/media_inspector_alpine_inventory.py require-link-coverage media-inspector-ffmpeg-linked-origins.json
 
       - name: Enforce inspector security threshold with reviewed temporary exceptions
-        if: ${{ !cancelled() }}
+        id: security31
+        if: ${{ !cancelled() && steps.inspector-profile.outputs.profile != 'mediainfo' }}
         env:
           ATTRIBUTION_OUTCOME: ${{ steps.inspector-package-attribution.outcome }}
           RAW_SCAN_EXIT: ${{ steps.inspector-grype.outputs.raw_exit }}
@@ -318,15 +586,109 @@ jobs:
           cat media-inspector-grype.gate.json
           exit "$status"
 
+      - name: Enforce the MediaInfo image threshold without exceptions
+        id: inspector-mediainfo-gate
+        if: ${{ !cancelled() && steps.inspector-profile.outputs.profile == 'mediainfo' }}
+        env:
+          GATE_TESTS: ${{ steps.inspector-mediainfo-gate-tests.outcome }}
+          ATTRIBUTION_OUTCOME: ${{ steps.inspector-package-attribution.outcome }}
+          RAW_SCAN_EXIT: ${{ steps.inspector-grype.outputs.raw_exit }}
+          RAW_NORMALIZE_EXIT: ${{ steps.inspector-grype-normalized.outputs.raw_exit }}
+          APK_COVERAGE: ${{ steps.security21.outcome }}
+          QPDF_COVERAGE: ${{ steps.security22.outcome }}
+          RUNTIME: ${{ steps.security14.outcome }}
+          SUPERVISOR: ${{ steps.security15.outcome }}
+          TWO_UID: ${{ steps.security16.outcome }}
+          UPLOADS: ${{ steps.inspector-mediainfo-uploads.outcome }}
+        run: |
+          if [ "$ATTRIBUTION_OUTCOME" != success ] || [ "$GATE_TESTS" != success ]; then
+            printf '%s\n' '{"status":"failed","reason":"verified-attribution-or-gate-tests-unavailable"}' > media-inspector-grype.gate.json
+            exit 1
+          fi
+          status=0
+          python3 scripts/python/inspector_mediainfo_strict_gate.py . \
+            "$RAW_SCAN_EXIT" "$RAW_NORMALIZE_EXIT" "$GITHUB_SHA" "$BASE2_INSPECTOR_IMAGE_ID" \
+            "$APK_COVERAGE" "$QPDF_COVERAGE" "$RUNTIME" "$SUPERVISOR" "$TWO_UID" "$UPLOADS" \
+            > media-inspector-grype.gate.json || status=$?
+          cat media-inspector-grype.gate.json
+          exit "$status"
+
+      - name: Qualify MediaInfo through the isolated Base2 HTTP stack
+        id: inspector-mediainfo-http
+        if: ${{ success() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-gate.outcome == 'success' }}
+        # Existing 16m lane + bounded 11m full-size companion + validation/cleanup.
+        timeout-minutes: 29
+        env:
+          E2E_SITE_PROFILE: base2-obsidian
+        run: BASE2_E2E_MEDIA_IMAGE_ID="$BASE2_INSPECTOR_IMAGE_ID" bash scripts/bash/e2e-isolated.sh
+
+      - name: Measure sealed fixture scanning on the exact MediaInfo image
+        id: inspector-mediainfo-scanner-diagnostic
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/test/mediainfo' && github.event.before == '2e41a871a8caf998c6711c30ac992386e38fa7cf' && github.run_attempt == 1 && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-lineage.outcome == 'success' && steps.inspector-mediainfo-fresh-definitions.outcome == 'success' }}
+        timeout-minutes: 6
+        continue-on-error: true
+        env:
+          DIAG_TRANSPORT_SHA256: 14db9c2d73d75e7bc0c3afa23296a68ebf42fed9389a54202cb15129ffebf49d
+        run: |
+          set -euo pipefail
+          dir=.github/tools/mediainfo-scanner-diagnostic
+          python3 -B -m unittest discover -s "$dir" -p 'test_*.py'
+          rc=0
+          bash "$dir/run-existing-image.sh" "$RUNNER_TEMP/base2-scanner-diagnostic-evidence" || rc=$?
+          if (( rc != 0 )); then
+            echo '::warning::MediaInfo scanner diagnostic recorded informational or unavailable evidence; this is not a release result.'
+            exit "$rc"
+          fi
+
+      - name: Retire the private MediaInfo definitions volume
+        id: inspector-mediainfo-definitions-cleanup
+        if: ${{ always() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-fresh-definitions.outcome != 'skipped' }}
+        timeout-minutes: 3
+        run: bash scripts/bash/e2e-mediainfo-definitions.sh cleanup
+
+      - name: Retain sanitized Base2 MediaInfo HTTP evidence
+        if: ${{ always() && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-fresh-definitions.outcome != 'skipped' }}
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: media-inspector-http-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/base2-media-http-definitions/status.json
+            ${{ runner.temp }}/base2-media-http-definitions/definition-files.sha256
+            ${{ runner.temp }}/base2-media-http-definitions/definition-sidecars.sha256
+            ${{ runner.temp }}/base2-media-http-definitions/qualification-config.json
+            ${{ runner.temp }}/base2-media-http-definitions/cleanup.json
+            ${{ runner.temp }}/base2-media-http-evidence/scanner-date.txt
+            ${{ runner.temp }}/base2-media-http-evidence/stages.jsonl
+            ${{ runner.temp }}/base2-media-http-evidence/http.jsonl
+            ${{ runner.temp }}/base2-media-http-evidence/http-boundary.jsonl
+            ${{ runner.temp }}/base2-media-http-evidence/http-boundary-receipt.json
+            ${{ runner.temp }}/base2-media-http-evidence/compose-state.json
+            ${{ runner.temp }}/base2-media-http-evidence/start-failure.json
+            ${{ runner.temp }}/base2-scanner-diagnostic-evidence/fresh.json
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload SBOM artifact
+        id: security32
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: sbom
           path: |
+            ${{ runner.temp }}/base2-media-inspector-route.json
+            ${{ runner.temp }}/base2-media-inspector-binding.json
             media-inspector-image-id.txt
+            media-inspector-mediainfo-coverage.json
+            media-inspector-mediainfo-ogg-inputs.json
+            media-inspector-mediainfo-native-audio.json
+            media-inspector-mediainfo-native-host.json
+            media-inspector-mediainfo-uploads.json
+            media-inspector-mediainfo-resource.json
+            media-inspector-mediainfo-production-build.json
+            media-inspector-mediainfo-acceptance-build.json
             sbom.cdx.json
             ${{ steps.grype.outputs.sarif }}
+            ${{ steps.grype.outputs.source-db }}
             sbom.normalized.json
             grype.normalized.json
             media-inspector-sbom.cdx.json
@@ -352,6 +714,25 @@ jobs:
             grype-source.evidence.json
             grype-inspector.evidence.json
 
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.inspector-profile.outcome }},${{ steps.security1.outcome }},${{ steps.grype.outcome }},${{ steps.security3.outcome }},${{ steps.inspector-mediainfo-gate-tests.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }},${{ steps.security6.outcome }},${{ steps.inspector-mediainfo-http-unit.outcome }},${{ steps.inspector-mediainfo-fresh-definitions.outcome }},${{ steps.inspector-context.outcome }},${{ steps.inspector-production.outcome }},${{ steps.inspector-image-id.outcome }},${{ steps.inspector-acceptance.outcome }},${{ steps.security11.outcome }},${{ steps.security12.outcome }},${{ steps.security13.outcome }},${{ steps.security14.outcome }},${{ steps.inspector-mediainfo-native-audio.outcome }},${{ steps.inspector-mediainfo-lineage.outcome }},${{ steps.security15.outcome }},${{ steps.security16.outcome }},${{ steps.inspector-mediainfo-uploads.outcome }},${{ steps.inspector-syft.outcome }},${{ steps.inspector-raw-sbom.outcome }},${{ steps.inspector-enriched-sbom.outcome }},${{ steps.inspector-native-provenance.outcome }},${{ steps.security21.outcome }},${{ steps.security22.outcome }},${{ steps.inspector-grype-tool.outcome }},${{ steps.inspector-grype.outcome }},${{ steps.security25.outcome }},${{ steps.security26.outcome }},${{ steps.inspector-grype-normalized.outcome }},${{ steps.security28.outcome }},${{ steps.inspector-package-attribution.outcome }},${{ steps.security30.outcome }},${{ steps.security31.outcome }},${{ steps.inspector-mediainfo-gate.outcome }},${{ steps.inspector-mediainfo-http.outcome }},${{ steps.inspector-mediainfo-scanner-diagnostic.outcome }},${{ steps.inspector-mediainfo-definitions-cleanup.outcome }},${{ steps.security32.outcome }}'
+        run: |
+          python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+          python3 .github/tools/security_evidence.py sbom-scan "$RUNNER_TEMP/security-evidence" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+            ${{ runner.temp }}/security-evidence/scanner.json
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
         shell: bash
@@ -369,7 +750,7 @@ jobs:
           retention-days: 7
 
   npm-audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
 
@@ -382,19 +763,24 @@ jobs:
           python-version: '3.12'
 
       - name: Install root deps
+        id: security1
         run: npm ci --legacy-peer-deps
 
       - name: Install frontend dependency graph
+        id: security2
         run: cd react-app && npm ci --legacy-peer-deps
 
       - name: Audit frontend deps
+        id: security3
         run: cd react-app && npm audit --audit-level=moderate --json > ../frontend-npm-audit.json
 
       - name: Normalize npm audit result
+        id: security4
         if: always()
         run: python scripts/python/security_result_adapter.py --family dependency --format npm-audit --tool npm-audit --source-commit "$GITHUB_SHA" --input frontend-npm-audit.json --output frontend-npm-audit.normalized.json
 
       - name: Upload npm audit result
+        id: security5
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -402,6 +788,23 @@ jobs:
           path: |
             frontend-npm-audit.json
             frontend-npm-audit.normalized.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }}'
+        run: |
+          python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -420,7 +823,7 @@ jobs:
           retention-days: 7
 
   pip-audit:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
 
@@ -429,9 +832,13 @@ jobs:
           python-version: '3.12'
 
       - name: Install pip-audit
-        run: python -m pip install --upgrade pip pip-audit
+        id: security1
+        run: |
+          python -m pip install --upgrade pip pip-audit
+          python -m unittest discover -s scripts/python -p test_pip_audit_completeness.py
 
       - name: Audit Python dependencies
+        id: security2
         run: |
           set +e
           pip-audit -r api/requirements.txt --format=json --output=api-pip-audit.json
@@ -442,12 +849,19 @@ jobs:
           if [ "$api_status" -ne 0 ] || [ "$django_status" -ne 0 ]; then exit 1; fi
 
       - name: Normalize pip audit results
+        id: security3
         if: always()
         run: |
-          python scripts/python/security_result_adapter.py --family dependency --format pip-audit --tool pip-audit-api --source-commit "$GITHUB_SHA" --input api-pip-audit.json --output api-pip-audit.normalized.json
-          python scripts/python/security_result_adapter.py --family dependency --format pip-audit --tool pip-audit-django --source-commit "$GITHUB_SHA" --input django-pip-audit.json --output django-pip-audit.normalized.json
+          set +e
+          python scripts/python/security_result_adapter.py --family dependency --format pip-audit --tool pip-audit-api --source-commit "$GITHUB_SHA" --pip-requirements api/requirements.txt --input api-pip-audit.json --output api-pip-audit.normalized.json
+          api_status=$?
+          python scripts/python/security_result_adapter.py --family dependency --format pip-audit --tool pip-audit-django --source-commit "$GITHUB_SHA" --pip-requirements django/requirements.txt --input django-pip-audit.json --output django-pip-audit.normalized.json
+          django_status=$?
+          set -e
+          if [ "$api_status" -ne 0 ] || [ "$django_status" -ne 0 ]; then exit 1; fi
 
       - name: Upload pip audit results
+        id: security4
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -457,6 +871,25 @@ jobs:
             django-pip-audit.json
             api-pip-audit.normalized.json
             django-pip-audit.normalized.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }}'
+        run: |
+          python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+          python3 .github/tools/security_evidence.py pip-audit "$RUNNER_TEMP/security-evidence" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+            ${{ runner.temp }}/security-evidence/scanner.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -475,23 +908,26 @@ jobs:
           retention-days: 7
 
   gitleaks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           fetch-depth: 0
 
       - name: Run gitleaks
+        id: security1
         uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
 
       - name: Normalize Gitleaks result
+        id: security2
         if: always()
         run: python scripts/python/security_result_adapter.py --family secret --format sarif --tool gitleaks --source-commit "$GITHUB_SHA" --input results.sarif --output gitleaks.normalized.json
 
       - name: Upload Gitleaks results
+        id: security3
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -499,6 +935,23 @@ jobs:
           path: |
             results.sarif
             gitleaks.normalized.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }}'
+        run: |
+          python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -517,23 +970,28 @@ jobs:
           retention-days: 7
 
   semgrep:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           fetch-depth: 0
       - name: Setup Python
+        id: security1
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
       - name: Install Semgrep CLI
+        id: security2
         run: python -m pip install --upgrade pip semgrep
       - name: Run Semgrep SAST
+        id: security3
         run: semgrep --config .semgrep.yml --sarif --output semgrep.sarif
       - name: Normalize Semgrep result
+        id: security4
         if: always()
         run: python scripts/python/security_result_adapter.py --family sast --format sarif --tool semgrep --source-commit "$GITHUB_SHA" --input semgrep.sarif --output semgrep.normalized.json
       - name: Upload Semgrep SARIF
+        id: security5
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
@@ -541,6 +999,23 @@ jobs:
           path: |
             semgrep.sarif
             semgrep.normalized.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }}'
+        run: |
+          python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -559,7 +1034,7 @@ jobs:
           retention-days: 7
 
   node-licenses:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -567,12 +1042,15 @@ jobs:
           node-version: 24.20.0
           cache: npm
       - name: Install license-checker
+        id: security1
         run: npm install -g license-checker
       - name: Install locked Node dependencies
+        id: security2
         run: |
           npm ci --legacy-peer-deps
           npm ci --prefix react-app --omit=dev --legacy-peer-deps
       - name: Check Node licenses
+        id: security3
         run: |
           license-checker --production --json --excludePrivatePackages > root-node-licenses.json
           cd react-app
@@ -580,6 +1058,7 @@ jobs:
           cd ..
           python scripts/python/validate_supply_chain_policy.py --kind npm-license --input react-node-licenses.json --output react-node-licenses.policy.json
       - name: Upload Node license results
+        id: security4
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -589,6 +1068,23 @@ jobs:
             root-node-licenses.policy.json
             react-node-licenses.json
             react-node-licenses.policy.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }}'
+        run: |
+          python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -607,29 +1103,34 @@ jobs:
           retention-days: 7
 
   python-licenses:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
       - name: Install pip-licenses
+        id: security1
         run: python -m pip install --upgrade pip pip-licenses
       - name: Generate API licenses
+        id: security2
         run: |
           python -m venv .license-api
           .license-api/bin/pip install -r api/requirements.txt pip-licenses
           .license-api/bin/pip-licenses --from=mixed --format=json --output-file api-licenses.json
       - name: Generate Django licenses
+        id: security3
         run: |
           python -m venv .license-django
           .license-django/bin/pip install -r django/requirements.txt pip-licenses
           .license-django/bin/pip-licenses --from=mixed --format=json --output-file django-licenses.json
       - name: Validate licenses (allowlist)
+        id: security4
         run: |
           python scripts/python/validate_supply_chain_policy.py --kind python-license --input api-licenses.json --output api-licenses.policy.json
           python scripts/python/validate_supply_chain_policy.py --kind python-license --input django-licenses.json --output django-licenses.policy.json
       - name: Upload Python license results
+        id: security5
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -639,6 +1140,23 @@ jobs:
             api-licenses.policy.json
             django-licenses.json
             django-licenses.policy.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }},${{ steps.security3.outcome }},${{ steps.security4.outcome }},${{ steps.security5.outcome }}'
+        run: |
+          python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -657,22 +1175,41 @@ jobs:
           retention-days: 7
 
   supply-chain-policy:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.12'
       - name: Validate license, package, provenance, and generated-artifact policy
+        id: security1
         run: |
           python -m unittest scripts.tests.test_supply_chain_policy
           python scripts/python/validate_supply_chain_policy.py --output supply-chain-policy.json
       - name: Upload supply-chain policy result
+        id: security2
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: supply-chain-policy
           path: supply-chain-policy.json
+
+      - name: Summarize security step outcomes
+        if: always()
+        env:
+          STEP_OUTCOMES: '${{ steps.security1.outcome }},${{ steps.security2.outcome }}'
+        run: |
+          python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
+
+      - name: Retain supplemental security evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}

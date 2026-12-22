@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "decision": "approved-sequence",
+  "sourceCommit": "1c7ac0c624a56943db5f27324bc9be5e7e2088ed",
+  "sourceTree": "99fa491ea81e633e170a39934b7981a6e0b74039",
+  "bindingSha256": "6e5012d7a55694a386d2c14af4eff7fb4e9abacc298cc524205cb4e1790d10f2",
+  "imagesSha256": "77827247b083332262103bfc5af7746910cf8f0cfe2d8dbc5aca088c04d3bf3f",
+  "limitations": "captured neutral state only; unrelated overlays and states excluded"
+}

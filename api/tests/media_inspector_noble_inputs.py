@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 HOSTS = {'noble': 'archive.ubuntu.com', 'noble-updates': 'archive.ubuntu.com',
          'noble-security': 'security.ubuntu.com'}
@@ -91,7 +92,12 @@ def check(lock: dict) -> list[dict]:
     names = set()
     for item in packages:
         name = item['name']
-        if (name in names or not re.fullmatch(r'[a-z0-9+.-]+', name)
+        version = item.get('version')
+        if (not isinstance(name, str) or not re.fullmatch(r'[a-z0-9][a-z0-9+.-]{1,127}', name)
+                or not isinstance(version, str) or len(version) > 256
+                or not re.fullmatch(r'(?:[0-9]+:)?[0-9][a-zA-Z0-9.+~-]*', version)):
+            raise ValueError('Invalid locked package name or version')
+        if (name in names
                 or item['architecture'] not in {'amd64', 'all'} or item['suite'] not in HOSTS
                 or not re.fullmatch(r'pool/main/[a-z0-9]{1,5}/[a-z0-9+.-]+/[a-zA-Z0-9+.:_~%-]+\.deb', item['archivePath'])
                 or not re.fullmatch(r'[a-f0-9]{64}', item['sha256'])
@@ -111,6 +117,7 @@ def prepare(lock: dict, output: Path) -> None:
         records, _ = metadata[item['suite']]
         record = records.get((item['name'], item['version'], item['architecture']), {})
         if record.get('Filename') != item['archivePath'] or record.get('SHA256') != item['sha256']:
+            print(f'base2-package-mismatch:{item["name"]} version={item["version"]}', file=sys.stderr)
             raise ValueError(f'Exact package missing from signed Ubuntu index: {item["name"]}')
         get_package(item['suite'], item['archivePath'], output / (item['name'] + '.deb'))
         if sha(output / (item['name'] + '.deb')) != item['sha256']:

@@ -1,0 +1,348 @@
+{
+  "schemaVersion": 4,
+  "pythonVersion": "3.15.2",
+  "platform": "linux/amd64",
+  "source": {
+    "url": "https://www.python.org/ftp/python/3.15.2/Python-3.15.2.tar.xz",
+    "sha256": "8b5536d280142ecf6cdfe15d12a21ba1c65e300bbf7b28a8d0cdb849575797de",
+    "release": "https://www.python.org/downloads/release/python-3152/"
+  },
+  "patches": [],
+  "qpdf": {
+    "version": "12.4.3",
+    "url": "https://github.com/qpdf/qpdf/releases/download/v12.4.3/qpdf-12.4.3.tar.gz",
+    "sha256": "c65364f01a47bdbbe3347288fcb47974138192b780827ef815fc677429733563"
+  },
+  "distribution": "alpine",
+  "release": "3.25.1",
+  "apks": [
+    {
+      "name": "brotli-libs",
+      "version": "1.2.1-r0",
+      "repository": "main",
+      "sha256": "c67ba30081a2718359e979d9985e5c2cc361eab02ec050d8a24e74ead74e44e4",
+      "archiveBytes": 429441
+    },
+    {
+      "name": "c-ares",
+      "version": "1.34.9-r0",
+      "repository": "main",
+      "sha256": "704193543b3545becd01384efb4f0fea7daf6ee4a636d4120f27e4f904bd9a51",
+      "archiveBytes": 113180
+    },
+    {
+      "name": "ca-certificates-bundle",
+      "version": "20261020-r0",
+      "repository": "main",
+      "sha256": "71e9b0df65600594dd5d68b623990ac5fee3612d586baefbe77bdd71e9f91248",
+      "archiveBytes": 107122
+    },
+    {
+      "name": "json-c",
+      "version": "0.19-r1",
+      "repository": "main",
+      "sha256": "98e06877914b4be55a922345ebd00afe50e3f26d805744365b557f2969d2ec42",
+      "archiveBytes": 28821
+    },
+    {
+      "name": "libbz2",
+      "version": "1.0.8-r6",
+      "repository": "main",
+      "sha256": "054648db79954c365dd7013697e0c33b065dece1d1cf70119e58f8ec5a11d840",
+      "archiveBytes": 35469
+    },
+    {
+      "name": "libcap-ng",
+      "version": "0.9.6-r0",
+      "repository": "main",
+      "sha256": "a8ec10ceaa63dfe07efded59510ad71bba632d287099407711532c2be736930d",
+      "archiveBytes": 12694
+    },
+    {
+      "name": "libcrypto3",
+      "version": "3.5.10-r0",
+      "repository": "main",
+      "sha256": "9c3030ec11ed1e93de79ed2075e2621d3f40595581df91fe75935d70b68a7b1a",
+      "archiveBytes": 1981258
+    },
+    {
+      "name": "libcurl",
+      "version": "8.24.0-r0",
+      "repository": "main",
+      "sha256": "9d5fac45f2cf4828a57a82f92abd01af839316e1060d1e1ed3178648100f4281",
+      "archiveBytes": 372756
+    },
+    {
+      "name": "libebml",
+      "version": "1.4.7-r0",
+      "repository": "community",
+      "sha256": "8b5940d37daa861189c675554bc6b831e98e96209f49e93bd39e4c81756ae726",
+      "archiveBytes": 43564
+    },
+    {
+      "name": "libeconf",
+      "version": "0.8.8-r0",
+      "repository": "main",
+      "sha256": "fc55659af035ee48370ec45d60e14d4c5d4aa332fd9836663216e96663fce587",
+      "archiveBytes": 26407
+    },
+    {
+      "name": "libffi",
+      "version": "3.8.3-r0",
+      "repository": "main",
+      "sha256": "85f6ea7727424c3f9102b5f5809c8b191e211471ff60c765877427c44f38ec36",
+      "archiveBytes": 22828
+    },
+    {
+      "name": "libflac",
+      "version": "1.5.0-r0",
+      "repository": "main",
+      "sha256": "380bce29ccdac10e4707bc8dd11ad53877dd06551b97801de134023284c1c210",
+      "archiveBytes": 215500
+    },
+    {
+      "name": "libgcc",
+      "version": "15.2.0-r9",
+      "repository": "main",
+      "sha256": "fa47fc50c5b1e8d99a4419203b64042d8c022e2d51d53c3770e3931a0ee68c16",
+      "archiveBytes": 80348
+    },
+    {
+      "name": "libidn2",
+      "version": "2.3.8-r0",
+      "repository": "main",
+      "sha256": "a94195a91e5b8fabdd36d15512c105ac57e4ed4e5f17fe9df9a640ab9912d119",
+      "archiveBytes": 104624
+    },
+    {
+      "name": "libjpeg-turbo",
+      "version": "3.1.3-r0",
+      "repository": "main",
+      "sha256": "ab54454a732754905d97938baf7d72e6caecfb12c4c5bdf2a97187a94c458f41",
+      "archiveBytes": 203550
+    },
+    {
+      "name": "libmatroska",
+      "version": "1.7.2-r0",
+      "repository": "community",
+      "sha256": "a6da7475115ed09986c261f5c8dee7ee5b9711ff41c7d47073519d20dba13d63",
+      "archiveBytes": 119790
+    },
+    {
+      "name": "libmediainfo",
+      "version": "26.10-r1",
+      "repository": "community",
+      "sha256": "20072729ddf0cb59c603c90db76ccc6ba8bbc9b9449e10322b08c5b5d7c54750",
+      "archiveBytes": 3188441
+    },
+    {
+      "name": "libogg",
+      "version": "1.3.6-r0",
+      "repository": "main",
+      "sha256": "0df8d9855c8da0fd5180d5fdcd26afad8e5263ce30875e1872ca7d15488c0dd8",
+      "archiveBytes": 20891
+    },
+    {
+      "name": "libpsl",
+      "version": "0.21.5-r3",
+      "repository": "main",
+      "sha256": "de8ff95a0a92d8820ec6fc35c8d4f70ed5e3bbedb6d7d2454d77f79d5bb778e3",
+      "archiveBytes": 54693
+    },
+    {
+      "name": "libssl3",
+      "version": "3.5.10-r0",
+      "repository": "main",
+      "sha256": "6a470f7a398d115425f2e0393408f5e13e6eba2eebb11091f488e51c91e5d5da",
+      "archiveBytes": 383412
+    },
+    {
+      "name": "libstdc++",
+      "version": "15.2.0-r9",
+      "repository": "main",
+      "sha256": "f4929ec367086be137ccf13149faae1675e3a6d5affaa9ed3bb21d8202c3f37f",
+      "archiveBytes": 961412
+    },
+    {
+      "name": "libunistring",
+      "version": "1.4.2-r0",
+      "repository": "main",
+      "sha256": "395e8f8778d969718746266339546d9333afec1129993b732f3bacb7ab5254e7",
+      "archiveBytes": 743688
+    },
+    {
+      "name": "libvorbis",
+      "version": "1.3.7-r2",
+      "repository": "main",
+      "sha256": "07ae63a2f5794f3a147d12e8779ffc57c95d0224cb518267f83b4aa99b0015c0",
+      "archiveBytes": 183890
+    },
+    {
+      "name": "libzen",
+      "version": "0.4.41-r0",
+      "repository": "community",
+      "sha256": "99e11a9ae0a96a281f709af55c212912df4fffad5a564eabf1d51c63dc646605",
+      "archiveBytes": 83602
+    },
+    {
+      "name": "musl",
+      "version": "1.2.6-r7",
+      "repository": "main",
+      "sha256": "0edad905e671af26699520066eef10cb49d07345fe4d9752c16aa1219f9cd664",
+      "archiveBytes": 415472
+    },
+    {
+      "name": "nghttp2-libs",
+      "version": "1.71.0-r0",
+      "repository": "main",
+      "sha256": "3e542df1d06b72257c820bf02651de589fe05403bcf2420319ffe2afcd032810",
+      "archiveBytes": 63605
+    },
+    {
+      "name": "opus",
+      "version": "1.6.1-r0",
+      "repository": "main",
+      "sha256": "b6f3280b3fa256c710d1ec0e96b3a6c9c999f1c72a050494efbb49098ea4e778",
+      "archiveBytes": 270024
+    },
+    {
+      "name": "opusfile",
+      "version": "0.12-r6",
+      "repository": "main",
+      "sha256": "fac23370bb9f0d5d19b40453302afae70f9698255784adcbe71b2d95a9f8a89f",
+      "archiveBytes": 37284
+    },
+    {
+      "name": "pcre2",
+      "version": "10.49-r0",
+      "repository": "main",
+      "sha256": "84902f21a0c62429d59e06e5a1f572619eee7da3770c07070bdb66dea395b85c",
+      "archiveBytes": 323100
+    },
+    {
+      "name": "setpriv",
+      "version": "2.42.4-r3",
+      "repository": "main",
+      "sha256": "01749f6cf7e394e2ebd8ef51f96f6b709da713f889146bcc14cb6b79b13a8e9f",
+      "archiveBytes": 15082
+    },
+    {
+      "name": "tinyxml2",
+      "version": "11.0.0-r0",
+      "repository": "main",
+      "sha256": "d09b5aa6d3a38f8b24b4b4007a93092b268c1326d33a6bed7ae9436bb6e3650b",
+      "archiveBytes": 27412
+    },
+    {
+      "name": "xz-libs",
+      "version": "5.8.5-r0",
+      "repository": "main",
+      "sha256": "b83186e63e847012ac95f2edd34e61ccf8a6e117079902d576df775846884d5b",
+      "archiveBytes": 120378
+    },
+    {
+      "name": "zlib",
+      "version": "1.4-r0",
+      "repository": "main",
+      "sha256": "c81f2e580754a6bebb9b3a17034082d35cfa275723d5a27c47e8bfdfab18aca7",
+      "archiveBytes": 56759
+    },
+    {
+      "name": "zstd-libs",
+      "version": "1.6.0-r1",
+      "repository": "main",
+      "sha256": "caf4a298cda1f30b9c538dc51cd6871993f4595d2e05c95d611dab305a713b7b",
+      "archiveBytes": 346565
+    }
+  ],
+  "clamav": {
+    "version": "1.5.5",
+    "registryManifest": "sha256:17d3a33d669ee151d754c8346631ba77e33e64f16319e089364b4c038af57d65",
+    "files": {
+      "/usr/bin/clamscan": "67d0546a451e46e2c240edc29bf4d36afd591166fad33e8e42c0d3e98b4d8b09",
+      "/usr/lib/libclamav.so.12": "09a292bd8b949737a72673871653d4cf977dcfb23365ab9d2420303dae599b13",
+      "/usr/lib/libclammspack.so.0": "479df82a075a0347509d408933d2cdf4422e1875e744606ea0bf2f8a97a18c5c",
+      "/usr/lib/libxml2.so.16": "04a7e1d1ad2baf45ecb48efc7cf1deb16cec16d36c64448d176e2e742f30eb9b",
+      "/etc/clamav/certs/clamav.crt": "60200e4b4b1b1b7257bb4550487aeb142034341f3300a8526e77a3134a940e9d"
+    },
+    "libxml2": {
+      "version": "2.15.4",
+      "sha256": "98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821"
+    }
+  },
+  "wheelOpenSSL": {
+    "version": "4.1.1",
+    "parent": "cryptography",
+    "parentVersion": "51.0.1",
+    "wheelSha256": "cd58d026106a02004e3ddb0e4c117ae6dcd84efb2db406d5732e6410580d5dc9"
+  },
+  "baseImage": "alpine@sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1",
+  "repositories": {
+    "main": "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64",
+    "community": "https://dl-cdn.alpinelinux.org/alpine/v3.25/community/x86_64"
+  },
+  "repositoryKey": {
+    "name": "alpine-devel@lists.alpinelinux.org-6165ee59.rsa.pub",
+    "sha256": "207e4696d3c05f7cb05966aee557307151f1f00217af4143c1bcaf33b8df733f",
+    "bytes": 800
+  },
+  "mediaInfo": {
+    "name": "libmediainfo",
+    "version": "26.10-r1",
+    "libraryPath": "/usr/lib/libmediainfo.so.0",
+    "librarySha256": "51790f10e1d42ee58e291b6ad45469635bac5b4d9f3ca669c9e9b2c1edd4b159"
+  },
+  "opusBatch": {
+    "name": "base2-mediainfo-opus-batch",
+    "version": "1",
+    "libraryPath": "/usr/lib/base2-mediainfo-opus-batch.so",
+    "librarySha256": "997ab88fb39e7c9860b31cfa63f4e3fd8245c61cdc8cf213db2d465e1d2c50dd",
+    "libraryBytes": 13560,
+    "sourceSha256": "2643f1ee072e002721144965ac95704c1f021294185ae0a24f2db623626cf2df",
+    "toolchainElf": {
+      "/usr/bin/gcc": "62547cb8152392a089bccda18cd7e152680e06e595add701129372afab5a5f53",
+      "/usr/libexec/gcc/x86_64-alpine-linux-musl/15.2.0/cc1": "bd1fdeddba9ac43ddf5cc841dba5620c78c55bc638283dd7641ed40fca03bb21",
+      "/usr/bin/as": "de886b8a70a35803ec72072d716461d14bbb526fc7bc8184f8e463da524bb057",
+      "/usr/bin/ld": "48c952c44302d407c9f8e2944fc2f9291785875494e8fdc5e63b67ad032504af"
+    }
+  },
+  "audioBuildApks": [
+    {
+      "name": "libogg-dev",
+      "version": "1.3.6-r0",
+      "repository": "main",
+      "sha256": "a213c4f41a598675587dc6ddceda06a3a4ca91bec4109c26e451111fd1f35cab"
+    },
+    {
+      "name": "libvorbis-dev",
+      "version": "1.3.7-r2",
+      "repository": "main",
+      "sha256": "3fa32303893df3bde3deb53d55888e56dc6f5afd3334c5015a20d173d92d2316"
+    },
+    {
+      "name": "libebml-dev",
+      "version": "1.4.7-r0",
+      "repository": "community",
+      "sha256": "607dc5d32e4bca7d15d81fe42ce6323d4aa7f782df01123e0842e377c71f2adc"
+    },
+    {
+      "name": "libmatroska-dev",
+      "version": "1.7.2-r0",
+      "repository": "community",
+      "sha256": "84436dccc55a36ee33b360fe97a5755dd928f66c4a673a0e6eeba540615edb83"
+    }
+  ],
+  "audioBuildArchiveBytes": 70249,
+  "audioRuntimeElf": {
+    "/usr/lib/libogg.so.0": "f8c39fa585468f693c9c0cecbef9ebddc4f8c95501dbee0a0269aa60243d7c26",
+    "/usr/lib/libvorbis.so.0": "7c52daa73a3b8bf40a577a5a68fcbc8767985d26b234c9c8b4bbc93e79dffcf7",
+    "/usr/lib/libvorbisfile.so.3": "f240113005e27bd22a38a9620d55cdcd97f495b2ce2b2c6fdc33954c8df27d2a",
+    "/usr/lib/libopus.so.0": "349b248acbed868db36644816fe2704112bccfbcc57c5946920c596783c5ced8",
+    "/usr/lib/libopusfile.so.0": "d16d034e450af19afc7a4df04d31ade76051da1424dc40bc93b02b6a872a3928",
+    "/usr/lib/libFLAC.so.14": "e2944b579d530778f83744395473a882b4913adbac3518e1a2cb5ee1a17a69c4"
+  },
+  "webmRuntimeElf": {
+    "/usr/lib/libebml.so.5": "4087d932f55fd3d5675c1b7b4f5e481f95d012e20b43e7ee888b981750317115",
+    "/usr/lib/libmatroska.so.7": "7dd07bb647a7643d7c0f1c2ce33fa2fce51f8bf1a2ab7428bb66e75fa0a69b51"
+  }
+}

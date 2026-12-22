@@ -1,0 +1,20 @@
+[Unit]
+Description=Base2 inactive collector configuration preflight
+ConditionPathExists=/etc/preview-evidence/collector.json
+
+[Service]
+Type=oneshot
+User=preview-collector
+Group=preview-collector
+ExecStart=/usr/bin/python3 -B -s -E /opt/preview-evidence/preview_health_package.py collector
+PrivateNetwork=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+TimeoutStartSec=10
+Restart=no

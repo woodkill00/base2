@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import contextlib
 import ctypes
+import fcntl
 import hashlib
 import json
 import os
@@ -19,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any, Callable
+from api.services.media_inspector_backend import receive_diagnostic
 from api.services.media_inspector_receipt import load_signing_key, sign_receipt
 
 MAX_INPUT_BYTES = 100 * 1024 * 1024
@@ -26,7 +28,7 @@ MAX_RUNNER_OUTPUT = 15 * 1024 * 1024
 # The decoder may launch the separately bounded 512 MiB ffprobe subprocess;
 # its parent's hard ceiling must remain above that nested limit.
 DECODER_ADDRESS_SPACE_BYTES = 640 * 1024 * 1024
-SCANNER_ADDRESS_SPACE_BYTES = 1024 * 1024 * 1024
+SCANNER_ADDRESS_SPACE_BYTES = 1280 * 1024 * 1024
 MAX_DEFINITION_AGE = timedelta(hours=24)
 MAX_DEFINITION_FUTURE_SKEW = timedelta(minutes=5)
 REQUEST_KEYS = {
@@ -100,6 +102,7 @@ def _fixed_run(
     timeout: int = 25,
     maximum_output: int = 64 * 1024,
     scanner_memory: bool = False,
+    pass_fds: tuple[int, ...] = (),
 ) -> subprocess.CompletedProcess[bytes]:
     command = [*SANDBOX_PREFIX, *argv]
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
@@ -113,6 +116,7 @@ def _fixed_run(
                 check=False,
                 shell=False,
                 close_fds=True,
+                pass_fds=pass_fds,
                 cwd='/tmp',
                 env={
                     'PATH': '/usr/bin:/bin',
@@ -170,28 +174,79 @@ def _scanner_health(
     }
 
 
+@contextlib.contextmanager
+def _scanner_input(content: bytes):
+    # ClamAV's stdin reader copies input to a writable file. Do not raise the
+    # subprocess file/output limit; give it exactly one bounded immutable file.
+    if not isinstance(content, bytes) or not 1 <= len(content) <= MAX_INPUT_BYTES:
+        raise MediaInspectorServiceError('media_integrity_failed')
+    fd = None
+    try:
+        fd = os.memfd_create('base2-media', os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+        remaining = memoryview(content)
+        while remaining:
+            count = os.write(fd, remaining)
+            if count <= 0:
+                raise OSError('scanner input write did not complete')
+            remaining = remaining[count:]
+        os.lseek(fd, 0, os.SEEK_SET)
+        # The dropped scanner UID can reopen its inherited descriptor; no
+        # pathname is published and the file cannot be modified or resized.
+        os.fchmod(fd, 0o444)
+        seals = fcntl.F_SEAL_WRITE | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SEAL
+        fcntl.fcntl(fd, fcntl.F_ADD_SEALS, seals)
+        if os.fstat(fd).st_size != len(content) or fcntl.fcntl(fd, fcntl.F_GET_SEALS) != seals:
+            raise OSError('scanner input sealing did not complete')
+    except (AttributeError, OSError) as exc:
+        if fd is not None:
+            os.close(fd)
+        raise MediaInspectorServiceError('media_inspector_dependency_unavailable') from exc
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+
 def _scan(
     content: bytes, run: Callable[..., subprocess.CompletedProcess[bytes]] = _fixed_run
 ) -> str:
-    completed = run(
-        [
-            '/usr/bin/clamscan',
-            '--database=/var/lib/clamav',
-            '--stdout',
-            '--no-summary',
-            '-',
-        ],
-        content=content,
-        # Loading the signed ClamAV database is deliberately bounded but can
-        # take around 40 seconds on the fixed low-cost preview profile.
-        timeout=50,
-        maximum_output=4096,
-        scanner_memory=True,
-    )
-    if completed.returncode == 0 and completed.stdout.endswith(b': OK\n'):
+    with _scanner_input(content) as fd:
+        path = f'/proc/self/fd/{fd}'
+        completed = run(
+            [
+                '/usr/bin/clamscan',
+                '--database=/var/lib/clamav',
+                '--stdout',
+                '--no-summary',
+                '--alert-exceeds-max',
+                '--log-hash',
+                '--hash-alg=sha2-256',
+                path,
+            ],
+            pass_fds=(fd,),
+            # Loading the signed ClamAV database is deliberately bounded but
+            # can take around 40 seconds on the fixed low-cost preview profile.
+            timeout=50,
+            maximum_output=4096,
+            scanner_memory=True,
+        )
+    prefix = path.encode('ascii')
+    digest = hashlib.sha256(content).hexdigest().encode('ascii')
+    # Ignore scanner warning lines that aren't records for this fixed path,
+    # but require exactly one matching verdict and exact whole-input hash.
+    records = [line for line in completed.stdout.splitlines(keepends=True)
+               if line.startswith((prefix + b':', prefix + b' '))]
+    if completed.returncode == 0 and set(records) == {
+        prefix + b': OK\n',
+        prefix + b' FileHash: ' + digest + b' (sha2-256)\n',
+    } and len(records) == 2:
         return 'clean'
-    if completed.returncode == 1 and b' FOUND\n' in completed.stdout:
-        return 'infected'
+    if completed.returncode == 1:
+        outcomes = [line for line in records if line.startswith(prefix + b':')]
+        found = re.fullmatch(re.escape(prefix) + rb': ([^\r\n]{1,256}) FOUND\n',
+                             outcomes[0]) if len(outcomes) == 1 else None
+        if found and not found[1].startswith(b'Heuristics.Limits.Exceeded'):
+            return 'infected'
     raise MediaInspectorServiceError('media_scanner_response_invalid')
 
 
@@ -207,6 +262,8 @@ def _decode(
         maximum_output=MAX_RUNNER_OUTPUT,
     )
     if completed.returncode != 0:
+        if code := receive_diagnostic(completed.stderr or b''):
+            sys.stderr.write(json.dumps({'stage': 'media-decoder', 'error': code}) + '\n')
         raise MediaInspectorServiceError('media_decoder_failed')
     try:
         result = json.loads(completed.stdout)

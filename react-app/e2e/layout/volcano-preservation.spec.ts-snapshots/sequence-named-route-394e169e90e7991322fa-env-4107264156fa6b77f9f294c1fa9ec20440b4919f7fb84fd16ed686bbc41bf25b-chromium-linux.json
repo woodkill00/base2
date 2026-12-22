@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "binding": {
+    "dependencyHash": "e14ec23a59d7dda04d0f30555e8a7d2789ac98ac97dd82c04e4aa437424d02b2",
+    "environmentHash": "4107264156fa6b77f9f294c1fa9ec20440b4919f7fb84fd16ed686bbc41bf25b",
+    "fixtureVersion": "synthetic-v1",
+    "geometryVersion": 1,
+    "pixelPolicy": {
+      "maxDiffPixelRatio": 0,
+      "threshold": 0.2
+    },
+    "project": "chromium",
+    "route": "/reset-password",
+    "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "schedule": [
+      {
+        "end": 739.7108594532001,
+        "extent": 1527.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 788,
+        "next": 554.7831445899001,
+        "offset": 0,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 0,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1294.7108594532,
+        "extent": 1527.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 788,
+        "next": 788,
+        "offset": 555,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 555,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      },
+      {
+        "end": 1527.7108594532,
+        "extent": 1527.7108594532,
+        "height": 796,
+        "inset": 56.289140546799864,
+        "max": 788,
+        "next": 788,
+        "offset": 788,
+        "rect": [
+          0,
+          0,
+          390,
+          796.109375
+        ],
+        "scale": 1.0001374057788945,
+        "start": 788,
+        "viewport": [
+          390,
+          900,
+          1
+        ]
+      }
+    ],
+    "state": "named-route-394e169e90e7991322fa",
+    "target": "content-scrollport",
+    "test": "Volcano guest route /reset-password at 390px"
+  },
+  "review": {
+    "sourceCommit": "7029f5b8ea823f53f56b48bdc2985401a4ea6f54",
+    "sourceTree": "7e722d12e51be117bae501cdfce420f2b3b82945",
+    "recordSha256": "375ae5e0d16fad3cd683eb7b9548530c0946fd8bd3426148e85ab8a359d28969"
+  },
+  "images": [
+    {
+      "name": "sequence-named-route-394e169e90e7991322fa-overview.png",
+      "sha256": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8"
+    },
+    {
+      "name": "sequence-named-route-394e169e90e7991322fa-000.png",
+      "sha256": "4e6ff82ee3a1c226da8e0668def833cf5e2d6a429b2b851358f43c0db3220de8"
+    },
+    {
+      "name": "sequence-named-route-394e169e90e7991322fa-001.png",
+      "sha256": "181e019c9ff67eb07cd5a68fa6c18fb46e9211467c274c91be4d1f46164830ed"
+    },
+    {
+      "name": "sequence-named-route-394e169e90e7991322fa-002.png",
+      "sha256": "6a654eb2dd300fffbe8d9c945a54bca7820e68dabc9c054f51d3d2038116930e"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -10,6 +11,68 @@ import pytest
 
 from api.tests import media_inspector_build_inputs as build
 from api.tests import media_inspector_noble_inputs as noble
+
+
+_PROFILE_CLAUSE = re.compile(r"\b(ffmpeg|mediainfo)\)\s+apk add --no-cache (.*?)\s*;;")
+_EXPECTED_ALPINE_PROFILES = ("ffmpeg", "mediainfo")
+
+
+def _assert_alpine_profile_libffi_pins(recipe: str, expected_pin: str) -> None:
+    # Match only the native-build apk command in each mutually exclusive
+    # profile. A correct pin in the other profile must never mask this one.
+    native_build = recipe.split("FROM foundation-builder AS native-build\n")[1].split("\nFROM ", 1)[0]
+    logical_stage = native_build.replace(chr(92) + "\n", " ")
+    case = logical_stage.split('RUN case "$BASE2_MEDIA_INSPECTOR_PROFILE" in ', 1)[1].split(" esac", 1)[0]
+    clauses = _PROFILE_CLAUSE.findall(case)
+    assert tuple(name for name, _ in clauses) == _EXPECTED_ALPINE_PROFILES
+    for profile, packages in clauses:
+        pins = [token for token in packages.split() if token.startswith("libffi-dev")]
+        assert pins == [expected_pin], f"unexpected libffi-dev pin in {profile}"
+
+
+@pytest.mark.parametrize("profile", _EXPECTED_ALPINE_PROFILES)
+@pytest.mark.parametrize("replacement", ("", "libffi-dev", "libffi-dev=3.8.2-r0"))
+def test_alpine_libffi_rejects_one_incorrect_profile(profile, replacement):
+    root = Path(__file__).resolve().parents[1]
+    recipe = (root / 'Dockerfile.media-inspector-alpine').read_text()
+    expected = 'libffi-dev=3.8.3-r0'
+    start = recipe.index(f"{profile}) apk add --no-cache")
+    end = recipe.index(";;", start)
+    chunk = recipe[start:end]
+    assert chunk.count(expected) == 1
+    bad = recipe[:start] + chunk.replace(expected, replacement) + recipe[end:]
+    with pytest.raises(AssertionError, match=f"unexpected libffi-dev pin in {profile}"):
+        _assert_alpine_profile_libffi_pins(bad, expected)
+
+
+def test_alpine_libffi_build_runtime_and_linked_inventory_agree(tmp_path):
+    from api.tests import media_inspector_alpine_inputs as inputs
+    from api.tests import media_inspector_alpine_inventory as inventory
+
+    root = Path(__file__).resolve().parents[1]
+    lock = json.loads((root / 'media-inspector-alpine.lock.json').read_text())
+    package, = [row for row, _ in inputs.entries(lock) if row['name'] == 'libffi']
+    assert package['version'] == '3.8.3-r0'
+    assert package['sha256'] == 'b20cb6ad84888133688e3b90e3bf10dcb11d2264e74465bcda9b728f2ffacbe4'
+    expected_pin = f"libffi-dev={package['version']}"
+    production = (root / 'Dockerfile.media-inspector-alpine').read_text()
+    _assert_alpine_profile_libffi_pins(production, expected_pin)
+    trial = (root / 'Dockerfile.media-inspector-alpine-runtime-trial').read_text()
+    trial_pins = [token for token in trial.split() if token.startswith('libffi-dev')]
+    assert trial_pins == [expected_pin]
+
+    linked = [{'name': name} for name in (
+        'ffmpeg', 'openssl', 'fontconfig', 'librsvg', 'cairo', 'pango', 'glib', 'libxml2')]
+    linked.append({'name': 'freetype', 'sourcePatch': 'f3ca71c9900fe860849b3163a6e2c1e765b291d9'})
+    ledger = tmp_path / 'linked.json'
+    for version in (package['version'], '3.8.2-r0'):
+        ffi = {'name': 'libffi', 'version': version, 'purl': f'pkg:apk/alpine/libffi@{version}'}
+        ledger.write_text(json.dumps({'coverageComplete': True, 'linked': [*linked, ffi], 'unresolved': []}))
+        if version == package['version']:
+            inventory.require_link_coverage(ledger)
+        else:
+            with pytest.raises(AssertionError, match='Unexpected source for linked libffi'):
+                inventory.require_link_coverage(ledger)
 
 
 def test_download_rejects_hash_mismatch(tmp_path):

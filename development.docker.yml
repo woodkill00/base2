@@ -365,7 +365,6 @@ services:
     volumes:
       - ./letsencrypt:/etc/traefik/acme
       - traefik_logs:/var/log/traefik
-      - /var/run/docker.sock:/var/run/docker.sock:ro
     environment:
       - WEBSITE_DOMAIN=${WEBSITE_DOMAIN:-localhost}
       - TRAEFIK_CERT_EMAIL=${TRAEFIK_CERT_EMAIL}

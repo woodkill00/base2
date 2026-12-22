@@ -1,0 +1,73 @@
+# Test-only overlay. Never use credentials or images outside the isolated CI runner.
+services:
+  workspace-fixture:
+    command: ['python', '/e2e-support/workspace_fixture.py', 'seed-identities']
+
+  media-inspector-spool-init:
+    image: ${BASE2_MEDIA_HTTP_IMAGE_TAG:?qualified local inspector image tag required}
+    pull_policy: never
+    platform: linux/amd64
+    network_mode: none
+    user: '0:0'
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 32m
+    cpus: 0.1
+    pids_limit: 8
+    volumes:
+      - media_http_spool:/var/lib/base2/media-inspector
+    entrypoint: ['/usr/bin/python', '/app/api/scripts/media_inspector_spool_init.py']
+    restart: 'no'
+
+  media-inspector:
+    image: ${BASE2_MEDIA_HTTP_IMAGE_TAG:?qualified local inspector image tag required}
+    pull_policy: never
+    platform: linux/amd64
+    network_mode: none
+    user: '0:0'
+    group_add: ['1000']
+    ipc: private
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, SETPCAP]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1536m
+    cpus: 0.75
+    pids_limit: 16
+    tmpfs: ['/tmp:rw,nosuid,nodev,noexec,size=64m']
+    volumes:
+      - media_http_spool:/var/lib/base2/media-inspector
+      - media_http_definitions:/var/lib/clamav:ro
+    environment:
+      MEDIA_INSPECTOR_SIGNING_KEY: ${BASE2_MEDIA_HTTP_SIGNING_KEY:?ephemeral test signing material required}
+      MEDIA_INSPECTOR_BUILD_IDENTITY: ${BASE2_MEDIA_HTTP_BUILD_IDENTITY:?exact image identity required}
+      MEDIA_INSPECTOR_SPOOL_ROOT: /var/lib/base2/media-inspector
+      MEDIA_INSPECTOR_SPOOL_PRODUCER_UID: '1000'
+      MEDIA_INSPECTOR_SPOOL_PRODUCER_GID: '1000'
+    healthcheck:
+      test: ['CMD', '/usr/bin/python', '-m', 'api.services.media_inspector_service', '--healthcheck']
+      interval: 3s
+      timeout: 6s
+      retries: 10
+    depends_on:
+      media-inspector-spool-init:
+        condition: service_completed_successfully
+    restart: 'no'
+
+  celery-content-worker:
+    environment:
+      MEDIA_INSPECTOR_VERIFY_KEY: ${BASE2_MEDIA_HTTP_VERIFY_KEY:?ephemeral test verify key required}
+      MEDIA_INSPECTOR_SPOOL_ROOT: /var/lib/base2/media-inspector
+    volumes:
+      - media_http_spool:/var/lib/base2/media-inspector
+    depends_on:
+      media-inspector:
+        condition: service_healthy
+
+volumes:
+  media_http_spool:
+  media_http_definitions:
+    external: true
+    name: ${BASE2_MEDIA_HTTP_DEFINITIONS_VOLUME:?admitted signed definitions volume required}

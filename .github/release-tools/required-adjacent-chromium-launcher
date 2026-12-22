@@ -1,0 +1,86 @@
+#!/bin/bash
+# Install from a reviewed protected-base revision; never from PR checkout.
+set -euo pipefail
+home=/var/lib/base2-release-tools
+expected_sha=5ab9d93f3a84a2b1d9b5f40ef0561a5f67a242c073988054654f97ba2fa98e9a
+fail() { printf 'required-adjacent-chromium-launcher: %s\n' "$1" >&2; exit 2; }
+adjacent=/var/lib/base2-adjacent-tools
+limit() {
+  case "$1" in journeys) printf '%s' 360;; volcano) printf '%s' 300;; workspace) printf '%s' 420;; *) return 2;; esac
+}
+monotonic() { local value; read -r value _ < /proc/uptime; printf '%s' "${value%%.*}"; }
+if [[ ${1:-} != --internal ]]; then
+  [[ $EUID != 0 && $# == 2 && $1 == --require ]] || fail unexpected-command-or-user
+  max="$(limit "$2")" || fail invalid-suite
+  [[ ${BASE2_REQUIRED_BUDGET_SECONDS:-} =~ ^[1-9][0-9]{1,2}$ &&
+     $BASE2_REQUIRED_BUDGET_SECONDS -ge 45 && $BASE2_REQUIRED_BUDGET_SECONDS -le $max ]] || fail invalid-required-budget
+  [[ ${BASE2_REQUIRED_SOURCE_COMMIT:-} =~ ^[a-f0-9]{40}$ &&
+     ${BASE2_REQUIRED_SOURCE_TREE:-} =~ ^[a-f0-9]{40}$ ]] || fail invalid-required-source
+  [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || fail not-github-hosted
+  deadline=$(( $(monotonic) + BASE2_REQUIRED_BUDGET_SECONDS ))
+  exec /usr/bin/sudo -n -- "$adjacent/bin/required-adjacent-chromium-launcher" --internal "$2" "$PWD"     "${GITHUB_RUN_ID:-0}" "${GITHUB_RUN_ATTEMPT:-0}" "${ImageOS:-}" "${ImageVersion:-}"     "$BASE2_REQUIRED_SOURCE_COMMIT" "$BASE2_REQUIRED_SOURCE_TREE" "$deadline"
+fi
+[[ $# == 10 && $EUID == 0 && ${SUDO_UID:-} =~ ^[1-9][0-9]*$ && ${SUDO_GID:-} =~ ^[1-9][0-9]*$ ]] || fail invalid-namespace-account
+suite=$2
+max="$(limit "$suite")" || fail invalid-suite
+shift
+[[ $2 == /* && $3 =~ ^[1-9][0-9]{0,18}$ && $4 =~ ^[1-9][0-9]{0,3}$ &&
+   $5 == ubuntu24 && $6 == 20261129.29.1 && $7 =~ ^[a-f0-9]{40}$ && $8 =~ ^[a-f0-9]{40}$ &&
+   $9 =~ ^[1-9][0-9]{0,9}$ ]] || fail invalid-metadata
+candidate=$7
+tree=$8
+deadline=$9
+remaining=$(( deadline - $(monotonic) ))
+[[ $remaining -le $max ]] || fail invalid-required-budget
+timed_out() { printf '%s\n' 'required-adjacent-chromium-launcher: required-deadline-exhausted' >&2; exit 124; }
+[[ $remaining -gt 8 ]] || timed_out
+[[ "$(/usr/bin/uname -m)" == x86_64 ]] || fail runner-architecture
+/usr/bin/grep -Eq '^ID="?ubuntu"?$' /etc/os-release &&
+  /usr/bin/grep -Eq '^VERSION_ID="?24[.]04"?$' /etc/os-release || fail runner-os-not-qualified
+case "$(/usr/bin/uname -r)" in 7.0.0-1018-aws|7.0.0-1020-azure) ;; *) fail runner-kernel-not-qualified ;; esac
+[[ "$(/usr/bin/cat /sys/module/apparmor/parameters/enabled)" == Y &&
+   "$(/usr/bin/cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" == 1 ]] || fail stock-apparmor-unverified
+umask 077
+d=$(/usr/bin/mktemp -d /var/tmp/base2-adjacent-required.XXXXXXXX)
+trap '/usr/bin/rm -rf -- "$d"' EXIT
+/usr/bin/install -m 0600 -- "$home/chrome.deb" "$d/chrome.deb"
+printf '%s  %s\n' "$expected_sha" "$d/chrome.deb" | /usr/bin/sha256sum --check --status || fail chrome-package-sha-mismatch
+[[ "$(/usr/bin/stat -c %s "$d/chrome.deb")" == 151925020 ]] || fail chrome-package-size-mismatch
+[[ "$(/usr/bin/dpkg-deb -f "$d/chrome.deb" Package)" == google-chrome-stable &&
+   "$(/usr/bin/dpkg-deb -f "$d/chrome.deb" Architecture)" == amd64 &&
+   "$(/usr/bin/dpkg-deb -f "$d/chrome.deb" Version)" == 159.0.8154.58-1 ]] || fail chrome-package-identity-mismatch
+/usr/bin/timeout 12s /usr/bin/dpkg-deb --extract "$d/chrome.deb" "$d/pkg" || {
+  code=$?; [[ $code != 124 ]] || timed_out; fail chrome-package-extraction; }
+# Root extraction is limited to known digest. Package permissions are still
+# checked after mounting. The worker can traverse only the temp root itself.
+/usr/bin/chmod 0711 "$d"
+/usr/bin/install -m 0700 -d -o "$SUDO_UID" -g "$SUDO_GID" "$d/home"
+remaining=$(( deadline - $(monotonic) ))
+[[ $remaining -gt 8 ]] || timed_out
+if /usr/bin/timeout --kill-after=3s "$((remaining - 3))s" /usr/bin/unshare --mount --net --propagation private -- /bin/bash -ec '
+  test -d /opt && test ! -L /opt
+  test -d "$1/pkg/opt/google/chrome" && test ! -L "$1/pkg/opt"
+  /usr/bin/mount --bind "$1/pkg/opt" /opt
+  /usr/bin/mount -o remount,bind,ro,nosuid,nodev /opt
+  /usr/sbin/ip link set lo up
+  exec /usr/bin/setpriv --reuid "$2" --regid "$3" --clear-groups --no-new-privs \
+    /usr/bin/env -i PATH="/var/lib/base2-release-tools/node/bin:/usr/bin:/bin" HOME="$1/home" TMPDIR="$1/home" \
+      CI=1 NO_COLOR=1 HUSKY=0 GITHUB_ACTIONS=true GITHUB_RUN_ID="$5" GITHUB_RUN_ATTEMPT="$6" ImageOS="$7" ImageVersion="$8" \
+      /bin/bash -ec '\''
+        [[ $EUID != 0 && "$(node --version)" == v24.20.0 && "$(npm --version)" == 11.19.0 ]]
+        [[ "$(awk -F: "NR>2 {gsub(/ /,\"\" ,\$1); print \$1}" /proc/net/dev)" == lo ]]
+        [[ -z "$(awk "NR>1 {print}" /proc/net/route)" ]]
+        for p in / /opt /opt/google /opt/google/chrome /opt/google/chrome/chrome; do
+          [[ ! -L $p && ! -w $p && "$(stat -c %u "$p")" == 0 ]]
+        done
+        cd -- "$1"
+        exec node /var/lib/base2-adjacent-tools/bin/required-adjacent-chromium-guard.cjs "$2" "$3" "$4" "$5"
+      '\'' bash "$4" "$9" "${10}" "${11}" "${12}"
+' bash "$d" "$SUDO_UID" "$SUDO_GID" "$2" "$3" "$4" "$5" "$6" "$suite" "$candidate" "$tree" "$deadline"; then
+  exit 0
+else
+  code=$?
+  if [[ $code == 124 || ( $code == 137 && $(monotonic) -ge $((deadline - 3)) ) ]]; then timed_out; fi
+  printf 'required-adjacent-chromium-launcher: namespace-or-run-exit %s\n' "$code" >&2
+  exit "$code"
+fi

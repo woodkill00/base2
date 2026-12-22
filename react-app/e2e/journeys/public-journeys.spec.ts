@@ -159,6 +159,16 @@ for (const width of [390, 1440]) {
     }, info) => {
       const keys: string[] = [];
       let calls = 0;
+      let firstContactStatus: number | null = null;
+      page.on('response', (response) => {
+        const url = new URL(response.url());
+        if (
+          firstContactStatus === null &&
+          response.request().method() === 'POST' &&
+          url.origin === 'http://127.0.0.1:4194' &&
+          url.pathname === '/api/forms/contact'
+        ) firstContactStatus = response.status();
+      });
       await page.route('**/api/forms/contact', async (route) => {
         keys.push(route.request().headers()['idempotency-key']);
         calls++;
@@ -181,8 +191,27 @@ for (const width of [390, 1440]) {
         .getByLabel('Message', { exact: true })
         .fill('Synthetic contact request for automated verification.');
       await page.getByRole('button', { name: 'Send message' }).click();
-      await expect(page.getByRole('alert')).toContainText('could not be sent');
-      await expect(page.getByText('Your message was received.')).toHaveCount(0);
+      try {
+        await expect(page.getByRole('alert')).toContainText('could not be sent');
+        await expect(page.getByText('Your message was received.')).toHaveCount(0);
+      } catch (error) {
+        // Keep the real failure and emit only bounded, typed fixture observations.
+        try {
+          const alerts = page.getByRole('alert');
+          const count = await alerts.count();
+          const text = count === 1 ? await alerts.first().innerText({ timeout: 1000 }) : '';
+          const state = count === 0 ? 'none' : count > 1 ? 'multiple' :
+            text.includes('could not be sent') ? 'service-error' :
+            text.includes('You are offline') ? 'offline' : 'other';
+          console.log('contact-retry-safe-first', JSON.stringify({
+            schemaVersion: 1, state, online: await page.evaluate(() => navigator.onLine),
+            fixtureCalls: Math.min(calls, 9), firstContactStatus,
+          }));
+        } catch {
+          console.log('contact-retry-safe-first', JSON.stringify({ schemaVersion: 1, state: 'unavailable' }));
+        }
+        throw error;
+      }
       await capture(page, info, 'contact-failed');
       await page.getByRole('button', { name: 'Send message' }).click();
       await expect(

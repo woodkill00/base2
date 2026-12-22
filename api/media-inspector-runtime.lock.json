@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "pythonVersion": "3.15.2",
   "platform": "linux/amd64",
-  "resolvedOn": "2026-12-01",
+  "resolvedOn": "2026-12-14",
   "images": {
     "downloads": {
       "reference": "python@sha256:c6ecb2f3c3dc85a75350f36560e1f49d35d6a9f7ce11fd775bd6834a69a9a0e1",
@@ -47,11 +47,11 @@
     },
     {
       "name": "gcc-14-base",
-      "version": "14.2.0-4ubuntu2~24.04.1",
+      "version": "14.2.0-4ubuntu2~24.04.2",
       "architecture": "amd64",
       "suite": "noble-security",
-      "archivePath": "pool/main/g/gcc-14/gcc-14-base_14.2.0-4ubuntu2~24.04.1_amd64.deb",
-      "sha256": "b95c172411a7fdae70307cf33a9f5320ba5e056b556454543dd5b679d5ce1c4f",
+      "archivePath": "pool/main/g/gcc-14/gcc-14-base_14.2.0-4ubuntu2~24.04.2_amd64.deb",
+      "sha256": "321fb3847214e0995bd59b833993bc6295cf9c9019eaeb09d31b540e12c7c69a",
       "roles": [
         "runtime"
       ]
@@ -80,22 +80,22 @@
     },
     {
       "name": "libc6",
-      "version": "2.39-0ubuntu8.12",
+      "version": "2.39-0ubuntu8.13",
       "architecture": "amd64",
       "suite": "noble-security",
-      "archivePath": "pool/main/g/glibc/libc6_2.39-0ubuntu8.12_amd64.deb",
-      "sha256": "d821b41fc59cb4978ecd53bc83e5c964ac15d305c8d2ac4c8a35aebe55010fb9",
+      "archivePath": "pool/main/g/glibc/libc6_2.39-0ubuntu8.13_amd64.deb",
+      "sha256": "e6fe66bfd5bbb40043020611458689937464965f928832128bb952deb6c4e37f",
       "roles": [
         "runtime"
       ]
     },
     {
       "name": "libc6-dev",
-      "version": "2.39-0ubuntu8.12",
+      "version": "2.39-0ubuntu8.13",
       "architecture": "amd64",
       "suite": "noble-security",
-      "archivePath": "pool/main/g/glibc/libc6-dev_2.39-0ubuntu8.12_amd64.deb",
-      "sha256": "d81dd6dc9d515762cc93f338efa6219252acf3e2e87b5b89dd7dc517741e6eed",
+      "archivePath": "pool/main/g/glibc/libc6-dev_2.39-0ubuntu8.13_amd64.deb",
+      "sha256": "130349d4f3ac508d349fcd822aa7b27516c27d21996e6fd1c448bc36741c2a49",
       "roles": [
         "build"
       ]
@@ -146,11 +146,11 @@
     },
     {
       "name": "libgcc-s1",
-      "version": "14.2.0-4ubuntu2~24.04.1",
+      "version": "14.2.0-4ubuntu2~24.04.2",
       "architecture": "amd64",
       "suite": "noble-security",
-      "archivePath": "pool/main/g/gcc-14/libgcc-s1_14.2.0-4ubuntu2~24.04.1_amd64.deb",
-      "sha256": "aa7fadbe33b78bcf99885318040601c550c208929565b179891d9a3cc2aa68cd",
+      "archivePath": "pool/main/g/gcc-14/libgcc-s1_14.2.0-4ubuntu2~24.04.2_amd64.deb",
+      "sha256": "7f73898296df2842701361260233d9938c7d3b4a8bbdf358db315ad7f156f193",
       "roles": [
         "runtime"
       ]
@@ -223,33 +223,33 @@
     },
     {
       "name": "libstdc++6",
-      "version": "14.2.0-4ubuntu2~24.04.1",
+      "version": "14.2.0-4ubuntu2~24.04.2",
       "architecture": "amd64",
       "suite": "noble-security",
-      "archivePath": "pool/main/g/gcc-14/libstdc++6_14.2.0-4ubuntu2~24.04.1_amd64.deb",
-      "sha256": "a51f8de7829211db961a31f02158058ad1a95f92ac6d0a5dff6350e2821c54c0",
+      "archivePath": "pool/main/g/gcc-14/libstdc++6_14.2.0-4ubuntu2~24.04.2_amd64.deb",
+      "sha256": "6bbdae98df0b6ecaa52f552a6c09669f9b36421fa7f1062b364b08eef4caf82d",
       "roles": [
         "runtime"
       ]
     },
     {
       "name": "libzstd-dev",
-      "version": "1.5.5+dfsg2-2build1.1",
+      "version": "1.5.5+dfsg2-2ubuntu0.1",
       "architecture": "amd64",
       "suite": "noble-updates",
-      "archivePath": "pool/main/libz/libzstd/libzstd-dev_1.5.5+dfsg2-2build1.1_amd64.deb",
-      "sha256": "6c9d2b5677a4677e9ead62f74723bb919113621a8028ed543a4d78952d54d165",
+      "archivePath": "pool/main/libz/libzstd/libzstd-dev_1.5.5+dfsg2-2ubuntu0.1_amd64.deb",
+      "sha256": "9c5d4428904e88e691e82ee4a810161c1ded1037a139b7c4aabeeb6742ad6faa",
       "roles": [
         "build"
       ]
     },
     {
       "name": "libzstd1",
-      "version": "1.5.5+dfsg2-2build1.1",
+      "version": "1.5.5+dfsg2-2ubuntu0.1",
       "architecture": "amd64",
       "suite": "noble-updates",
-      "archivePath": "pool/main/libz/libzstd/libzstd1_1.5.5+dfsg2-2build1.1_amd64.deb",
-      "sha256": "dfcf25061e07aad7efd3f4f880ba5ad4d4d09ebe7fc8cc77ab6b8a161d6d4727",
+      "archivePath": "pool/main/libz/libzstd/libzstd1_1.5.5+dfsg2-2ubuntu0.1_amd64.deb",
+      "sha256": "e1fde746dfc7e66f0606c2d4e2c55c8f1f430f37ac3a634680ba77e73c114bdb",
       "roles": [
         "runtime"
       ]

@@ -10,6 +10,8 @@ import re
 from pathlib import Path
 
 
+DEFAULT_PROFILE = "base2-obsidian"
+SITE_PROFILES = (DEFAULT_PROFILE, "ember-studio")
 DOMAIN = re.compile(r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 MODES = {
     "local": Path("dynamic.yml"),
@@ -70,7 +72,10 @@ def _route(host: str, path: str, service: str, exposure: str) -> dict:
     }
 
 
-def full_preview_policy(domain: str, owner_cidrs: list[str], *, ttl_minutes: int = 60) -> dict:
+def full_preview_policy(domain: str, owner_cidrs: list[str], *, ttl_minutes: int = 60,
+                        site_profile: str = DEFAULT_PROFILE) -> dict:
+    if site_profile not in SITE_PROFILES:
+        raise PolicyError("unknown preview site profile")
     domain = str(domain).strip().lower()
     if not DOMAIN.fullmatch(domain):
         raise PolicyError("canonical preview domain is invalid")
@@ -90,7 +95,7 @@ def full_preview_policy(domain: str, owner_cidrs: list[str], *, ttl_minutes: int
     return {
         "schemaVersion": 1,
         "mode": "full-preview",
-        "profileId": "base2-obsidian",
+        "profileId": site_profile,
         "certificateMode": "letsencrypt-staging-only",
         "ownerCidrs": list(cidrs),
         "ownerAdmissionDigest": hashlib.sha256(",".join(cidrs).encode()).hexdigest(),

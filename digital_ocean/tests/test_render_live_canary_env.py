@@ -75,3 +75,39 @@ def test_invalid_domain_or_project_fails_before_write(tmp_path):
         else:
             raise AssertionError("unsafe canary identity was accepted")
         assert not target.exists()
+
+
+def test_template_excludes_provider_and_vault_fields(tmp_path, capsys):
+    source = tmp_path / "template"
+    target = tmp_path / "canary.env"
+    source.write_text(
+        "DO_API_TOKEN=synthetic-marker\nexport DO_SPACES_SECRET=synthetic-marker\n"
+        "DIGITAL_OCEAN_API_TOKEN=synthetic-marker\nDIGITALOCEAN_TOKEN=synthetic-marker\n"
+        "BW_SESSION=synthetic-marker\nVAULTWARDEN_TOKEN=synthetic-marker\n"
+        "ALIAS=${DO_API_TOKEN}\n"
+    )
+    render(source, target, "preview.example.com", "base2-f093-t1")
+    assert "synthetic-marker" not in target.read_text()
+    assert "DO_API_TOKEN" not in target.read_text()
+    assert not any(k.startswith(("DO_", "BW_", "VAULT")) for k in parsed(target))
+    assert capsys.readouterr() == ("", "")
+
+
+def test_private_output_replacement_failure_cleans_staging(tmp_path, monkeypatch):
+    import os
+    import pytest
+
+    source = tmp_path / "template"
+    source.write_text("PROJECT_NAME=placeholder\n")
+    target = tmp_path / "private.env"
+    target.write_text("original")
+
+    def fail_replace(staged, destination):
+        assert stat.S_IMODE(Path(staged).stat().st_mode) == 0o600
+        raise OSError("synthetic interruption")
+
+    monkeypatch.setattr(os, "replace", fail_replace)
+    with pytest.raises(OSError, match="synthetic interruption"):
+        render(source, target, "preview.example.com", "base2-f093-t1")
+    assert target.read_text() == "original"
+    assert set(tmp_path.iterdir()) == {source, target}

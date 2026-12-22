@@ -23,6 +23,7 @@
     "@storybook/react": "8.6.19",
     "@storybook/react-vite": "8.6.19",
     "@storybook/test": "8.6.19",
+    "@tailwindcss/postcss": "4.3.3",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^6.1.4",
     "@testing-library/react": "^14.1.0",
@@ -31,7 +32,6 @@
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@typescript-eslint/parser": "8.74.0",
-    "@tailwindcss/postcss": "4.3.3",
     "@vitejs/plugin-react": "^4.7.0",
     "@vitest/coverage-istanbul": "^4.1.12",
     "autoprefixer": "^10.4.23",
@@ -50,7 +50,7 @@
     "storybook": "8.6.19",
     "tailwindcss": "4.3.3",
     "typescript": "^5.9.3",
-    "vite": "^6.4.5",
+    "vite": "6.4.6",
     "vitest": "^4.1.12",
     "yaml": "^2.8.2"
   },
@@ -141,6 +141,9 @@
       "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"
     },
     "cross-spawn": "7.1.1",
-    "ws": "8.23.0"
+    "ws": "8.23.0",
+    "jsdom": {
+      "parse5": "8.1.1"
+    }
   }
 }

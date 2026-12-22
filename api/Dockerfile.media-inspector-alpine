@@ -1,7 +1,16 @@
-# Full Alpine media inspector candidate; all media binaries are built on the same runner.
-FROM --platform=linux/amd64 alpine@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b AS foundation-builder
+# Full Alpine media inspector; the legacy FFmpeg profile remains the default.
+ARG BASE2_MEDIA_INSPECTOR_PROFILE=ffmpeg
+
+FROM --platform=linux/amd64 alpine@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b AS ffmpeg-alpine-inputs
 RUN apk add --no-cache openssl python3
 COPY media-inspector-alpine.lock.json /build/runtime.lock.json
+
+FROM --platform=linux/amd64 alpine@sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1 AS mediainfo-alpine-inputs
+RUN test "$(cat /etc/alpine-release)" = "3.25.1" \
+    && apk add --no-cache openssl=3.5.10-r0 python3=3.14.11-r0
+COPY media-inspector-alpine-mediainfo.lock.json /build/runtime.lock.json
+
+FROM ${BASE2_MEDIA_INSPECTOR_PROFILE}-alpine-inputs AS foundation-builder
 COPY tests/media_inspector_alpine_inputs.py /build/inputs.py
 RUN python3 /build/inputs.py fetch /build/runtime.lock.json
 RUN --network=none python3 /build/inputs.py compose /build/runtime.lock.json
@@ -31,9 +40,19 @@ FROM alpine-foundation AS alpine-foundation-final
 COPY --from=foundation-validation /build/runtime.lock.json /usr/local/share/base2/media-inspector-alpine.lock.json
 
 FROM foundation-builder AS native-build
-RUN apk add --no-cache build-base binutils ca-certificates cmake curl linux-headers pkgconf py3-pip xz \
-        musl-dev=1.2.6-r3 openssl-dev=3.5.10-r0 libffi-dev=3.8.2-r0 zlib-dev=1.4-r0 \
-        bzip2-dev=1.0.8-r6 xz-dev=5.8.5-r0 zstd-dev=1.6.0-r1 libjpeg-turbo-dev=3.1.3-r0
+ARG BASE2_MEDIA_INSPECTOR_PROFILE
+RUN case "$BASE2_MEDIA_INSPECTOR_PROFILE" in \
+      ffmpeg) apk add --no-cache build-base binutils ca-certificates cmake curl linux-headers pkgconf py3-pip xz \
+        musl-dev=1.2.6-r3 openssl-dev=3.5.10-r0 libffi-dev=3.8.3-r0 zlib-dev=1.4-r0 \
+        bzip2-dev=1.0.8-r6 xz-dev=5.8.5-r0 zstd-dev=1.6.0-r1 libjpeg-turbo-dev=3.1.3-r0 ;; \
+      mediainfo) apk add --no-cache \
+        gcc=15.2.0-r9 g++=15.2.0-r9 make=4.4.1-r4 patch=2.8.1-r0 file=5.48-r0 fortify-headers=3.0.2-r0 \
+        binutils=2.45.1-r1 ca-certificates=20261020-r0 cmake=4.3.4-r0 curl=8.24.0-r0 \
+        linux-headers=7.2.1-r0 pkgconf=3.0.11-r0 py3-pip=26.2.1-r1 xz=5.8.5-r0 \
+        musl-dev=1.2.6-r7 openssl-dev=3.5.10-r0 libffi-dev=3.8.3-r0 zlib-dev=1.4-r0 \
+        bzip2-dev=1.0.8-r6 xz-dev=5.8.5-r0 zstd-dev=1.6.0-r1 libjpeg-turbo-dev=3.1.3-r0 ;; \
+      *) printf '%s\n' 'Unknown media inspector profile' >&2; exit 64 ;; \
+    esac
 COPY native/qpdf_preview.cc /build/qpdf_preview.cc
 COPY requirements-media-inspector-alpine.txt /build/wheels.txt
 COPY tests/media_inspector_build_inputs.py /build/build-inputs.py
@@ -86,18 +105,53 @@ RUN --network=none --mount=type=bind,from=native-build,source=/build/cpython/Lib
     --mount=type=bind,source=tests/media_inspector_ssl_build_trial.py,target=/tmp/ssl_build_trial.py,readonly \
     ["/usr/bin/python", "/tmp/ssl_build_trial.py"]
 
-FROM media-inspector-native-ssl AS media-inspector-production
-WORKDIR /app
-COPY --from=native-build /qpdf-runtime/libqpdf.so.30.4.3 /usr/local/lib/libqpdf.so.30.4.3
+FROM media-inspector-native-ssl AS ffmpeg-runtime-profile
 COPY --chmod=0755 base2-generated-ffmpeg/ffmpeg /usr/bin/ffmpeg
 COPY --chmod=0755 base2-generated-ffmpeg/ffprobe /usr/bin/ffprobe
 COPY --chmod=0644 base2-generated-ffmpeg/versions.json /usr/local/share/base2/ffmpeg-versions.json
 COPY --chmod=0644 base2-generated-ffmpeg/ffmpeg-static-xml.json /usr/local/share/base2/ffmpeg-static-xml.json
 COPY --chmod=0644 base2-generated-ffmpeg/linked-origins.json /usr/local/share/base2/ffmpeg-linked-origins.json
 COPY --chmod=0644 base2-generated-ffmpeg/codec-parity.json /usr/local/share/base2/ffmpeg-codec-parity.json
+
+FROM native-build AS mediainfo-ogg-build
+RUN --network=none python3 /build/inputs.py add-audio-build /build/runtime.lock.json
+COPY native/mediainfo_vorbis_timeline.c /build/mediainfo_vorbis_timeline.c
+COPY native/mediainfo_webm_timeline.cc /build/mediainfo_webm_timeline.cc
+COPY native/mediainfo_opus_batch.c /src.c
+RUN --network=none mkdir -p /ogg-runtime \
+    && cc -std=c11 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 \
+       -fPIE -pie -Wl,-z,relro,-z,now -o /ogg-runtime/base2-mediainfo-vorbis-timeline \
+       /build/mediainfo_vorbis_timeline.c -lvorbisfile \
+    && python3 -c 'import re,subprocess; p="/ogg-runtime/base2-mediainfo-vorbis-timeline"; out=subprocess.check_output(["readelf","-dW",p],text=True); assert set(re.findall(r"\(NEEDED\).*\[([^\]]+)\]",out))=={"libvorbisfile.so.3","libc.musl-x86_64.so.1"}, out'
+
+RUN --network=none g++ -std=c++17 -O2 -Wall -Wextra -Werror -fstack-protector-strong -D_FORTIFY_SOURCE=2 \
+       -fPIE -pie -Wl,-z,relro,-z,now -o /ogg-runtime/base2-mediainfo-webm-timeline \
+       /build/mediainfo_webm_timeline.cc -lmatroska -lebml \
+    && python3 -c 'import re,subprocess; out=subprocess.check_output(["readelf","-dW","/ogg-runtime/base2-mediainfo-webm-timeline"],text=True); needed=set(re.findall(r"\(NEEDED\).*\[([^\]]+)\]",out)); required={"libmatroska.so.7","libebml.so.5","libc.musl-x86_64.so.1"}; assert required<=needed<=required|{"libgcc_s.so.1","libstdc++.so.6"},out'
+
+# Freestanding local batch helper: no new runtime package or network step.
+# Source filename and flags match the byte-verified pinned compiler proof.
+RUN --network=none python3 -c 'import hashlib,json; from pathlib import Path; row=json.loads(Path("/build/runtime.lock.json").read_text())["opusBatch"]; digest=lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest(); assert digest("/src.c")==row["sourceSha256"]; assert all(digest(path)==value for path,value in row["toolchainElf"].items())' \
+    && /usr/bin/gcc -O3 -fPIC -ffreestanding -fno-builtin -fno-stack-protector -fvisibility=hidden -shared -nostdlib \
+       -Wl,--no-undefined,-z,relro,-z,now,--build-id=sha1 /src.c -o /ogg-runtime/base2-mediainfo-opus-batch.so \
+    && python3 -c 'import hashlib,json,subprocess; from pathlib import Path; row=json.loads(Path("/build/runtime.lock.json").read_text())["opusBatch"]; p=Path("/ogg-runtime/base2-mediainfo-opus-batch.so"); blob=p.read_bytes(); assert len(blob)==row["libraryBytes"] and hashlib.sha256(blob).hexdigest()==row["librarySha256"]; assert "(NEEDED)" not in subprocess.check_output(["readelf","-dW",str(p)],text=True); assert "checked_opus_batch" in subprocess.check_output(["readelf","--dyn-syms","-W",str(p)],text=True)'
+
+FROM media-inspector-native-ssl AS mediainfo-runtime-profile
+COPY --from=mediainfo-ogg-build --chmod=0755 /ogg-runtime/base2-mediainfo-vorbis-timeline /usr/bin/base2-mediainfo-vorbis-timeline
+COPY --from=mediainfo-ogg-build --chmod=0755 /ogg-runtime/base2-mediainfo-webm-timeline /usr/bin/base2-mediainfo-webm-timeline
+COPY --from=mediainfo-ogg-build --chmod=0555 /ogg-runtime/base2-mediainfo-opus-batch.so /usr/lib/base2-mediainfo-opus-batch.so
+COPY --chown=65532:65532 services/media_inspector_webm.py services/media_inspector_mediainfo.py services/media_inspector_mp3_timeline.py \
+    services/media_inspector_ogg_structure.py services/media_inspector_vorbis.py services/media_inspector_opus.py services/media_inspector_flac.py /app/api/services/
+RUN --network=none ["/usr/bin/setpriv", "--reuid=65534", "--regid=65534", "--clear-groups", "--no-new-privs", "--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all", "/usr/bin/python", "-c", "from ctypes import CDLL; from api.services.media_inspector_mediainfo import Driver; from api.services.media_inspector_ogg_structure import native_ogg_checksum; from api.services.media_inspector_opus import _batch_library; Driver().close(); native_ogg_checksum(); assert _batch_library().checked_opus_batch; ov=CDLL('/usr/lib/libvorbisfile.so.3'); op=CDLL('/usr/lib/libopusfile.so.0'); assert ov.ov_open_callbacks and ov.ov_pcm_total and ov.ov_read and op.op_open_memory and op.op_pcm_total and op.op_read_float and op.op_free; assert CDLL('/usr/lib/libFLAC.so.14').FLAC__stream_decoder_init_ogg_stream"]
+
+FROM ${BASE2_MEDIA_INSPECTOR_PROFILE}-runtime-profile AS media-inspector-production
+WORKDIR /app
+COPY --from=native-build /qpdf-runtime/libqpdf.so.30.4.3 /usr/local/lib/libqpdf.so.30.4.3
 COPY --chown=65532:65532 services/media_inspector_client.py ./api/services/media_inspector_client.py
 COPY --chown=65532:65532 services/media_inspector_receipt.py ./api/services/media_inspector_receipt.py
-COPY --chown=65532:65532 services/media_inspector_runner.py ./api/services/media_inspector_runner.py
+COPY --chown=65532:65532 services/media_inspector_runner.py services/media_inspector_backend.py ./api/services/
+ARG BASE2_MEDIA_INSPECTOR_PROFILE
+RUN --network=none ["/usr/bin/python", "-c", "import os; from api.services.media_inspector_backend import selected_backend; assert selected_backend() == {'mediainfo': 'mediainfo', 'ffmpeg': 'ffprobe'}[os.environ['BASE2_MEDIA_INSPECTOR_PROFILE']]"]
 COPY --chown=65532:65532 services/media_inspector_service.py ./api/services/media_inspector_service.py
 COPY --chown=65532:65532 services/media_library_parser.py ./api/services/media_library_parser.py
 COPY --chown=65532:65532 services/media_library_processor.py ./api/services/media_library_processor.py

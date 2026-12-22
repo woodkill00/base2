@@ -257,7 +257,7 @@ def test_workflow_preserves_original_suites_artifacts_and_failure_status():
     text = (root / '.github/workflows/ci-frontend.yml').read_text()
     steps = yaml.safe_load(text)['jobs']['frontend']['steps']
     stage = next(s for s in steps if s.get('id') == 'shell_png')
-    assert stage['if'].startswith('always()')
+    assert stage['if'].startswith("steps.visual-runner-preflight.outcome == 'success' && (always()")
     assert stage['run'] == 'python3 -m scripts.python.shell_png_evidence'
     assert set(stage['env']) == {'SHELL_REQUESTED_HEAD', *(f'SHELL_{suite.upper()}_OUTCOME' for suite in collector.SUITES)}
     upload = next(s for s in steps if s.get('name') == 'Retain bounded shell PNG parts')

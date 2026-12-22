@@ -41,7 +41,7 @@
     "expiresAt": { "type": "string", "format": "date-time" },
     "sourceCommit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
     "sourceArchiveSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "profileId": { "const": "base2-obsidian" },
+    "profileId": { "enum": ["base2-obsidian", "ember-studio"] },
     "profileDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "droplet": { "type": ["object", "null"] },
     "dnsRecords": { "type": "array", "maxItems": 8, "items": { "type": "object" } },

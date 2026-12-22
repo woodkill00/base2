@@ -12,7 +12,7 @@ concurrency:
 jobs:
   identity-postgres-acceptance:
     name: identity-postgres-acceptance
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: mirror.gcr.io/library/postgres@sha256:075f7ba66bc9b3ce7d6b8b635208ff61cd7cf1a67d71ec530eec5d7ae0cbe571
@@ -44,9 +44,35 @@ jobs:
           python -m pip install -r requirements-dev-api.txt
           python -m pip check
       - name: Verify organization audit boundaries on real PostgreSQL
+        id: evidence_1
+        shell: python3 .github/tools/run_evidence.py --lane postgres --step 1 -- /usr/bin/bash -e {0}
         run: python scripts/python/run_identity_postgres_checks.py
       - name: Verify settings persistence and concurrent saves on real PostgreSQL
+        id: evidence_2
+        shell: python3 .github/tools/run_evidence.py --lane postgres --step 2 -- /usr/bin/bash -e {0}
         run: python -m pytest -c api/pytest.ini --no-cov -m integration api/tests/test_settings_postgres.py
+
+      - name: Finalize bounded command evidence
+        id: command_summary
+        if: always()
+        timeout-minutes: 1
+        working-directory: ${{ github.workspace }}
+        run: |
+          if python3 .github/tools/run_evidence.py --lane postgres --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.evidence_1.outcome }},${{ steps.evidence_2.outcome }}"; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::warning::Command evidence missing'
+          fi
+
+      - name: Retain bounded command evidence
+        if: always() && steps.command_summary.outputs.ready == 'true'
+        timeout-minutes: 2
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: command-evidence-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-run/summary.json
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -66,7 +92,7 @@ jobs:
 
   backend:
     name: ${{ matrix.service }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -97,6 +123,8 @@ jobs:
           python -m pip check
 
       - name: Ruff (lint)
+        id: evidence_1
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 1 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success'
         run: python -m ruff check "${{ matrix.service }}"
 
@@ -108,14 +136,20 @@ jobs:
           node-version: '20'
 
       - name: Frontend/E2E acceptance contracts
+        id: evidence_2
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 2 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'api' && steps.acceptance_node.outcome == 'success'
         run: python -m pytest -q scripts/tests/test_frontend_ci_scope.py scripts/tests/test_shell_png_evidence.py scripts/tests/test_forced_color_transport.py scripts/tests/test_continuous_evidence.py scripts/tests/test_visual_matrix_ci.py scripts/tests/test_visual_matrix_artifacts.py scripts/tests/test_operations_motion_cascade.py scripts/tests/test_media_coverage_slice.py scripts/tests/test_screenshot_archive.py scripts/tests/test_settings_foundation_ci.py scripts/tests/test_stacked_pr_ci.py scripts/tests/test_e2e_workspace_topology.py e2e/support/test_workspace_fixture.py e2e/support/test_workspace_journey_source.py
 
       - name: Validate retained screenshot archive integrity
+        id: evidence_3
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 3 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'api'
         run: python -m scripts.python.screenshot_archive --repo . --require-runs
 
       - name: Recovery security and disposable harness contracts
+        id: evidence_4
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 4 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'api'
         run: |
           python -m ruff check scripts/python/production_backup.py scripts/python/recovery_assurance.py scripts/python/backup_security_manifest.py scripts/python/workspace_policy_restore_fixture.py
@@ -123,6 +157,8 @@ jobs:
           python -m pytest -q scripts/tests/test_production_backup.py scripts/tests/test_recovery_assurance.py scripts/tests/test_backup_security_manifest.py scripts/tests/test_workspace_policy_restore_contract.py
 
       - name: Mypy (typecheck)
+        id: evidence_5
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 5 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success'
         run: |
           if [ "${{ matrix.service }}" = "api" ]; then
@@ -132,6 +168,7 @@ jobs:
           fi
 
       - name: Pytest (unit only, with coverage)
+        shell: python3 .github/tools/run_evidence.py --lane backend --step 6 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success'
         id: unit
         env:
@@ -157,6 +194,8 @@ jobs:
           if-no-files-found: ${{ steps.unit.outcome == 'success' && 'error' || 'warn' }}
           retention-days: 7
       - name: Check Django migrations
+        id: evidence_7
+        shell: python3 ../.github/tools/run_evidence.py --lane backend --step 7 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success' && matrix.service == 'django'
         working-directory: django
         run: |
@@ -176,6 +215,28 @@ jobs:
           name: pytest-unit-${{ matrix.service }}
           path: ${{ runner.temp }}/base2-pytest.json
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Finalize bounded command evidence
+        id: command_summary
+        if: always()
+        timeout-minutes: 1
+        working-directory: ${{ github.workspace }}
+        run: |
+          if python3 .github/tools/run_evidence.py --lane backend --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.evidence_1.outcome }},${{ steps.evidence_2.outcome }},${{ steps.evidence_3.outcome }},${{ steps.evidence_4.outcome }},${{ steps.evidence_5.outcome }},${{ steps.unit.outcome }},${{ steps.evidence_7.outcome }}"; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::warning::Command evidence missing'
+          fi
+
+      - name: Retain bounded command evidence
+        if: always() && steps.command_summary.outputs.ready == 'true'
+        timeout-minutes: 2
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: command-evidence-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-run/summary.json
+          if-no-files-found: warn
           retention-days: 7
 
       - name: Write job evidence receipt
@@ -244,6 +305,8 @@ jobs:
           /bin/sh postgres/bootstrap-workspace-role.sh
 
       - name: Run API migrations (schema owner)
+        id: evidence_1
+        shell: python3 .github/tools/run_evidence.py --lane integration --step 1 -- /usr/bin/bash -e {0}
         env:
           DB_HOST: localhost
           DB_PORT: 5432
@@ -254,6 +317,8 @@ jobs:
         run: python -m api.scripts.migrate
 
       - name: Run all Django migrations (schema owner)
+        id: evidence_2
+        shell: python3 ../.github/tools/run_evidence.py --lane integration --step 2 -- /usr/bin/bash -e {0}
         env:
           DJANGO_SETTINGS_MODULE: project.settings.production
           DB_HOST: localhost
@@ -281,6 +346,7 @@ jobs:
           sleep 5
 
       - name: Run API integration tests
+        shell: python3 ../.github/tools/run_evidence.py --lane integration --step 3 -- /usr/bin/bash -e {0}
         id: integration_core
         if: always() && !cancelled() && steps.worker.outcome == 'success'
         working-directory: api
@@ -309,6 +375,8 @@ jobs:
           pytest -q --tb=short -ra -m integration --ignore=tests/test_email_outbox.py --ignore=tests/test_preview_media_fixture_integration.py --ignore=tests/test_optional_modules_integration.py --ignore=tests/test_workspace_policy_restore_postgres.py --cov=api --cov-append --cov-report=term -c pytest.ini --junitxml="$RUNNER_TEMP/base2-integration-core.xml"
 
       - name: API integration (optional modules)
+        id: evidence_4
+        shell: python3 ../.github/tools/run_evidence.py --lane integration --step 4 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.worker.outcome == 'success'
         working-directory: api
         env:
@@ -336,6 +404,8 @@ jobs:
           BASE2_DISPOSABLE_JOURNEY=1 pytest -q --tb=short -ra -m integration tests/test_optional_modules_integration.py -c pytest.ini --junitxml="$RUNNER_TEMP/base2-integration-modules.xml"
 
       - name: API integration (email outbox)
+        id: evidence_5
+        shell: python3 ../.github/tools/run_evidence.py --lane integration --step 5 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.worker.outcome == 'success'
         working-directory: api
         env:
@@ -364,6 +434,8 @@ jobs:
             pytest -q --tb=short -ra -m integration tests/test_email_outbox.py -c pytest.ini --junitxml="$RUNNER_TEMP/base2-integration-email.xml"
 
       - name: API integration (restricted preview media)
+        id: evidence_6
+        shell: python3 ../.github/tools/run_evidence.py --lane integration --step 6 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.worker.outcome == 'success'
         working-directory: api
         env:
@@ -405,6 +477,7 @@ jobs:
           done
 
       - name: Restore Feature124 into separate owned database
+        shell: python3 .github/tools/run_evidence.py --lane integration --step 7 -- /usr/bin/bash -e {0}
         id: workspace_restore
         if: ${{ !cancelled() && (steps.integration_core.outcome == 'success' || steps.integration_core.outcome == 'failure') && steps.restore_clients.outcome == 'success' }}
         timeout-minutes: 6
@@ -473,6 +546,28 @@ jobs:
           name: pytest-backend-integration
           path: ${{ runner.temp }}/base2-pytest.json
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Finalize bounded command evidence
+        id: command_summary
+        if: always()
+        timeout-minutes: 1
+        working-directory: ${{ github.workspace }}
+        run: |
+          if python3 .github/tools/run_evidence.py --lane integration --output "$RUNNER_TEMP/base2-run" --finalize --status "${{ job.status }}" --outcomes "${{ steps.evidence_1.outcome }},${{ steps.evidence_2.outcome }},${{ steps.integration_core.outcome }},${{ steps.evidence_4.outcome }},${{ steps.evidence_5.outcome }},${{ steps.evidence_6.outcome }},${{ steps.workspace_restore.outcome }}"; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          else
+            echo '::warning::Command evidence missing'
+          fi
+
+      - name: Retain bounded command evidence
+        if: always() && steps.command_summary.outputs.ready == 'true'
+        timeout-minutes: 2
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: command-evidence-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index || 0 }}
+          path: ${{ runner.temp }}/base2-run/summary.json
+          if-no-files-found: warn
           retention-days: 7
 
       - name: Write job evidence receipt

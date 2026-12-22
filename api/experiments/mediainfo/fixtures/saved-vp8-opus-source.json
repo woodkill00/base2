@@ -1,0 +1,134 @@
+{
+  "bytes": 92952,
+  "clusterTick": 0,
+  "clusters": 1,
+  "construction": "Unknown-size Segment; preserve EBML header, Tracks and Tags. Copy Info excluding optional Duration. Replace all finite Clusters by one finite Cluster at tick zero, rebasing each signed relative timestamp to its unchanged absolute tick; keep flags, block bytes and terminal trim unchanged. Omit obsolete SeekHead and padding after offsets change.",
+  "encoding": {
+    "byteDeterministic": true,
+    "bytes": 93156,
+    "changedOption": "-cluster_time_limit:700->4000",
+    "clusters": [
+      {
+        "base": 0,
+        "blocks": 54,
+        "finiteBytes": 32866,
+        "negativeRelative": [],
+        "videoKeyframes": [
+          0
+        ]
+      },
+      {
+        "base": 901,
+        "blocks": 54,
+        "finiteBytes": 32830,
+        "negativeRelative": [
+          [
+            1,
+            -1,
+            false
+          ]
+        ],
+        "videoKeyframes": [
+          99
+        ]
+      },
+      {
+        "base": 1801,
+        "blocks": 12,
+        "finiteBytes": 5184,
+        "negativeRelative": [
+          [
+            1,
+            -1,
+            false
+          ]
+        ],
+        "videoKeyframes": []
+      },
+      {
+        "base": 2001,
+        "blocks": 31,
+        "finiteBytes": 21721,
+        "negativeRelative": [
+          [
+            1,
+            -1,
+            true
+          ]
+        ],
+        "videoKeyframes": [
+          -1
+        ]
+      }
+    ],
+    "encoderSha256": "7964d40780d4e0774c69d8349039fcfa96d084b4d2f65e838fee05017a4e3fab",
+    "generatorArgs": [
+      "-nostdin",
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "testsrc2=size=320x240:rate=10",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440:sample_rate=48000",
+      "-map",
+      "0:v:0",
+      "-map",
+      "1:a:0",
+      "-t",
+      "2.5",
+      "-pix_fmt",
+      "yuv420p",
+      "-c:v",
+      "libvpx",
+      "-threads:v",
+      "1",
+      "-b:v",
+      "160k",
+      "-deadline",
+      "good",
+      "-cpu-used",
+      "2",
+      "-lag-in-frames",
+      "0",
+      "-g",
+      "10",
+      "-c:a",
+      "libopus",
+      "-threads:a",
+      "1",
+      "-ac",
+      "1",
+      "-ar",
+      "48000",
+      "-b:a",
+      "96k",
+      "-frame_duration",
+      "20",
+      "-fflags",
+      "+bitexact",
+      "-flags:v",
+      "+bitexact",
+      "-flags:a",
+      "+bitexact",
+      "-map_metadata",
+      "-1",
+      "-cluster_time_limit",
+      "4000",
+      "-f",
+      "webm",
+      "pipe:1"
+    ],
+    "sha256": "0d4c5c8403adc9032ebe21612c8eb0d20cd4f53f2d7267f51a8b30896198396d"
+  },
+  "packetClockTrimOracleSha256": "b3a57228887669afdf2de2ad67d4e7227a2cc08f299841510d34853e56ff824b",
+  "packets": 151,
+  "probeSha256": "91fbb9cc48cc643307d81f78025c03a9c32f19bb7c1e6cde5453bd9fa9ceeb55",
+  "reproduction": "Generate twice with the exact listed pinned encoder argv, and require byte identity and source SHA256. Apply the checked-in one-fixture constructor. The legacy probe is a reproduction/audit oracle only and is absent from the deployed image and both CI acceptance checks.",
+  "sha256": "2c3715c91dbcc88771b00770f411cf680116cc1ccc2170f8ce29f3991ee7fbe0",
+  "sourceSha256": "0d4c5c8403adc9032ebe21612c8eb0d20cd4f53f2d7267f51a8b30896198396d",
+  "syntheticInputsOnly": true
+}

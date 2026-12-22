@@ -6,6 +6,9 @@ import re
 import subprocess
 from pathlib import Path
 
+from scripts.python.media_reference_paths import expected_media_frame_name
+from scripts.python.media_review_release_receipt import protected_receipt, reviewed_profile_files
+
 ROOT = Path(__file__).resolve().parents[2]
 FEATURE = ROOT / "specs/105-universal-media-library"
 SNAPSHOTS = ROOT / "react-app/e2e/media/media-release.spec.ts-snapshots"
@@ -38,7 +41,7 @@ def reviewed_sequences(directory):
             name = entry["name"]
             assert re.fullmatch(rf"sequence-{scope['state']}-(?:overview|[0-9]{{3}})\.png", name)
             assert re.fullmatch(r"[0-9a-f]{64}", entry["sha256"])
-            file = directory / f"{name[:-4]}-{scope['project']}-linux.png"
+            file = directory / expected_media_frame_name(path, scope, name, entry["sha256"])
             assert not file.is_symlink() and file.is_file()
             assert hashlib.sha256(file.read_bytes()).hexdigest() == entry["sha256"]
             sequence_images.add(file.name)
@@ -150,7 +153,13 @@ def test_media_visual_review_is_schema_valid_exact_and_source_bound():
         text=True,
         timeout=20,
     )
-    verify_sequence_metadata_changes(review["sourceCommit"], set(filter(None, changed.split("\0"))))
+    changed_paths = set(filter(None, changed.split("\0")))
+    seal = protected_receipt()
+    if seal is not None:
+        approved_paths = reviewed_profile_files(ROOT, seal)
+        assert approved_paths <= changed_paths, "incomplete or stale Media proposal files"
+        changed_paths -= approved_paths
+    verify_sequence_metadata_changes(review["sourceCommit"], changed_paths)
     for diff_args in (["git", "diff", "--quiet"], ["git", "diff", "--cached", "--quiet"]):
         clean = subprocess.run(
             [*diff_args, "--", *reviewed_surfaces],

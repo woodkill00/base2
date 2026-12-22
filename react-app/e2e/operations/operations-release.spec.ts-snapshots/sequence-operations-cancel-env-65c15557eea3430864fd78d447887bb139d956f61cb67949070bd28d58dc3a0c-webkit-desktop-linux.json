@@ -9,7 +9,7 @@
     "routeStateHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "environmentHash": "65c15557eea3430864fd78d447887bb139d956f61cb67949070bd28d58dc3a0c",
     "fixtureVersion": "synthetic-v1",
-    "dependencyHash": "ba1a8decf8c51c5d6b10b5855f5016c2e21fafdcdfcca24eb6a5918dd4439021",
+    "dependencyHash": "f88b758874207e116981b2d99d0b70ac9ed42766ce5bca1e18c0b234f3279d20",
     "geometryVersion": 1,
     "pixelPolicy": {
       "maxDiffPixelRatio": 0.02,
@@ -40,11 +40,6 @@
       }
     ]
   },
-  "review": {
-    "sourceCommit": "a5d9293f7d6b29e60e81318475f2ff2c462d01c5",
-    "sourceTree": "98d94c2a0027e448294faef2463dfdb1fef9a053",
-    "recordSha256": "3aff6ca09b3cb45a26be7110c9d713a4ba10684f9d771c288f2151d34c8a5ed3"
-  },
   "images": [
     {
       "name": "sequence-operations-cancel-overview.png",
@@ -54,5 +49,10 @@
       "name": "sequence-operations-cancel-000.png",
       "sha256": "5510085b5e432ca906e0ec9ee170c7b4be4017e3b06f4d5868f16ffd86018d1a"
     }
-  ]
+  ],
+  "review": {
+    "sourceCommit": "88aa0a061102d1f6e643ab2ba28a97b5d1f3ad56",
+    "sourceTree": "345a04c3f6107258e2bd5eaad36bdda9ac1625d7",
+    "recordSha256": "dcfd42964bc8fff464e10596ac0d34157a8bcf679e4778f6d8b97f73215417ac"
+  }
 }

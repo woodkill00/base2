@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from digital_ocean.scripts.python.full_preview_expire import _token
+from digital_ocean.scripts.python.full_preview_policy import SITE_PROFILES
 from digital_ocean.scripts.python.live_preview_provider import DigitalOceanHttpClient
 from digital_ocean.scripts.python.preview_dns_convergence import (
     DnsConvergenceError,
@@ -299,13 +300,17 @@ def launch_from_config(
     if archived.returncode != 0:
         raise PreviewControlError("SOURCE_NOT_EXACT_MAIN", "deterministic source archive failed")
     archive.chmod(0o600)
-    profile = Path(config["profilePath"]).resolve(strict=True)
-    expected_profile = (repo / "site_profiles/base2-obsidian.json").resolve(strict=True)
-    if profile != expected_profile:
+    selected_path = Path(config["profilePath"])
+    if selected_path.is_symlink():
+        raise PreviewControlError("LAUNCH_CONFIG_INVALID", "launch profile cannot be a symlink")
+    profile = selected_path.resolve(strict=True)
+    if profile.stem not in SITE_PROFILES or profile != repo / "site_profiles" / f"{profile.stem}.json":
         raise PreviewControlError(
-            "LAUNCH_CONFIG_INVALID", "launch profile is outside the fixed Base2 profile"
+            "LAUNCH_CONFIG_INVALID", "launch profile is outside the approved Base2 profiles"
         )
     profile_digest = hashlib.sha256(profile.read_bytes()).hexdigest()
+    with archive.open("rb") as stream:
+        archive_digest = hashlib.file_digest(stream, "sha256").hexdigest()
     provider = provider_factory(_token(Path(config["credentialFile"])))
     provider_receipt = reconcile_provider_inventory(provider.droplets, lease_inventory)
     if not provider_receipt["ok"]:
@@ -316,7 +321,9 @@ def launch_from_config(
         "schemaVersion": 1,
         "runId": config["runId"],
         "sourceCommit": commit,
-        "archiveSha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+        "archiveSha256": archive_digest,
+        "profileId": profile.stem,
+        "profileDigest": profile_digest,
         "configDigest": _digest({k: v for k, v in config.items() if k not in {"credentialFile"}}),
         "state": "launch-pending",
         "secretValuesEmitted": 0,
@@ -356,6 +363,8 @@ def launch_from_config(
         config["pgadminPasswordFile"],
         "--source-commit",
         commit,
+        "--site-profile",
+        profile.stem,
         "--profile-digest",
         profile_digest,
         "--domain",

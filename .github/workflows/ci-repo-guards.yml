@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   repo-guards:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout
@@ -19,6 +19,58 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           fetch-depth: 0
+
+      - name: Enforce explicit CI runner versions
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          # The official Ubuntu runner bundles yamllint with PyYAML in its pipx venv.
+          # Do not install or import a parser from the checked-out repository.
+          workflow_python=/opt/pipx/venvs/yamllint/bin/python
+          if [[ ! -x "$workflow_python" ]]; then
+            echo "::error::Official runner's yamllint parser environment is missing."
+            exit 1
+          fi
+          "$workflow_python" -I -c 'import yaml; print("Runner-supplied PyYAML " + yaml.__version__)'
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            git cat-file -e "$BASE_SHA^{commit}"
+            if git cat-file -e "$BASE_SHA:.github/tools/runner_version_contract.py" 2>/dev/null; then
+              guard=$(mktemp "$RUNNER_TEMP/base2-runner-policy.XXXXXXXX")
+              trap 'rm -f -- "$guard"' EXIT
+              git show "$BASE_SHA:.github/tools/runner_version_contract.py" > "$guard"
+              "$workflow_python" -I "$guard"
+            fi
+          fi
+          "$workflow_python" -I -m unittest discover -s .github/tools -p 'test_runner_version_contract.py'
+          "$workflow_python" -I .github/tools/runner_version_contract.py
+
+      - name: Enforce provider-sensitive visual workflow policy
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          export PYTHONDONTWRITEBYTECODE=1
+          /usr/bin/python3 -m unittest discover -s .github/tools -p 'test_visual_runner*.py'
+          /usr/bin/python3 .github/tools/visual_workflow_contract.py
+          # After initial adoption, PRs must also pass the policy from their protected base.
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            test "$BASE_SHA" != "" && [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            git cat-file -e "$BASE_SHA^{commit}"
+          fi
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] &&
+             git cat-file -e "$BASE_SHA:.github/tools/visual_workflow_contract.py"; then
+            guard=$(mktemp "$RUNNER_TEMP/base2-visual-policy.XXXXXXXX")
+            git show "$BASE_SHA:.github/tools/visual_workflow_contract.py" > "$guard"
+            /usr/bin/python3 "$guard"
+          fi
+
+      - name: Report both runner approvals before visual release work
+        run: PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 .github/tools/visual_runner_readiness.py --head "$(git rev-parse HEAD)" --report-only
 
       - name: Validate compact assurance plan
         if: always() && !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request'
@@ -51,6 +103,20 @@ jobs:
         if: always() && !cancelled() && steps.checkout.outcome == 'success'
         run: |
           bash scripts/bash/repo_guard.sh
+
+      - name: Pi preview client offline security contracts
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        run: python3 -m unittest scripts.tests.test_pi_preview scripts.tests.test_pi_preview_status scripts.tests.test_pi_preview_health scripts.tests.test_pi_preview_release scripts.tests.test_pi_preview_inspection -v
+
+      - name: Pi preview PowerShell wrapper (synthetic configuration only)
+        if: always() && !cancelled() && steps.checkout.outcome == 'success'
+        shell: pwsh
+        run: |
+          & ./scripts/powershell/pi-preview.ps1 doctor --env-file .env.example
+          if ($LASTEXITCODE -ne 0) { throw 'Disabled preview doctor failed' }
+          & ./scripts/powershell/pi-preview.ps1 request-preview --env-file .env.example
+          if ($LASTEXITCODE -ne 2) { throw 'Disabled preview request did not refuse' }
+          exit 0
 
       - name: Verify CI evidence contract
         if: always() && !cancelled() && steps.checkout.outcome == 'success'

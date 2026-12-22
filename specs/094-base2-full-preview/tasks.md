@@ -1,5 +1,9 @@
 # Tasks: Base2 Full-Stack Obsidian Preview
 
+- [x] Verify offline profile selection across launch, lease, remote and renderer.
+- [x] Reject substitutions, ambiguous archive entries and unknown profiles.
+- [ ] Review rendered identity and full release evidence before live approval.
+
 **Input**: `spec.md`, `plan.md`, `research.md`, `data-model.md`, and `contracts/`
 **Rule**: A task is complete only with its stated evidence; required unavailable/skipped checks are failures.
 

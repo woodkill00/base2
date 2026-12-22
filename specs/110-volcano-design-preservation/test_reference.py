@@ -15,7 +15,7 @@ class ReferenceContract(unittest.TestCase):
     def test_python_security_repairs_cover_all_deployment_consumers(self):
         expected = {
             'api/requirements.txt': ['pyjwt[crypto]==2.15.1', 'pypdf==6.21.4', 'urllib3==2.8.0'],
-            'django/requirements.txt': ['django==6.1.1'],
+            'django/requirements.txt': ['django==6.1.4'],
             'digital_ocean/requirements.lock': ['pyjwt[crypto]==2.15.1', 'urllib3==2.8.0', 'oauthlib==4.0.0'],
         }
         for path, pins in expected.items():

@@ -14,6 +14,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from api.middleware.tenant import require_tenant
 from api.repositories.content_workspace import PostgresContentWorkspaceRepository
@@ -92,7 +93,7 @@ class UploadCreate(ContractModel):
         rule = rule_for(display_name=self.filename, claimed_type=self.media_type)
         validate_digest(self.sha256)
         if self.byte_size > min(rule.maximum_bytes, int(DEFAULT_POLICY['maximumObjectBytes'])):
-            raise ValueError('media_quota_object_exceeded')
+            raise PydanticCustomError('media_quota_object_exceeded', 'media_quota_object_exceeded')
         return self
 
 

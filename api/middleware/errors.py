@@ -38,6 +38,12 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(request: Request, exc: RequestValidationError):
+        if (request.method == 'POST' and request.url.path == '/api/media/v1/uploads'
+                and any(item.get('type') == 'media_quota_object_exceeded'
+                        for item in exc.errors())):
+            # The model validator owns the ceiling; do not echo request fields,
+            # validator context, or an upload grant for this policy error.
+            return JSONResponse(status_code=422, content={'detail': 'media_quota_object_exceeded'})
         if request.url.path.startswith('/api/content/v1'):
             issues = [
                 {'location': list(item.get('loc', ())), 'code': str(item.get('type', 'invalid'))}

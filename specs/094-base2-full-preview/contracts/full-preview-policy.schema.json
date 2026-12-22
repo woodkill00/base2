@@ -16,7 +16,7 @@
   "properties": {
     "schemaVersion": { "const": 1 },
     "mode": { "const": "full-preview" },
-    "profileId": { "const": "base2-obsidian" },
+    "profileId": { "enum": ["base2-obsidian", "ember-studio"] },
     "certificateMode": { "const": "letsencrypt-staging-only" },
     "ownerCidrs": {
       "type": "array",

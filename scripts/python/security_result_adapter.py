@@ -10,6 +10,10 @@ import math
 import os
 from pathlib import Path
 import re
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from packaging.version import Version
 
 
 FAMILIES = {"secret", "sast", "dependency", "sbom", "provenance", "image", "dast", "iac"}
@@ -92,22 +96,108 @@ def npm_counts(payload: dict) -> dict[str, int]:
     return counts
 
 
-def pip_counts(payload: dict) -> dict[str, int]:
+PIP_PACKAGE = r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?"
+PIP_PIN = re.compile(rf"({PIP_PACKAGE})(?:\[{PIP_PACKAGE}(?:,{PIP_PACKAGE})*\])?==([^\s;#]+)")
+PIP_ADVISORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}")
+
+
+def pip_name(value: object) -> str:
+    if not isinstance(value, str) or len(value) > 128 or not re.fullmatch(PIP_PACKAGE, value):
+        raise ValueError("invalid pip-audit dependency name")
+    return re.sub(r"[-_.]+", "-", value).lower()
+
+
+def pip_version(value: object) -> Version:
+    # pip-audit itself installs packaging; only its adapter uses this import.
+    from packaging.version import InvalidVersion, Version
+
+    if not isinstance(value, str) or not 0 < len(value) <= 128 or value != value.strip():
+        raise ValueError("invalid pip-audit dependency version")
+    try:
+        return Version(value)
+    except InvalidVersion as exc:
+        raise ValueError("invalid pip-audit dependency version") from exc
+
+
+def pip_requirement_pins(path: Path) -> dict[str, Version]:
+    """Read the current flat pip-compile locks, refusing unknown lock syntax."""
+    pins: dict[str, Version] = {}
+    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        match = PIP_PIN.fullmatch(line)
+        if not match:
+            raise ValueError(f"unsupported pip-audit lock syntax at line {line_no}")
+        name, version = pip_name(match[1]), pip_version(match[2])
+        if name in pins:
+            raise ValueError(f"duplicate pip-audit lock pin: {name}")
+        pins[name] = version
+    return pins
+
+
+def pip_unique_object(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate pip-audit JSON field")
+        result[key] = value
+    return result
+
+
+def pip_counts(payload: dict, required_pins: dict[str, Version] | None = None) -> dict[str, int]:
+    if not isinstance(payload, dict):
+        raise ValueError("invalid pip-audit payload")
     dependencies = payload.get("dependencies")
-    if not isinstance(dependencies, list):
+    if not isinstance(dependencies, list) or ("fixes" in payload and not isinstance(payload["fixes"], list)):
         raise ValueError("invalid pip-audit payload")
     counts = empty_counts()
+    resolved: dict[str, Version] = {}
     for dependency in dependencies:
-        vulnerabilities = dependency.get("vulns", []) if isinstance(dependency, dict) else None
-        if not isinstance(vulnerabilities, list):
+        if not isinstance(dependency, dict):
             raise ValueError("invalid pip-audit dependency")
+        name = pip_name(dependency.get("name"))
+        if "skip_reason" in dependency:
+            # Never disclose the raw skip reason (which may contain a URL).
+            raise ValueError(f"pip-audit dependency skipped or unresolved: {name}")
+        version = pip_version(dependency.get("version"))
+        vulnerabilities = dependency.get("vulns")
+        if not isinstance(vulnerabilities, list):
+            raise ValueError(f"missing or invalid pip-audit vulnerability list: {name}")
+        if name in resolved:
+            raise ValueError(f"duplicate pip-audit dependency: {name}")
+        resolved[name] = version
         for vulnerability in vulnerabilities:
-            aliases = vulnerability.get("aliases", []) if isinstance(vulnerability, dict) else []
-            severity = vulnerability.get("severity", "unknown") if isinstance(vulnerability, dict) else "unknown"
+            if not isinstance(vulnerability, dict):
+                raise ValueError(f"invalid pip-audit vulnerability: {name}")
+            advisory = vulnerability.get("id")
+            if not isinstance(advisory, str) or not PIP_ADVISORY.fullmatch(advisory):
+                raise ValueError(f"invalid pip-audit advisory identity: {name}")
+            aliases = vulnerability.get("aliases", [])
+            if not isinstance(aliases, list) or any(not isinstance(alias, str) for alias in aliases):
+                raise ValueError(f"invalid pip-audit advisory aliases: {name}")
+            fixes = vulnerability.get("fix_versions", [])
+            if not isinstance(fixes, list) or any(not isinstance(fix, str) for fix in fixes):
+                raise ValueError(f"invalid pip-audit fix versions: {name}")
+            severity = vulnerability.get("severity", "unknown")
             # pip-audit commonly omits severity; an unresolved advisory is never silently green.
             add(counts, severity if severity != "unknown" or aliases else "unknown")
+    if required_pins is not None:
+        missing = sorted(required_pins.keys() - resolved.keys())
+        unexpected = sorted(resolved.keys() - required_pins.keys())
+        mismatched = sorted(
+            name for name in required_pins.keys() & resolved.keys()
+            if required_pins[name] != resolved[name]
+        )
+        if missing or unexpected or mismatched:
+            def summarize(names: list[str]) -> str:
+                return ",".join(names[:8]) + (f",+{len(names) - 8} more" if len(names) > 8 else "")
+            raise ValueError(
+                "pip-audit lock coverage mismatch: "
+                f"missing={summarize(missing)}; unexpected={summarize(unexpected)}; "
+                f"version_mismatch={summarize(mismatched)}"
+            )
     return counts
-
 
 def integrity_counts(family: str, payload: dict) -> dict[str, int]:
     if family == "sbom":
@@ -164,7 +254,10 @@ def validate_result(result: dict) -> None:
         raise ValueError("inconsistent normalized result counts")
 
 
-def normalize(family: str, format_name: str, payload: dict, raw: bytes, tool: str, source_commit: str) -> dict:
+def normalize(
+    family: str, format_name: str, payload: dict, raw: bytes, tool: str, source_commit: str,
+    *, required_pins: dict[str, Version] | None = None,
+) -> dict:
     if family not in FAMILIES or not COMMIT.fullmatch(source_commit):
         raise ValueError("invalid family or source commit")
     if not isinstance(tool, str) or not tool or len(tool) > 80:
@@ -175,7 +268,7 @@ def normalize(family: str, format_name: str, payload: dict, raw: bytes, tool: st
     elif format_name == "npm-audit":
         counts = npm_counts(payload)
     elif format_name == "pip-audit":
-        counts = pip_counts(payload)
+        counts = pip_counts(payload, required_pins)
     elif format_name in {"cyclonedx", "slsa"}:
         counts = integrity_counts(family, payload)
     elif format_name == "zap":
@@ -227,6 +320,7 @@ def main() -> int:
     parser.add_argument("--source-commit")
     parser.add_argument("--input", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--pip-requirements", type=Path)
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[2]
     if args.policy_check:
@@ -235,9 +329,16 @@ def main() -> int:
         return 0
     if not all((args.family, args.format, args.tool, args.source_commit, args.input, args.output)):
         parser.error("normalization requires family, format, tool, source commit, input, and output")
+    if (args.format == "pip-audit") != (args.pip_requirements is not None):
+        parser.error("--pip-requirements is required for pip-audit and only valid with that format")
     raw = args.input.read_bytes()
-    payload = json.loads(raw)
-    result = normalize(args.family, args.format, payload, raw, args.tool, args.source_commit)
+    if args.format == "pip-audit":
+        payload = json.loads(raw, object_pairs_hook=pip_unique_object)
+        required_pins = pip_requirement_pins(args.pip_requirements)
+    else:
+        payload, required_pins = json.loads(raw), None
+    result = normalize(args.family, args.format, payload, raw, args.tool, args.source_commit,
+                       required_pins=required_pins)
     atomic_json(args.output, result)
     print(f"{args.family}: {result['status'].upper()}")
     return 0 if result["status"] == "passed" else 1

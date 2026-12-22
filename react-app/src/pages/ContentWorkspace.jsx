@@ -13,6 +13,7 @@ import { useAuth } from '../contexts/AuthContext';
 import SettingsDraftGuard from '../components/SettingsDraftGuard';
 import PublicContentFields from '../components/content/PublicContentFields';
 import { siteManifest } from '../config/siteRuntime';
+import '../styles/workspace-contrast.css';
 
 const TABS = ['Records', 'Schemas', 'Imports', 'Exports'];
 const TAB_HASHES = Object.fromEntries(TABS.map((item) => [item.toLowerCase(), item]));
@@ -971,7 +972,7 @@ function WorkspaceContent({ locale = 'en', scopeKey, canEdit }) {
                           {(schema.fields || []).map((field) => (
                             <article
                               key={field.fieldKey}
-                              className="rounded-2xl border border-white/10 bg-white/5 p-4"
+                              className="workspace-schema-field rounded-2xl border border-white/10 bg-white/5 p-4"
                             >
                               <h3 className="font-semibold">{field.label}</h3>
                               <p className="mt-1 text-sm opacity-70">
