@@ -141,6 +141,9 @@
       "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"
     },
     "cross-spawn": "7.1.1",
-    "ws": "8.23.0"
+    "ws": "8.23.0",
+    "jsdom": {
+      "parse5": "8.1.1"
+    }
   }
 }

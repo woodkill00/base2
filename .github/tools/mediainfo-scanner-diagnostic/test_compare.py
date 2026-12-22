@@ -64,13 +64,32 @@ class ComparisonTests(TestCase):
                         ([small,dict(big,cgroupMemoryCurrentBytes='secret')],1),([small,big,big],1)]:
             self.assertEqual(parsed(rows,rc)['status'],'diagnostic_missing_or_invalid')
 
+    def test_shell_proof_framing_reaches_the_actual_parser(self):
+        import subprocess
+        from tempfile import TemporaryDirectory
+
+        launcher = Path(__file__).with_name('run-existing-image.sh').read_text()
+        emitter, = (line for line in launcher.splitlines() if line.endswith('> "$tmp/proof"'))
+        manifest = b'a' * 64 + b'  main.cvd\n'
+        sidecars = b'b' * 64 + b'  main-1.cvd.sign\n'
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / 'fresh').write_bytes(manifest)
+            (folder / 'sidecars').write_bytes(sidecars)
+            subprocess.run(['bash', '-euc', 'tmp="$1"; fresh="$tmp/fresh"; ' + emitter,
+                            'framing-test', tmp], check=True, timeout=5)
+            payload = (folder / 'proof').read_bytes()
+        self.assertEqual(probe.parse_detached_payload(payload), (manifest, sidecars))
+        with self.assertRaises(ValueError):
+            probe.parse_detached_payload(manifest + b'---detached---\\n' + sidecars)
+
     def test_scope_and_launcher_containment(self):
         root=Path(__file__).resolve().parents[3]
         launcher=Path(__file__).with_name('run-existing-image.sh').read_text()
         workflow=(root/'.github/workflows/security.yml').read_text()
         guard=workflow.split('id: inspector-mediainfo-scanner-diagnostic',1)[1].split('timeout-minutes',1)[0]
         for term in ("github.event_name == 'push'", "github.ref == 'refs/heads/test/mediainfo'",
-                     "github.event.before == 'db930aa4e5d2873b7a841fdeb31f7d3fbb5ca34e'", "github.run_attempt == 1"):
+                     "github.event.before == '2e41a871a8caf998c6711c30ac992386e38fa7cf'", "github.run_attempt == 1"):
             self.assertIn(term,guard)
         self.assertIn('prove_detached.sh',launcher)
         self.assertIn('--memory 1536m --memory-swap 1536m',launcher)

@@ -1,5 +1,5 @@
 """Scratch-only diagnostic. Never a release, upload, or CVE gate."""
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from hashlib import file_digest, sha256
 from importlib.util import module_from_spec, spec_from_file_location
 import json
@@ -203,6 +203,15 @@ def compare(service, seed, health, defined):
         return dict(status='comparison_environment_unverified', arms=arms)
 
 
+
+def parse_detached_payload(payload):
+    expected, sep, proof = payload.partition(b'---detached---\n')
+    if (not sep or len(payload) > 1024 or not 0 < len(expected) <= 256
+            or not expected.endswith(b'\n') or not 0 < len(proof) <= 512):
+        raise ValueError
+    return expected, proof
+
+
 def main():
     if len(sys.argv) not in (6, 7):
         return 1
@@ -250,11 +259,8 @@ def main():
         stage = 'definitions_manifest_identity'
         proof = b''
         if comparison:
-            payload=sys.stdin.buffer.read(1025)
-            expected, sep, proof=payload.partition(b'---detached---\n')
-            if not sep or len(payload)>1024 or not 0<len(expected)<=256 or not 0<len(proof)<=512:
-                stage='definitions_detached_unproven'
-                raise ValueError
+            stage = 'definitions_detached_unproven'
+            expected, proof = parse_detached_payload(sys.stdin.buffer.read(1025))
         else:
             expected = sys.stdin.buffer.read(257)
         if context == 'baked' and manifest_rows(expected) != BAKED:
@@ -298,7 +304,6 @@ def main():
             bundle=module_from_spec(module_spec)
             module_spec.loader.exec_module(bundle)
             root=Path('/var/lib/clamav')
-            from datetime import datetime
             if not os.statvfs(root).f_flag & os.ST_RDONLY:
                 raise ValueError
             before=bundle.snapshot(root, expected, proof, observed_serial, int(datetime.now(UTC).timestamp()))

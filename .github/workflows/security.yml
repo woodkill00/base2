@@ -602,7 +602,7 @@ jobs:
 
       - name: Measure sealed fixture scanning on the exact MediaInfo image
         id: inspector-mediainfo-scanner-diagnostic
-        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/test/mediainfo' && github.event.before == 'db930aa4e5d2873b7a841fdeb31f7d3fbb5ca34e' && github.run_attempt == 1 && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-lineage.outcome == 'success' && steps.inspector-mediainfo-fresh-definitions.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/test/mediainfo' && github.event.before == '2e41a871a8caf998c6711c30ac992386e38fa7cf' && github.run_attempt == 1 && steps.inspector-profile.outputs.profile == 'mediainfo' && steps.inspector-mediainfo-lineage.outcome == 'success' && steps.inspector-mediainfo-fresh-definitions.outcome == 'success' }}
         timeout-minutes: 6
         continue-on-error: true
         env:

@@ -41,14 +41,14 @@ if ! (ulimit -f 8; timeout --signal=TERM --kill-after=3s 24s docker run --rm -i 
     --mount "type=volume,src=$volume,dst=/var/lib/clamav,readonly,volume-nocopy" \
     --mount "type=bind,src=$dir/prove_detached.sh,dst=/prove-detached.sh,readonly" \
     --entrypoint /bin/sh "$updater" /prove-detached.sh "$BASE2_MEDIA_HTTP_DEFINITIONS_VERSION" "$BASE2_MEDIA_HTTP_DEFINITIONS_EPOCH") < "$fresh" > "$tmp/sidecars" 2>/dev/null; then
-  printf '%s\\n' 'definitions_detached_unproven'
+  printf '%s\n' 'definitions_detached_unproven'
   exit 1
 fi
 retire
 name=none
 listed="$(timeout 10s docker ps -aq --filter "volume=$volume")" || exit 2
 [[ -z "$listed" && "$(wc -c < "$tmp/sidecars")" -le 512 ]] || exit 2
-{ cat "$fresh"; printf '%s\\n' '---detached---'; cat "$tmp/sidecars"; } > "$tmp/proof"
+{ cat "$fresh"; printf '%s\n' '---detached---'; cat "$tmp/sidecars"; } > "$tmp/proof"
 failed=0
 for mode in fresh; do
   extra=(); manifest="$baked"; serial="-"
