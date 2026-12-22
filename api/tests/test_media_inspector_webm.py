@@ -114,7 +114,7 @@ class SavedVP8OpusAgreement(TestCase):
                     webm,'_saved_pair_native',return_value=b), self.assertRaisesRegex(
                     webm.WebMTimelineError,'timeline_disagreement'):
                 webm.corroborate_saved_vp8_opus(b'same bytes',self._observation(),
-                                               lambda:full,deadline=time.monotonic()+5)
+                                               lambda full=full: full,deadline=time.monotonic()+5)
 
     def test_no_single_parser_or_clipped_receipt_can_supply_positive(self):
         import time

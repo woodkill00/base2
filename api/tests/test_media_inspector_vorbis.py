@@ -43,14 +43,13 @@ class VorbisTimelineTests(unittest.TestCase):
 
     def test_crc_truncation_duplicate_and_trailing_reject(self):
         for malformed in (chain[:-1],chain[:-1]+bytes([chain[-1]^1]),a_bytes+a_bytes,chain+b"x",a[0]):
-            with self.subTest(length=len(malformed)):
-                with self.assertRaises(AudioTimelineError):
-                    certify_vorbis(malformed,measure=facts.__getitem__)
+            with self.subTest(length=len(malformed)), self.assertRaises(AudioTimelineError):
+                certify_vorbis(malformed,measure=facts.__getitem__)
 
     def test_mismatched_same_span_native_facts_reject(self):
         for wrong in ((48000,17640),(44100,17639)):
             with self.assertRaisesRegex(AudioTimelineError,"media_audio_independent_measurement_mismatch"):
-                certify_vorbis(chain,measure=lambda _: wrong)
+                certify_vorbis(chain,measure=lambda _, wrong=wrong: wrong)
 
     def test_chain_cap_comparison_has_no_rounding(self):
         aa = b"".join(link(1,44100,44))

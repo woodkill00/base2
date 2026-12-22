@@ -422,8 +422,8 @@ print(json.dumps({
         signed_boundary = []
         if mediainfo:
             path = Path('/media-info-fixtures/rot90-synthetic.mp4')
-            with path.open('rb') as stream:
-                source = stream.read(1794)
+            with path.open('rb') as boundary_stream:
+                source = boundary_stream.read(1794)
             for sequence, (size, digest) in enumerate(_MEDIAINFO_SIGNED_MP4_BOUNDARY, start=110):
                 fixture = _signed_boundary_mp4(source, size, digest)
                 try:
@@ -467,9 +467,9 @@ print(json.dumps({
                     record = json.loads(line)
                     if type(record) is not dict or set(record) != {'stage', 'error'} or record['stage'] != 'media-decoder':
                         continue
-                    verified = receive_diagnostic(('base2-media-decoder:' + record['error'] + '\n').encode('ascii'))
-                    if verified is not None:
-                        print(json.dumps({'stage': 'media-decoder', 'error': verified}), file=sys.stderr)
+                    diagnostic = receive_diagnostic(('base2-media-decoder:' + record['error'] + '\n').encode('ascii'))
+                    if diagnostic is not None:
+                        print(json.dumps({'stage': 'media-decoder', 'error': diagnostic}), file=sys.stderr)
                 except (ValueError, TypeError):
                     continue
             supervisor.stderr.close()

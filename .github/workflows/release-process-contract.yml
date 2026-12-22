@@ -119,6 +119,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
           test -z "$(git status --porcelain=v1 --untracked-files=all)"
 
+      - name: Verify the actual visual runner profile
+        id: visual-runner-preflight
+        run: python3 .github/tools/visual_runner_route.py --release
+
       - name: Require explicit repository workflow runner versions
         id: runner-version-policy
         run: |
@@ -144,10 +148,6 @@ jobs:
           fi
           "$workflow_python" -I "$policy"
           printf 'passed=true\n' >> "$GITHUB_OUTPUT"
-
-      - name: Verify the actual visual runner profile
-        id: visual-runner-preflight
-        run: python3 .github/tools/visual_runner_route.py --release
 
       - name: Block visual workflows that omit the shared preflight
         id: visual-policy

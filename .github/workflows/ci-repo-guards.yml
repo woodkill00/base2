@@ -123,6 +123,7 @@ jobs:
         run: |
           python3 -m unittest discover -s scripts/python -p 'test_ci_evidence.py'
           python3 -m unittest discover -s scripts/python -p 'test_ci_report_projection.py'
+          PYTHONDONTWRITEBYTECODE=1 /opt/pipx/venvs/yamllint/bin/python -I -m unittest discover -s .github/tools -p 'test_run_evidence.py'
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}

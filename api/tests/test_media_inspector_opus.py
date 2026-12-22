@@ -176,9 +176,9 @@ class TestOpusTimeline(TestCase):
                          "media_audio_opus_cpu_budget")
         data = head() + b"link"
         for invalid in (True, 2, len(data)//2+1):
-            with patch.object(p, "_library", side_effect=AssertionError("invalid budget reached native")):
-                with self.assertRaisesRegex(p.OpusTimelineError, "call_budget"):
-                    p._measure(data, 0, len(data), 1, 480, invalid)
+            with patch.object(p, "_library", side_effect=AssertionError("invalid budget reached native")), self.assertRaisesRegex(
+                    p.OpusTimelineError, "call_budget"):
+                p._measure(data, 0, len(data), 1, 480, invalid)
 
     def test_link_partition_and_measurement_do_not_allow_bypass(self):
         a=head()+b"first"
@@ -299,10 +299,10 @@ class TestOpusTimeline(TestCase):
                     split(data)
         cap = len(data)-1
         with patch.object(p, 'MAX_OPUS_BYTES', cap), patch.object(
-                p, 'split_opus_links', side_effect=AssertionError('oversize reached topology')):
-            with self.assertRaisesRegex(p.OpusTimelineError, 'byte_budget'):
-                p.certify_opus(data)
+                p, 'split_opus_links', side_effect=AssertionError('oversize reached topology')), self.assertRaisesRegex(
+                    p.OpusTimelineError, 'byte_budget'):
+            p.certify_opus(data)
         with patch.object(p, 'MAX_OPUS_BYTES', cap), patch.object(
-                p, '_library', side_effect=AssertionError('oversize reached native library')):
-            with self.assertRaisesRegex(p.OpusTimelineError, 'byte_budget'):
-                p._measure(data, 0, len(data), 1, 33600, 3)
+                p, '_library', side_effect=AssertionError('oversize reached native library')), self.assertRaisesRegex(
+                    p.OpusTimelineError, 'byte_budget'):
+            p._measure(data, 0, len(data), 1, 33600, 3)

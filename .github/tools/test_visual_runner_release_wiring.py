@@ -38,6 +38,21 @@ class ReleaseWiringTests(unittest.TestCase):
         self.assertTrue(any('must not bypass preflight failure' in reason
                             for reason in audit(workflow.name, config)))
 
+    def test_actual_required_release_router_precedes_both_policies(self):
+        config = yaml.load(WORKFLOW.read_text(), Loader=WorkflowLoader)
+        self.assertEqual(audit(WORKFLOW.name, config), [])
+        steps = config['jobs']['required-complete-execution']['steps']
+        ids = [step.get('id') for step in steps]
+        router, runner, visual = (ids.index(name) for name in
+                                  ('visual-runner-preflight', 'runner-version-policy', 'visual-policy'))
+        self.assertLess(router, runner)
+        self.assertLess(runner, visual)
+        # Recreate the real regression: runner-policy work before the shared
+        # router must remain rejected by the unchanged workflow contract.
+        steps.insert(router, steps.pop(runner))
+        self.assertIn('required-complete-execution: setup or work appears before the shared router',
+                      audit(WORKFLOW.name, config))
+
     def test_actual_required_verdict_rejects_missing_policy_and_failed_gate(self):
         jobs = yaml.safe_load(WORKFLOW.read_text())['jobs']
         execute, verdict = jobs['required-complete-execution'], jobs['required-release-verdict']
@@ -46,6 +61,13 @@ class ReleaseWiringTests(unittest.TestCase):
         self.assertIn('always()', verdict['if'])
         self.assertEqual(execute['outputs']['visual-policy-passed'],
                          '${{ steps.visual-policy.outputs.passed }}')
+        self.assertEqual(execute['outputs']['runner-version-policy-passed'],
+                         '${{ steps.runner-version-policy.outputs.passed }}')
+        runner = next(step for step in execute['steps'] if step.get('id') == 'runner-version-policy')
+        self.assertNotIn('if', runner)
+        self.assertNotIn('continue-on-error', runner)
+        self.assertIn('set -euo pipefail', runner['run'])
+        self.assertTrue(runner['run'].splitlines()[-1].startswith("printf 'passed=true"))
         policy = next(step for step in execute['steps'] if step.get('id') == 'visual-policy')
         self.assertNotIn('if', policy)
         self.assertNotIn('continue-on-error', policy)
@@ -56,14 +78,22 @@ class ReleaseWiringTests(unittest.TestCase):
         self.assertNotIn('continue-on-error', first)
         self.assertEqual(first['env']['VISUAL_POLICY_PASSED'],
                          '${{ needs.required-complete-execution.outputs.visual-policy-passed }}')
-        for gate, policy_marker, success in (
-                ('success','true',True), ('success','',False), ('success','false',False),
-                ('failure','true',False), ('skipped','true',False), ('cancelled','true',False)):
-            with self.subTest(gate=gate, marker=policy_marker):
-                result = subprocess.run(['/bin/bash','-c',first['run']], check=False,
-                    capture_output=True, text=True, timeout=5,
-                    env={**os.environ,'GATE_RESULT':gate,'VISUAL_POLICY_PASSED':policy_marker})
-                self.assertEqual(result.returncode == 0, success)
+        self.assertEqual(first['env']['RUNNER_VERSION_POLICY_PASSED'],
+                         '${{ needs.required-complete-execution.outputs.runner-version-policy-passed }}')
+        # Execute the actual first verdict shell step for every combination:
+        # only a successful gate and BOTH explicit true markers may pass.
+        for gate in ('success', 'failure', 'skipped', 'cancelled'):
+            for runner_marker in ('true', '', 'false'):
+                for visual_marker in ('true', '', 'false'):
+                    with self.subTest(gate=gate, runner=runner_marker, visual=visual_marker):
+                        success = gate == 'success' and runner_marker == visual_marker == 'true'
+                        result = subprocess.run(
+                            ['/bin/bash', '-c', first['run']], check=False,
+                            capture_output=True, text=True, timeout=5,
+                            env={**os.environ, 'GATE_RESULT': gate,
+                                 'RUNNER_VERSION_POLICY_PASSED': runner_marker,
+                                 'VISUAL_POLICY_PASSED': visual_marker})
+                        self.assertEqual(result.returncode == 0, success)
 
 if __name__ == '__main__':
     unittest.main()

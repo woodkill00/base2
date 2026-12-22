@@ -6,7 +6,7 @@ import stat
 import subprocess
 
 SUITES = ('layout', 'volcano', 'settings', 'workspace', 'journeys', 'media_hc', 'operations_hc')
-SCOPES = {*SUITES, 'media_hc-missing-producer', 'operations_hc-missing-producer',
+SCOPES = {*SUITES, 'media_hc-missing-producer', 'operations_hc-missing-producer', 'operations_hc-private-retention',
           'budget', 'exclusion-metadata-budget'}
 
 

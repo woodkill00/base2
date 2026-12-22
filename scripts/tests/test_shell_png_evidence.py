@@ -259,7 +259,12 @@ def test_workflow_preserves_original_suites_artifacts_and_failure_status():
     stage = next(s for s in steps if s.get('id') == 'shell_png')
     assert stage['if'].startswith("steps.visual-runner-preflight.outcome == 'success' && (always()")
     assert stage['run'] == 'python3 -m scripts.python.shell_png_evidence'
-    assert set(stage['env']) == {'SHELL_REQUESTED_HEAD', *(f'SHELL_{suite.upper()}_OUTCOME' for suite in collector.SUITES)}
+    assert set(stage['env']) == {'SHELL_REQUESTED_HEAD', *(f'SHELL_{suite.upper()}_OUTCOME' for suite in collector.SUITES),
+                                  'SHELL_OPERATIONS_RETAIN_OUTCOME', 'SHELL_OPERATIONS_UPLOAD_OUTCOME',
+                                  'SHELL_OPERATIONS_ARTIFACT_ID', 'SHELL_OPERATIONS_ARTIFACT_DIGEST'}
+    assert stage['env']['SHELL_OPERATIONS_ARTIFACT_ID'] == '${{ steps.operations-upload-images.outputs.artifact-id }}'
+    operation_upload = next(s for s in steps if s.get('id') == 'operations-upload-images')
+    assert operation_upload['with']['path'] == '${{ runner.temp }}/base2-operations-review/operations.ciphertext.cms'
     upload = next(s for s in steps if s.get('name') == 'Retain bounded shell PNG parts')
     assert upload['if'] == "always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.shell_png.outputs.upload_ready == 'true'"
     assert upload['uses'] == './.artifacts/shell-upload-action'
@@ -537,3 +542,77 @@ def test_movement_transition_capture_exact_producer_and_state():
             assert not allowed('workspace', Path(case)/name)
             assert not allowed('volcano', Path('private')/name)
         assert not allowed('volcano', Path(case)/f'movement-transition-{scenario}-private.png')
+
+def private_operations_setup(tmp_path):
+    sources, output, provenance = setup(tmp_path)
+    sources['operations_hc'].rmdir()
+    provenance['outcomes']['operations_hc'] = 'failure'
+    receipt = collector.operations_upload_receipt(provenance, {
+        'SHELL_OPERATIONS_RETAIN_OUTCOME': 'success', 'SHELL_OPERATIONS_UPLOAD_OUTCOME': 'success',
+        'SHELL_OPERATIONS_ARTIFACT_ID': '123456', 'SHELL_OPERATIONS_ARTIFACT_DIGEST': 'e' * 64})
+    return sources, output, provenance, receipt
+
+
+def test_private_operations_failure_is_preserved_with_encrypted_upload(tmp_path):
+    sources, output, provenance, receipt = private_operations_setup(tmp_path)
+    collector.stage(sources, output, provenance, operations_upload=receipt)
+    data = json.loads((output / '00/provenance.json').read_text())
+    assert data['packagingComplete'] is True
+    assert data['outcomes']['operations_hc'] == 'failure'
+    state = data['suites']['operations_hc']
+    assert state['nativeOutcome'] == 'failure' and state['captures'] == 0
+    assert state['encryptedUpload'] == receipt
+    assert not any(row['sourceRoot'] == 'operations_hc' for row in data['captures'] + data['diagnostics'])
+
+
+@pytest.mark.parametrize(('key', 'value'), [
+    ('runId', '124'), ('attempt', '2'), ('sourceCommit', 'd' * 40), ('sourceTree', 'd' * 40),
+    ('requestedHead', 'd' * 40), ('nativeOutcome', 'success'), ('artifactName', 'other'),
+    ('retentionOutcome', 'failure'), ('uploadOutcome', 'failure'), ('artifactId', ''),
+    ('artifactId', '0'), ('artifactDigest', ''), ('artifactDigest', 'not-an-artifact'),
+])
+def test_private_operations_receipt_mismatch_is_fatal(tmp_path, key, value):
+    sources, output, provenance, receipt = private_operations_setup(tmp_path)
+    receipt[key] = value
+    with pytest.raises(collector.PackagingIncomplete):
+        collector.stage(sources, output, provenance, operations_upload=receipt)
+    data = json.loads((output / '00/provenance.json').read_text())
+    assert data['packagingErrors'] == [{'scope': 'operations_hc-private-retention', 'rejectedProducerCount': 1}]
+    assert 'encryptedUpload' not in data['suites']['operations_hc']
+
+
+def test_private_operations_public_source_is_never_copied(tmp_path):
+    sources, output, provenance, receipt = private_operations_setup(tmp_path)
+    put(sources['operations_hc'], 'operations-release-operati-5407b-ponsive-and-visually-stable-chromium-high-contrast/current-operations-center-chromium-high-contrast.png')
+    with pytest.raises(collector.PackagingIncomplete):
+        collector.stage(sources, output, provenance, operations_upload=receipt)
+    data = json.loads((output / '00/provenance.json').read_text())
+    assert data['captures'] == []
+    assert not any(output.rglob('*.png'))
+
+@pytest.mark.parametrize('key,value', [('artifactId', '987654'), ('artifactDigest', 'f' * 64), ('runId', '124')])
+def test_private_operations_shard_receipt_tampering_rejected(tmp_path, monkeypatch, key, value):
+    sources, _, provenance, receipt = private_operations_setup(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    output = Path('.artifacts/shell-png')
+    collector.stage(sources, output, provenance, operations_upload=receipt)
+    path = output / '00/provenance.json'
+    data = json.loads(path.read_text())
+    data['suites']['operations_hc']['encryptedUpload'][key] = value
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='private Operations upload binding changed'):
+        collector.upload_action(output, Path('.artifacts/shell-upload-action'), operations_upload=receipt)
+
+def test_private_operations_shard_cannot_fake_retention_failure(tmp_path, monkeypatch):
+    sources, _, provenance, receipt = private_operations_setup(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    output = Path('.artifacts/shell-png')
+    collector.stage(sources, output, provenance, operations_upload=receipt)
+    path = output / '00/provenance.json'
+    data = json.loads(path.read_text())
+    del data['suites']['operations_hc']['encryptedUpload']
+    data['packagingComplete'] = False
+    data['packagingErrors'] = [{'scope': 'operations_hc-private-retention', 'rejectedProducerCount': 1}]
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='private Operations retention disposition changed'):
+        collector.upload_action(output, Path('.artifacts/shell-upload-action'), operations_upload=receipt)

@@ -106,7 +106,7 @@ def certify_flac(data, *, cap_ms=MAX_MS, measure=_measure, checksum=None):
     if len(links)!=1:
         raise FlacTimelineError('media_audio_flac_topology_unqualified')
     _, start,end,rate,goal=links[0]
-    if start!=0 or end!=len(data) or not 0<goal:
+    if start!=0 or end!=len(data) or not goal > 0:
         raise FlacTimelineError('media_audio_flac_topology_unqualified')
     packed=int.from_bytes(data[55:63],'big')
     channels=((packed>>41)&7)+1

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import http.cookiejar
+from http.client import RemoteDisconnected
 import json
 import os
 from pathlib import Path
@@ -32,6 +33,11 @@ MP4_BOUNDARY = (
 BOUNDARY_ROLES = {row[0] for row in MP4_BOUNDARY}
 RETRY_PUT_STAGES = {"negative-quarantine"} | {role + "-quarantine" for role in BOUNDARY_ROLES}
 OVERLIMIT_KEY = "media-http-qualification-boundary-over"
+# Mirror the existing per-principal fixed-window completion policy; verify
+# against the exact running API before any large-body boundary request.
+BOUNDARY_RATE_WINDOW_MS = 60000
+BOUNDARY_RATE_MARGIN_MS = 250
+BOUNDARY_MAX_ELAPSED_MS = 660000  # existing 11-minute companion deadline
 
 VALID_STATUS = {"pending", "quarantined", "ready", "rejected", "failed", "accepted", "purged"}
 # Full negative qualification waits for the real worker to exhaust retries.
@@ -57,6 +63,18 @@ SAFE_HTTP_ERROR = {
 
 class Failure(Exception):
     pass
+
+
+def transport_failure_kind(exc):
+    # Do not retain exception text, URL, request/response headers or body.
+    reason = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(reason, (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, RemoteDisconnected)):
+        return "peer-closed-before-response"
+    if isinstance(reason, TimeoutError):
+        return "timeout-before-response"
+    if isinstance(reason, ConnectionRefusedError):
+        return "connection-refused"
+    return "other-transport"
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -98,11 +116,70 @@ class Proof:
         self.opener = build_opener(ProxyHandler({}), NoRedirect(), HTTPCookieProcessor(self.cookies))
         self.token = None
         self.stage = "initialization"
+        # The companion process is invoked only after the legacy suite exits.
+        # Its start is a conservative reference for unknown legacy final PUT
+        # timing, not an invented prior admission receipt.
+        self._boundary_anchor = (*self.boundary_clock(), "companion-start")
 
     def evidence(self, stage, **safe_fields):
         with self.log.open("a", encoding="utf-8") as out:
             out.write(json.dumps({"schemaVersion": 1, "sourceCommit": self.source,
                                   "imageId": self.image, "stage": stage, **safe_fields}, sort_keys=True) + "\n")
+
+
+    @staticmethod
+    def boundary_clock():
+        return time.monotonic_ns(), time.time_ns()
+
+    @staticmethod
+    def boundary_pause(seconds):
+        time.sleep(seconds)
+
+    def boundary_rate_policy(self):
+        self.stage = "boundary-rate-policy"
+        # Inspect the effective fixed-window tuple inside the exact running API;
+        # no scope keys, tenant values, environment or Redis records are exported.
+        response = subprocess.run(
+            self.compose + ["exec", "-T", "api", "python", "-c",
+                            "import json; from api.security.rate_limit import _limit_for_scope; "
+                            "print(json.dumps(_limit_for_scope('media_upload_complete')))"],
+            capture_output=True, text=True, timeout=8, check=False,
+        )
+        check(response.returncode == 0 and len(response.stdout) <= 128, "boundary-rate-policy-unverified")
+        try:
+            policy = json.loads(response.stdout)
+        except ValueError as exc:
+            raise Failure("boundary-rate-policy-unverified") from exc
+        check(type(policy) is list and len(policy) == 2 and all(type(v) is int for v in policy)
+              and policy == [BOUNDARY_RATE_WINDOW_MS, 1], "boundary-rate-policy-unverified")
+        self.evidence(self.stage, outcome="verified", windowMs=BOUNDARY_RATE_WINDOW_MS, maximumRequests=1)
+
+    def pace_boundary_upload(self, role):
+        self.stage = role + "-rate-window"
+        expected_anchor = "companion-start" if role == "boundary-below" else "boundary-below-quarantine"
+        anchor_mono, anchor_wall, anchor_role = self._boundary_anchor
+        check(role in BOUNDARY_ROLES and anchor_role == expected_anchor, "boundary-rate-window-anchor")
+        now_mono, _now_wall = self.boundary_clock()
+        elapsed_before = now_mono - anchor_mono
+        check(elapsed_before >= 0, "boundary-rate-window-clock")
+        minimum_ns = BOUNDARY_RATE_WINDOW_MS * 1_000_000
+        target_ns = (BOUNDARY_RATE_WINDOW_MS + BOUNDARY_RATE_MARGIN_MS) * 1_000_000
+        wait_ns = max(0, target_ns - elapsed_before)
+        if wait_ns:
+            self.boundary_pause(wait_ns / 1_000_000_000)
+        finished_mono, finished_wall = self.boundary_clock()
+        elapsed_mono = finished_mono - anchor_mono
+        elapsed_wall = finished_wall - anchor_wall
+        # Both clocks must advance by the unmodified window; fail closed on a
+        # wall clock rollback or interrupted sleep, before creating another grant.
+        check(minimum_ns <= elapsed_mono <= BOUNDARY_MAX_ELAPSED_MS * 1_000_000
+              and minimum_ns <= elapsed_wall <= BOUNDARY_MAX_ELAPSED_MS * 1_000_000,
+              "boundary-rate-window-clock")
+        self.evidence(self.stage, outcome="paced", reference=anchor_role,
+                      windowMs=BOUNDARY_RATE_WINDOW_MS,
+                      elapsedMonotonicMs=elapsed_mono // 1_000_000,
+                      elapsedWallMs=elapsed_wall // 1_000_000,
+                      waitMs=(wait_ns + 999_999) // 1_000_000)
 
     def http(self, method, route, expected, *, payload=None, headers=None, binary=False, declaration_rejection=False):
         args = {"Accept": "application/json", "X-Tenant-Id": SITE}
@@ -117,11 +194,16 @@ class Proof:
             payload = json.dumps(payload).encode()
         req = Request(self.target + "/api" + route, data=payload, headers=args, method=method)
         for attempt in (1, 2):
+            started = time.monotonic()
             try:
                 response = self.opener.open(req, timeout=12)
             except HTTPError as exc:
                 response = exc
             except (OSError, URLError) as exc:
+                self.evidence(self.stage, outcome="transport-failed", error="http-transport",
+                              transportFailure=transport_failure_kind(exc), requestAttempt=attempt,
+                              elapsedMs=int((time.monotonic() - started) * 1000))
+                # No response was observed: never assume 429 or replay this PUT.
                 raise Failure("http-transport") from exc
             with response:
                 code = response.code
@@ -227,6 +309,9 @@ class Proof:
               (asset, "quarantined", sha), "upload-quarantine-binding")
         size_evidence = {"byteSize": len(data)} if role in BOUNDARY_ROLES else {}
         self.evidence(self.stage, outcome="byte-bound", sourceSha256=sha, **size_evidence)
+        if role in BOUNDARY_ROLES:
+            # Anchor only after a real successful quarantine and digest binding.
+            self._boundary_anchor = (*self.boundary_clock(), role + "-quarantine")
         return asset, sha
 
     def persisted(self, asset):
@@ -428,15 +513,17 @@ def verify_boundary_evidence(path, source, image, definition_version, receipt):
     check(0 < len(rows) <= 64 and all(
         isinstance(row, dict) and type(row.get("schemaVersion")) is int and row["schemaVersion"] == 1
         and row.get("sourceCommit") == source and row.get("imageId") == image
-        and row.get("outcome") not in {"failed", "timeout", "http-unexpected", "unexpected-terminal-state"}
+        and row.get("outcome") not in {"failed", "timeout", "http-unexpected", "unexpected-terminal-state", "transport-failed"}
         for row in rows), "boundary-evidence-row-identity")
     def matching(stage, outcome):
         return [row for row in rows if row.get("stage") == stage and row.get("outcome") == outcome]
 
-    allowed = {("auth", "http-success"), ("boundary-over-declaration", "http-success"),
+    allowed = {("auth", "http-success"), ("boundary-rate-policy", "verified"),
+               ("boundary-over-declaration", "http-success"),
                ("boundary-over-declaration", "declaration-rejected"), ("boundary-complete", "passed")}
     for role in BOUNDARY_ROLES:
         allowed.update({
+            (role + "-rate-window", "paced"),
             (role + "-create", "http-success"), (role + "-quarantine", "http-success"),
             (role + "-quarantine", "byte-bound"), (role + "-quarantine", "waiting-for-rate-limit"),
             (role + "-durable", "accepted"), (role + "-http-detail", "http-success"),
@@ -465,12 +552,35 @@ def verify_boundary_evidence(path, source, image, definition_version, receipt):
     def elapsed(row):
         return type(row.get("elapsedMs")) is int and 0 <= row["elapsedMs"] <= 660000
 
+    policy = one("boundary-rate-policy", "verified")
+    check(type(policy.get("windowMs")) is int and policy["windowMs"] == BOUNDARY_RATE_WINDOW_MS
+          and type(policy.get("maximumRequests")) is int and policy["maximumRequests"] == 1,
+          "boundary-evidence-rate-policy")
     http_success("auth", 200)
+    auth = one("auth", "http-success")
+    check(rows.index(policy) < rows.index(auth), "boundary-evidence-rate-policy-order")
+    previous_complete = None
     expected_scanner = "clamav:1.5.5-" + definition_version
     for role, size, sha in MP4_BOUNDARY:
+        paced = one(role + "-rate-window", "paced")
+        expected_anchor = "companion-start" if role == "boundary-below" else "boundary-below-quarantine"
+        check(paced.get("reference") == expected_anchor
+              and type(paced.get("windowMs")) is int and paced["windowMs"] == BOUNDARY_RATE_WINDOW_MS
+              and all(type(paced.get(field)) is int
+                      and BOUNDARY_RATE_WINDOW_MS <= paced[field] <= BOUNDARY_MAX_ELAPSED_MS
+                      for field in ("elapsedMonotonicMs", "elapsedWallMs"))
+              and type(paced.get("waitMs")) is int
+              and 0 <= paced["waitMs"] <= BOUNDARY_RATE_WINDOW_MS + BOUNDARY_RATE_MARGIN_MS,
+              "boundary-evidence-rate-window")
+        create = one(role + "-create", "http-success")
+        check(rows.index(previous_complete or auth) < rows.index(paced) < rows.index(create),
+              "boundary-evidence-rate-window-order")
         http_success(role + "-create", 201)
         http_success(role + "-quarantine", 200)
+        quarantine = one(role + "-quarantine", "http-success")
         bound = one(role + "-quarantine", "byte-bound")
+        check(rows.index(create) < rows.index(quarantine) < rows.index(bound),
+              "boundary-evidence-quarantine-order")
         check(bound.get("byteSize") == size and bound.get("sourceSha256") == sha,
               "boundary-evidence-quarantine")
         accepted = one(role + "-durable", "accepted")
@@ -490,8 +600,13 @@ def verify_boundary_evidence(path, source, image, definition_version, receipt):
               and preview["previewSha256"] != sha, "boundary-evidence-preview")
         completion=one(role + "-complete", "passed")
         check(completion.get("byteSize") == size and elapsed(completion), "boundary-evidence-completion")
+        check(rows.index(bound) < rows.index(accepted) < rows.index(preview) < rows.index(completion),
+              "boundary-evidence-completion-order")
+        previous_complete = completion
     http_success("boundary-over-declaration", 422)
     refused=one("boundary-over-declaration", "declaration-rejected")
+    check(rows.index(previous_complete) < rows.index(one("boundary-over-declaration", "http-success"))
+          < rows.index(refused), "boundary-evidence-declaration-order")
     check(refused.get("byteSize") == MAXIMUM_BYTES + 1 and refused.get("httpStatus") == 422
           and refused.get("error") == "media_quota_object_exceeded"
           and refused.get("grantSessionCreated") is False, "boundary-evidence-declaration")
@@ -565,8 +680,13 @@ def main():
             check(re.fullmatch(r"[1-9][0-9]{0,11}", definition_version),
                   "boundary-definition-version")
             source_mp4 = media_bytes(repo / MP4_ROOT / MP4_FILE, 1793)
+            proof.boundary_rate_policy()
             proof.login()
             for role, size, expected_sha in MP4_BOUNDARY:
+                # First wait is bounded by one window from companion start; the
+                # second fills only the remainder since the prior verified PUT.
+                # Never add a full minute atop its already-completed durable wait.
+                proof.pace_boundary_upload(role)
                 proof.stage = role + "-fixture"
                 data = boundary_mp4(source_mp4, size, expected_sha)
                 started = time.monotonic()

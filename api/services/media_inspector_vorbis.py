@@ -39,7 +39,9 @@ def _native_fact(span, deadline):
 def certify_vorbis(data, *, cap_ms=MAX_MS, measure=None, checksum=ogg_crc):
     deadline = time.monotonic() + 18
     if measure is None:
-        measure = lambda span: _native_fact(span, deadline)
+        def native_measure(span):
+            return _native_fact(span, deadline)
+        measure = native_measure
     if type(data) is not bytes or not 0 < len(data) <= MAX_BYTES:
         raise AudioTimelineError("media_audio_independent_verifier_budget")
     if type(cap_ms) is not int or not 0 < cap_ms <= MAX_MS:

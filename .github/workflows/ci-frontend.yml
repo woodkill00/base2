@@ -642,6 +642,7 @@ jobs:
             --commit "$GITHUB_SHA" --tree "$(git rev-parse HEAD^{tree})" --profile "$provider"
 
       - name: Upload encrypted Operations visual evidence only
+        id: operations-upload-images
         if: always() && !cancelled() && steps.scope.outputs.mode == 'full' && steps.operations-retain-images.outcome == 'success'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
@@ -770,6 +771,10 @@ jobs:
           SHELL_JOURNEYS_OUTCOME: ${{ steps.journeys_acceptance.outcome }}
           SHELL_MEDIA_HC_OUTCOME: ${{ steps.media_hc_acceptance.outcome }}
           SHELL_OPERATIONS_HC_OUTCOME: ${{ steps.operations_hc_acceptance.outcome }}
+          SHELL_OPERATIONS_RETAIN_OUTCOME: ${{ steps.operations-retain-images.outcome }}
+          SHELL_OPERATIONS_UPLOAD_OUTCOME: ${{ steps.operations-upload-images.outcome }}
+          SHELL_OPERATIONS_ARTIFACT_ID: ${{ steps.operations-upload-images.outputs.artifact-id }}
+          SHELL_OPERATIONS_ARTIFACT_DIGEST: ${{ steps.operations-upload-images.outputs.artifact-digest }}
         run: python3 -m scripts.python.shell_png_evidence
 
       - name: Report safe shell PNG packaging categories

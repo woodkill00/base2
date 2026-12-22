@@ -10,6 +10,7 @@ import struct
 import tempfile
 import threading
 import unittest
+from urllib.error import URLError
 from unittest.mock import patch
 import zlib
 
@@ -85,6 +86,16 @@ class Tests(unittest.TestCase):
         preview = png()
         preview_sha = hashlib.sha256(preview).hexdigest()
         test = self
+        # Simulate the same fixed-window/principal policy, including an unknown
+        # final legacy PUT already charged to the first minute. Real socket
+        # bodies still carry both pinned 25 MiB fixtures.
+        clock_ns = [20_000_000_000]
+        bucket_counts = {0: 1}
+        rejected = []
+        def boundary_clock():
+            return clock_ns[0], 1_800_000_000_000_000_000 + clock_ns[0]
+        def boundary_pause(seconds):
+            clock_ns[0] += round(seconds * 1_000_000_000)
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def log_message(self, *args):
@@ -132,6 +143,12 @@ class Tests(unittest.TestCase):
                     asset = self.path.split("/")[-2]
                     role,size,sha = cases[asset]
                     test.assertEqual(int(self.headers["Content-Length"]),size)
+                    bucket = clock_ns[0] // (proof.BOUNDARY_RATE_WINDOW_MS * 1_000_000)
+                    bucket_counts[bucket] = bucket_counts.get(bucket, 0) + 1
+                    if bucket_counts[bucket] > 1:
+                        rejected.append((role, bucket))
+                        self.reply(429, {"detail":"media_rate_limit_exceeded"}, extra={"Retry-After":"60"})
+                        return  # early rejection: never read the real 25 MiB body
                     # Hash the real socket bytes without holding another 25 MiB copy.
                     left = size; digest = hashlib.sha256()
                     while left:
@@ -176,16 +193,25 @@ class Tests(unittest.TestCase):
                         "base2-media-http-1-1",str(server.server_port),"sha256:"+"b"*64,"a"*40,str(self.log)]
                 with patch.object(proof.sys,"argv",argv), patch.dict(os.environ,{"BASE2_MEDIA_HTTP_DEFINITIONS_VERSION":VERSION}), \
                      patch.object(proof.Proof,"persisted",fake_persisted), \
+                     patch.object(proof.Proof,"boundary_clock",side_effect=boundary_clock), \
+                     patch.object(proof.Proof,"boundary_pause",side_effect=boundary_pause) as paced, \
+                     patch.object(proof.subprocess,"run",return_value=proof.subprocess.CompletedProcess([],0,"[60000, 1]\n","")), \
                      patch.object(proof.Proof,"declaration_session_count",autospec=True) as session:
                     self.assertEqual(proof.main(),0)
                     self.assertEqual(session.call_count,2)
+                    self.assertEqual(paced.call_count,2)
+                    self.assertEqual([c.args[0] for c in paced.call_args_list],[60.25,60.25])
             finally:
                 server.shutdown()
                 thread.join(timeout=5)
         self.assertFalse(errors)
+        self.assertFalse(rejected)
         self.assertEqual(observed,[*proof.MP4_BOUNDARY,("declaration",proof.MAXIMUM_BYTES+1)])
         rows = [json.loads(line) for line in self.log.read_text().splitlines()]
         self.assertEqual(rows[-1]["stage"],"boundary-complete")
+        pacing = [row for row in rows if row["outcome"] == "paced"]
+        self.assertEqual([row["reference"] for row in pacing],["companion-start","boundary-below-quarantine"])
+        self.assertEqual([row["elapsedMonotonicMs"] for row in pacing],[60250,60250])
         self.assertNotIn(TOKEN,self.log.read_text())
         self.assertNotIn(GRANT,self.log.read_text())
         receipt=self.path/"boundary-receipt.json"
@@ -203,6 +229,15 @@ class Tests(unittest.TestCase):
                     for row in rows]
         invalid=[
             rows[:-1],
+            [row for row in rows if row["stage"]!="boundary-rate-policy"],
+            change("boundary-rate-policy","verified",maximumRequests=2),
+            [row for row in rows if row["stage"]!="boundary-at-rate-window"],
+            change("boundary-at-rate-window","paced",elapsedMonotonicMs=59999),
+            change("boundary-at-rate-window","paced",elapsedWallMs=59999),
+            change("boundary-at-rate-window","paced",waitMs=60251),
+            change("boundary-at-rate-window","paced",reference="companion-start"),
+            [next(row for row in rows if row["stage"]=="boundary-at-rate-window"),
+             *[row for row in rows if row["stage"]!="boundary-at-rate-window"]],
             [row for row in rows if not (row["stage"]=="boundary-below-durable" and row["outcome"]=="accepted")],
             change("boundary-at-durable","accepted",scanner="clamav:1.5.5-1"),
             change("boundary-at-quarantine","byte-bound",byteSize=proof.MAXIMUM_BYTES+1),
@@ -276,6 +311,82 @@ class Tests(unittest.TestCase):
                         instance.declaration_session_count()
         with patch.object(proof.subprocess,"run",return_value=proof.subprocess.CompletedProcess([],0,"0\n","")):
             instance.declaration_session_count()
+
+    def test_effective_boundary_rate_policy_is_verified_and_fail_closed(self):
+        instance=proof.Proof("http://127.0.0.1:1","a"*40,"sha256:"+"b"*64,self.log,["compose"])
+        valid=proof.subprocess.CompletedProcess([],0,"[60000, 1]\n","")
+        with patch.object(proof.subprocess,"run",return_value=valid) as run:
+            instance.boundary_rate_policy()
+            self.assertIn("media_upload_complete",run.call_args.args[0][-1])
+            self.assertEqual(run.call_args.kwargs["timeout"],8)
+        record=json.loads(self.log.read_text().splitlines()[-1])
+        self.assertEqual((record["windowMs"],record["maximumRequests"]),(60000,1))
+        for rc,text in [(1,"[60000,1]"), (0,"[60000,2]"),(0,"[120000,1]"),
+                        (0,"[60000,false]"),(0,"[60000.0,1]"),(0,"secret-not-json"),
+                        (0,"x"*129)]:
+            with self.subTest(rc=rc,text=text):
+                with patch.object(proof.subprocess,"run",return_value=proof.subprocess.CompletedProcess([],rc,text,"private-stderr")):
+                    with self.assertRaisesRegex(proof.Failure,"boundary-rate-policy-unverified"):
+                        instance.boundary_rate_policy()
+        self.assertNotIn("secret-not-json",self.log.read_text())
+        self.assertNotIn("private-stderr",self.log.read_text())
+
+    def test_boundary_pacing_anchors_only_to_verified_completion_and_waits_remaining(self):
+        clock=[0,1_800_000_000_000_000_000]
+        def current(): return tuple(clock)
+        def pause(seconds):
+            delta=round(seconds*1_000_000_000)
+            clock[0]+=delta
+            clock[1]+=delta
+        with patch.object(proof.Proof,"boundary_clock",side_effect=current), \
+             patch.object(proof.Proof,"boundary_pause",side_effect=pause) as sleep:
+            instance=proof.Proof("http://127.0.0.1:1","a"*40,"sha256:"+"b"*64,self.log,[])
+            with self.assertRaisesRegex(proof.Failure,"boundary-rate-window-anchor"):
+                instance.pace_boundary_upload("boundary-at")
+            sleep.assert_not_called()
+            instance.pace_boundary_upload("boundary-below")
+            sleep.assert_called_once_with(60.25)
+            data=b"synthetic"
+            sha=hashlib.sha256(data).hexdigest()
+            with patch.object(instance,"http",side_effect=[
+                 {"id":ASSET+"1","uploadGrant":GRANT},
+                 {"id":ASSET+"1","status":"quarantined","sha256":sha}]):
+                instance.upload("test.mp4","video/mp4",data,"boundary-below")
+            elapsed_ms=36321
+            clock[0]+=elapsed_ms*1_000_000
+            clock[1]+=elapsed_ms*1_000_000
+            instance.pace_boundary_upload("boundary-at")
+            self.assertEqual([c.args[0] for c in sleep.call_args_list],[60.25,23.929])
+            paced=[r for r in map(json.loads,self.log.read_text().splitlines()) if r["outcome"]=="paced"]
+            self.assertEqual(paced[-1]["waitMs"],23929)
+            self.assertEqual(paced[-1]["elapsedMonotonicMs"],60250)
+            # A monotonic wait alone cannot hide wall-clock regression.
+            clock[1]-=2_000_000_000
+            with self.assertRaisesRegex(proof.Failure,"boundary-rate-window-clock"):
+                instance.pace_boundary_upload("boundary-at")
+
+    def test_transport_error_is_safe_diagnostic_not_a_retry(self):
+        instance=proof.Proof("http://127.0.0.1:1","a"*40,"sha256:"+"b"*64,self.log,[])
+        instance.stage="boundary-at-quarantine"
+        for failure,category in [
+            (URLError(ConnectionResetError(104,"private-connection-token")),"peer-closed-before-response"),
+            (BrokenPipeError(32,"private-pipe-token"),"peer-closed-before-response"),
+            (TimeoutError("private-timeout-token"),"timeout-before-response"),
+            (ConnectionRefusedError(111,"private-refused-token"),"connection-refused"),
+            (URLError("private-url-token"),"other-transport"),
+        ]:
+            with self.subTest(category=category):
+                with patch.object(instance.opener,"open",side_effect=failure) as opened, \
+                     patch.object(proof.time,"sleep") as sleep:
+                    with self.assertRaisesRegex(proof.Failure,"http-transport"):
+                        instance.http("PUT","/media/v1/assets/"+ASSET+"1/content",200,payload=b"fixture")
+                    self.assertEqual(opened.call_count,1)
+                    sleep.assert_not_called()
+                row=json.loads(self.log.read_text().splitlines()[-1])
+                self.assertEqual((row["outcome"],row["transportFailure"],row["requestAttempt"]),
+                                 ("transport-failed",category,1))
+                self.assertNotIn("httpStatus",row)
+        self.assertNotIn("private-",self.log.read_text())
 
 if __name__ == "__main__":
     unittest.main()

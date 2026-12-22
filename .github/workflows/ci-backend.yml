@@ -126,7 +126,7 @@ jobs:
         id: evidence_1
         shell: python3 .github/tools/run_evidence.py --lane backend --step 1 -- /usr/bin/bash -e {0}
         if: always() && !cancelled() && steps.python_deps.outcome == 'success'
-        run: python -m ruff check "${{ matrix.service }}"
+        run: python -m ruff check --output-format concise "${{ matrix.service }}"
 
       - name: Set up Node for acceptance contracts
         id: acceptance_node
@@ -162,9 +162,9 @@ jobs:
         if: always() && !cancelled() && steps.python_deps.outcome == 'success'
         run: |
           if [ "${{ matrix.service }}" = "api" ]; then
-            python -m mypy api
+            python -m mypy --show-column-numbers --show-error-codes --no-pretty --no-color-output api
           else
-            python -m mypy --exclude '.*/migrations/.*' django
+            python -m mypy --show-column-numbers --show-error-codes --no-pretty --no-color-output --exclude '.*/migrations/.*' django
           fi
 
       - name: Pytest (unit only, with coverage)

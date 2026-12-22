@@ -64,14 +64,17 @@ def saved_webm_timeline(content, *, deadline, clock=time.monotonic):
 TICK=1_000_000
 ELF='349b248acbed868db36644816fe2704112bccfbcc57c5946920c596783c5ced8'
 PINNED_LIB=Path('/usr/lib/libopus.so.0')
-class ReviewError(ValueError): pass
+class ReviewError(ValueError):
+    pass
 def need(ok, reason):
-    if not ok: raise ReviewError(reason)
+    if not ok:
+        raise ReviewError(reason)
 def vint(b,p,e,*,ident=False):
     need(p<e and b[p]!=0,'vint')
     n=9-b[p].bit_length()
     need(n <= (4 if ident else 8) and p+n<=e,'vint')
-    v=int.from_bytes(b[p:p+n],'big'); mark=1<<(7*n)
+    v=int.from_bytes(b[p:p+n],'big')
+    mark=1<<(7*n)
     return (v if ident else v^mark),p+n,not ident and v==2*mark-1
 def integer(b, *, signed=False):
     need(1<=len(b)<=8,'field')
@@ -89,16 +92,19 @@ class PCM:
             need(hashlib.file_digest(f,'sha256').hexdigest()==ELF,'opus_identity')
         dll=C.CDLL(str(PINNED_LIB),mode=os.RTLD_LOCAL|os.RTLD_NOW)
         self.new=dll.opus_decoder_create
-        self.new.argtypes=[C.c_int,C.c_int,C.POINTER(C.c_int)];self.new.restype=C.c_void_p
+        self.new.argtypes=[C.c_int,C.c_int,C.POINTER(C.c_int)]
+        self.new.restype=C.c_void_p
         self.decode=dll.opus_decode_float
         self.decode.argtypes=[C.c_void_p,C.c_void_p,C.c_int32,C.POINTER(C.c_float),C.c_int,C.c_int]
         self.decode.restype=C.c_int
         self.free=dll.opus_decoder_destroy
-        self.free.argtypes=[C.c_void_p];self.free.restype=None
+        self.free.argtypes=[C.c_void_p]
+        self.free.restype=None
         error=C.c_int(-1)
         self.handle=self.new(48000,1,C.byref(error))
         if self.handle and error.value!=0:
-            self.free(self.handle);self.handle=None
+            self.free(self.handle)
+            self.handle=None
         need(self.handle and error.value==0,'opus_create')
         self.out=(C.c_float*960)()
         self.calls=0
@@ -112,11 +118,13 @@ class PCM:
         return n
     def close(self):
         if self.handle:
-            self.free(self.handle);self.handle=None
+            self.free(self.handle)
+            self.handle=None
 
 def _saved_pair_measure(data, *, deadline):
     need(type(data) is bytes and 0<len(data)<=CAP_BYTES,'byte_budget')
-    b=memoryview(data); nodes=0
+    b=memoryview(data)
+    nodes=0
     def rows(p,e,outer=False):
         nonlocal nodes
         while p<e:
@@ -133,13 +141,14 @@ def _saved_pair_measure(data, *, deadline):
         need(p==e,'length_or_budget')
     def unique(p,e):
         d={}
-        for tag,s,t,u,_ in rows(p,e):
+        for tag,s,t,_u,_ in rows(p,e):
             need(tag not in d,'duplicate_field')
             d[tag]=(s,t)
         return d
     def field(d,k,err):
         need(k in d,err)
-        s,t=d[k];return b[s:t]
+        s,t=d[k]
+        return b[s:t]
     def exact(d,k,val,err):
         need(bytes(field(d,k,err))==val,err)
     top=list(rows(0,len(b),True))
@@ -167,7 +176,8 @@ def _saved_pair_measure(data, *, deadline):
     need(f==100*TICK,'video_default')
     need(0xE0 in v,'dimensions')
     vt=unique(*v[0xE0])
-    width=integer(field(vt,0xB0,'dimensions')); height=integer(field(vt,0xBA,'dimensions'))
+    width=integer(field(vt,0xB0,'dimensions'))
+    height=integer(field(vt,0xBA,'dimensions'))
     need(0<width<=16383 and 0<height<=16383 and width*height<=3840*2160,'dimensions')
     h=bytes(field(a,0x63A2,'opus_head'))
     need(len(h)==19 and h[:10]==b'OpusHead\x01\x01' and h[12:16]==(48000).to_bytes(4,'little') and h[16:]==bytes(3),'opus_head')
@@ -175,10 +185,15 @@ def _saved_pair_measure(data, *, deadline):
     delay=integer(field(a,0x56AA,'codec_delay'))
     need(pre*1_000_000_000==48000*delay and pre==312,'codec_delay')
     need(integer(field(a,0x56BB,'seek_preroll'))==80*TICK,'seek_preroll')
-    if 0x23E383 in a: need(integer(field(a,0x23E383,'audio_default'))==20*TICK,'audio_default')
+    if 0x23E383 in a:
+        need(integer(field(a,0x23E383,'audio_default'))==20*TICK,'audio_default')
     clusters=[x for x in child if x[0]==0x1F43B675]
     need(bool(clusters) and (not seg_unknown or child[-1][0]==0x1F43B675),'saved_closure')
-    pcm=PCM(); video=audio=0; audio_prior=-1; total=0; terminal=None
+    pcm=PCM()
+    video=audio=0
+    audio_prior=-1
+    total=0
+    terminal=None
     try:
         for _,cp,ce,_,_ in clusters:
             raw=list(rows(cp,ce))
@@ -186,7 +201,8 @@ def _saved_pair_measure(data, *, deadline):
             need(len(ts)==1,'cluster_timestamp')
             base=integer(b[ts[0][1]:ts[0][2]])
             for t,ps,pe,_,_ in raw:
-                if t in {0xE7,0xEC}:continue
+                if t in {0xE7,0xEC}:
+                    continue
                 need(terminal is None and t in {0xA3,0xA0},'terminal_not_last')
                 ext=None
                 if t==0xA0:
@@ -194,7 +210,8 @@ def _saved_pair_measure(data, *, deadline):
                     need(set(group)=={0xA1,0x9B,0x75A2},'terminal_fields')
                     bs=integer(field(group,0x9B,'terminal_fields'))
                     pad=integer(field(group,0x75A2,'terminal_fields'),signed=True)
-                    ps,pe=group[0xA1];ext=(bs,pad)
+                    ps,pe=group[0xA1]
+                    ext=(bs,pad)
                 track,ps,u=vint(b,ps,pe)
                 need(not u and ps+3<pe and not b[ps+2]&6 and track in {1,2},'block')
                 rel=int.from_bytes(b[ps:ps+2],'big',signed=True)
@@ -215,7 +232,9 @@ def _saved_pair_measure(data, *, deadline):
                 else:
                     need(t_ns>audio_prior and abs(t_ns-total*1_000_000_000//48000)<=TICK,'audio_cadence')
                     n=pcm.packet(packet)
-                    total+=n;audio+=1;audio_prior=t_ns
+                    total+=n
+                    audio+=1
+                    audio_prior=t_ns
                     if ext is not None:
                         duration,pad=ext
                         need(0<pad<20*TICK and pad*48000%1_000_000_000==0,'terminal_padding')

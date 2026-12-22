@@ -37,7 +37,7 @@ class FlacContract(unittest.TestCase):
             certify_flac(b''.join(link(declared=32000)),measure=lambda *_:33600)
         for wrong in (33599,33601,True):
             with self.assertRaisesRegex(FlacTimelineError,'decode_incomplete'):
-                certify_flac(b''.join(link()),measure=lambda *_:wrong)
+                certify_flac(b''.join(link()),measure=lambda *_, wrong=wrong: wrong)
 
     def test_trailing_truncation_and_chains_fail_closed(self):
         sample=b''.join(link())

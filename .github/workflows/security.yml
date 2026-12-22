@@ -722,16 +722,51 @@ jobs:
           python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
           python3 .github/tools/security_evidence.py sbom-scan "$RUNNER_TEMP/security-evidence" || echo "::warning::Supplemental security evidence unavailable"
 
+      - name: Bind supplemental security evidence inputs
+        id: security-evidence-inputs
+        if: ${{ always() }}
+        timeout-minutes: 1
+        run: python3 .github/tools/security_artifact_receipt.py snapshot --scanner
       - name: Retain supplemental security evidence
-        if: always()
+        id: security-evidence-upload
+        if: ${{ always() && steps.security-evidence-inputs.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/security-evidence/summary.json
             ${{ runner.temp }}/security-evidence/scanner.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
+
+      - name: Retry supplemental security evidence transport once
+        id: security-evidence-retry
+        if: ${{ always() && !cancelled() && steps.security-evidence-inputs.outcome == 'success' && (steps.security-evidence-upload.outcome != 'success' || !steps.security-evidence-upload.outputs.artifact-id || !steps.security-evidence-upload.outputs.artifact-digest) }}
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}-retry
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+            ${{ runner.temp }}/security-evidence/scanner.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require retained supplemental security evidence
+        if: ${{ always() && !cancelled() }}
+        timeout-minutes: 1
+        env:
+          INPUT_HASH: ${{ steps.security-evidence-inputs.outputs.input-hash }}
+          FIRST_OUTCOME: ${{ steps.security-evidence-upload.outcome }}
+          FIRST_ID: ${{ steps.security-evidence-upload.outputs.artifact-id }}
+          FIRST_DIGEST: ${{ steps.security-evidence-upload.outputs.artifact-digest }}
+          RETRY_OUTCOME: ${{ steps.security-evidence-retry.outcome }}
+          RETRY_ID: ${{ steps.security-evidence-retry.outputs.artifact-id }}
+          RETRY_DIGEST: ${{ steps.security-evidence-retry.outputs.artifact-digest }}
+        run: python3 .github/tools/security_artifact_receipt.py verify --scanner
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -796,15 +831,49 @@ jobs:
         run: |
           python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
 
+      - name: Bind supplemental security evidence inputs
+        id: security-evidence-inputs
+        if: ${{ always() }}
+        timeout-minutes: 1
+        run: python3 .github/tools/security_artifact_receipt.py snapshot
       - name: Retain supplemental security evidence
-        if: always()
+        id: security-evidence-upload
+        if: ${{ always() && steps.security-evidence-inputs.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/security-evidence/summary.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
+
+      - name: Retry supplemental security evidence transport once
+        id: security-evidence-retry
+        if: ${{ always() && !cancelled() && steps.security-evidence-inputs.outcome == 'success' && (steps.security-evidence-upload.outcome != 'success' || !steps.security-evidence-upload.outputs.artifact-id || !steps.security-evidence-upload.outputs.artifact-digest) }}
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}-retry
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require retained supplemental security evidence
+        if: ${{ always() && !cancelled() }}
+        timeout-minutes: 1
+        env:
+          INPUT_HASH: ${{ steps.security-evidence-inputs.outputs.input-hash }}
+          FIRST_OUTCOME: ${{ steps.security-evidence-upload.outcome }}
+          FIRST_ID: ${{ steps.security-evidence-upload.outputs.artifact-id }}
+          FIRST_DIGEST: ${{ steps.security-evidence-upload.outputs.artifact-digest }}
+          RETRY_OUTCOME: ${{ steps.security-evidence-retry.outcome }}
+          RETRY_ID: ${{ steps.security-evidence-retry.outputs.artifact-id }}
+          RETRY_DIGEST: ${{ steps.security-evidence-retry.outputs.artifact-digest }}
+        run: python3 .github/tools/security_artifact_receipt.py verify
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -880,16 +949,51 @@ jobs:
           python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
           python3 .github/tools/security_evidence.py pip-audit "$RUNNER_TEMP/security-evidence" || echo "::warning::Supplemental security evidence unavailable"
 
+      - name: Bind supplemental security evidence inputs
+        id: security-evidence-inputs
+        if: ${{ always() }}
+        timeout-minutes: 1
+        run: python3 .github/tools/security_artifact_receipt.py snapshot --scanner
       - name: Retain supplemental security evidence
-        if: always()
+        id: security-evidence-upload
+        if: ${{ always() && steps.security-evidence-inputs.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/security-evidence/summary.json
             ${{ runner.temp }}/security-evidence/scanner.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
+
+      - name: Retry supplemental security evidence transport once
+        id: security-evidence-retry
+        if: ${{ always() && !cancelled() && steps.security-evidence-inputs.outcome == 'success' && (steps.security-evidence-upload.outcome != 'success' || !steps.security-evidence-upload.outputs.artifact-id || !steps.security-evidence-upload.outputs.artifact-digest) }}
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}-retry
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+            ${{ runner.temp }}/security-evidence/scanner.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require retained supplemental security evidence
+        if: ${{ always() && !cancelled() }}
+        timeout-minutes: 1
+        env:
+          INPUT_HASH: ${{ steps.security-evidence-inputs.outputs.input-hash }}
+          FIRST_OUTCOME: ${{ steps.security-evidence-upload.outcome }}
+          FIRST_ID: ${{ steps.security-evidence-upload.outputs.artifact-id }}
+          FIRST_DIGEST: ${{ steps.security-evidence-upload.outputs.artifact-digest }}
+          RETRY_OUTCOME: ${{ steps.security-evidence-retry.outcome }}
+          RETRY_ID: ${{ steps.security-evidence-retry.outputs.artifact-id }}
+          RETRY_DIGEST: ${{ steps.security-evidence-retry.outputs.artifact-digest }}
+        run: python3 .github/tools/security_artifact_receipt.py verify --scanner
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -943,15 +1047,49 @@ jobs:
         run: |
           python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
 
+      - name: Bind supplemental security evidence inputs
+        id: security-evidence-inputs
+        if: ${{ always() }}
+        timeout-minutes: 1
+        run: python3 .github/tools/security_artifact_receipt.py snapshot
       - name: Retain supplemental security evidence
-        if: always()
+        id: security-evidence-upload
+        if: ${{ always() && steps.security-evidence-inputs.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/security-evidence/summary.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
+
+      - name: Retry supplemental security evidence transport once
+        id: security-evidence-retry
+        if: ${{ always() && !cancelled() && steps.security-evidence-inputs.outcome == 'success' && (steps.security-evidence-upload.outcome != 'success' || !steps.security-evidence-upload.outputs.artifact-id || !steps.security-evidence-upload.outputs.artifact-digest) }}
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}-retry
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require retained supplemental security evidence
+        if: ${{ always() && !cancelled() }}
+        timeout-minutes: 1
+        env:
+          INPUT_HASH: ${{ steps.security-evidence-inputs.outputs.input-hash }}
+          FIRST_OUTCOME: ${{ steps.security-evidence-upload.outcome }}
+          FIRST_ID: ${{ steps.security-evidence-upload.outputs.artifact-id }}
+          FIRST_DIGEST: ${{ steps.security-evidence-upload.outputs.artifact-digest }}
+          RETRY_OUTCOME: ${{ steps.security-evidence-retry.outcome }}
+          RETRY_ID: ${{ steps.security-evidence-retry.outputs.artifact-id }}
+          RETRY_DIGEST: ${{ steps.security-evidence-retry.outputs.artifact-digest }}
+        run: python3 .github/tools/security_artifact_receipt.py verify
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -1007,15 +1145,49 @@ jobs:
         run: |
           python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
 
+      - name: Bind supplemental security evidence inputs
+        id: security-evidence-inputs
+        if: ${{ always() }}
+        timeout-minutes: 1
+        run: python3 .github/tools/security_artifact_receipt.py snapshot
       - name: Retain supplemental security evidence
-        if: always()
+        id: security-evidence-upload
+        if: ${{ always() && steps.security-evidence-inputs.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/security-evidence/summary.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
+
+      - name: Retry supplemental security evidence transport once
+        id: security-evidence-retry
+        if: ${{ always() && !cancelled() && steps.security-evidence-inputs.outcome == 'success' && (steps.security-evidence-upload.outcome != 'success' || !steps.security-evidence-upload.outputs.artifact-id || !steps.security-evidence-upload.outputs.artifact-digest) }}
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}-retry
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require retained supplemental security evidence
+        if: ${{ always() && !cancelled() }}
+        timeout-minutes: 1
+        env:
+          INPUT_HASH: ${{ steps.security-evidence-inputs.outputs.input-hash }}
+          FIRST_OUTCOME: ${{ steps.security-evidence-upload.outcome }}
+          FIRST_ID: ${{ steps.security-evidence-upload.outputs.artifact-id }}
+          FIRST_DIGEST: ${{ steps.security-evidence-upload.outputs.artifact-digest }}
+          RETRY_OUTCOME: ${{ steps.security-evidence-retry.outcome }}
+          RETRY_ID: ${{ steps.security-evidence-retry.outputs.artifact-id }}
+          RETRY_DIGEST: ${{ steps.security-evidence-retry.outputs.artifact-digest }}
+        run: python3 .github/tools/security_artifact_receipt.py verify
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -1076,15 +1248,49 @@ jobs:
         run: |
           python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
 
+      - name: Bind supplemental security evidence inputs
+        id: security-evidence-inputs
+        if: ${{ always() }}
+        timeout-minutes: 1
+        run: python3 .github/tools/security_artifact_receipt.py snapshot
       - name: Retain supplemental security evidence
-        if: always()
+        id: security-evidence-upload
+        if: ${{ always() && steps.security-evidence-inputs.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/security-evidence/summary.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
+
+      - name: Retry supplemental security evidence transport once
+        id: security-evidence-retry
+        if: ${{ always() && !cancelled() && steps.security-evidence-inputs.outcome == 'success' && (steps.security-evidence-upload.outcome != 'success' || !steps.security-evidence-upload.outputs.artifact-id || !steps.security-evidence-upload.outputs.artifact-digest) }}
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}-retry
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require retained supplemental security evidence
+        if: ${{ always() && !cancelled() }}
+        timeout-minutes: 1
+        env:
+          INPUT_HASH: ${{ steps.security-evidence-inputs.outputs.input-hash }}
+          FIRST_OUTCOME: ${{ steps.security-evidence-upload.outcome }}
+          FIRST_ID: ${{ steps.security-evidence-upload.outputs.artifact-id }}
+          FIRST_DIGEST: ${{ steps.security-evidence-upload.outputs.artifact-digest }}
+          RETRY_OUTCOME: ${{ steps.security-evidence-retry.outcome }}
+          RETRY_ID: ${{ steps.security-evidence-retry.outputs.artifact-id }}
+          RETRY_DIGEST: ${{ steps.security-evidence-retry.outputs.artifact-digest }}
+        run: python3 .github/tools/security_artifact_receipt.py verify
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -1148,15 +1354,49 @@ jobs:
         run: |
           python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
 
+      - name: Bind supplemental security evidence inputs
+        id: security-evidence-inputs
+        if: ${{ always() }}
+        timeout-minutes: 1
+        run: python3 .github/tools/security_artifact_receipt.py snapshot
       - name: Retain supplemental security evidence
-        if: always()
+        id: security-evidence-upload
+        if: ${{ always() && steps.security-evidence-inputs.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/security-evidence/summary.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
+
+      - name: Retry supplemental security evidence transport once
+        id: security-evidence-retry
+        if: ${{ always() && !cancelled() && steps.security-evidence-inputs.outcome == 'success' && (steps.security-evidence-upload.outcome != 'success' || !steps.security-evidence-upload.outputs.artifact-id || !steps.security-evidence-upload.outputs.artifact-digest) }}
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}-retry
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require retained supplemental security evidence
+        if: ${{ always() && !cancelled() }}
+        timeout-minutes: 1
+        env:
+          INPUT_HASH: ${{ steps.security-evidence-inputs.outputs.input-hash }}
+          FIRST_OUTCOME: ${{ steps.security-evidence-upload.outcome }}
+          FIRST_ID: ${{ steps.security-evidence-upload.outputs.artifact-id }}
+          FIRST_DIGEST: ${{ steps.security-evidence-upload.outputs.artifact-digest }}
+          RETRY_OUTCOME: ${{ steps.security-evidence-retry.outcome }}
+          RETRY_ID: ${{ steps.security-evidence-retry.outputs.artifact-id }}
+          RETRY_DIGEST: ${{ steps.security-evidence-retry.outputs.artifact-digest }}
+        run: python3 .github/tools/security_artifact_receipt.py verify
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}
@@ -1185,6 +1425,7 @@ jobs:
         id: security1
         run: |
           python -m unittest scripts.tests.test_supply_chain_policy
+          python3 -B -m unittest discover -s .github/tools -p test_security_artifact_receipt.py
           python scripts/python/validate_supply_chain_policy.py --output supply-chain-policy.json
       - name: Upload supply-chain policy result
         id: security2
@@ -1201,15 +1442,49 @@ jobs:
         run: |
           python3 .github/tools/run_evidence.py --lane security --output "$RUNNER_TEMP/security-evidence" --finalize --status "${{ job.status }}" --outcomes "$STEP_OUTCOMES" || echo "::warning::Supplemental security evidence unavailable"
 
+      - name: Bind supplemental security evidence inputs
+        id: security-evidence-inputs
+        if: ${{ always() }}
+        timeout-minutes: 1
+        run: python3 .github/tools/security_artifact_receipt.py snapshot
       - name: Retain supplemental security evidence
-        if: always()
+        id: security-evidence-upload
+        if: ${{ always() && steps.security-evidence-inputs.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 4
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/security-evidence/summary.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
+
+      - name: Retry supplemental security evidence transport once
+        id: security-evidence-retry
+        if: ${{ always() && !cancelled() && steps.security-evidence-inputs.outcome == 'success' && (steps.security-evidence-upload.outcome != 'success' || !steps.security-evidence-upload.outputs.artifact-id || !steps.security-evidence-upload.outputs.artifact-digest) }}
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: security-evidence-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}-retry
+          path: |
+            ${{ runner.temp }}/security-evidence/summary.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Require retained supplemental security evidence
+        if: ${{ always() && !cancelled() }}
+        timeout-minutes: 1
+        env:
+          INPUT_HASH: ${{ steps.security-evidence-inputs.outputs.input-hash }}
+          FIRST_OUTCOME: ${{ steps.security-evidence-upload.outcome }}
+          FIRST_ID: ${{ steps.security-evidence-upload.outputs.artifact-id }}
+          FIRST_DIGEST: ${{ steps.security-evidence-upload.outputs.artifact-digest }}
+          RETRY_OUTCOME: ${{ steps.security-evidence-retry.outcome }}
+          RETRY_ID: ${{ steps.security-evidence-retry.outputs.artifact-id }}
+          RETRY_DIGEST: ${{ steps.security-evidence-retry.outputs.artifact-digest }}
+        run: python3 .github/tools/security_artifact_receipt.py verify
 
       - name: Write job evidence receipt
         if: ${{ always() && !cancelled() }}

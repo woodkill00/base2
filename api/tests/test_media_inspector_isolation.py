@@ -647,7 +647,7 @@ def test_scanner_decoder_and_health_protocols_are_strict():
     assert service._scan(b'x', run=lambda *a, **kw: response(*a, mode='infected', **kw)) == 'infected'
     for mode in ('wrong_hash', 'duplicate', 'truncated', 'limit', 'native_error'):
         with pytest.raises(service.MediaInspectorServiceError, match='scanner_response_invalid'):
-            service._scan(b'x', run=lambda *a, **kw: response(*a, mode=mode, **kw))
+            service._scan(b'x', run=lambda *a, mode=mode, **kw: response(*a, mode=mode, **kw))
 
     decoded = {
         'decoderName': 'pillow',

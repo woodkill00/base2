@@ -61,7 +61,7 @@ def _bounded_fields(kind: str, duration: str, width: str, height: str,
         ms = float(duration) if duration else None
     except (ValueError, OverflowError) as exc:
         raise MediaInfoError('mediainfo_numeric_field') from exc
-    if w is not None and (w < 1 or h < 1 or w * h > 3840 * 2160):
+    if w is not None and (h is None or w < 1 or h < 1 or w * h > 3840 * 2160):
         raise MediaInfoError('mediainfo_dimensions_limit')
     if ms is not None and (not math.isfinite(ms) or not 0 < ms <= 8 * 60 * 60 * 1000):
         raise MediaInfoError('mediainfo_duration_limit')

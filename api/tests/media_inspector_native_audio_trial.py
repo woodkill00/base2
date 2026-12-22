@@ -212,7 +212,7 @@ def main() -> int:
                 raise ValueError('media_audio_independent_measurement_mismatch')
             stage = 'over-limit-negative'
             negative = _duration_limit_evidence(decoder, data, expected - 1, checksum)
-            record = {'fixture': name, 'mediainfoMs': observed.duration_milliseconds,
+            record: dict[str, object] = {'fixture': name, 'mediainfoMs': observed.duration_milliseconds,
                       'verifiedMs': int(verified), 'status': 'passed'}
             if name == OPUS_LARGE_ARCHIVE:
                 record.update(expectedVerifiedMs=expected, durationLimit=negative,

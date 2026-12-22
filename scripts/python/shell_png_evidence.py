@@ -224,7 +224,38 @@ class PackagingIncomplete(ValueError):
     """Validated parts exist, but incomplete packaging remains a fatal CI failure."""
 
 
-def stage(sources: dict[str, Path], output: Path, provenance: dict) -> None:
+def operations_upload_receipt(provenance: dict, environ: dict) -> dict:
+    """Bind only the pinned upload action's outputs to this attempt; never read private images."""
+    return {'sourceCommit': provenance['sourceCommit'], 'sourceTree': provenance['sourceTree'],
+            'requestedHead': provenance['requestedHead'], 'runId': provenance['runId'],
+            'attempt': provenance['attempt'], 'nativeOutcome': provenance['outcomes']['operations_hc'],
+            'retentionOutcome': environ['SHELL_OPERATIONS_RETAIN_OUTCOME'],
+            'uploadOutcome': environ['SHELL_OPERATIONS_UPLOAD_OUTCOME'],
+            'artifactName': f"operations-visual-review-{provenance['runId']}-{provenance['attempt']}",
+            'artifactId': environ['SHELL_OPERATIONS_ARTIFACT_ID'],
+            'artifactDigest': environ['SHELL_OPERATIONS_ARTIFACT_DIGEST']}
+
+
+def valid_operations_upload(receipt: dict, provenance: dict) -> bool:
+    if set(receipt) != {'sourceCommit', 'sourceTree', 'requestedHead', 'runId', 'attempt',
+                        'nativeOutcome', 'retentionOutcome', 'uploadOutcome', 'artifactName',
+                        'artifactId', 'artifactDigest'} or any(type(v) is not str for v in receipt.values()):
+        return False
+    if any(receipt[k] != provenance[k] for k in ('sourceCommit', 'sourceTree', 'requestedHead', 'runId', 'attempt')):
+        return False
+    native = provenance['outcomes']['operations_hc']
+    if receipt['nativeOutcome'] != native or receipt['artifactName'] != f"operations-visual-review-{provenance['runId']}-{provenance['attempt']}":
+        return False
+    if native in ('skipped', 'cancelled'):
+        return (receipt['retentionOutcome'] == receipt['uploadOutcome'] == 'skipped'
+                and receipt['artifactId'] == receipt['artifactDigest'] == '')
+    return (receipt['retentionOutcome'] == receipt['uploadOutcome'] == 'success'
+            and re.fullmatch(r'[1-9][0-9]{0,19}', receipt['artifactId']) is not None
+            and re.fullmatch(r'[0-9a-f]{64}', receipt['artifactDigest']) is not None)
+
+
+def stage(sources: dict[str, Path], output: Path, provenance: dict,
+          *, operations_upload: dict | None = None) -> None:
     if set(provenance) != {'sourceCommit', 'sourceTree', 'requestedHead', 'runId', 'attempt', 'outcomes'}:
         raise ValueError('unexpected provenance fields')
     safe(output)
@@ -252,6 +283,15 @@ def stage(sources: dict[str, Path], output: Path, provenance: dict) -> None:
         safe(source)
         states[suite] = {'sourcePresent': source.is_dir(), 'captures': 0, 'excludedPngCount': 0,
                          'nativeOutcome': provenance['outcomes'][suite], 'producerExclusions': [], 'unknownExcludedCount': 0}
+        # The hosted private mode never enumerates or copies Operations paths.
+        # A stale public root is fatal, even if the encrypted upload succeeded.
+        if suite == 'operations_hc' and operations_upload is not None:
+            if source.exists() or not valid_operations_upload(operations_upload, provenance):
+                errors['operations_hc-private-retention'] = 1
+            states[suite]['evidenceMode'] = 'encrypted-artifact-only'
+            if 'operations_hc-private-retention' not in errors:
+                states[suite]['encryptedUpload'] = operations_upload
+            continue
         if not source.exists():
             continue
         if not source.is_dir():
@@ -395,6 +435,8 @@ def stage(sources: dict[str, Path], output: Path, provenance: dict) -> None:
         errors[unbound_producer[0]] = errors.get(unbound_producer[0], 0) + 1
         members = [item for item in members if tuple(Path(item[1]).parts[:2]) != unbound_producer]
     for suite, producers in FORCED_PRODUCERS.items():
+        if suite == 'operations_hc' and operations_upload is not None:
+            continue
         if provenance['outcomes'][suite] != 'skipped':
             retained = {Path(name).parts[1] for path, name, *_ in members
                         if name.split('/')[0] == suite and path.suffix == '.png'}
@@ -476,7 +518,8 @@ def stage(sources: dict[str, Path], output: Path, provenance: dict) -> None:
         raise PackagingIncomplete('incomplete bounded packaging; validated parts retained')
 
 
-def upload_action(output: Path, destination: Path) -> None:
+def upload_action(output: Path, destination: Path, *, operations_upload: dict | None = None,
+                  operations_retention_failed: bool = False) -> None:
     """Only pinned, data-only upload steps for verified bounded shard directories."""
     safe(output)
     safe(destination)
@@ -499,6 +542,21 @@ def upload_action(output: Path, destination: Path) -> None:
             raise ValueError('missing shard provenance')
         data = json.loads(metadata.read_bytes())
         rows = data['captures'] + data['diagnostics']
+        if operations_upload is not None:
+            state = data['suites']['operations_hc']
+            if (state['evidenceMode'] != 'encrypted-artifact-only' or state['captures'] != 0
+                    or state['nativeOutcome'] != data['outcomes']['operations_hc']
+                    or any(row['path'].split('/')[0] == 'operations_hc' for row in rows)):
+                raise ValueError('private Operations evidence must not enter shell upload')
+            failed = any(row['scope'] == 'operations_hc-private-retention' for row in data['packagingErrors'])
+            if failed != operations_retention_failed:
+                raise ValueError('private Operations retention disposition changed')
+            if failed:
+                if data['packagingComplete'] is not False or 'encryptedUpload' in state:
+                    raise ValueError('inconsistent private Operations retention failure')
+            elif (not valid_operations_upload(operations_upload, data)
+                  or state.get('encryptedUpload') != operations_upload):
+                raise ValueError('private Operations upload binding changed')
         if len(rows) > 2048 or sum(r['bytes'] for r in rows) > BUDGET:
             raise ValueError('shell shard payload bound')
         expected = {'provenance.json', *(r['path'] for r in rows)}
@@ -540,14 +598,25 @@ def main() -> None:
                'operations_hc': Path(f'.artifacts/forced-colors-ci-{run}-{attempt}-operations')}
     failure = None
     try:
-        stage(sources, Path('.artifacts/shell-png'), {
+        provenance = {
             'sourceCommit': git('HEAD'), 'sourceTree': git('HEAD^{tree}'),
             'requestedHead': os.environ['SHELL_REQUESTED_HEAD'], 'runId': run, 'attempt': attempt,
             'outcomes': {suite: os.environ[f'SHELL_{suite.upper()}_OUTCOME'] for suite in SUITES},
+        }
+        # Mandatory for the hosted entry point: missing action outputs become a
+        # failed receipt, rather than falling back to the legacy public producer.
+        upload = operations_upload_receipt(provenance, {
+            key: os.environ.get(key, '') for key in ('SHELL_OPERATIONS_RETAIN_OUTCOME',
+                 'SHELL_OPERATIONS_UPLOAD_OUTCOME', 'SHELL_OPERATIONS_ARTIFACT_ID',
+                 'SHELL_OPERATIONS_ARTIFACT_DIGEST')
         })
+        operations_retention_failed = (sources['operations_hc'].exists()
+                                       or not valid_operations_upload(upload, provenance))
+        stage(sources, Path('.artifacts/shell-png'), provenance, operations_upload=upload)
     except PackagingIncomplete as error:
         failure = error
-    upload_action(Path('.artifacts/shell-png'), Path('.artifacts/shell-upload-action'))
+    upload_action(Path('.artifacts/shell-png'), Path('.artifacts/shell-upload-action'), operations_upload=upload,
+                  operations_retention_failed=operations_retention_failed)
     with Path(os.environ['GITHUB_OUTPUT']).open('a') as stream:
         stream.write('upload_ready=true\n')
     if failure:
